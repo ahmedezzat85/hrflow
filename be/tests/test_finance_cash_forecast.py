@@ -370,12 +370,25 @@ def test_multi_currency_warning(db_session):
 def test_api_cash_forecast_endpoint(app_client, admin_cookies, db_session):
     seed_forecast_data(db_session)
     from conftest import add_test_user
-    add_test_user(db_session, "admin@hrflow.test", role_key="super_admin", employee_id=1)
+    uid = add_test_user(db_session, "admin@hrflow.test", role_key="super_admin", employee_id=1)
+    # The request reads db_session (overridden below), so its session row must live there too
+    import secrets
+    from datetime import datetime, timedelta
+    import auth as auth_module
+    from config import Config
+    from models_db import AuthSessionDB
+    from token_crypto import encrypt_token
+    sid = secrets.token_hex(16)
+    now = datetime.utcnow()
+    db_session.add(AuthSessionDB(id=sid, user_id=uid, refresh_token_enc=encrypt_token("test-refresh-token"),
+                                 created_at=now, last_refreshed_at=now, absolute_expires_at=now + timedelta(days=30)))
+    db_session.commit()
+    cookies = {Config.SESSION_COOKIE_NAME: auth_module.create_session_token("admin@hrflow.test", employee_id=1, uid=uid, sid=sid)}
     from main import app
     from db import get_db
     app.dependency_overrides[get_db] = lambda: db_session
     try:
-        res = app_client.get("/api/finance/reports/cash-forecast?currency=USD", cookies=admin_cookies)
+        res = app_client.get("/api/finance/reports/cash-forecast?currency=USD", cookies=cookies)
         assert res.status_code == 200
         data = res.json()
         assert "accounts" in data

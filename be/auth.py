@@ -51,7 +51,21 @@ def verify_google_credential(credential: str) -> dict:
     if not payload.get("email_verified", False):
         raise HTTPException(status_code=401, detail="Google email is not verified")
 
+    check_workspace_domain(payload)
     return payload
+
+
+def check_workspace_domain(payload: dict) -> None:
+    """With ALLOWED_WORKSPACE_DOMAIN set, only accounts of that Google Workspace sign in (audit 2026-11, L-1). The
+    domain was only sent to Google as a hint (`hd` on the sign-in URL), which a user can remove; the ID token's own
+    `hd` claim, or the email's domain when Google sends no claim, is what is checked."""
+    domain = (Config.ALLOWED_WORKSPACE_DOMAIN or "").strip().lower()
+    if not domain:
+        return
+    hd = (payload.get("hd") or "").strip().lower()
+    email_domain = (payload.get("email") or "").rsplit("@", 1)[-1].strip().lower()
+    if (hd or email_domain) != domain:
+        raise HTTPException(status_code=403, detail="Sign in with your company Google account.")
 
 
 def create_session_token(email: str, role: Optional[str] = None, employee_id = None, name: str = "", uid: Optional[int] = None,
@@ -72,14 +86,15 @@ def create_session_token(email: str, role: Optional[str] = None, employee_id = N
 
 
 def decode_session_token(token: str):
-    """Returns the payload of a correctly signed token, else None. A token tied to an auth_sessions row (`sid`)
-    is returned even when its `exp` has passed: `exp` is when the server must next ask Google, and
-    get_current_user does that. A token without `sid` has no row to renew from, so `exp` is final."""
+    """Returns the payload of a correctly signed token, else None. Every session token is tied to an auth_sessions
+    row (`sid`); it is returned even when its `exp` has passed: `exp` is when the server must next ask Google, and
+    get_current_user does that. A token without `sid` is refused (audit 2026-11, L-4): no code issues one, and
+    accepting it would let anyone holding SECRET_KEY sign in with no session row to revoke."""
     try:
         payload = jwt.decode(token, Config.SECRET_KEY, algorithms=["HS256"], options={"verify_exp": False})
     except jwt.PyJWTError:
         return None
-    if not payload.get("sid") and payload.get("exp", 0) <= time.time():
+    if not payload.get("sid"):
         return None
     return payload
 

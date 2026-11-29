@@ -267,3 +267,6 @@ secrets/
 # MCP server: local secrets and process id
 mcp_server/.env
 mcp_server/.mcp.pid
+
+# Spreadsheet exports at the repo root hold company data (audit 2026-11, L-7)
+/*.xlsx

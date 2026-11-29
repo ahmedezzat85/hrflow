@@ -407,19 +407,14 @@ def _create_test_user_with_roles(db, email, role_names=None, system_keys=None, e
 
 
 def _make_user_cookies(user, legacy_role_claim=None, include_uid=True):
-    from auth import create_session_token
     from config import Config
     user_id = user["id"] if isinstance(user, dict) else user.id
     email = user["email"] if isinstance(user, dict) else user.email
     emp_id = user["employee_id"] if isinstance(user, dict) else user.employee_id
     name = (user["name"] if isinstance(user, dict) else user.name) or email.split("@")[0]
-    token = create_session_token(
-        email=email,
-        role=legacy_role_claim,
-        employee_id=emp_id,
-        name=name,
-        uid=user_id if include_uid else None,
-    )
+    from conftest import session_token_for
+    token = session_token_for(user_id, email, employee_id=emp_id, name=name, role=legacy_role_claim,
+                              include_uid=include_uid)
     return {Config.SESSION_COOKIE_NAME: token}
 
 

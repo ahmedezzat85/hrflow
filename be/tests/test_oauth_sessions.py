@@ -290,13 +290,14 @@ def test_a_token_signed_with_another_key_is_rejected(signed_in):
     assert client.get("/api/auth/me").status_code == 401
 
 
-def test_a_token_without_a_session_row_expires_at_its_exp(app_client):
-    """Tokens that carry no `sid` (no row to renew from) keep a hard expiry."""
+def test_a_token_without_a_session_row_is_refused_even_before_its_exp(app_client):
+    """Tokens that carry no `sid` have no row to revoke, so they are refused outright (audit 2026-11, L-4): a
+    signature made with SECRET_KEY alone does not sign anyone in."""
     with get_db_context() as db:
         user_id = db.query(UserDB).filter(UserDB.email == "admin@hrflow.test").first().id
     live = jwt.encode({"email": "admin@hrflow.test", "uid": user_id, "exp": int(time.time()) + 600}, Config.SECRET_KEY, algorithm="HS256")
     dead = jwt.encode({"email": "admin@hrflow.test", "uid": user_id, "exp": int(time.time()) - 5}, Config.SECRET_KEY, algorithm="HS256")
-    assert app_client.get("/api/auth/me", cookies={"hrflow_session": live}).status_code == 200
+    assert app_client.get("/api/auth/me", cookies={"hrflow_session": live}).status_code == 401
     assert app_client.get("/api/auth/me", cookies={"hrflow_session": dead}).status_code == 401
 
 
