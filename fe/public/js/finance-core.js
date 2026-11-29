@@ -814,6 +814,24 @@ const FinanceCommand = {
         reasonGroup.style.display = options.requireReason ? "flex" : "none";
       }
 
+      // Optional date: options.dateField = { label, value, min, max } (YYYY-MM-DD); returned as `date`
+      const dateGroup = document.getElementById("financeConfirmDateGroup");
+      const dateInput = document.getElementById("financeConfirmDate");
+      const df = options.dateField || null;
+      this._confirmDateField = df;
+      if (dateGroup && dateInput) {
+        dateGroup.style.display = df ? "" : "none";
+        const dateErr = document.getElementById("financeConfirmDate_error");
+        if (dateErr) dateErr.style.display = "none";
+        FinanceForm.clearFieldError(dateInput);
+        if (df) {
+          document.getElementById("financeConfirmDateLabel").textContent = df.label || "Date";
+          dateInput.min = df.min || "";
+          dateInput.max = df.max || "";
+          dateInput.value = df.value || "";
+        }
+      }
+
       const submitBtn = document.getElementById("financeConfirmSubmitBtn");
       if (submitBtn) {
         submitBtn.textContent = options.actionLabel || "Confirm";
@@ -855,6 +873,25 @@ const FinanceCommand = {
       return;
     }
 
+    let date = null;
+    const df = this._confirmDateField;
+    if (df) {
+      date = (document.getElementById("financeConfirmDate").value || "").trim();
+      let msg = "";
+      if (!date) msg = "Enter a date.";
+      else if (df.min && date < df.min) msg = `The date cannot be before ${df.min}.`;
+      else if (df.max && date > df.max) msg = `The date cannot be after ${df.max}.`;
+      if (msg) {
+        const dateErr = document.getElementById("financeConfirmDate_error");
+        if (dateErr) {
+          dateErr.textContent = msg;
+          dateErr.style.display = "block";
+        }
+        FinanceForm.setFieldError("financeConfirmDate", msg);
+        return;
+      }
+    }
+
     if (this._escapeHandler) {
       document.removeEventListener("keydown", this._escapeHandler);
       this._escapeHandler = null;
@@ -867,7 +904,7 @@ const FinanceCommand = {
     if (this._resolveConfirm) {
       const resolver = this._resolveConfirm;
       this._resolveConfirm = null;
-      resolver({ confirmed: true, reason });
+      resolver({ confirmed: true, reason, date });
     }
   },
 

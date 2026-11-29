@@ -18,6 +18,12 @@
 
       <p id="financeConfirmDescription" class="fv-confirm__text"></p>
 
+      <div id="financeConfirmDateGroup" class="form-field" style="display:none;">
+        <label for="financeConfirmDate" class="fv-label"><span id="financeConfirmDateLabel">Date</span> <span class="req">*</span></label>
+        <input type="date" id="financeConfirmDate" class="form-control">
+        <div id="financeConfirmDate_error" class="field-error-message" role="alert" style="display:none;"></div>
+      </div>
+
       <div id="financeConfirmReasonGroup" class="fv-field" style="display:none; flex-direction:column; gap:6px;">
         <label for="financeConfirmReason" class="fv-label">
           Reason for Action <span class="req">*</span>

@@ -524,6 +524,11 @@ class LedgerTransactionDB(Base):
 
     __table_args__ = (
         CheckConstraint(_one_of("direction", ("in", "out")), name="ck_finance_ledger_direction"),
+        # A revenue receipt is reversed at most once: its reversal row carries reference REV-<receipt id>
+        # (migration 0083). The service checks first; this makes two simultaneous reversals impossible.
+        Index("uq_finance_ledger_revenue_reversal", "reference", unique=True,
+              sqlite_where=text("source = 'revenue_receipt_reversal'"),
+              postgresql_where=text("source = 'revenue_receipt_reversal'")),
     )
 
     account = relationship("FinanceBankAccountDB", foreign_keys=[account_id], back_populates="ledger_transactions")

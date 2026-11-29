@@ -92,9 +92,14 @@
         if (!orig) throw new Error("Revenue receipt not found");
         if (orig.is_reversal) throw new Error("A reversal cannot be reversed");
         if (FinanceMockState.revenueReceipts.some((r) => r.reference === `REV-${orig.id}`)) throw new Error("This receipt has already been reversed");
+        const today = new Date().toISOString().slice(0, 10);
+        const revDate = (payload && payload.reversal_date) || today;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(revDate)) throw new Error("The reversal date must be a date in the form YYYY-MM-DD");
+        if (revDate > today) throw new Error("The reversal date cannot be in the future");
+        if (orig.date && revDate < orig.date) throw new Error(`The reversal date cannot be before the receipt date (${orig.date})`);
         const acc = (FinanceMockState.accounts || []).find((a) => a.id === orig.account_id);
         if (acc) acc.current_balance = Math.round((Number(acc.current_balance || 0) - orig.amount) * 100) / 100;
-        const rev = { ...orig, id: Math.max(9000, ...FinanceMockState.revenueReceipts.map((x) => x.id)) + 1, direction: "out", is_reversal: true, reference: `REV-${orig.id}`, description: `Reversal of revenue receipt #${orig.id}: ${payload.reason}` };
+        const rev = { ...orig, id: Math.max(9000, ...FinanceMockState.revenueReceipts.map((x) => x.id)) + 1, direction: "out", is_reversal: true, date: revDate, reference: `REV-${orig.id}`, description: `Reversal of revenue receipt #${orig.id}: ${payload.reason}` };
         FinanceMockState.revenueReceipts.push(rev);
         return rev;
       }
