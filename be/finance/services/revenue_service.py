@@ -13,6 +13,7 @@ from typing import List, Optional
 
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from finance import books, revenue
 from finance.models import (
@@ -236,6 +237,25 @@ class RevenueService:
     def get_receipt(self, receipt_id: int) -> RevenueReceiptResponse:
         return self._to_response(self._get_receipt(receipt_id))
 
+    @staticmethod
+    def _reversal_date(value: Optional[str], receipt_date: str) -> str:
+        """The reversal's own date, with the rules of the invoice receipt reversal (INV-REFUND-1): a real
+        YYYY-MM-DD date, not in the future, not before the receipt. Default today. The closed-month lock applies
+        through the ledger posting."""
+        today = datetime.utcnow().strftime("%Y-%m-%d")
+        if value is None or value == "":
+            return today
+        try:
+            if len(value) != 10 or datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d") != value:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="The reversal date must be a date in the form YYYY-MM-DD")
+        if value > today:
+            raise HTTPException(status_code=400, detail="The reversal date cannot be in the future")
+        if receipt_date and value < str(receipt_date):
+            raise HTTPException(status_code=400, detail=f"The reversal date cannot be before the receipt date ({receipt_date})")
+        return value
+
     def reverse_receipt(self, receipt_id: int, payload: RevenueReceiptReverse, created_by: Optional[str] = None) -> RevenueReceiptResponse:
         orig = self._get_receipt(receipt_id)
         if orig.source != RECEIPT_SOURCE:
@@ -246,11 +266,12 @@ class RevenueService:
         ).first()
         if already:
             raise HTTPException(status_code=400, detail="This receipt has already been reversed")
+        rev_date = self._reversal_date(payload.reversal_date, orig.date)
         try:
             rev = LedgerRepository(self.db).create_transaction(
                 orig.account_id,
                 {
-                    "date": datetime.utcnow().strftime("%Y-%m-%d"),
+                    "date": rev_date,
                     "amount": orig.amount,
                     "direction": "out",
                     "currency": orig.currency,
@@ -262,6 +283,10 @@ class RevenueService:
                 },
                 created_by=created_by,
             )
+        except IntegrityError:
+            # Another request reversed it between the check above and this insert (unique index, migration 0083)
+            self.db.rollback()
+            raise HTTPException(status_code=400, detail="This receipt has already been reversed")
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         for field in ("revenue_source_id", "product_id", "customer_id", "period_start", "period_end", "memo_gross_amount", "memo_fee_amount"):

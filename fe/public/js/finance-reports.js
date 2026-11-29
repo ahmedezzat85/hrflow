@@ -2900,23 +2900,25 @@ async function loadRevenueReceiptsList() {
       <td>${_esc(r.product_name || "Untagged revenue")}</td>
       <td>${_esc(r.account_name || "")}</td>
       <td class="cell-money fv-num">${r.is_reversal ? "-" : ""}${FinanceFormat.formatMoney(r.amount, r.currency)}</td>
-      <td class="col-actions">${r.is_reversal ? "" : FinanceUI.rowActions({ icons: [{ icon: "fa-rotate-left", label: "Reverse receipt", className: "btn-receipt-reverse", onclick: `reverseRevenueReceipt(${r.id})` }] })}</td>
+      <td class="col-actions">${r.is_reversal ? "" : FinanceUI.rowActions({ icons: [{ icon: "fa-rotate-left", label: "Reverse receipt", className: "btn-receipt-reverse", onclick: `reverseRevenueReceipt(${r.id}, ${_esc(JSON.stringify(String(r.date || "")))})` }] })}</td>
     </tr>`).join("") : `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">No revenue receipts recorded.</td></tr>`;
 }
 
-async function reverseRevenueReceipt(id) {
+async function reverseRevenueReceipt(id, receiptDate) {
+  const today = new Date().toISOString().slice(0, 10);
   const result = await FinanceCommand.confirmAction({
     title: "Reverse revenue receipt",
     summary: `Receipt #${id}`,
-    consequence: "A reversing entry is posted and the balance goes back down. The original receipt stays in the ledger.",
+    consequence: "A reversing entry is posted on the date below and the balance goes back down. The original receipt stays in the ledger.",
     actionLabel: "Reverse receipt",
     actionClass: "btn btn-danger",
     requireReason: true,
+    dateField: { label: "Reversal date", value: today, min: receiptDate || "", max: today },
     severity: "warning",
   });
   if (!result.confirmed) return;
   try {
-    await FinanceApi.reverseRevenueReceipt(id, { reason: result.reason });
+    await FinanceApi.reverseRevenueReceipt(id, { reason: result.reason, reversal_date: result.date });
     showToast("Receipt reversed.", "success");
     await loadRevenueBreakdownReport();
   } catch (err) {

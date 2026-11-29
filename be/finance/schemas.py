@@ -3150,6 +3150,8 @@ class RevenueReceiptCreate(BaseModel):
 
 class RevenueReceiptReverse(BaseModel):
     reason: str = Field(..., min_length=1, max_length=500)
+    # The date the reversing row carries (YYYY-MM-DD): not before the receipt, not in the future. Default today.
+    reversal_date: Optional[str] = Field(None, description="Reversal date YYYY-MM-DD; defaults to today")
 
 
 class RevenueReceiptResponse(BaseModel):
