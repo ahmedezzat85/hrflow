@@ -35,7 +35,8 @@ on read.
 ## Tools from Stage 0
 
 - `python scripts/audit_db_integrity.py [--json]` (from `be/`): read-only report of overlapping effective ranges,
-  duplicate keys, bad date strings, cached values that drifted from their source, payments without a ledger row,
+  duplicate keys, bad date strings, cached values that drifted from their source (balances; invoice and bill
+  statuses against their payments), payments without a ledger row,
   orphans and attachments without exactly one parent. Exit code 1 when there are findings. Run it on a copy of
   production before every stage.
 - `db.enable_sqlite_foreign_keys`: SQLite now enforces the same RESTRICT / CASCADE / SET NULL rules as PostgreSQL.

@@ -163,6 +163,58 @@ def _check_balances(a: Audit):
         "Any ledger write on the account recomputes both copies; or call LedgerRepository.recalculate_account_running_balances(account_id).")
 
 
+def check_derived_statuses(a: Audit):
+    """Stored invoice and bill statuses against the rule the app uses to set them from payments (audit 2026-11, M-6):
+    finance.invoice_status.derive_payment_status and finance.bill_status.derive_payment_status. A status that no
+    longer matches its payments (a hand fix in the database, a failed write) shows here. Reads only the columns it
+    needs, so it also runs on a database a migration or two behind."""
+    if not (a.has("finance_sales_invoices", "id", "status", "total") and a.has("finance_bills", "id", "status", "total")
+            and a.has("finance_payments", "amount", "related_invoice_id", "related_bill_id", "is_reversed")):
+        return
+    from types import SimpleNamespace
+    from finance import bill_status as bs, invoice_status as inv_status
+
+    withheld = "COALESCE(p.withheld_amount, 0)" if a.has("finance_payments", "withheld_amount") else "0"
+    incoming = "AND (p.direction IS NULL OR p.direction = '' OR p.direction = 'incoming')" if a.has("finance_payments", "direction") else ""
+    invoices = []
+    for r in a.rows(
+            "SELECT i.id, i.invoice_number, i.status, i.total, "
+            f"COALESCE(SUM(CASE WHEN p.id IS NOT NULL THEN p.amount + {withheld} ELSE 0 END), 0) AS settled "
+            "FROM finance_sales_invoices i LEFT JOIN finance_payments p ON p.related_invoice_id = i.id "
+            f"AND p.is_reversed = :f {incoming} "
+            "WHERE i.status IN ('sent', 'partially_paid', 'paid') GROUP BY i.id, i.invoice_number, i.status, i.total", f=False):
+        expected = inv_status.derive_payment_status(r["total"], r["settled"])
+        if r["status"] != expected:
+            invoices.append({"invoice_id": r["id"], "invoice_number": r["invoice_number"], "stored": r["status"],
+                             "from_payments": expected, "total": r["total"], "settled": round(float(r["settled"] or 0), 2)})
+
+    cheque_paid = set()
+    if a.has("finance_cheques", "linked_bill_id", "status"):
+        cheque_paid = {r["linked_bill_id"] for r in a.rows(
+            "SELECT DISTINCT linked_bill_id FROM finance_cheques WHERE linked_bill_id IS NOT NULL "
+            "AND status NOT IN ('draft', 'voided', 'replaced', 'bounced', 'stopped')")}
+    scheduled = "b.scheduled_payment_date" if a.has("finance_bills", "scheduled_payment_date") else "NULL"
+    bills = []
+    for r in a.rows(
+            f"SELECT b.id, b.bill_number, b.status, b.total, {scheduled} AS scheduled_payment_date, "
+            f"COALESCE(SUM(CASE WHEN p.id IS NOT NULL THEN p.amount + {withheld} ELSE 0 END), 0) AS paid "
+            "FROM finance_bills b LEFT JOIN finance_payments p ON p.related_bill_id = b.id AND p.is_reversed = :f "
+            "WHERE b.status IN ('approved', 'scheduled', 'partially_paid', 'paid') "
+            "GROUP BY b.id, b.bill_number, b.status, b.total, scheduled_payment_date", f=False):
+        bill = SimpleNamespace(status=r["status"], total=r["total"], scheduled_payment_date=r["scheduled_payment_date"], payments=[])
+        expected = bs.derive_payment_status(bill, active_cheque_linked=r["id"] in cheque_paid, amount_paid=float(r["paid"] or 0))
+        if r["status"] != expected:
+            bills.append({"bill_id": r["id"], "bill_number": r["bill_number"], "stored": r["status"],
+                          "from_payments": expected, "total": r["total"], "paid": round(float(r["paid"] or 0), 2)})
+
+    a.add("derived:invoice_status", "Invoice status differs from what its receipts say", invoices,
+          "The app sets sent/partially_paid/paid from unreversed receipts (invoice_status.derive_payment_status). "
+          "Fix the payments or the status; recording or reversing a receipt recomputes it.")
+    a.add("derived:bill_status", "Bill status differs from what its payments say", bills,
+          "The app sets approved/scheduled/partially_paid/paid from unreversed payments (bill_status.derive_payment_status); "
+          "a bill with a live linked cheque counts as paid.")
+
+
 def check_payment_ledger_link(a: Audit):
     if a.has("finance_payments", "ledger_transaction_id", "is_reversed", "id"):
         # Stage 2b: payments carry a real link to the ledger row they posted
@@ -250,7 +302,7 @@ def check_payroll_headcount(a: Audit):
 
 
 CHECKS: List[Callable[[Audit], None]] = [
-    check_effective_overlaps, check_bad_dates, check_duplicates, check_cached_values,
+    check_effective_overlaps, check_bad_dates, check_duplicates, check_cached_values, check_derived_statuses,
     check_payment_ledger_link, check_orphans, check_attachments, check_duplicate_text, check_payroll_headcount,
 ]
 
