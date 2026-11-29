@@ -43,6 +43,7 @@ from finance import bill_status as bs
 from finance import books
 from finance.bill_payment_rules import BillPaymentError
 from finance.bill_status import VALID_BILL_STATUSES, InvalidBillTransition
+from finance import company_defaults as cd
 
 VALID_DIRECTIONS = {"incoming", "outgoing"}
 
@@ -122,7 +123,7 @@ class BillsService:
             extraction_confidence=bill.extraction_confidence,
             missing_fields=bill.missing_fields,
             department=bill.department,
-            legal_entity=bill.legal_entity or "Voyance Health Inc",
+            legal_entity=bill.legal_entity or cd.DEFAULT_BILL_LEGAL_ENTITY,
             attachment_url=bill.attachment_url,
             attachment_name=bill.attachment_name,
             file_fingerprint=bill.file_fingerprint,

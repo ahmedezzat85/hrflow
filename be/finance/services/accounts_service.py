@@ -5,6 +5,7 @@ Business logic and security rules for Company Bank Accounts.
 import json
 from datetime import datetime
 from typing import List, Optional
+from finance import company_defaults as cd
 from fastapi import HTTPException, status
 
 from finance.repositories.accounts_repository import AccountsRepository
@@ -75,7 +76,7 @@ class AccountsService:
             opening_balance_date=account.opening_balance_date,
             current_balance=metrics["book_balance"] if as_of else account.current_balance,
             account_type=getattr(account, "account_type", "bank"),
-            country=getattr(account, "country", "Egypt"),
+            country=getattr(account, "country", None) or cd.DEFAULT_COUNTRY,
             is_active=account.is_active,
             created_at=account.created_at,
             book_balance=metrics["book_balance"],

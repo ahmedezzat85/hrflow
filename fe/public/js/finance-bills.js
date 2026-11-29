@@ -991,14 +991,58 @@ function _resetBillMoreSection() {
   }
 }
 
+// Legal entities and the form's default come from GET /api/finance/company-defaults (be/finance/company_defaults.py,
+// audit 2026-11 M-9). The options in bill-modal.html are only the fallback when that call has not answered.
+let _billCompanyDefaults = null;
+
+// isNew: a new bill takes the configured default once it arrives (unless the person already picked an entity);
+// an edited bill keeps its own entity, even one no longer in the list.
+async function _loadBillCompanyDefaults(isNew) {
+  const sel = document.getElementById("billLegalEntity");
+  if (sel) {
+    if (!sel.dataset.pickWatch) {
+      sel.addEventListener("change", () => { sel.dataset.userPicked = "1"; });
+      sel.dataset.pickWatch = "1";
+    }
+    sel.dataset.userPicked = "";
+  }
+  if (!_billCompanyDefaults) {
+    if (typeof FinanceApi === "undefined" || typeof FinanceApi.getCompanyDefaults !== "function") return;
+    try {
+      _billCompanyDefaults = await FinanceApi.getCompanyDefaults();
+    } catch (e) {
+      return;
+    }
+  }
+  const list = (_billCompanyDefaults && _billCompanyDefaults.legal_entities) || [];
+  if (!sel || !list.length) return;
+  const current = sel.value;
+  sel.innerHTML = "";
+  for (const ent of list) sel.add(new Option(ent.label || ent.value, ent.value));
+  if (isNew && !sel.dataset.userPicked) {
+    sel.value = _defaultBillEntity();
+  } else if (current) {
+    if (!list.some((e) => e.value === current)) sel.add(new Option(current, current));
+    sel.value = current;
+  }
+}
+
+function _defaultBillEntity() {
+  if (_billCompanyDefaults && _billCompanyDefaults.default_bill_legal_entity) return _billCompanyDefaults.default_bill_legal_entity;
+  const sel = document.getElementById("billLegalEntity");
+  const preset = sel && Array.from(sel.options).find((o) => o.defaultSelected);
+  return preset ? preset.value : (sel && sel.options[0] ? sel.options[0].value : "");
+}
+
 function _autoExpandBillMore() {
   const notes = (document.getElementById("billNotes")?.value || "").trim();
   const dept = document.getElementById("billDepartment")?.value || "";
   const entity = document.getElementById("billLegalEntity")?.value || "";
-  if (notes || dept || (entity && entity !== "Voyance Health Inc") || _billHasLineItems()) setBillMoreExpanded(true);
+  if (notes || dept || (entity && entity !== _defaultBillEntity()) || _billHasLineItems()) setBillMoreExpanded(true);
 }
 
 function openCaptureBillModal() {
+  _loadBillCompanyDefaults(true);
   FinanceForm.clearErrors("billModal");
   _resetBillCaptureSection();
   _resetBillMoreSection();
@@ -1021,7 +1065,7 @@ function openCaptureBillModal() {
     delete catSel.dataset.autoFilled;
   }
   document.getElementById("billCategory").value = "";
-  document.getElementById("billLegalEntity").value = "Voyance Health Inc";
+  document.getElementById("billLegalEntity").value = _defaultBillEntity();
   document.getElementById("billIssueDate").value = "";
   document.getElementById("billDueDate").value = "";
   document.getElementById("billCurrency").value = "EGP";
@@ -1036,6 +1080,7 @@ function openCaptureBillModal() {
 }
 
 function openAddBillModal() {
+  _loadBillCompanyDefaults(true);
   FinanceForm.clearErrors("billModal");
   _resetBillCaptureSection();
   _resetBillMoreSection();
@@ -1058,7 +1103,7 @@ function openAddBillModal() {
     delete catSel.dataset.autoFilled;
   }
   document.getElementById("billCategory").value = "";
-  document.getElementById("billLegalEntity").value = "Voyance Health Inc";
+  document.getElementById("billLegalEntity").value = _defaultBillEntity();
   const today = new Date().toISOString().split("T")[0];
   document.getElementById("billIssueDate").value = today;
   document.getElementById("billDueDate").value = today;
@@ -1116,7 +1161,8 @@ async function openEditBillModal(billId) {
       catSel.dataset.userModified = "true";
     }
     document.getElementById("billCategory").value = bill.category || "";
-    document.getElementById("billLegalEntity").value = bill.legal_entity || "Voyance Health Inc";
+    document.getElementById("billLegalEntity").value = bill.legal_entity || _defaultBillEntity();
+    _loadBillCompanyDefaults(false);
     document.getElementById("billIssueDate").value = bill.issue_date || "";
     document.getElementById("billDueDate").value = bill.due_date || "";
     document.getElementById("billCurrency").value = bill.currency || "USD";
@@ -1528,7 +1574,7 @@ async function saveBillModal(mode = "primary") {
     vendor_id: vendorId ? parseInt(vendorId, 10) : null,
     bill_number: billNumber || null,
     department: document.getElementById("billDepartment").value || null,
-    legal_entity: document.getElementById("billLegalEntity").value || "Voyance Health Inc",
+    legal_entity: document.getElementById("billLegalEntity").value || _defaultBillEntity(),
     category_id: document.getElementById("billCategoryId")?.value ? parseInt(document.getElementById("billCategoryId").value, 10) : null,
     category: document.getElementById("billCategory")?.value.trim() || null,
     issue_date: issueDate || null,

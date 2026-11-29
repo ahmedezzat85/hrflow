@@ -5,6 +5,7 @@ category spend rollups, and period matrices.
 """
 import json
 from typing import Dict, Any, List, Optional, Tuple
+from finance import company_defaults as cd
 import calendar
 from datetime import datetime, date, timedelta
 from sqlalchemy.orm import Session, joinedload
@@ -858,7 +859,7 @@ class ReportsService:
             base_year, base_amount = year_openings.base_for(acc, openings, int(as_of_date[:4]))
             balance = round(year_openings.balance_as_of(self.db, acc, as_of_date, openings), 2)
             curr = acc.currency or "USD"
-            country = acc.country or "Egypt"
+            country = acc.country or cd.DEFAULT_COUNTRY
 
             currency_totals[curr] = round(currency_totals.get(curr, 0.0) + balance, 2)
             if country not in country_totals:
@@ -1022,7 +1023,7 @@ class ReportsService:
         rows.sort(key=lambda r: (r["currency"], r["account_name"]))
 
         # ---- company spend per category, per currency
-        country_of = {a.id: (a.country or "Egypt") for a in self.db.query(FinanceBankAccountDB).all()}
+        country_of = {a.id: (a.country or cd.DEFAULT_COUNTRY) for a in self.db.query(FinanceBankAccountDB).all()}
         spend_q = (
             self.db.query(LedgerTransactionDB, TransactionCategoryDB.kind, TransactionCategoryDB.name)
             .options(joinedload(LedgerTransactionDB.payment_type), joinedload(LedgerTransactionDB.linked_transfer))

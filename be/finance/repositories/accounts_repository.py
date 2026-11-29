@@ -4,6 +4,7 @@ SQLAlchemy-backed repository for company bank accounts.
 """
 from datetime import datetime
 from typing import List, Optional, Dict, Any
+from finance import company_defaults as cd
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, case
 
@@ -62,7 +63,7 @@ class AccountsRepository:
             opening_balance_date=data.get("opening_balance_date"),
             current_balance=float(data.get("opening_balance", 0.0)),
             account_type=data.get("account_type", "bank"),
-            country=data.get("country", "Egypt"),
+            country=data.get("country") or cd.DEFAULT_COUNTRY,
             is_active=bool(data.get("is_active", True)),
         )
         self.db.add(account)
