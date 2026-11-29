@@ -49,6 +49,7 @@ Rollback: set `HRFLOW_VERSION` to the previous tag and `$C up -d`; if a migratio
 - Rotate `SECRET_KEY`: edit `.env`, `$C up -d` (all users must sign in again).
 - Rotate `TOKEN_ENCRYPTION_KEY`: put the new key first, comma-separated, before the old one (`NEW,OLD`), `$C up -d`; remove the old key once no session older than `SESSION_MAX_AGE_DAYS` can remain. Removing it earlier makes those stored tokens unreadable, which signs those users out.
 - Sign everyone out without touching secrets: `UPDATE auth_sessions SET revoked_at = now(), refresh_token_enc = NULL WHERE revoked_at IS NULL;`. Sessions are listed in `auth_sessions` (no token is readable without `TOKEN_ENCRYPTION_KEY`).
+- Data integrity check (read-only): `$C exec app python scripts/audit_db_integrity.py`. Run it once a month and after any hand fix in the database; expect `No findings.` It reports stored balances, invoice and bill statuses that no longer match their ledger and payments, payments without a ledger row, orphans and bad dates.
 - Stop: `$C down` (data is kept). **Never** run `down -v` in production: it deletes the database volume.
 - Windows: set Docker Desktop to start at sign-in and keep the PC from sleeping.
 
