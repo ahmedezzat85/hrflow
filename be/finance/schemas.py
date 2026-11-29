@@ -9,6 +9,7 @@ from typing import Optional, List, Dict, Any, Literal, Union
 from pydantic import BaseModel, Field, model_validator, field_validator
 
 from finance.invoice_status import INVOICE_SERVER_OWNED_FIELDS
+from finance import company_defaults as cd
 
 
 # ==========================================
@@ -21,7 +22,7 @@ class BankAccountBase(BaseModel):
     opening_balance: float = Field(0.0, ge=0.0, description="Starting cash balance")
     opening_balance_date: Optional[str] = Field(None, description="Opening balance date YYYY-MM-DD")
     account_type: str = Field("bank", description="Account type: bank or cash")
-    country: Optional[str] = Field("Egypt", description="Country location, e.g. Egypt, US")
+    country: Optional[str] = Field(cd.DEFAULT_COUNTRY, description="Country location, e.g. Egypt, US")
 
 
 class BankAccountCreate(BankAccountBase):
@@ -386,9 +387,9 @@ class CustomerBase(BaseModel):
     contact_phone: Optional[str] = Field(None, max_length=50)
     tax_id: Optional[str] = Field(None, max_length=100)
     billing_address: Optional[str] = None
-    country: Optional[str] = Field("Egypt", max_length=100)
-    default_currency: Optional[str] = Field("USD", max_length=10)
-    payment_terms_days: Optional[int] = Field(30, ge=0)
+    country: Optional[str] = Field(cd.DEFAULT_COUNTRY, max_length=100)
+    default_currency: Optional[str] = Field(cd.DEFAULT_CUSTOMER_CURRENCY, max_length=10)
+    payment_terms_days: Optional[int] = Field(cd.DEFAULT_PAYMENT_TERMS_DAYS, ge=0)
     withholding_tax_rate: Optional[float] = Field(0.0, ge=0.0, le=100.0, description="Default withholding tax percent copied to new invoices (normally 0)")
     is_intercompany: bool = Field(False, description="The overseas entity or another group company: receipts are eliminated in the Consolidated view (D-028)")
     owner: Optional[str] = Field(None, max_length=255)
@@ -483,9 +484,9 @@ class VendorBase(BaseModel):
     contact_phone: Optional[str] = Field(None, max_length=50)
     tax_id: Optional[str] = Field(None, max_length=100)
     remit_address: Optional[str] = None
-    country: Optional[str] = Field("Egypt", max_length=100)
-    payment_terms_days: Optional[int] = Field(30, ge=0, le=365)
-    default_currency: Optional[str] = Field("EGP", max_length=10)
+    country: Optional[str] = Field(cd.DEFAULT_COUNTRY, max_length=100)
+    payment_terms_days: Optional[int] = Field(cd.DEFAULT_PAYMENT_TERMS_DAYS, ge=0, le=365)
+    default_currency: Optional[str] = Field(cd.DEFAULT_VENDOR_CURRENCY, max_length=10)
     category: Optional[str] = Field("General", max_length=100)
     default_department: Optional[str] = Field(None, max_length=100)
     default_category_id: Optional[int] = Field(None, description="Optional default bill category ID for this vendor")
@@ -782,7 +783,7 @@ class BillBase(BaseModel):
     extraction_confidence: Optional[float] = None
     missing_fields: Optional[str] = None
     department: Optional[str] = Field(None, max_length=100)
-    legal_entity: Optional[str] = Field("Voyance Health Inc", max_length=100)
+    legal_entity: Optional[str] = Field(cd.DEFAULT_BILL_LEGAL_ENTITY, max_length=100)
     attachment_name: Optional[str] = None
     file_fingerprint: Optional[str] = None
     is_duplicate_override: Optional[bool] = False

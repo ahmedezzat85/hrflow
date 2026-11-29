@@ -26,6 +26,7 @@ from db import Base
 from finance.bill_status import BILL_STATUSES
 from finance.invoice_status import INVOICE_STATUSES
 from finance.money import Money, Quantity, Rate
+from finance import company_defaults as cd
 
 
 def _one_of(column: str, values) -> str:
@@ -43,9 +44,9 @@ class CustomerDB(Base):
     contact_phone = Column(String(50), nullable=True)
     tax_id = Column(String(100), nullable=True)
     billing_address = Column(Text, nullable=True)
-    country = Column(String(100), default="Egypt", nullable=True)
-    default_currency = Column(String(10), default="USD", nullable=True)
-    payment_terms_days = Column(Integer, default=30, nullable=True)
+    country = Column(String(100), default=cd.DEFAULT_COUNTRY, nullable=True)
+    default_currency = Column(String(10), default=cd.DEFAULT_CUSTOMER_CURRENCY, nullable=True)
+    payment_terms_days = Column(Integer, default=cd.DEFAULT_PAYMENT_TERMS_DAYS, nullable=True)
     owner = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
@@ -147,9 +148,9 @@ class VendorDB(Base):
     contact_phone = Column(String(50), nullable=True)
     tax_id = Column(String(100), nullable=True)
     remit_address = Column(Text, nullable=True)
-    country = Column(String(100), default="Egypt", nullable=True)
-    payment_terms_days = Column(Integer, default=30, nullable=True)
-    default_currency = Column(String(10), default="EGP", nullable=True)
+    country = Column(String(100), default=cd.DEFAULT_COUNTRY, nullable=True)
+    payment_terms_days = Column(Integer, default=cd.DEFAULT_PAYMENT_TERMS_DAYS, nullable=True)
+    default_currency = Column(String(10), default=cd.DEFAULT_VENDOR_CURRENCY, nullable=True)
     category = Column(String(100), default="General")
     default_department = Column(String(100), nullable=True)
     tax_treatment = Column(String(50), default="standard", nullable=True)
@@ -302,7 +303,7 @@ class BillDB(Base):
     extraction_confidence = Column(Float, nullable=True)
     missing_fields = Column(Text, nullable=True)
     department = Column(String(100), nullable=True)
-    legal_entity = Column(String(100), default="Voyance Health Inc", nullable=True)
+    legal_entity = Column(String(100), default=cd.DEFAULT_BILL_LEGAL_ENTITY, nullable=True)
     file_fingerprint = Column(String(128), nullable=True, index=True)
     is_reviewed = Column(Boolean, default=True, nullable=False)
     is_duplicate_override = Column(Boolean, default=False, nullable=False)
@@ -452,7 +453,7 @@ class FinanceBankAccountDB(Base):
     opening_balance_date = Column(String(20), nullable=True)  # YYYY-MM-DD
     current_balance = Column(Money, default=0.0)
     account_type = Column(String(20), default="bank", nullable=False)  # bank | cash
-    country = Column(String(100), default="Egypt", nullable=True)
+    country = Column(String(100), default=cd.DEFAULT_COUNTRY, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     book_id = Column(Integer, ForeignKey("finance_books.id", ondelete="RESTRICT"), nullable=False, index=True, default=_default_book_id)  # D-028; defaults to the default (Local) book

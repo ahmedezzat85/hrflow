@@ -31,6 +31,7 @@ from finance.models import (
     SubscriptionChargeDB,
     SubscriptionDB,
 )
+from finance import company_defaults as cd
 
 logger = logging.getLogger(__name__)
 
@@ -329,7 +330,7 @@ class BillsRepository:
             extraction_confidence=data.get("extraction_confidence"),
             missing_fields=data.get("missing_fields"),
             department=data.get("department"),
-            legal_entity=data.get("legal_entity", "Voyance Health Inc"),
+            legal_entity=data.get("legal_entity") or cd.DEFAULT_BILL_LEGAL_ENTITY,
             attachment_url=data.get("attachment_url"),
             attachment_name=data.get("attachment_name"),
             file_fingerprint=data.get("file_fingerprint"),

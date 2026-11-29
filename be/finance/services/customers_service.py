@@ -17,6 +17,7 @@ from finance.schemas import (
 )
 from finance import invoice_status as inv_status
 from finance.models import CustomerDB, SalespersonDB
+from finance import company_defaults as cd
 
 
 class CustomersService:
@@ -32,9 +33,9 @@ class CustomersService:
             contact_phone=customer.contact_phone,
             tax_id=customer.tax_id,
             billing_address=customer.billing_address,
-            country=customer.country or "Egypt",
-            default_currency=customer.default_currency or "USD",
-            payment_terms_days=customer.payment_terms_days if customer.payment_terms_days is not None else 30,
+            country=customer.country or cd.DEFAULT_COUNTRY,
+            default_currency=customer.default_currency or cd.DEFAULT_CUSTOMER_CURRENCY,
+            payment_terms_days=customer.payment_terms_days if customer.payment_terms_days is not None else cd.DEFAULT_PAYMENT_TERMS_DAYS,
             withholding_tax_rate=customer.withholding_tax_rate or 0.0,
             is_intercompany=bool(customer.is_intercompany),
             owner=customer.owner,

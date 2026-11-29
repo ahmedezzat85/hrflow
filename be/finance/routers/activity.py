@@ -16,6 +16,7 @@ from db import get_db
 from auth import get_current_user
 from core.permissions import get_current_user_permissions
 from finance import invoice_status as inv_status
+from finance import company_defaults as cd
 from finance.models import (
     SalesInvoiceDB,
     BillDB,
@@ -329,6 +330,24 @@ def _build_cheque_timeline(db: Session, chq: FinanceChequeDB, acc_name: str) -> 
         ))
     events.sort(key=lambda e: e.timestamp)
     return events
+
+
+def _per_currency(amounts: Dict[str, float], fallback_currency: str) -> str:
+    """Totals in their own currencies ("1,000.00 USD + 50,000.00 EGP"); records in different currencies are never
+    added together under one label (audit 2026-11, M-9). No records: zero in the counterparty's currency."""
+    parts = [f"{v:,.2f} {c}" for c, v in sorted(amounts.items()) if abs(v) > 0.000001]
+    return " + ".join(parts) if parts else f"0.00 {fallback_currency}"
+
+
+def _main_amount(amounts: Dict[str, float], preferred: str):
+    """(amount, currency) for the one-number summary: the preferred currency when present, else the largest."""
+    live = {c: v for c, v in amounts.items() if abs(v) > 0.000001}
+    if not live:
+        return 0.0, preferred
+    if preferred in live:
+        return live[preferred], preferred
+    cur = max(live, key=lambda c: abs(live[c]))
+    return live[cur], cur
 
 
 # Read key required to view each entity type's activity
@@ -808,10 +827,10 @@ def get_entity_activity(
         if not cust:
             raise HTTPException(status_code=404, detail=f"Customer #{entity_id} not found")
 
-        total_invoiced = 0.0
-        total_paid = 0.0
-        outstanding_balance = 0.0
-        overdue_balance = 0.0
+        total_invoiced: Dict[str, float] = {}
+        total_paid: Dict[str, float] = {}
+        outstanding_balance: Dict[str, float] = {}
+        overdue_balance: Dict[str, float] = {}
         today = datetime.utcnow().date()
         related = []
         timeline = []
@@ -836,11 +855,12 @@ def get_entity_activity(
             derived_status = "void" if is_void else ("paid" if inv_balance <= 0.001 and float(inv.total) > 0 else (inv.status or "sent"))
 
             if not is_void:
-                total_invoiced += float(inv.total)
-                total_paid += inv_paid
-                outstanding_balance += inv_balance
+                cur = (inv.currency or "").upper() or "—"
+                total_invoiced[cur] = total_invoiced.get(cur, 0.0) + float(inv.total)
+                total_paid[cur] = total_paid.get(cur, 0.0) + inv_paid
+                outstanding_balance[cur] = outstanding_balance.get(cur, 0.0) + inv_balance
                 if is_overdue:
-                    overdue_balance += inv_balance
+                    overdue_balance[cur] = overdue_balance.get(cur, 0.0) + inv_balance
 
             related.append(RelatedRecordItem(
                 entity_type="invoice",
@@ -877,25 +897,28 @@ def get_entity_activity(
 
         timeline.sort(key=lambda e: e.timestamp, reverse=True)
 
+        cust_cur = (cust.default_currency or cd.DEFAULT_CUSTOMER_CURRENCY).upper()
+        summary_amount, summary_currency = _main_amount(outstanding_balance, cust_cur)
         attributes = [
             EntitySummaryAttribute(label="Legal Name", value=cust.legal_name or "—"),
             EntitySummaryAttribute(label="Contact Email", value=cust.contact_email or "—"),
             EntitySummaryAttribute(label="Contact Phone", value=cust.contact_phone or "—"),
             EntitySummaryAttribute(label="Tax ID", value=_mask_sensitive(cust.tax_id, is_admin) or "—"),
-            EntitySummaryAttribute(label="Payment Terms", value=f"{cust.payment_terms_days or 30} days"),
-            EntitySummaryAttribute(label="Default Currency", value=cust.default_currency or "USD"),
-            EntitySummaryAttribute(label="Country", value=cust.country or "Egypt"),
-            EntitySummaryAttribute(label="Total Invoiced", value=f"{total_invoiced:,.2f} {cust.default_currency or 'USD'}"),
-            EntitySummaryAttribute(label="Total Paid", value=f"{total_paid:,.2f} {cust.default_currency or 'USD'}"),
-            EntitySummaryAttribute(label="Outstanding Balance", value=f"{outstanding_balance:,.2f} {cust.default_currency or 'USD'}"),
-            EntitySummaryAttribute(label="Overdue Balance", value=f"{overdue_balance:,.2f} {cust.default_currency or 'USD'}"),
+            EntitySummaryAttribute(label="Payment Terms",
+                                   value=f"{cust.payment_terms_days} days" if cust.payment_terms_days is not None else "—"),
+            EntitySummaryAttribute(label="Default Currency", value=cust.default_currency or "—"),
+            EntitySummaryAttribute(label="Country", value=cust.country or "—"),
+            EntitySummaryAttribute(label="Total Invoiced", value=_per_currency(total_invoiced, cust_cur)),
+            EntitySummaryAttribute(label="Total Paid", value=_per_currency(total_paid, cust_cur)),
+            EntitySummaryAttribute(label="Outstanding Balance", value=_per_currency(outstanding_balance, cust_cur)),
+            EntitySummaryAttribute(label="Overdue Balance", value=_per_currency(overdue_balance, cust_cur)),
             EntitySummaryAttribute(label="Account Owner", value=cust.owner or "—"),
         ]
 
         summary = EntitySummary(
             reference=f"CUST-{cust.id:04d}",
-            amount=outstanding_balance,
-            currency=cust.default_currency or "USD",
+            amount=summary_amount,
+            currency=summary_currency,
             counterparty=cust.legal_name or cust.name,
             attributes=attributes,
             notes=cust.notes,
@@ -920,9 +943,15 @@ def get_entity_activity(
 
         bills = db.query(BillDB).filter(BillDB.vendor_id == vend.id).all()
         paid_bills = [b for b in bills if str(b.status).lower() == "paid"]
-        total_spend = sum(float(b.total or 0.0) for b in paid_bills)
         open_bills = [b for b in bills if str(b.status).lower() in ("approved", "scheduled", "partially_paid")]
-        open_total = sum(float(b.total or 0.0) for b in open_bills)
+        total_spend: Dict[str, float] = {}
+        open_total: Dict[str, float] = {}
+        for b in paid_bills:
+            c = (b.currency or "").upper() or "—"
+            total_spend[c] = total_spend.get(c, 0.0) + float(b.total or 0.0)
+        for b in open_bills:
+            c = (b.currency or "").upper() or "—"
+            open_total[c] = open_total.get(c, 0.0) + float(b.total or 0.0)
 
         related: List[RelatedRecordItem] = []
         timeline: List[TimelineEvent] = []
@@ -935,7 +964,7 @@ def get_entity_activity(
                 title=f"Bill {b.bill_number}",
                 badge=b_status.upper(),
                 amount=float(b.total or 0.0),
-                currency=b.currency or "USD",
+                currency=b.currency or "—",
                 date=b.issue_date,
             ))
             timeline.append(TimelineEvent(
@@ -954,25 +983,27 @@ def get_entity_activity(
             acct_display = pi.account_number if can_reveal else _mask_sensitive(pi.account_number, False)
             pi_summary_parts.append(f"{pi.bank_name or 'Bank'}: {acct_display} ({pi.verification_status})")
 
-        vend_curr = vend.default_currency or "EGP"
+        vend_curr = (vend.default_currency or cd.DEFAULT_VENDOR_CURRENCY).upper()
+        summary_amount, summary_currency = _main_amount(open_total, vend_curr)
         attributes = [
             EntitySummaryAttribute(label="Legal Name", value=vend.legal_name or "—"),
             EntitySummaryAttribute(label="Category", value=vend.category or "General"),
             EntitySummaryAttribute(label="Contact Email", value=vend.contact_email or "—"),
             EntitySummaryAttribute(label="Contact Phone", value=vend.contact_phone or "—"),
             EntitySummaryAttribute(label="Tax ID", value=_mask_sensitive(vend.tax_id, is_admin) or "—"),
-            EntitySummaryAttribute(label="Payment Terms", value=f"{vend.payment_terms_days or 30} days"),
-            EntitySummaryAttribute(label="Default Currency", value=vend_curr),
-            EntitySummaryAttribute(label="Total Spend", value=f"{total_spend:,.2f} {vend_curr}"),
+            EntitySummaryAttribute(label="Payment Terms",
+                                   value=f"{vend.payment_terms_days} days" if vend.payment_terms_days is not None else "—"),
+            EntitySummaryAttribute(label="Default Currency", value=vend.default_currency or "—"),
+            EntitySummaryAttribute(label="Total Spend", value=_per_currency(total_spend, vend_curr)),
             EntitySummaryAttribute(label="Open Bills Count", value=str(len(open_bills))),
-            EntitySummaryAttribute(label="Open Bills Total", value=f"{open_total:,.2f} {vend_curr}"),
+            EntitySummaryAttribute(label="Open Bills Total", value=_per_currency(open_total, vend_curr)),
             EntitySummaryAttribute(label="Payment Instructions", value="; ".join(pi_summary_parts) if pi_summary_parts else "None recorded"),
         ]
 
         summary = EntitySummary(
             reference=f"VEND-{vend.id:04d}",
-            amount=open_total,
-            currency=vend_curr,
+            amount=summary_amount,
+            currency=summary_currency,
             counterparty=vend.legal_name or vend.name,
             attributes=attributes,
             notes=vend.notes,

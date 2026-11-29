@@ -1539,6 +1539,24 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     }
     return apiRequest("GET", "/api/finance/bills/category-quality-report");
   },
+  async getCompanyDefaults() {
+    if (_isMock()) {
+      return {
+        legal_entities: [
+          { value: "Voyance Health Inc", label: "Voyance Health Inc (US)" },
+          { value: "Voyance Egypt LLC", label: "Voyance Egypt LLC (EG)" },
+        ],
+        default_bill_legal_entity: "Voyance Health Inc",
+        default_import_legal_entity: "Voyance Egypt LLC",
+        default_country: "Egypt",
+        default_payment_terms_days: 30,
+        default_customer_currency: "USD",
+        default_vendor_currency: "EGP",
+      };
+    }
+    return apiRequest("GET", "/api/finance/company-defaults");
+  },
+
   async createBill(payload) {
     if (_isMock()) {
       const vend = FinanceMockState.vendors.find((v) => v.id === parseInt(payload.vendor_id, 10));

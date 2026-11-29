@@ -5,6 +5,7 @@ Limits and constants for the bulk / historical import (D-033, plan 25 section 6)
 The nginx request limit (25 MB) is not changed; these limits keep a run inside it and inside the 120 s proxy
 timeout. Everything here is a plain constant so tests can monkeypatch it.
 """
+from finance import company_defaults as cd
 
 KINDS = ("bills", "cheques", "invoices", "transfers", "bank_fees")
 
@@ -17,8 +18,8 @@ KIND_PERMISSIONS = {
     "bank_fees": "finance.account.write",  # the same key the manual-transaction route requires
 }
 
-# Imported bills belong to this legal entity (the bill form defaults to Voyance Health Inc).
-DEFAULT_LEGAL_ENTITY = "Voyance Egypt LLC"
+# Imported bills belong to this legal entity (finance/company_defaults.py)
+DEFAULT_LEGAL_ENTITY = cd.DEFAULT_IMPORT_LEGAL_ENTITY
 
 # Warning code that marks a row which will post to the ledger on commit (paid bills, transfers). A commit that
 # contains such rows must carry an explicit confirmation (D-052).

@@ -16,6 +16,7 @@ from finance.models import (
     PaymentDB,
     SubscriptionDB,
 )
+from finance import company_defaults as cd
 
 
 def _normalize_name(name: str) -> str:
@@ -81,9 +82,9 @@ class VendorsRepository:
             contact_phone=data.get("contact_phone", "").strip() if data.get("contact_phone") else None,
             tax_id=data.get("tax_id", "").strip() if data.get("tax_id") else None,
             remit_address=data.get("remit_address", "").strip() if data.get("remit_address") else None,
-            country=data.get("country", "Egypt") or "Egypt",
-            payment_terms_days=int(data.get("payment_terms_days", 30)),
-            default_currency=data.get("default_currency", "EGP") or "EGP",
+            country=data.get("country") or cd.DEFAULT_COUNTRY,
+            payment_terms_days=int(data["payment_terms_days"]) if data.get("payment_terms_days") is not None else cd.DEFAULT_PAYMENT_TERMS_DAYS,
+            default_currency=data.get("default_currency") or cd.DEFAULT_VENDOR_CURRENCY,
             category=data.get("category", "General").strip() if data.get("category") else "General",
             default_department=data.get("default_department", "").strip() if data.get("default_department") else None,
             default_category_id=data.get("default_category_id"),

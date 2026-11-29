@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from finance.models import CustomerDB
+from finance import company_defaults as cd
 
 
 class CustomersRepository:
@@ -48,9 +49,9 @@ class CustomersRepository:
             contact_phone=data.get("contact_phone", "").strip() if data.get("contact_phone") else None,
             tax_id=data.get("tax_id", "").strip() if data.get("tax_id") else None,
             billing_address=data.get("billing_address", "").strip() if data.get("billing_address") else None,
-            country=data.get("country", "Egypt").strip() if data.get("country") else "Egypt",
-            default_currency=data.get("default_currency", "USD").strip() if data.get("default_currency") else "USD",
-            payment_terms_days=int(data.get("payment_terms_days", 30)) if data.get("payment_terms_days") is not None else 30,
+            country=data.get("country").strip() if data.get("country") else cd.DEFAULT_COUNTRY,
+            default_currency=data.get("default_currency").strip() if data.get("default_currency") else cd.DEFAULT_CUSTOMER_CURRENCY,
+            payment_terms_days=int(data["payment_terms_days"]) if data.get("payment_terms_days") is not None else cd.DEFAULT_PAYMENT_TERMS_DAYS,
             withholding_tax_rate=float(data.get("withholding_tax_rate") or 0.0),
             is_intercompany=bool(data.get("is_intercompany", False)),
             owner=data.get("owner", "").strip() if data.get("owner") else None,
