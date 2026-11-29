@@ -1,0 +1,97 @@
+# Report-only security scans of the backend (audit 2026-11, M-10).
+#   pip-audit: known vulnerabilities in the packages be/requirements.txt resolves to
+#   bandit:    common security mistakes in be/ (tests, migrations and one-off scripts excluded)
+# Findings appear in the run summary, as warning annotations and as JSON artifacts. The job never fails a pull
+# request; deciding to make a finding blocking is a separate change.
+name: Security scan (report only)
+
+on:
+  pull_request:
+    paths:
+      - 'be/**'
+      - '.github/workflows/security-scan.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'be/**'
+      - '.github/workflows/security-scan.yml'
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays 06:00 UTC: new advisories appear without any code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scanners
+        run: python -m pip install --upgrade pip && python -m pip install pip-audit==2.10.1 bandit==1.9.4
+
+      - name: pip-audit (dependencies)
+        run: pip-audit -r be/requirements.txt --progress-spinner off --format json --output pip-audit.json || true
+
+      - name: bandit (code)
+        run: bandit -r be -x be/tests,be/migrations,be/scripts -q --format json --output bandit.json || true
+
+      - name: Summarise
+        run: |
+          python - <<'EOF'
+          import json, os
+
+          lines = ["## Security scan (report only)", ""]
+
+          try:
+              audit = json.load(open("pip-audit.json"))
+              vulns = [(d["name"], d["version"], v) for d in audit.get("dependencies", []) for v in d.get("vulns", [])]
+              lines.append(f"### pip-audit: {len(vulns)} known vulnerabilit{'y' if len(vulns) == 1 else 'ies'}")
+              if vulns:
+                  lines += ["", "| Package | Version | Advisory | Fixed in |", "|---|---|---|---|"]
+                  for name, ver, v in vulns:
+                      fix = ", ".join(v.get("fix_versions") or []) or "none yet"
+                      lines.append(f"| {name} | {ver} | {v['id']} | {fix} |")
+                      print(f"::warning title=pip-audit::{name} {ver}: {v['id']} (fixed in {fix})")
+          except (OSError, ValueError) as exc:
+              lines.append(f"### pip-audit: did not produce a report ({type(exc).__name__})")
+              print("::warning title=pip-audit::no report produced; see the step log")
+
+          lines.append("")
+          try:
+              results = json.load(open("bandit.json")).get("results", [])
+              by_sev = {s: [r for r in results if r["issue_severity"] == s] for s in ("HIGH", "MEDIUM", "LOW")}
+              lines.append(f"### bandit: {len(by_sev['HIGH'])} high, {len(by_sev['MEDIUM'])} medium, {len(by_sev['LOW'])} low")
+              shown = by_sev["HIGH"] + by_sev["MEDIUM"]
+              if shown:
+                  lines += ["", "| Severity | Test | Location | Issue |", "|---|---|---|---|"]
+                  for r in shown:
+                      loc = f"{r['filename']}:{r['line_number']}"
+                      lines.append(f"| {r['issue_severity']} | {r['test_id']} | {loc} | {r['issue_text']} |")
+                      print(f"::warning file={r['filename']},line={r['line_number']},title=bandit {r['test_id']}::{r['issue_text']}")
+              lines.append("")
+              lines.append("Low-severity findings are in the bandit.json artifact.")
+          except (OSError, ValueError) as exc:
+              lines.append(f"### bandit: did not produce a report ({type(exc).__name__})")
+              print("::warning title=bandit::no report produced; see the step log")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          EOF
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-scan-reports
+          path: |
+            pip-audit.json
+            bandit.json
+          if-no-files-found: ignore
+          retention-days: 30
