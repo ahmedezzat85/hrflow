@@ -1,9 +1,8 @@
 """
 main.py
-HRFlow backend - FastAPI REST API backed entirely by a Google Sheet, with
-employee document files and company-wide documents (Document Hub) stored
-in Google Drive (per-employee sub-folders + a shared Company Documents
-sub-folder).
+HRFlow backend - FastAPI REST API on a SQL database (SQLAlchemy + Alembic), with
+employee documents and company-wide documents (Document Hub) in a file store
+(Google Drive or the local files root). Google Sheets is an export destination only.
 
 This file is intentionally thin: it wires up the app, security/logging
 middleware, and includes each domain's router. Endpoint logic lives in
@@ -92,7 +91,7 @@ Config.validate()
 
 _docs_kwargs = (dict(docs_url=None, redoc_url=None, openapi_url=None) if Config.IS_PRODUCTION else {})
 app = FastAPI(title="HRFlow API", version="2.12.0",
-              description="HR Management System backend - Google Sheets database, Google Drive document storage (employee + company documents + external-salary invoices), Sign in with Google authentication only.",
+              description="HR and finance management backend - SQL database, Google Drive or local document storage, Sign in with Google.",
               **_docs_kwargs)
 
 origins = ["*"] if Config.ALLOWED_ORIGINS == "*" else Config.ALLOWED_ORIGINS.split(",")
@@ -141,6 +140,28 @@ async def closed_period_handler(request: Request, exc: PeriodClosedError):
     without the service turning it into an HTTP error first. Same 400 and message the posting paths give."""
     logger.warning("Closed-period lock refused %s %s: %s", request.method, request.url.path, exc)
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+_UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def refuse_cross_site_writes(request: Request, call_next):
+    """CSRF guard (audit 2026-11, L-2). The session cookie is SameSite=Lax, which stops other sites; this also stops
+    a sibling subdomain or a misconfigured proxy. A state-changing request that carries the session cookie and an
+    Origin header must come from this site or from ALLOWED_ORIGINS. Requests without an Origin (non-browser clients)
+    and API-token requests (no cookie) are unaffected. Skipped when ALLOWED_ORIGINS is "*" (local prototyping)."""
+    if (request.method in _UNSAFE_METHODS and Config.ALLOWED_ORIGINS != "*"
+            and Config.SESSION_COOKIE_NAME in request.cookies):
+        origin = request.headers.get("origin")
+        if origin:
+            from urllib.parse import urlsplit
+            allowed = {o.strip().rstrip("/") for o in Config.ALLOWED_ORIGINS.split(",") if o.strip()}
+            same_site = urlsplit(origin).netloc.lower() == (request.headers.get("host") or "").lower()
+            if not same_site and origin.rstrip("/") not in allowed:
+                logger.warning("Refused cross-site %s %s from origin %s", request.method, request.url.path, origin)
+                return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    return await call_next(request)
 
 
 @app.middleware("http")

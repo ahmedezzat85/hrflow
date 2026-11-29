@@ -339,6 +339,26 @@ def add_test_user(db, email, role_key=None, employee_id=None, name=None):
     return user.id
 
 
+def session_token_for(uid, email, employee_id=None, name=None, role=None, include_uid=True):
+    """A real session for a test user: an auth_sessions row plus the JWT that points at it. Session tokens without
+    a row are refused (audit 2026-11, L-4)."""
+    import secrets
+    from datetime import datetime, timedelta
+    import auth as auth_module
+    from db import get_db_context
+    from models_db import AuthSessionDB
+    from token_crypto import encrypt_token
+
+    sid = secrets.token_hex(16)
+    now = datetime.utcnow()
+    with get_db_context() as db:
+        db.add(AuthSessionDB(id=sid, user_id=uid, refresh_token_enc=encrypt_token("test-refresh-token"),
+                             created_at=now, last_refreshed_at=now, absolute_expires_at=now + timedelta(days=30)))
+        db.commit()
+    return auth_module.create_session_token(email, role=role, employee_id=employee_id, name=name or email.split("@")[0],
+                                            uid=uid if include_uid else None, sid=sid)
+
+
 def create_test_user(email, role_key=None, employee_id=None, name=None):
     """add_test_user on the active test database; returns a session cookie dict for the user."""
     import auth as auth_module
@@ -347,7 +367,7 @@ def create_test_user(email, role_key=None, employee_id=None, name=None):
 
     with get_db_context() as db:
         uid = add_test_user(db, email, role_key=role_key, employee_id=employee_id, name=name)
-    token = auth_module.create_session_token(email, employee_id=employee_id, name=name or email.split("@")[0], uid=uid)
+    token = session_token_for(uid, email, employee_id=employee_id, name=name)
     return {config_module.Config.SESSION_COOKIE_NAME: token}
 
 

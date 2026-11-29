@@ -87,7 +87,8 @@ def make_user(email, perms):
         db.add(UserRoleDB(user_id=user.id, role_id=role.id))
         db.commit()
         uid = user.id
-    token = auth_module.create_session_token(email, employee_id=None, name=email.split("@")[0], uid=uid)
+    from conftest import session_token_for
+    token = session_token_for(uid, email)
     return {config_module.Config.SESSION_COOKIE_NAME: token}
 
 

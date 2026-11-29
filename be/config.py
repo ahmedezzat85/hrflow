@@ -76,7 +76,9 @@ class Config:
 
     # CORS allowed origins (comma separated). Use "*" for local prototyping
     # only - Config.validate() refuses "*" when ENVIRONMENT=production.
-    ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*")
+    # Default: the local Vite and preview ports only (audit 2026-11, L-3); "*" with credentials let any site
+    # read a developer's local API while they browsed.
+    ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8080")
 
     # ---- Google Sign-In (Sign In With Google) settings ----
     # OAuth 2.0 Web Client ID from Google Cloud Console (Credentials page)
