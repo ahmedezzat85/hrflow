@@ -53,6 +53,21 @@ Rollback: set `HRFLOW_VERSION` to the previous tag and `$C up -d`; if a migratio
 - Stop: `$C down` (data is kept). **Never** run `down -v` in production: it deletes the database volume.
 - Windows: set Docker Desktop to start at sign-in and keep the PC from sleeping.
 
+## Testing a release on a copy of production (local)
+Before a release, run `main` (or any branch) from your dev checkout against a private copy of the production database and files with `deploy/local/prod-copy.ps1`. Production is only read, never written.
+
+```powershell
+.\deploy\local\prod-copy.ps1 refresh   # dump prod, restore into hrflow-local-pg (127.0.0.1:5434), revoke copied sessions, alembic upgrade head, mirror documents
+.\deploy\local\prod-copy.ps1 run       # backend on http://127.0.0.1:5000 using the copy; then start the frontend as usual
+.\deploy\local\prod-copy.ps1 status    # what the copy is and when it was taken
+.\deploy\local\prod-copy.ps1 reset     # remove the container and database (-IncludeFiles also deletes the files copy)
+```
+- `refresh` replaces the previous copy completely. Its migration step runs this checkout's Alembic files on production data, so a migration that would fail in the next deploy fails here first.
+- `run` leaves `.env` unchanged and overrides only for that process: database, `HRFLOW_FILES_ROOT` (`D:/services/hrflow-local/documents`), session cookie name (`hrflow_prodcopy_session`, so it does not clash with production's cookie on `localhost`), and blanks `SPREADSHEET_ID` and `DRIVE_ROOT_FOLDER_ID` so nothing is exported to the real Sheet or Drive.
+- Copied sessions are revoked, so sign in again; your production user exists in the copy.
+- The copy holds real personal and financial data. It stays in `D:/services/hrflow-local/` on this PC, outside the repository; `reset -IncludeFiles` when you no longer need it.
+- Never point a development backend at the production database (the `5433` proxy): the app's migrations and seeding would run on production.
+
 ## Moving the files root
 All stored file references in HRFlow are root-relative POSIX paths. Moving the files root to another drive or volume requires zero database updates:
 1. Stop the application stack:
