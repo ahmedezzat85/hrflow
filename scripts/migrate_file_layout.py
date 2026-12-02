@@ -17,6 +17,7 @@ import csv
 import datetime
 import hashlib
 import os
+import re
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -29,6 +30,8 @@ if BE_DIR not in sys.path:
 
 import file_layout
 from config import Config
+from finance import books
+from finance.services import subscription_docs
 from db import get_db_context
 from models_db import (
     EmployeeDB,
@@ -161,8 +164,156 @@ class FileMigrator:
         except Exception as exc:
             self.record(entity_type, entity_id, clean_old, new_ref, "error", error=str(exc))
 
-    def run_migrations(self, db) -> Dict[str, int]:
+    # ------------------------------------------------------------------
+    # Subscription documents and bill numbers (DOC-ID-1 slice 6, Part E)
+    # ------------------------------------------------------------------
+    OLD_SUBSCRIPTION_NUMBER = re.compile(r"^SUB-\d+-.+-\d{8}$")  # SUB-<id>-<Name_With_Underscores>-<yyyymmdd>
+
+    def _same_file(self, a: str, b: str) -> bool:
+        try:
+            return os.path.samefile(a, b)
+        except OSError:
+            return os.path.abspath(a) == os.path.abspath(b)
+
+    def run_subscription_migration(self, db) -> None:
+        """Three passes, in this order: (1) every subscription charge document goes to its new name in the subscription
+        folder, including the older flat <uuid>_<name> files; (2) a bill file that is a copy of its charge's document is
+        removed; (3) the old SUB-<id>-... bill numbers of overseas-paid charges get the new SUB-<NAME>-<YYYY>-<MM>."""
+        self._subscription_documents(db)
+        self._subscription_duplicate_bill_files(db)
+        self._subscription_bill_numbers(db)
+
+    def _subscription_documents(self, db) -> None:
+        atts = (
+            db.query(FinanceAttachmentDB)
+            .filter(
+                FinanceAttachmentDB.subscription_charge_id.isnot(None),
+                FinanceAttachmentDB.storage_ref.isnot(None),
+                FinanceAttachmentDB.storage_ref != "",
+                FinanceAttachmentDB.storage_ref != "pending",
+            )
+            .order_by(FinanceAttachmentDB.id.asc())
+            .all()
+        )
+        for a in atts:
+            charge = a.subscription_charge
+            sub = charge.subscription if charge else None
+            if sub is None:
+                self.record("FinanceAttachmentDB", str(a.id), a.storage_ref, "", "skipped", error="charge or subscription missing")
+                continue
+            ext = os.path.splitext(a.file_name or a.storage_ref)[1].lstrip(".") or "pdf"
+            new_ref = subscription_docs.proof_ref(db, sub, charge.billing_date, a.id, ext)
+            try:
+                own_path = file_layout.resolve_path(a.storage_ref, root=self.root, must_exist=True)
+            except (FileNotFoundError, ValueError):
+                own_path = None
+
+            def _taken_on_disk(ref: str, own=own_path) -> bool:
+                target = os.path.join(self.root, os.path.normpath(ref))
+                return os.path.exists(target) and not (own and self._same_file(own, target))
+
+            # Never overwrite: a name already used on disk by another file takes _2, _3 (a migration must not lose data)
+            new_ref = file_layout.dedupe_ref(new_ref, _taken_on_disk)
+
+            def _update_att(r, att=a):
+                att.storage_ref = r
+                db.commit()
+
+            self.migrate_single_record("SubscriptionDocument", str(a.id), a.storage_ref, new_ref, _update_att)
+
+    def _subscription_duplicate_bill_files(self, db) -> None:
+        """Before the single-copy rule, an imported subscription document was stored twice: as the bill file and as the
+        charge's proof. A bill file with the same SHA-256 as one of its charge's documents is removed; a different file
+        is kept and reported."""
+        charges = db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.linked_bill_id.isnot(None)).all()
+        for charge in charges:
+            bill = charge.linked_bill
+            if bill is None or not bill.attachment_url:
+                continue
+            old_ref = bill.attachment_url
+            try:
+                bill_path = file_layout.resolve_path(old_ref, root=self.root, must_exist=True)
+            except (FileNotFoundError, ValueError):
+                self.record("BillDuplicate", str(bill.id), old_ref, "", "missing_disk_file", error="Bill file not found")
+                continue
+            bill_sha = _compute_sha256(bill_path)
+            proofs = []
+            for p in charge.attachments:
+                if not p.storage_ref or p.storage_ref == "pending":
+                    continue
+                try:
+                    proof_path = file_layout.resolve_path(p.storage_ref, root=self.root, must_exist=True)
+                except (FileNotFoundError, ValueError):
+                    continue
+                proofs.append(proof_path)
+            if not proofs:
+                self.record("BillDuplicate", str(bill.id), old_ref, "", "bill_file_no_proof", sha256=bill_sha,
+                            error="The charge has no document of its own; the bill file is kept")
+                continue
+            twin = next((pp for pp in proofs if _compute_sha256(pp) == bill_sha), None)
+            if twin is None:
+                self.record("BillDuplicate", str(bill.id), old_ref, "", "duplicate_differs_kept", sha256=bill_sha,
+                            error="The bill file differs from the charge's document; both are kept")
+                continue
+            if self._same_file(bill_path, twin):
+                continue
+            if not self.apply:
+                self.record("BillDuplicate", str(bill.id), old_ref, "", "dry_run_pending", sha256=bill_sha,
+                            error="Copy of the charge's document; would be removed")
+                continue
+            try:
+                bill.scan = None  # the bill keeps its file_fingerprint (duplicate detection)
+                db.commit()
+                file_layout.delete_file(old_ref, root=self.root)
+                self.record("BillDuplicate", str(bill.id), old_ref, "", "duplicate_removed", sha256=bill_sha)
+            except Exception as exc:
+                db.rollback()
+                self.record("BillDuplicate", str(bill.id), old_ref, "", "error", error=str(exc))
+
+    def _subscription_bill_numbers(self, db) -> None:
+        paying_account = books.bill_account_map(db)
+        taken_in_preview: Set[str] = set()
+        bills = (
+            db.query(BillDB, SubscriptionChargeDB)
+            .join(SubscriptionChargeDB, SubscriptionChargeDB.linked_bill_id == BillDB.id)
+            .order_by(BillDB.id.asc())
+            .all()
+        )
+        for bill, charge in bills:
+            old = bill.bill_number or ""
+            if not self.OLD_SUBSCRIPTION_NUMBER.match(old):
+                continue
+            sub = charge.subscription
+            if sub is None:
+                self.record("BillNumber", str(bill.id), old, "", "skipped", error="subscription missing")
+                continue
+            if not subscription_docs.is_overseas_account(db, paying_account.get(bill.id)):
+                self.record("BillNumber", str(bill.id), old, "", "local_paid_old_number_kept",
+                            error="Paid from a Local account: it needs a BILL ID, not a SUB- number; left unchanged")
+                continue
+            new = subscription_docs.free_subscription_bill_number(db, sub.id, sub.name, charge.billing_date)
+            n = 2
+            while new in taken_in_preview and n < 50:  # dry run: numbers not written yet
+                new = subscription_docs.subscription_bill_number(sub.id, sub.name, charge.billing_date, suffix=n)
+                n += 1
+            taken_in_preview.add(new)
+            if not self.apply:
+                self.record("BillNumber", str(bill.id), old, new, "dry_run_pending")
+                continue
+            try:
+                bill.bill_number = new
+                db.commit()
+                self.record("BillNumber", str(bill.id), old, new, "migrated")
+            except Exception as exc:
+                db.rollback()
+                self.record("BillNumber", str(bill.id), old, new, "error", error=str(exc))
+
+    def run_migrations(self, db, only: Optional[str] = None) -> Dict[str, int]:
         file_layout.ensure_meta(self.root)
+
+        if only == "subscriptions":
+            self.run_subscription_migration(db)
+            return self.get_summary()
 
         # 1. Finance Bills
         bills = db.query(BillDB).filter(BillDB.scan.has(FinanceAttachmentDB.storage_ref != "")).all()
@@ -262,20 +413,8 @@ class FileMigrator:
                     att_id=a.id,
                     ext=ext,
                 )
-            elif a.subscription_charge_id and a.subscription_charge:
-                sc = a.subscription_charge
-                sub = sc.subscription
-                sub_id = sub.id if sub else sc.subscription_id
-                sub_slug = sub.name if sub else "subscription"
-                new_ref = file_layout.build_ref(
-                    "subscription_proof",
-                    date=sc.billing_date,
-                    subscription_id=sub_id,
-                    slug=sub_slug,
-                    charge_date=sc.billing_date,
-                    att_id=a.id,
-                    ext=ext,
-                )
+            elif a.subscription_charge_id:
+                continue  # handled by run_subscription_migration (DOC-ID-1 Part E)
             elif a.import_batch_id:
                 new_ref = file_layout.build_ref(
                     "import_batch",
@@ -345,6 +484,7 @@ class FileMigrator:
 
             self.migrate_single_record("SalaryPaymentDocDB", str(sd.id), sd.drive_file_id, new_ref, _update_sal_doc)
 
+        self.run_subscription_migration(db)
         return self.get_summary()
 
     def scan_orphans(self) -> int:
@@ -406,6 +546,8 @@ def main():
     parser.add_argument("--apply", action="store_true", help="Perform real migration (default is dry-run)")
     parser.add_argument("--root", type=str, default=None, help="Root folder override (defaults to HRFLOW_FILES_ROOT)")
     parser.add_argument("--report", type=str, default=None, help="Path for CSV output report")
+    parser.add_argument("--only", choices=["subscriptions"], default=None,
+                        help="Run only one part: subscriptions = charge documents, duplicate bill files and SUB- bill numbers")
     parser.add_argument("--skip-orphans", action="store_true", help="Skip scanning disk for orphan files")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose console output")
 
@@ -419,9 +561,9 @@ def main():
     migrator = FileMigrator(root=args.root, apply=args.apply, verbose=args.verbose)
 
     with get_db_context() as db:
-        summary = migrator.run_migrations(db)
+        summary = migrator.run_migrations(db, only=args.only)
 
-    if not args.skip_orphans:
+    if not args.skip_orphans and not args.only:
         print("\nScanning for disk orphans...")
         migrator.scan_orphans()
 

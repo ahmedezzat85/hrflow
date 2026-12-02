@@ -122,7 +122,7 @@ Migration (extends Part D):
 | 3 | Part C: inventory of approval points, counter table and unique index, assignment in bill approval and payroll run approval, screens, search, exports. | Yes |
 | 4 | Part D: file migration for cheques, statements and sales invoices; then bills after slice 2. | No (file moves and `storage_ref` updates only) |
 | 5 | Part E for new documents: subscription file and bill naming, one stored file per charge document, frozen folder slug, Bills screen shows the charge's proof, Log charge route moved into the layout, SUB- bill numbers for overseas-paid charges only. | No. **Built** on `feature/doc-naming-subscriptions`. |
-| 6 | Part E migration: rename subscription proofs and legacy files, remove duplicates; rename existing `SUB-<id>-…` bill numbers (run with slice 4, after slice 2). | No (file moves, references and bill-number data) |
+| 6 | Part E migration: rename subscription proofs and legacy files, remove duplicates; rename existing `SUB-<id>-…` bill numbers (run with slice 4, after slice 2). | No (file moves, references and bill-number data). **Built** on `feature/doc-naming-sub-migration`: `python scripts/migrate_file_layout.py --only subscriptions` (dry run by default, `--apply` to write). Old numbers of Local-paid charges are reported and left unchanged (they need a BILL ID, slice 2 backfill). |
 
 Slices 1, 4 and 5 are independent of 2 and 3, except bills in slice 4 and the subscription bill numbers in slice 6 (slice 5 builds on slice 2). Each ships on its own branch.
 

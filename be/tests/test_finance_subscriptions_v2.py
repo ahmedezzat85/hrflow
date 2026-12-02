@@ -264,8 +264,9 @@ def test_migration_marks_history_settled_and_never_flags_it(tmp_path):
     assert "status" not in cols and "proof_status" not in cols
 
 
-def test_overseas_subscription_bill_and_documents(app_client, admin_cookies):
+def test_overseas_subscription_bill_and_documents(app_client, admin_cookies, monkeypatch, tmp_path):
     """DOC-ID-1 Part E: SUB- bill number, one stored file named SUB-<NAME>-<MM>-<MON>-<YYYY>, shown on the bill."""
+    monkeypatch.setenv("HRFLOW_FILES_ROOT", str(tmp_path))  # never write into the shared default root
     from db import get_db_context
     from finance.models import BillDB, FinanceAttachmentDB
 
