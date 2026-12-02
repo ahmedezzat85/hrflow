@@ -87,17 +87,31 @@ test.describe('Story 4.4: Recurring Spend and Subscriptions', () => {
     await expect(chargeModal).not.toBeVisible();
   });
 
-  test('a proof link in Charge History is built on the API address, so it opens when the app and the API are on different ports', async ({ page }) => {
+  test('Charge History shows preview and download icons for a proof, never the original file name, and no notes column', async ({ page }) => {
     await page.evaluate(() => {
       const charge = FinanceMockState.subscriptionCharges.find((c) => c.subscription_id === 1);
-      charge.attachments = [{ id: 99, file_name: 'proof.pdf' }];
+      charge.attachments = [{ id: 99, file_name: 'invoice-656951b5bb3ffd18-20240101.pdf' }];
+      charge.note = 'Imported (batch 3, row MDB-1)';
     });
     await page.locator('#financeSubscriptionsTableBody .btn-sub-history').first().click();
-    const link = page.locator('#subHistoryTableBody a[href$="/api/finance/attachments/99/download"]');
-    await expect(link).toBeVisible();
-    const expected = await page.evaluate(() => `${API_BASE_URL}/api/finance/attachments/99/download`);
-    await expect(link).toHaveAttribute('href', expected);
-    await page.locator('#subscriptionHistoryModal .modal-close').click();
+    const modal = page.locator('#subscriptionHistoryModal');
+    await expect(modal.locator('.btn-sub-proof-preview')).toBeVisible();
+    await expect(modal.locator('.btn-sub-proof-download')).toBeVisible();
+    await expect(modal).not.toContainText('invoice-656951b5bb3ffd18');
+    await expect(modal).not.toContainText('Imported (batch');
+    await expect(modal.locator('thead')).not.toContainText('Note');
+
+    await modal.locator('.btn-sub-proof-preview').click();
+    const preview = page.locator('#documentPreviewModal');
+    await expect(preview).toBeVisible();
+    await expect(page.locator('#docPreviewTitle')).toHaveText('AWS Cloud Infrastructure 2026-09-01.pdf');
+    await expect(page.locator('#docPreviewContainer iframe')).toBeVisible();
+    await preview.locator('.modal-close').first().click();
+    await expect(preview).not.toBeVisible();
+
+    const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('.btn-sub-proof-download').click()]);
+    expect(download.suggestedFilename()).toBe('AWS Cloud Infrastructure 2026-09-01.pdf');
+    await modal.locator('.modal-close').click();
   });
 
   test('AC 1 & 2: Charge History displays variance badge, reason, and linked AP bill badge', async ({ page }) => {

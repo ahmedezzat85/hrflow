@@ -687,7 +687,7 @@ class BillsImporter:
                 charge_id,
                 SubscriptionChargeSettle(
                     mode="already_paid_bill", bank_account_id=pay["account"].id, payment_type_id=pay["payment_type"].id,
-                    payment_date=pay["date"], amount=total, variance_reason="Historical import",
+                    payment_date=pay["date"], amount=total,
                 ),
                 actor=actor,
             )

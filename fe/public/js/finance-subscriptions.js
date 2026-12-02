@@ -439,13 +439,14 @@ async function openSubscriptionHistoryModal(subId) {
 
   const tbody = document.getElementById("subHistoryTableBody");
   const empty = document.getElementById("subHistoryEmpty");
-  if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading charge history...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading charge history...</td></tr>';
   if (empty) empty.style.display = "none";
 
   openModal("subscriptionHistoryModal");
 
   try {
     const charges = await FinanceApi.getSubscriptionCharges(subId);
+    _historyCharges = charges || [];
     if (!charges || !charges.length) {
       if (tbody) tbody.innerHTML = "";
       if (empty) empty.style.display = "block";
@@ -464,10 +465,6 @@ async function openSubscriptionHistoryModal(subId) {
         varianceBadge = `<span class="badge ${badgeClass}" style="font-size:10px; margin-left:6px;" title="Variance: ${sign}${c.variance_amount.toFixed(2)}${c.variance_reason ? ' (' + escapeHtml(c.variance_reason) + ')' : ''}">${sign}${c.variance_amount.toFixed(2)}</span>`;
       }
 
-      const varianceReasonText = c.variance_reason
-        ? `<div style="font-size:11px; color:var(--text3); font-style:italic; margin-top:2px;">Variance: ${escapeHtml(c.variance_reason)}</div>`
-        : "";
-      
       const ledgerBadge = c.linked_transaction_id
         ? '<span class="badge badge-approved" style="font-size:11px;"><i class="fa-solid fa-link"></i> Ledger</span>'
         : '<span class="badge badge-grey" style="font-size:11px;">No Ledger</span>';
@@ -477,11 +474,10 @@ async function openSubscriptionHistoryModal(subId) {
         : "";
 
       const attachmentLinks = (c.attachments || []).length
-        ? c.attachments.map((att) => `
-            <a href="${API_BASE_URL}/api/finance/attachments/${att.id}/download" target="_blank" class="btn btn-sm btn-outline" style="font-size:11px; padding:3px 8px; gap:4px;" title="Download private accounting receipt">
-              <i class="fa-solid fa-paperclip"></i> ${escapeHtml(att.file_name)}
-            </a>
-          `).join(" ")
+        ? `<span style="display:inline-flex; gap:6px;">${c.attachments.map((att) => `
+            <button type="button" class="btn btn-sm btn-outline btn-sub-proof-preview" title="Preview proof" aria-label="Preview proof for ${escapeHtml(c.billing_date || "")}" onclick="previewSubscriptionProof(${att.id}, ${c.id})"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-sm btn-outline btn-sub-proof-download" title="Download proof" aria-label="Download proof for ${escapeHtml(c.billing_date || "")}" onclick="downloadSubscriptionProof(${att.id}, ${c.id})"><i class="fa-solid fa-download" aria-hidden="true"></i></button>
+          `).join("")}</span>`
         : '<span style="color:var(--text3); font-size:12px;">No file</span>';
 
       return `
@@ -490,10 +486,6 @@ async function openSubscriptionHistoryModal(subId) {
         <td>
           <strong>${amountStr}</strong>
           ${varianceBadge}
-        </td>
-        <td>
-          ${c.note ? escapeHtml(c.note) : '<span style="opacity:0.4;">--</span>'}
-          ${varianceReasonText}
         </td>
         <td>
           <div style="display:flex; flex-direction:column; gap:3px;">
@@ -506,7 +498,57 @@ async function openSubscriptionHistoryModal(subId) {
       `;
     }).join("");
   } catch (err) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--danger); padding:1.5rem;">Failed to load charges: ${escapeHtml(err.message || err)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--danger); padding:1.5rem;">Failed to load charges: ${escapeHtml(err.message || err)}</td></tr>`;
+  }
+}
+
+let _historyCharges = [];
+
+function _subProofName(attId, chargeId) {
+  const c = _historyCharges.find((x) => x.id === chargeId) || {};
+  const att = (c.attachments || []).find((x) => x.id === attId) || {};
+  const ext = (/\.[A-Za-z0-9]{1,5}$/.exec(att.file_name || "") || [".pdf"])[0].toLowerCase();
+  const base = `${c.subscription_name || "Subscription"} ${c.billing_date || attId}`.replace(/[\/:*?"<>|]+/g, " ").trim();
+  return `${base}${ext}`;
+}
+
+async function previewSubscriptionProof(attId, chargeId) {
+  const modal = document.getElementById("documentPreviewModal");
+  const container = document.getElementById("docPreviewContainer");
+  if (!modal || !container) { showToast("Preview is not available here.", "error"); return; }
+  const fileName = _subProofName(attId, chargeId);
+  const title = document.getElementById("docPreviewTitle");
+  if (title) title.textContent = fileName;
+  container.innerHTML = '<div style="color:var(--text3); padding:20px; font-size:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading preview...</div>';
+  openModal("documentPreviewModal");
+  try {
+    const url = await FinanceApi.getSubscriptionAttachmentBlobUrl(attId);
+    const dl = document.getElementById("docPreviewDownloadBtn");
+    if (dl) { dl.href = url; dl.download = fileName; }
+    if (!modal.classList.contains("active")) { URL.revokeObjectURL(url); return; }
+    if (/\.pdf$/i.test(fileName)) {
+      container.innerHTML = `<iframe src="${url}" title="${escapeHtml(fileName)}" style="width:100%; height:75vh; border:none; background:var(--surface);"></iframe>`;
+    } else {
+      container.innerHTML = `<img src="${url}" alt="${escapeHtml(fileName)}" style="max-width:100%; max-height:75vh; object-fit:contain;">`;
+    }
+  } catch (err) {
+    closeModal("documentPreviewModal");
+    showToast("Preview failed: " + (err.message || err), "error");
+  }
+}
+
+async function downloadSubscriptionProof(attId, chargeId) {
+  try {
+    const url = await FinanceApi.getSubscriptionAttachmentBlobUrl(attId);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = _subProofName(attId, chargeId);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    showToast("Download failed: " + (err.message || err), "error");
   }
 }
 
@@ -517,6 +559,8 @@ function openLogChargeFromHistory() {
   }
 }
 
+window.previewSubscriptionProof = previewSubscriptionProof;
+window.downloadSubscriptionProof = downloadSubscriptionProof;
 window.loadFinanceSubscriptions = loadFinanceSubscriptions;
 window.filterFinanceSubscriptions = filterFinanceSubscriptions;
 window.filterFinanceSubscriptionsStatus = filterFinanceSubscriptionsStatus;
