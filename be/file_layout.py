@@ -341,6 +341,8 @@ def build_ref(kind: str, **ctx: Any) -> str:
     - "employee_bank_proof": hr/employees/<employee_id>-<name-slug>/bank-account-proofs/<safe_name>
     - "salary_payment_doc": hr/salary-payment-docs/<yyyy>/<yyyy-mm>/<filename>.pdf and <yyyy-mm>/drafts/<filename>.docx
       (without `filename`: <doc_number>__<employee_id>-<slug>.<ext> in the month folder)
+    - "employee_salary_payment": hr/employees/<employee_id>-<name-slug>/salary-payments/<yyyy>/<filename>.pdf
+      (the employee's own copy of the generated salary payment PDF; the month folder above stays the main copy)
     - "company_document": hr/company-documents/<safe_name>
     """
     yyyy, yyyy_mm = _extract_year_month(
@@ -454,6 +456,12 @@ def build_ref(kind: str, **ctx: Any) -> str:
         filename = ctx.get("filename") or f"bank-proof{ext_suffix}"
         safe_file = sanitize_filename(filename, max_length=50)
         ref = f"hr/employees/{emp_id}-{emp_slug}/bank-account-proofs/{safe_file}"
+
+    elif kind == "employee_salary_payment":
+        emp_id = str(ctx.get("employee_id", "0")).strip()
+        emp_slug = slugify(ctx.get("employee_name", "employee"), max_length=30)
+        stem = safe_display_filename(os.path.splitext(str(ctx.get("filename") or "salary-payment"))[0])
+        ref = f"hr/employees/{emp_id}-{emp_slug}/salary-payments/{yyyy}/{stem}{ext_suffix}"
 
     elif kind == "salary_payment_doc" and ctx.get("filename"):
         # Keep the generated document name (e.g. Invoice_NAME_260909). PDFs sit in the month

@@ -221,12 +221,29 @@ class LocalStorageClient(StorageClient):
             )
             file_layout.save_file(pdf_bytes, pdf_ref, root=self.base_path)
             logger.info("Saved local salary payment doc PDF: ref=%s (%d bytes)", pdf_ref, len(pdf_bytes))
+            self._save_employee_salary_copy(pdf_bytes, payment_year, file_name, employee_id, employee_name)
 
         return {
             "file_id": ref,
             "view_url": "",
             "download_url": "",
         }
+
+    def _save_employee_salary_copy(self, pdf_bytes: bytes, payment_year: int, file_name: str, employee_id, employee_name: str) -> None:
+        """The employee's own copy of the salary payment PDF (hr/employees/<id>-<name>/salary-payments/<yyyy>/). The
+        month folder holds the main copy the database points to, so a failure here is logged and never fails the document."""
+        if not employee_id:
+            return
+        try:
+            copy_ref = file_layout.build_ref(
+                "employee_salary_payment",
+                year=payment_year, filename=file_name, employee_id=employee_id,
+                employee_name=employee_name or "employee", ext="pdf",
+            )
+            file_layout.save_file(pdf_bytes, copy_ref, root=self.base_path)
+            logger.info("Saved employee copy of salary payment doc: ref=%s", copy_ref)
+        except Exception:
+            logger.exception("Could not save the employee copy of the salary payment doc for employee_id=%s", employee_id)
 
     def download_file(self, file_id: str) -> Tuple[bytes, str, str]:
         if not file_id:
