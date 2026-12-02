@@ -130,7 +130,8 @@ def test_settle_by_creating_an_already_paid_bill(app_client, admin_cookies):
     assert body["status"] == "settled" and body["amount"] == 110.0 and body["variance_amount"] == 10.0
     assert body["linked_bill_id"] and body["linked_transaction_id"]
     bill = app_client.get(f"/api/finance/bills/{body['linked_bill_id']}", cookies=admin_cookies).json()
-    assert bill["status"] == "paid" and bill["bill_number"].startswith("SUB-") and bill["total"] == 110.0
+    # a Local-book subscription follows the normal bill rules: the company bill ID, not a SUB- number
+    assert bill["status"] == "paid" and bill["bill_number"].startswith("BILL-") and bill["total"] == 110.0
     assert app_client.get(f"/api/finance/accounts/{acc['id']}", cookies=admin_cookies).json()["current_balance"] == 890.0
 
     # D-020 / balance rules come from the bills service: an account that cannot cover the payment refuses
@@ -261,3 +262,61 @@ def test_migration_marks_history_settled_and_never_flags_it(tmp_path):
             mod.downgrade()
     cols = {c["name"] for c in sa.inspect(engine).get_columns("finance_subscription_charges")}
     assert "status" not in cols and "proof_status" not in cols
+
+
+def test_overseas_subscription_bill_and_documents(app_client, admin_cookies):
+    """DOC-ID-1 Part E: SUB- bill number, one stored file named SUB-<NAME>-<MM>-<MON>-<YYYY>, shown on the bill."""
+    from db import get_db_context
+    from finance.models import BillDB, FinanceAttachmentDB
+
+    acc = _account(app_client, admin_cookies, "Overseas Sub Acc", "USD", book="overseas", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1, name="Google Cloud")
+    app_client.get(S, cookies=admin_cookies)
+    ch = sorted(_charges(app_client, admin_cookies, subscription_id=sub["id"]), key=lambda c: c["billing_date"])[0]
+    year, month = ch["billing_date"][:4], ch["billing_date"][5:7]
+
+    body = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "already_paid_bill", "amount": 100.0}, cookies=admin_cookies).json()
+    bill = app_client.get(f"/api/finance/bills/{body['linked_bill_id']}", cookies=admin_cookies).json()
+    assert bill["bill_number"] == f"SUB-GOOGLECLOUD-{year}-{month}"
+    assert not bill["attachment_name"]  # no document yet
+
+    up = app_client.post(f"{S}/charges/{ch['id']}/proof-file", files={"file": ("receipt.pdf", b"%PDF-1.4 first", "application/pdf")}, cookies=admin_cookies)
+    assert up.status_code == 200, up.text
+    up2 = app_client.post(f"{S}/charges/{ch['id']}/proof-file", files={"file": ("invoice.pdf", b"%PDF-1.4 second", "application/pdf")}, cookies=admin_cookies)
+    assert up2.status_code == 200, up2.text
+    with get_db_context() as db:
+        refs = sorted(a.storage_ref for a in db.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.subscription_charge_id == ch["id"]).all())
+        assert db.query(BillDB).filter(BillDB.id == bill["id"]).one().attachment_url in (None, "")
+    mon = {"01": "JAN", "02": "FEB", "03": "MAR", "04": "APR", "05": "MAY", "06": "JUN", "07": "JUL", "08": "AUG",
+           "09": "SEP", "10": "OCT", "11": "NOV", "12": "DEC"}[month]
+    stem = f"SUB-GOOGLECLOUD-{month}-{mon}-{year}"
+    assert refs == [f"finance/{year}/subscriptions/{sub['id']}-google-cloud/{stem}.pdf",
+                    f"finance/{year}/subscriptions/{sub['id']}-google-cloud/{stem}_2.pdf"]
+
+    shown = app_client.get(f"/api/finance/bills/{bill['id']}", cookies=admin_cookies).json()
+    assert shown["attachment_name"] == "receipt.pdf"
+    served = app_client.get(f"/api/finance/bills/{bill['id']}/attachment", cookies=admin_cookies)
+    assert served.status_code == 200 and served.content == b"%PDF-1.4 first"
+
+    # renaming the subscription does not start a second folder
+    app_client.put(f"{S}/{sub['id']}", json={"name": "GCP Renamed"}, cookies=admin_cookies)
+    ch3 = sorted(_charges(app_client, admin_cookies, subscription_id=sub["id"]), key=lambda c: c["billing_date"])
+    other = next((c for c in ch3 if c["id"] != ch["id"]), None)
+    if other is not None:
+        app_client.post(f"{S}/charges/{other['id']}/proof-file", files={"file": ("again.pdf", b"%PDF-1.4 third", "application/pdf")}, cookies=admin_cookies)
+        with get_db_context() as db:
+            r3 = [a.storage_ref for a in db.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.subscription_charge_id == other["id"]).all()]
+        assert r3 and all(f"/subscriptions/{sub['id']}-google-cloud/" in r for r in r3)
+
+
+def test_same_name_subscription_bill_numbers_get_the_id_on_a_clash(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Overseas Clash Acc", "USD", book="overseas", opening=5000.0)
+    first = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1, name="Same Name Tool")
+    second = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1, name="Same Name Tool")
+    app_client.get(S, cookies=admin_cookies)
+    numbers = []
+    for s in (first, second):
+        ch = sorted(_charges(app_client, admin_cookies, subscription_id=s["id"]), key=lambda c: c["billing_date"])[0]
+        body = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "already_paid_bill", "amount": 100.0}, cookies=admin_cookies).json()
+        numbers.append(app_client.get(f"/api/finance/bills/{body['linked_bill_id']}", cookies=admin_cookies).json()["bill_number"])
+    assert numbers[0].startswith("SUB-SAMENAMETOOL-") and f"-{second['id']}-" in numbers[1] and numbers[0] != numbers[1]

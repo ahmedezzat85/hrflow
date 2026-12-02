@@ -137,6 +137,23 @@ class BillsRepository:
         )
         return {bill_id: name for bill_id, name in rows}
 
+    def charge_proofs_by_bill(self, bill_id: Optional[int] = None) -> dict:
+        """bill id -> (file name, storage ref) of the first document of the subscription charge the bill settles.
+        A subscription charge's document is stored once, with the charge, and shown on its bill (DOC-ID-1, Part E)."""
+        q = (
+            self.db.query(
+                SubscriptionChargeDB.linked_bill_id, FinanceAttachmentDB.file_name, FinanceAttachmentDB.storage_ref
+            )
+            .join(FinanceAttachmentDB, FinanceAttachmentDB.subscription_charge_id == SubscriptionChargeDB.id)
+            .filter(SubscriptionChargeDB.linked_bill_id.isnot(None), FinanceAttachmentDB.storage_ref != "pending")
+        )
+        if bill_id is not None:
+            q = q.filter(SubscriptionChargeDB.linked_bill_id == bill_id)
+        out: dict = {}
+        for linked, name, ref in q.order_by(FinanceAttachmentDB.id.asc()).all():
+            out.setdefault(linked, (name, ref))
+        return out
+
     def all_bills(self) -> List[BillDB]:
         return self.db.query(BillDB).all()
 

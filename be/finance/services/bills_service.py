@@ -83,8 +83,15 @@ class BillsService:
     # ------------------------------------------------------------------
     # Serialization helpers
     # ------------------------------------------------------------------
-    def _bill_to_response(self, bill: BillDB, placement: Optional[dict] = None, subscription_name: Optional[str] = None) -> BillResponse:
-        """`placement` and `subscription_name` are given by the list and single-read paths (Bills page); actions leave them empty."""
+    def _bill_to_response(
+        self, bill: BillDB, placement: Optional[dict] = None, subscription_name: Optional[str] = None,
+        charge_proof: Optional[tuple] = None,
+    ) -> BillResponse:
+        """`placement` and `subscription_name` are given by the list and single-read paths (Bills page); actions leave them empty.
+        `charge_proof` is (file name, ref) of the document stored with the bill's subscription charge, shown when the bill has no file."""
+        if subscription_name is not None and charge_proof is None and not bill.attachment_url and not bill.attachment_name:
+            charge_proof = self.repo.charge_proofs_by_bill(bill.id).get(bill.id)
+        shown_attachment_name = bill.attachment_name or (charge_proof[0] if charge_proof and not bill.attachment_url else None)
         lines = [
             BillLineResponse(
                 id=ln.id,
@@ -132,7 +139,7 @@ class BillsService:
             department=bill.department,
             legal_entity=bill.legal_entity or cd.DEFAULT_BILL_LEGAL_ENTITY,
             attachment_url=bill.attachment_url,
-            attachment_name=bill.attachment_name,
+            attachment_name=shown_attachment_name,
             file_fingerprint=bill.file_fingerprint,
             is_reviewed=bill.is_reviewed,
             is_duplicate_override=bill.is_duplicate_override,
@@ -160,7 +167,8 @@ class BillsService:
         """Responses with book placement and subscription link, built from two lookups for the whole list."""
         placements = books.bill_placements(self.repo.db, bills)
         sub_names = self.repo.subscription_names_by_bill()
-        return [self._bill_to_response(b, placements.get(b.id), sub_names.get(b.id)) for b in bills]
+        proofs = self.repo.charge_proofs_by_bill()
+        return [self._bill_to_response(b, placements.get(b.id), sub_names.get(b.id), proofs.get(b.id)) for b in bills]
 
     def _payment_to_response(self, payment: PaymentDB) -> PaymentResponse:
         bank_name = (
@@ -1067,15 +1075,21 @@ class BillsService:
         if not bill:
             raise HTTPException(status_code=404, detail=f"Bill {bill_id} not found")
 
-        if not bill.attachment_url:
+        attachment_url, attachment_name = bill.attachment_url, bill.attachment_name
+        if not attachment_url:
+            # A subscription charge's document is stored with the charge (DOC-ID-1, Part E)
+            proof = self.repo.charge_proofs_by_bill(bill.id).get(bill.id)
+            if proof:
+                attachment_name, attachment_url = proof
+        if not attachment_url:
             raise HTTPException(status_code=404, detail=f"Bill {bill_id} has no attachment")
 
         try:
-            file_path = file_layout.resolve_path(bill.attachment_url, must_exist=True)
+            file_path = file_layout.resolve_path(attachment_url, must_exist=True)
         except (FileNotFoundError, ValueError):
             raise HTTPException(status_code=404, detail="Attachment file not found on disk")
 
-        filename = bill.attachment_name or os.path.basename(file_path)
+        filename = attachment_name or os.path.basename(file_path)
         mime_type, _ = mimetypes.guess_type(filename)
         mime_type = mime_type or "application/octet-stream"
 

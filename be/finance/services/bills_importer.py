@@ -37,7 +37,7 @@ from finance.models import (
 from finance.repositories.bills_repository import BillsRepository
 from finance.repositories.subscriptions_repository import SubscriptionsRepository
 from finance.schemas import BillCreate, BillLineCreate, BillPaymentInline, SubscriptionChargeSettle
-from finance.subscription_naming import subscription_bill_number
+from finance.services import subscription_docs
 from finance.services.bill_extractor import BillPdfExtractor
 from finance.services.bills_service import BillActor, BillsService
 from finance.services.import_service import ImportActor, KindImporter, RowContext, finding, register_importer
@@ -185,7 +185,8 @@ class BillsImporter:
         vendor_bill_number = None
         if subscription is not None:
             vendor_bill_number = vendor_reference
-            bill_number = subscription_bill_number(subscription.id, subscription.name, dates.get("issue_date") or "") if dates.get("issue_date") else None
+            if dates.get("issue_date") and pay is not None and subscription_docs.is_overseas_account(self.db, pay["account"].id):
+                bill_number = subscription_docs.free_subscription_bill_number(self.db, subscription.id, subscription.name, dates["issue_date"])
         if vendor_reference and len(vendor_reference) > 50:
             err("vendor_reference_too_long", "The vendor invoice number is longer than 50 characters")
 
@@ -637,15 +638,17 @@ class BillsImporter:
                 content = ctx.entry.data
                 ext = os.path.splitext(ctx.entry.base_name)[1].lower().lstrip(".")
                 bill.file_fingerprint = fingerprint
-                bill.attachment_name = _clean_display_name(ctx.entry.base_name)
-                ref = file_layout.build_ref(
-                    "bill", date=bill.issue_date or datetime.date.today(), bill_id=bill.id, bill_number=bill.bill_number,
-                    vendor_slug=(bill.vendor.name if bill.vendor else "vendor"), ext=ext,
-                )
-                file_layout.save_file(content, ref)
-                bill.attachment_url = ref
                 if charge_id is not None:
+                    # A subscription charge's document is stored once, in the subscription folder; the bill shows it
                     self._attach_charge_proof(ctx, charge_id, subscription, data["issue_date"], ext)
+                else:
+                    bill.attachment_name = _clean_display_name(ctx.entry.base_name)
+                    ref = file_layout.build_ref(
+                        "bill", date=bill.issue_date or datetime.date.today(), bill_id=bill.id, bill_number=bill.bill_number,
+                        vendor_slug=(bill.vendor.name if bill.vendor else "vendor"), ext=ext,
+                    )
+                    file_layout.save_file(content, ref)
+                    bill.attachment_url = ref
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -721,10 +724,7 @@ class BillsImporter:
         )
         self.db.add(att)
         self.db.flush()
-        ref = file_layout.build_ref(
-            "subscription_proof", subscription_id=subscription.id, name=subscription.name,
-            charge_date=billing_date, att_id=att.id, ext=ext, date=billing_date,
-        )
+        ref = subscription_docs.proof_ref(self.db, subscription, billing_date, att.id, ext)
         file_layout.save_file(ctx.entry.data, ref)
         att.storage_ref = ref
         charge = self.db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.id == charge_id).first()
