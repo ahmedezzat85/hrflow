@@ -29,6 +29,7 @@ from finance.services.cheques_service import ChequesService
 from finance.services.import_service import ImportActor, RowContext, finding, register_importer
 from finance.services.subscriptions_service import FINANCE_UPLOADS_DIR
 import file_layout
+from finance.services.attachment_refs import ref_taken_by_other
 
 REQUIRED_FIELDS = ("amount", "cheque_number", "issue_date")
 _PURPOSE_ALIASES = {"": "other", "other": "other", "general": "other", "cash_withdrawal": "cash_withdrawal", "vendor_payment": "vendor_payment"}
@@ -259,9 +260,13 @@ class ChequesImporter:
                     date=cheque.issue_date,
                     account_folder=account_folder,
                     cheque_number=cheque.cheque_number,
+                    bank_name=acc.bank_name if acc else None,
+                    account_name=acc.account_name if acc else None,
+                    currency=acc.currency if acc else payload.currency,
                     att_id=att.id,
                     ext=clean_ext,
                 )
+                ref = file_layout.dedupe_ref(ref, ref_taken_by_other(self.db, att.id))
                 file_layout.save_file(ctx.entry.data, ref)
                 att.storage_ref = ref
                 self.db.commit()

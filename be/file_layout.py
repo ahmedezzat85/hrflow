@@ -16,7 +16,7 @@ import posixpath
 import re
 import unicodedata
 import uuid
-from typing import Any, BinaryIO, Dict, Optional, Tuple, Union
+from typing import Any, BinaryIO, Callable, Dict, Optional, Tuple, Union
 
 logger = logging.getLogger("file_layout")
 
@@ -145,7 +145,7 @@ def sanitize_filename(filename: Optional[str], max_length: int = 80) -> str:
     return safe_name
 
 
-_UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\|?*\x00-\x1f]')
+_UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def safe_display_filename(name: Optional[str], max_length: int = 120) -> str:
@@ -194,6 +194,54 @@ def build_account_folder(
     return f"{clean_id}-{name_slug}"
 
 
+_MONTH_ABBR = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+
+
+def bank_token(bank_name: Optional[str], account_name: Optional[str] = None) -> str:
+    """
+    Uppercase bank name for document file names: accents dropped, everything except A-Z and 0-9 removed
+    ('Arab Bank' -> 'ARABBANK'). Accounts with no bank name (cash) use the account name the same way.
+    """
+    for candidate in (bank_name, account_name):
+        norm = unicodedata.normalize("NFKD", str(candidate or "")).encode("ascii", "ignore").decode("ascii")
+        token = re.sub(r"[^A-Z0-9]", "", norm.upper())
+        if token:
+            return token[:30]
+    return "ACCOUNT"
+
+
+def currency_token(currency: Optional[str]) -> str:
+    """Uppercase currency code for file names (default EGP, as in account folders)."""
+    token = re.sub(r"[^A-Z0-9]", "", str(currency or "").upper())
+    return token[:10] or "EGP"
+
+
+def literal_number_token(value: Any, fallback: str = "NA", max_length: int = 40) -> str:
+    """
+    A number printed on a document (cheque number), kept as is: case and leading zeros preserved.
+    Only characters Windows rejects are removed, and whitespace becomes '-'.
+    """
+    cleaned = _UNSAFE_FILENAME_CHARS.sub("", str(value if value is not None else "")).strip(" .")
+    cleaned = re.sub(r"\s+", "-", cleaned)[:max_length].rstrip(" .-")
+    return cleaned or fallback
+
+
+def _full_date(date: Any) -> datetime.date:
+    """Calendar date from a date, datetime or 'YYYY-MM-DD' string; today (UTC) when missing or unreadable."""
+    if isinstance(date, datetime.datetime):
+        return date.date()
+    if isinstance(date, datetime.date):
+        return date
+    if isinstance(date, str):
+        m = re.match(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})", date)
+        if m:
+            try:
+                return datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            except ValueError:
+                pass
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
 def _extract_year_month(
     year: Optional[int] = None,
     month: Optional[int] = None,
@@ -229,6 +277,23 @@ def _extract_year_month(
     return yyyy, yyyy_mm
 
 
+def dedupe_ref(ref: str, is_taken: Callable[[str], bool], max_tries: int = 50) -> str:
+    """
+    Cheque and statement names carry no attachment id, so two different files can map to one name
+    (front and back of a cheque, two imports of the same month). `is_taken(ref)` says whether another
+    attachment already owns the ref; if so the name gets '_2', '_3', ... so no file is overwritten or
+    shared between two rows (deleting one row would remove the other's file).
+    """
+    if not is_taken(ref):
+        return ref
+    stem, ext = posixpath.splitext(ref)
+    for n in range(2, max_tries + 2):
+        candidate = f"{stem}_{n}{ext}"
+        if not is_taken(candidate):
+            return candidate
+    raise ValueError(f"Could not find a free file name for '{ref}'")
+
+
 def _clamp_ref_length(ref: str) -> str:
     """
     Clamps the total POSIX ref length to MAX_REF_LENGTH (200 chars),
@@ -258,9 +323,9 @@ def build_ref(kind: str, **ctx: Any) -> str:
     
     Supported kinds:
     - "bill": finance/<yyyy>/bills/<yyyy-mm>/bill-<id>__<vendor-slug>.<ext>
-    - "sales_invoice": finance/<yyyy>/sales-invoices/<yyyy-mm>/inv-<id>__<customer-slug>.<ext>
-    - "cheque": finance/<yyyy>/cheques/<account-folder>/chq-<number>__<att_id>.<ext>
-    - "statement": finance/<yyyy>/statements/<account-folder>/<yyyy-mm>__<att_id>.<ext>
+    - "sales_invoice": finance/<yyyy>/sales-invoices/<yyyy-mm>/INV-<invoice_number>__<customer-slug>.<ext>
+    - "cheque": finance/<yyyy>/cheques/<account-folder>/<BANK>_CHQ_<number>_<CUR>_<MON>-<DD>-<YYYY>.<ext>
+    - "statement": finance/<yyyy>/statements/<account-folder>/<BANK>_STATEMENT_<CUR>_<MM>-<MON>-<YYYY>.<ext>
     - "subscription_proof": finance/<yyyy>/subscriptions/<id>-<slug>/<charge-date>__proof-<att_id>.<ext>
     - "ledger_attachment": finance/<yyyy>/ledger-attachments/<yyyy-mm>/txn-<id>__<att_id>.<ext>
     - "balance_checkpoint": finance/<yyyy>/balance-checkpoints/<account-folder>/chkpt-<checkpoint_id>__<att_id>.<ext>
@@ -288,7 +353,8 @@ def build_ref(kind: str, **ctx: Any) -> str:
     elif kind == "sales_invoice":
         inv_id = str(ctx.get("invoice_id", ctx.get("id", ""))).strip()
         customer_slug = slugify(ctx.get("customer_slug", ctx.get("customer_name", "customer")), max_length=30)
-        ref = f"finance/{yyyy}/sales-invoices/{yyyy_mm}/inv-{inv_id}__{customer_slug}{ext_suffix}"
+        inv_no = literal_number_token(ctx.get("invoice_number"), fallback=inv_id or "NA")
+        ref = f"finance/{yyyy}/sales-invoices/{yyyy_mm}/INV-{inv_no}__{customer_slug}{ext_suffix}"
 
     elif kind == "cheque":
         account_folder = ctx.get("account_folder")
@@ -299,9 +365,12 @@ def build_ref(kind: str, **ctx: Any) -> str:
                 currency=ctx.get("currency"),
                 account_name=ctx.get("account_name"),
             )
-        chq_num = slugify(str(ctx.get("cheque_number", ctx.get("number", "chq"))), max_length=20)
-        att_id = str(ctx.get("att_id", ctx.get("id", "0"))).strip()
-        ref = f"finance/{yyyy}/cheques/{account_folder}/chq-{chq_num}__{att_id}{ext_suffix}"
+        chq_num = literal_number_token(ctx.get("cheque_number", ctx.get("number")), fallback="NA")
+        bank = bank_token(ctx.get("bank_name"), ctx.get("account_name"))
+        cur = currency_token(ctx.get("currency"))
+        d = _full_date(ctx.get("date"))
+        stamp = f"{_MONTH_ABBR[d.month - 1]}-{d.day:02d}-{d.year:04d}"
+        ref = f"finance/{yyyy}/cheques/{account_folder}/{bank}_CHQ_{chq_num}_{cur}_{stamp}{ext_suffix}"
 
     elif kind == "statement":
         account_folder = ctx.get("account_folder")
@@ -312,9 +381,14 @@ def build_ref(kind: str, **ctx: Any) -> str:
                 currency=ctx.get("currency"),
                 account_name=ctx.get("account_name"),
             )
-        period = ctx.get("period") or yyyy_mm
-        att_id = str(ctx.get("att_id", ctx.get("id", "0"))).strip()
-        ref = f"finance/{yyyy}/statements/{account_folder}/{period}__{att_id}{ext_suffix}"
+        bank = bank_token(ctx.get("bank_name"), ctx.get("account_name"))
+        cur = currency_token(ctx.get("currency"))
+        # The statement period decides the file name and the year folder; the month number sorts a folder by month
+        p_year, p_month = yyyy, int(yyyy_mm[5:7])
+        ref = (
+            f"finance/{yyyy}/statements/{account_folder}/"
+            f"{bank}_STATEMENT_{cur}_{p_month:02d}-{_MONTH_ABBR[p_month - 1]}-{p_year}{ext_suffix}"
+        )
 
     elif kind == "subscription_proof":
         sub_id = str(ctx.get("subscription_id", ctx.get("id", "0"))).strip()

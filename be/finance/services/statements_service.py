@@ -43,6 +43,7 @@ from finance.services.statement_parsers import (
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 UPLOAD_DIR = resolve_uploads_dir("FINANCE_UPLOADS_DIR", "finance_attachments")
 import file_layout
+from finance.services.attachment_refs import ref_taken_by_other
 
 
 class StatementsService:
@@ -365,9 +366,13 @@ class StatementsService:
             date=period_month,
             account_folder=account_folder,
             period=period_month,
+            bank_name=acc.bank_name if acc else None,
+            account_name=acc.account_name if acc else None,
+            currency=acc.currency if acc else None,
             att_id=att.id,
             ext=clean_ext,
         )
+        ref = file_layout.dedupe_ref(ref, ref_taken_by_other(self.repo.db, att.id))
         file_layout.save_file(content, ref)
         att.storage_ref = ref
         stmt_import.uploaded_file_ref = ref

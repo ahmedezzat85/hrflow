@@ -98,7 +98,7 @@ def test_bill_upload_lands_in_layout_and_stores_relative_ref(app_client, admin_c
 
 
 def test_cheque_scan_upload_lands_in_account_folder(app_client, admin_cookies, monkeypatch, tmp_path):
-    """Verifies cheque scans write to finance/<yyyy>/cheques/<account-folder>/chq-<num>__<id>.<ext>."""
+    """Verifies cheque scans write to finance/<yyyy>/cheques/<account-folder>/<BANK>_CHQ_<num>_<CUR>_<MON>-<DD>-<YYYY>.<ext>."""
     monkeypatch.setenv("HRFLOW_FILES_ROOT", str(tmp_path))
 
     # 1. Create a bank account
@@ -152,8 +152,10 @@ def test_cheque_scan_upload_lands_in_account_folder(app_client, admin_cookies, m
         att_row = db.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.id == att_id).one()
         rel_ref = att_row.storage_ref
         assert not os.path.isabs(rel_ref)
-        assert rel_ref.startswith(f"finance/2026/cheques/{account_id}-commercial-international-usd/chq-")
-        assert f"__{cheque_id}.jpg" in rel_ref
+        assert rel_ref == (
+            f"finance/2026/cheques/{account_id}-commercial-international-usd/"
+            "COMMERCIALINTERNATIONALBANK_CHQ_CHQ-7788_USD_JUL-20-2026.jpg"
+        )
 
         # Verify disk file
         disk_file = tmp_path / rel_ref

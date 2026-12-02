@@ -94,20 +94,25 @@ def test_build_ref_all_kinds():
     assert ref == "finance/2026/bills/2026-09/bill-123__acme-supplies.pdf"
 
     # 2. Sales invoice
-    ref = file_layout.build_ref("sales_invoice", year=2026, month=4, invoice_id=45, customer_name="Global Health", ext="pdf")
-    assert ref == "finance/2026/sales-invoices/2026-04/inv-45__global-health.pdf"
+    ref = file_layout.build_ref(
+        "sales_invoice", year=2026, month=4, invoice_id=45, invoice_number="25060002",
+        customer_name="Global Health", ext="pdf",
+    )
+    assert ref == "finance/2026/sales-invoices/2026-04/INV-25060002__global-health.pdf"
 
     # 3. Cheque
     ref = file_layout.build_ref(
-        "cheque", year=2026, account_folder="7-cib-usd", cheque_number="004592", att_id=88, ext="jpg"
+        "cheque", date="2026-01-26", account_folder="7-cib-usd", cheque_number="0127295", bank_name="Arab Bank",
+        currency="egp", att_id=88, ext="jpg",
     )
-    assert ref == "finance/2026/cheques/7-cib-usd/chq-004592__88.jpg"
+    assert ref == "finance/2026/cheques/7-cib-usd/ARABBANK_CHQ_0127295_EGP_JAN-26-2026.jpg"
 
     # 4. Bank statement
     ref = file_layout.build_ref(
-        "statement", year=2026, account_folder="7-cib-usd", period="2026-08", att_id=14, ext="csv"
+        "statement", date="2026-01", account_folder="7-cib-usd", period="2026-01", bank_name="Arab Bank",
+        currency="EGP", att_id=14, ext="pdf",
     )
-    assert ref == "finance/2026/statements/7-cib-usd/2026-08__14.csv"
+    assert ref == "finance/2026/statements/7-cib-usd/ARABBANK_STATEMENT_EGP_01-JAN-2026.pdf"
 
     # 5. Subscription proof
     ref = file_layout.build_ref(
@@ -251,3 +256,55 @@ def test_legacy_fallback_resolution(tmp_path, monkeypatch):
     monkeypatch.setenv("FINANCE_UPLOADS_DIR", str(legacy_attachments))
     resolved_scan = file_layout.resolve_path("scan_123.pdf", root=str(root_dir), must_exist=True)
     assert resolved_scan == str(old_scan.resolve())
+
+
+def test_cheque_name_keeps_number_as_printed_and_uses_issue_date():
+    ref = file_layout.build_ref(
+        "cheque", date="2026-12-05", account_folder="2-x", cheque_number=" 00ab/12 ", bank_name="Banque Misr",
+        currency="usd", att_id=1, ext="PDF",
+    )
+    assert ref == "finance/2026/cheques/2-x/BANQUEMISR_CHQ_00ab12_USD_DEC-05-2026.pdf"
+    # same cheque, another attachment id: same name (a re-upload overwrites, by design)
+    again = file_layout.build_ref(
+        "cheque", date="2026-12-05", account_folder="2-x", cheque_number=" 00ab/12 ", bank_name="Banque Misr",
+        currency="usd", att_id=2, ext="pdf",
+    )
+    assert again == ref
+
+
+def test_statement_name_follows_period_and_sorts_by_month():
+    names = [
+        file_layout.build_ref(
+            "statement", date=f"2026-{m:02d}", period=f"2026-{m:02d}", account_folder="7-a", bank_name="Arab Bank",
+            currency="EGP", ext="pdf",
+        ).rsplit("/", 1)[-1]
+        for m in (3, 11, 1)
+    ]
+    assert names == [
+        "ARABBANK_STATEMENT_EGP_03-MAR-2026.pdf",
+        "ARABBANK_STATEMENT_EGP_11-NOV-2026.pdf",
+        "ARABBANK_STATEMENT_EGP_01-JAN-2026.pdf",
+    ]
+    assert sorted(names)[0].endswith("01-JAN-2026.pdf")
+
+
+def test_bank_token_fallbacks():
+    assert file_layout.bank_token("Banque du Caire", None) == "BANQUEDUCAIRE"
+    assert file_layout.bank_token(None, "Cash EGP") == "CASHEGP"
+    assert file_layout.bank_token("", "") == "ACCOUNT"
+    assert file_layout.currency_token(None) == "EGP"
+
+
+def test_sales_invoice_name_is_filename_safe_and_falls_back_to_id():
+    ref = file_layout.build_ref(
+        "sales_invoice", date="2026-04-02", invoice_id=45, invoice_number="2026/04\\9", customer_name="Acme", ext="pdf",
+    )
+    assert ref == "finance/2026/sales-invoices/2026-04/INV-2026049__acme.pdf"
+    ref = file_layout.build_ref("sales_invoice", date="2026-04-02", invoice_id=45, customer_name="Acme", ext="pdf")
+    assert ref == "finance/2026/sales-invoices/2026-04/INV-45__acme.pdf"
+
+
+def test_dedupe_ref_never_reuses_a_name_owned_by_another_attachment():
+    taken = {"a/X.pdf", "a/X_2.pdf"}
+    assert file_layout.dedupe_ref("a/Y.pdf", lambda r: r in taken) == "a/Y.pdf"
+    assert file_layout.dedupe_ref("a/X.pdf", lambda r: r in taken) == "a/X_3.pdf"
