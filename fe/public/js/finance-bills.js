@@ -440,6 +440,7 @@ function _renderBillRow(bill, child) {
     const paidSub = partPaid ? `${FinanceFormat.formatMoney(bill.amount_paid || 0, currency)} paid` : "";
     const paidPct = partPaid ? ((Number(bill.amount_paid) || 0) / Number(bill.total)) * 100 : null;
     const hue = FinanceUI.hueForId(bill.vendor_id);
+    const numHtml = FinanceFormat.escapeHtml(num) + FinanceFormat.escapeHtml(bill.vendor_reference ? " · " + bill.vendor_reference : "");
     const edit = bill.status !== "void"
       ? { icon: "fa-pen", label: "Edit Bill", ariaLabel: `Edit Bill ${bill.bill_number || ""}`.trim(), onclick: `openEditBillModal(${bill.id})` }
       : { slot: true };
@@ -449,7 +450,7 @@ function _renderBillRow(bill, child) {
 
     return `
     <tr data-record-id="${bill.id}" class="is-clickable${child ? " fv-group-child" : ""}">
-      <td><div class="fv-cell-main">${FinanceUI.avatar(vendorText, hue)}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-bill" onclick="FinanceDrawer.open('bill', ${bill.id}, this)" title="View Details & Timeline" aria-label="View Bill ${billNo} details">${vendor}</button><span class="fv-link">${FinanceFormat.escapeHtml(num)}${bill.vendor_reference ? " · " + FinanceFormat.escapeHtml(bill.vendor_reference) : ""}${bill.is_subscription ? ' <span class="fv-recurring-tag" title="' + FinanceFormat.escapeHtml(bill.subscription_name || "Subscription") + '">↻ Monthly</span>' : ""}</span></div></div></td>
+      <td><div class="fv-cell-main">${FinanceUI.avatar(vendorText, hue)}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-bill" onclick="FinanceDrawer.open('bill', ${bill.id}, this)" title="View Details & Timeline" aria-label="View Bill ${billNo} details">${vendor}</button><span class="fv-link">${numHtml}${bill.is_subscription ? ' <span class="fv-recurring-tag" title="' + FinanceFormat.escapeHtml(bill.subscription_name || "Subscription") + '">↻ Monthly</span>' : ""}</span></div></div></td>
       <td>${FinanceUI.dateCell(bill.issue_date, rel, bill.is_overdue ? "late" : "info", { title: rel ? `Due ${_billDate(bill.due_date)}` : "", extraHtml: _billFlags(bill, false) })}</td>
       <td>${FinanceUI.sourceCell(bill.paid_from_account_name, bill.book, bill.book_source !== "paid")}</td>
       <td>${_billStatusPill(derivedStatus)}</td>
