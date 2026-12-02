@@ -21,7 +21,7 @@ def test_issue_vendor_payment_cheque(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-CHK-001",
+            "vendor_reference": "BILL-CHK-001",
             "category": "Equipment",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",

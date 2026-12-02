@@ -51,7 +51,7 @@ test.describe('Bill withholding tax', () => {
   test('Pay dialog offers the net payable; the full total is refused; the net settles the bill', async ({ page }) => {
     const id = await page.evaluate(async () => {
       const bill = await FinanceApi.createBill({
-        vendor_id: 1, bill_number: 'BILL-WHT-1', issue_date: '2026-09-01', due_date: '2026-12-01', currency: 'EGP',
+        vendor_id: 1, vendor_reference: 'BILL-WHT-1', issue_date: '2026-09-01', due_date: '2026-12-01', currency: 'EGP',
         category_id: 8, withholding_amount: 3000,
         lines: [{ description: 'Consulting', quantity: 1, unit_price: 114000, line_total: 114000 }],
       });

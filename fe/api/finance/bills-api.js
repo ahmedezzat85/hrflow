@@ -87,11 +87,35 @@
     }
     return { account, pt, pAmt };
   };
+  // DOC-ID-1: the company's bill ID is BILL-<YYYY>-<nnnn>, assigned when a bill leaves Draft (highest of the year + 1)
+  const _mockNextBillNumber = (year) => {
+    const y = Number(year) || new Date().getFullYear();
+    let max = 0;
+    for (const b of FinanceMockState.bills) {
+      const m = /^BILL-(\d{4})-(\d+)$/.exec(b.bill_number || "");
+      if (m && Number(m[1]) === y) max = Math.max(max, Number(m[2]));
+    }
+    return `BILL-${y}-${String(max + 1).padStart(4, "0")}`;
+  };
+  const _mockAssignBillNumber = (bill) => {
+    if (!bill.bill_number) bill.bill_number = _mockNextBillNumber(String(bill.issue_date || "").slice(0, 4));
+  };
+  // A bill ID typed by the user: BILL-<year>-<n> for the fixed year, padded, not used by another bill (as the server does)
+  const _mockCleanBillNumber = (requested, issueDate, frozenYear, excludeId) => {
+    const m = /^BILL-(\d{4})-(\d{1,6})$/.exec(String(requested || "").trim().toUpperCase());
+    if (!m) throw new Error("Bill ID must look like BILL-2026-0001");
+    const year = frozenYear || String(issueDate || "").slice(0, 4);
+    if (year && m[1] !== String(year)) throw new Error(`The year of a bill ID is fixed: it must start with BILL-${year}-`);
+    const id = `BILL-${m[1]}-${m[2].padStart(4, "0")}`;
+    // seeds may hold unpadded numbers (BILL-2026-001): compare by year and number
+    const same = (n) => { const x = /^BILL-(\d{4})-(\d+)$/.exec(n || ""); return x && x[1] === m[1] && Number(x[2]) === Number(m[2]); };
+    if (FinanceMockState.bills.some((b) => b.id !== excludeId && same(b.bill_number))) throw new Error(`Bill ID '${id}' is already in use`);
+    return id;
+  };
   const _missingToLeaveDraft = (b) => {
     const errors = [];
     const need = (field, value, msg) => { if (value === null || value === undefined || String(value).trim() === "") errors.push({ loc: ["body", field], msg, type: "missing_field" }); };
     need("vendor_id", b.vendor_id, "Vendor is required");
-    need("bill_number", b.bill_number, "Bill number is required");
     need("issue_date", b.issue_date, "Issue date is required");
     need("due_date", b.due_date, "Due date is required");
     if (!b.category_id && !String(b.category || "").trim()) errors.push({ loc: ["body", "category"], msg: "Category is required", type: "missing_field" });
@@ -168,7 +192,7 @@
 
   if (!FinanceMockState.bills) {
     FinanceMockState.bills = [
-    { id: 1, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-001", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-01", due_date: "2026-09-30", status: "approved", currency: "USD", subtotal: 4200.0, tax_amount: 0.0, total: 4200.0, amount_paid: 0.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "September cloud hosting", created_at: "2026-09-01T08:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 1, bill_id: 1, description: "EC2 + S3 usage", quantity: 1, unit_price: 4200.0, line_total: 4200.0 }] },
+    { id: 1, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-001", vendor_reference: "AWS-INV-001", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-01", due_date: "2026-09-30", status: "approved", currency: "USD", subtotal: 4200.0, tax_amount: 0.0, total: 4200.0, amount_paid: 0.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "September cloud hosting", created_at: "2026-09-01T08:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 1, bill_id: 1, description: "EC2 + S3 usage", quantity: 1, unit_price: 4200.0, line_total: 4200.0 }] },
     { id: 2, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-002", category_id: 9, category: "SaaS", department: "Operations", legal_entity: "Voyance Health Inc", issue_date: "2026-09-03", due_date: "2026-09-18", status: "paid", currency: "USD", subtotal: 320.0, tax_amount: 0.0, total: 320.0, amount_paid: 320.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Team plan renewal", created_at: "2026-09-03T09:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 2, bill_id: 2, description: "Slack Business+ (40 seats)", quantity: 40, unit_price: 8.0, line_total: 320.0 }] },
     { id: 3, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-003", category_id: null, category: "", department: "", legal_entity: "Voyance Health Inc", issue_date: "2026-09-08", due_date: "2026-10-08", status: "draft", currency: "USD", subtotal: 1850.0, tax_amount: 0.0, total: 1850.0, amount_paid: 0.0, requires_approval: false, capture_source: "upload", extraction_confidence: 0.82, missing_fields: "category,department", is_reviewed: false, file_fingerprint: "sha256-aws-oct", attachment_name: "aws_september_invoice.pdf", attachment_url: "/api/finance/bills/3/attachment", notes: "Scanned PDF invoice awaiting coding", created_at: "2026-09-08T11:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 3, bill_id: 3, description: "Database Aurora Serverless", quantity: 1, unit_price: 1850.0, line_total: 1850.0 }] },
     { id: 4, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-004", category_id: 9, category: "SaaS", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-05", due_date: "2026-09-25", status: "draft", currency: "USD", subtotal: 750.0, tax_amount: 0.0, total: 750.0, amount_paid: 0.0, requires_approval: false, capture_source: "upload", extraction_confidence: 0.94, missing_fields: "cost_center", is_reviewed: false, notes: "Needs cost center assignment", created_at: "2026-09-05T09:30:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 4, bill_id: 4, description: "Slack Enterprise Grid Add-on", quantity: 1, unit_price: 750.0, line_total: 750.0 }] },
@@ -272,11 +296,18 @@
     }
     return apiRequest("GET", url);
   },
+  async getNextBillNumber(year) {
+    if (_isMock()) {
+      const y = Number(year) || new Date().getFullYear();
+      return { year: y, bill_number: _mockNextBillNumber(y), prefix: `BILL-${y}-` };
+    }
+    return apiRequest("GET", `/api/finance/bills/next-number${year ? `?year=${encodeURIComponent(year)}` : ""}`);
+  },
   async checkDuplicateBills(payload) {
     if (_isMock()) {
       const candidates = [];
       const cleanNum = (v) => (!v ? "" : String(v).toLowerCase().replace(/[^a-z0-9]/g, ""));
-      const normNum = cleanNum(payload.bill_number);
+      const normNum = cleanNum(payload.vendor_reference);
       const targetVend = payload.vendor_id ? parseInt(payload.vendor_id, 10) : null;
       const targetTotal = payload.total !== undefined && payload.total !== null ? parseFloat(payload.total) : null;
 
@@ -290,9 +321,9 @@
         if (payload.file_fingerprint && b.file_fingerprint && payload.file_fingerprint === b.file_fingerprint) {
           matched_field = "file_fingerprint";
           matching_val = payload.file_fingerprint.slice(0, 16) + "...";
-        } else if (targetVend && b.vendor_id === targetVend && normNum && normNum === cleanNum(b.bill_number)) {
-          matched_field = "bill_number";
-          matching_val = b.bill_number;
+        } else if (targetVend && b.vendor_id === targetVend && normNum && normNum === cleanNum(b.vendor_reference)) {
+          matched_field = "vendor_reference";
+          matching_val = b.vendor_reference;
         } else if (targetVend && b.vendor_id === targetVend && targetTotal !== null && Math.abs((b.total || 0) - targetTotal) < 0.01 && payload.issue_date && b.issue_date === payload.issue_date) {
           matched_field = "amount_and_date";
           matching_val = `$${b.total.toFixed(2)} on ${b.issue_date}`;
@@ -302,6 +333,7 @@
           candidates.push({
             id: b.id,
             bill_number: b.bill_number,
+            vendor_reference: b.vendor_reference || null,
             vendor_id: b.vendor_id,
             vendor_name: b.vendor_name,
             issue_date: b.issue_date,
@@ -309,7 +341,7 @@
             status: b.status,
             matched_field,
             matching_value: matching_val,
-            match_reason: matched_field === "bill_number" ? "Same bill number for vendor" : (matched_field === "file_fingerprint" ? "Exact file content match" : "Same vendor, total, and issue date"),
+            match_reason: matched_field === "vendor_reference" ? "Same vendor invoice number for vendor" : (matched_field === "file_fingerprint" ? "Exact file content match" : "Same vendor, total, and issue date"),
           });
         }
       }
@@ -384,7 +416,7 @@
         if (missing.length) throw _validationError(missing);
         const dupRes = await this.checkDuplicateBills({
           vendor_id: payload.vendor_id,
-          bill_number: payload.bill_number,
+          vendor_reference: payload.vendor_reference,
           issue_date: payload.issue_date,
           total: subtotal,
           file_fingerprint: payload.file_fingerprint,
@@ -437,6 +469,8 @@
         created_at: new Date().toISOString(),
         lines,
       };
+      newBill.bill_number = newBill.bill_number ? _mockCleanBillNumber(newBill.bill_number, newBill.issue_date, null, null) : null;
+      if (st !== "draft") _mockAssignBillNumber(newBill);
       FinanceMockState.bills.push(newBill);
 
       // FUX-408: Record settlement if is_paid_now is True
@@ -482,7 +516,16 @@
         throw err;
       }
 
-      Object.assign(bill, payload);
+      const changes = { ...payload };
+      if ("bill_number" in changes) {
+        const asked = String(changes.bill_number || "").trim().toUpperCase();
+        if (!asked || asked === String(bill.bill_number || "").toUpperCase()) delete changes.bill_number;
+        else {
+          const frozen = (/^BILL-(\d{4})-/.exec(bill.bill_number || "") || [])[1] || null;
+          changes.bill_number = _mockCleanBillNumber(asked, changes.issue_date || bill.issue_date, frozen, bill.id);
+        }
+      }
+      Object.assign(bill, changes);
       if (payload.lines) {
         bill.subtotal = payload.lines.reduce((s, l) => s + (l.line_total || l.quantity * l.unit_price), 0);
         bill.total = bill.subtotal;
@@ -550,7 +593,7 @@
         const bill = {
           id, vendor_id: vendor ? vendor.id : null, vendor_name: vendor ? vendor.name : null,
           vendor_to_confirm: !vendor, suggested_vendor_name: vendor ? null : base,
-          bill_number: null, issue_date: null, due_date: null, status: "draft", currency: "EGP",
+          bill_number: null, vendor_reference: null, issue_date: null, due_date: null, status: "draft", currency: "EGP",
           subtotal: 0, tax_amount: 0, total: 0, amount_paid: 0, capture_source: "upload", is_reviewed: false,
           attachment_name: name, attachment_url: `/api/finance/bills/${id}/attachment`,
           file_fingerprint: `sha256-mock-${name}-${id}`, created_by: "mock.admin@hrflow.test", created_at: new Date().toISOString(), lines: [],
@@ -573,6 +616,7 @@
       const target = _billNext("submit", bill);
       const missing = _missingToLeaveDraft(bill);
       if (missing.length) throw _validationError(missing);
+      _mockAssignBillNumber(bill);
       bill.status = target;
       bill.approval_status = "pending";
       bill.approved_by = null;
@@ -764,10 +808,10 @@
           unreadable_reason: "No machine-readable text layer was detected in this file (scanned image or raster PDF). Manual entry required.",
           extraction_confidence: 0.0,
           field_confidence: {},
-          missing_fields: ["vendor", "bill_number", "issue_date", "due_date", "total", "line_items", "department", "category"],
+          missing_fields: ["vendor", "vendor_reference", "issue_date", "due_date", "total", "line_items", "department", "category"],
           vendor_id: null,
           vendor_name: null,
-          bill_number: null,
+          vendor_reference: null,
           issue_date: null,
           due_date: null,
           currency: "USD",
@@ -853,7 +897,7 @@
         extraction_confidence: confidence,
         field_confidence: {
           vendor: 0.95,
-          bill_number: 0.95,
+          vendor_reference: 0.95,
           issue_date: 0.90,
           due_date: 0.85,
           total: 0.95,
@@ -861,7 +905,7 @@
         missing_fields: ["category", "department"],
         vendor_id: vendorId,
         vendor_name: vendorName,
-        bill_number: billNumber,
+        vendor_reference: billNumber,
         issue_date: issueDate,
         due_date: dueDate,
         currency: currency,

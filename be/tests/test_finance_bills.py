@@ -3,6 +3,7 @@ be/tests/test_finance_bills.py
 Tests for Phase 4.4: Vendor Bill CRUD + Payment recording (Accounts Payable).
 Mirrors be/tests/test_finance_invoices.py structure.
 """
+import re
 import pytest
 from bill_test_helpers import payment_type_id
 
@@ -28,7 +29,7 @@ def test_bill_crud_and_validation(app_client, admin_cookies):
     # 2. Create bill with lines
     create_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-TEST-0001",
+        "vendor_reference": "BILL-TEST-0001",
         "category": "Infrastructure",
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
@@ -42,27 +43,28 @@ def test_bill_crud_and_validation(app_client, admin_cookies):
     create_resp = app_client.post("/api/finance/bills", json=create_payload, cookies=admin_cookies)
     assert create_resp.status_code == 201
     bill = create_resp.json()
-    assert bill["bill_number"] == "BILL-TEST-0001"
+    assert bill["vendor_reference"] == "BILL-TEST-0001"
+    assert re.fullmatch(r"BILL-\d{4}-\d{4}", bill["bill_number"])  # the company's own bill ID, assigned by the system
     assert bill["subtotal"] == 4000.0
     assert bill["total"] == 4000.0
     assert len(bill["lines"]) == 2
     assert bill["vendor_name"] == "BillTest Vendor"
     bill_id = bill["id"]
 
-    # 3. Duplicate bill number rejection
+    # 3. The same vendor invoice number from the same vendor is a duplicate
     dup_resp = app_client.post("/api/finance/bills", json=create_payload, cookies=admin_cookies)
-    assert dup_resp.status_code == 400
-    assert "already in use" in dup_resp.json()["detail"]
+    assert dup_resp.status_code == 409
+    assert "duplicate" in dup_resp.json()["detail"].lower()
 
     # 4. A client-supplied status is refused (status is server-owned)
-    bad_status_payload = {**create_payload, "bill_number": "BILL-TEST-BADSTATUS", "status": "approved"}
+    bad_status_payload = {**create_payload, "vendor_reference": "BILL-TEST-BADSTATUS", "status": "approved"}
     bad_resp = app_client.post("/api/finance/bills", json=bad_status_payload, cookies=admin_cookies)
     assert bad_resp.status_code == 422
 
     # 5. Get by ID
     get_resp = app_client.get(f"/api/finance/bills/{bill_id}", cookies=admin_cookies)
     assert get_resp.status_code == 200
-    assert get_resp.json()["bill_number"] == "BILL-TEST-0001"
+    assert get_resp.json()["bill_number"] == bill["bill_number"]
 
     # 6. Update — change notes and replace lines (status is untouched)
     update_payload = {
@@ -147,7 +149,7 @@ def test_bill_payment_recording(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-PAY-TEST-001",
+            "vendor_reference": "BILL-PAY-TEST-001",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",
             "currency": "USD",
@@ -220,7 +222,7 @@ def test_bill_payment_recording(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-VOID-TEST-001",
+            "vendor_reference": "BILL-VOID-TEST-001",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",
             "lines": [],

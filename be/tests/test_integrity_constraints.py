@@ -29,17 +29,19 @@ def _bill(db, vendor_id, number, status="approved", override=0):
         {"v": vendor_id, "n": number, "s": status, "o": override})
 
 
-def test_bill_numbers_are_unique_except_drafts_and_overrides(app_client):
+def test_bill_ids_are_unique_whatever_the_status(app_client):
+    # D-062: the bill ID is the company's own number, so no two bills share one (a draft without an ID holds NULL)
     with get_db_context() as db:
         vid = _vendor(db, "Constraint Vendor")
-        _bill(db, vid, "UQ-1")
-        _bill(db, vid, "UQ-1", status="draft")                 # a Draft may hold any number (D-019)
-        _bill(db, vid, "UQ-1", status="approved", override=1)  # the explicit duplicate override
+        _bill(db, vid, "BILL-2031-0001")
+        _bill(db, vid, None, status="draft")
+        _bill(db, vid, None, status="draft")
         db.commit()
-        with pytest.raises(IntegrityError):
-            _bill(db, vid, "UQ-1")
-            db.commit()
-        db.rollback()
+        for status in ("approved", "draft"):
+            with pytest.raises(IntegrityError):
+                _bill(db, vid, "BILL-2031-0001", status=status)
+                db.commit()
+            db.rollback()
 
 
 def test_one_active_payroll_run_per_period(app_client):

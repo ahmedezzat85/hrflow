@@ -39,7 +39,7 @@ def test_status_in_create_and_update_returns_422(app_client, admin_cookies):
         BASE,
         json={
             "vendor_id": vid,
-            "bill_number": "S422-001",
+            "vendor_reference": "S422-001",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",
             "status": "approved",
@@ -276,7 +276,7 @@ def test_is_overdue_flag_only_for_open_statuses(app_client, admin_cookies):
     assert future["is_overdue"] is False
 
     listed = app_client.get(BASE, params={"overdue": "true", "vendor_id": vid}, cookies=admin_cookies).json()
-    assert [b["bill_number"] for b in listed] == ["OD-APPR"]
+    assert [b["vendor_reference"] for b in listed] == ["OD-APPR"]
 
     counts = app_client.get(f"{BASE}/queue-counts", params={"vendor_id": vid}, cookies=admin_cookies).json()
     assert counts["draft"] == 1
@@ -292,9 +292,9 @@ def test_queue_filter_and_status_validation(app_client, admin_cookies):
     create_draft(app_client, make_maker(), vid, "Q-DRAFT")
     create_approved(app_client, admin_cookies, vid, "Q-APPR")
     drafts = app_client.get(BASE, params={"queue": "draft", "vendor_id": vid}, cookies=admin_cookies).json()
-    assert [b["bill_number"] for b in drafts] == ["Q-DRAFT"]
+    assert [b["vendor_reference"] for b in drafts] == ["Q-DRAFT"]
     by_status = app_client.get(BASE, params={"status": "approved", "vendor_id": vid}, cookies=admin_cookies).json()
-    assert [b["bill_number"] for b in by_status] == ["Q-APPR"]
+    assert [b["vendor_reference"] for b in by_status] == ["Q-APPR"]
     for legacy in ("unpaid", "overdue", "inbox", "ready_to_pay"):
         assert app_client.get(BASE, params={"status": legacy}, cookies=admin_cookies).status_code == 400
 
@@ -303,13 +303,13 @@ def test_queue_filter_and_status_validation(app_client, admin_cookies):
 def test_non_owed_statuses_excluded_from_aging_forecast_vendor_totals(app_client, admin_cookies):
     vid = make_vendor(app_client, admin_cookies, "Owed Vendor")
     due = _today(5)
-    create_draft(app_client, make_maker(), vid, "OWED-DRAFT", 111.0, due_date=due)
+    draft = create_draft(app_client, make_maker(), vid, "OWED-DRAFT", 111.0, due_date=due)
     pend = create_draft(app_client, make_maker(), vid, "OWED-PEND", 222.0, due_date=due)
     app_client.post(f"{BASE}/{pend['id']}/submit", cookies=admin_cookies)
     rej = create_draft(app_client, make_maker(), vid, "OWED-REJ", 333.0, due_date=due)
     app_client.post(f"{BASE}/{rej['id']}/submit", cookies=admin_cookies)
     app_client.post(f"{BASE}/{rej['id']}/approve", json={"decision": "reject", "comment": "no"}, cookies=admin_cookies)
-    create_approved(app_client, admin_cookies, vid, "OWED-APPR", 1000.0, due_date=due)
+    appr = create_approved(app_client, admin_cookies, vid, "OWED-APPR", 1000.0, due_date=due)
 
     v360 = app_client.get(f"/api/finance/vendors/{vid}/360", cookies=admin_cookies).json()
     assert v360["metrics"]["open_bills_count"] == 1
@@ -326,9 +326,11 @@ def test_non_owed_statuses_excluded_from_aging_forecast_vendor_totals(app_client
         "/api/finance/reports/cash-forecast", params={"currency": "USD"}, cookies=admin_cookies
     ).json()
     refs = [o["reference"] for o in forecast["material_obligations"]]
-    assert "OWED-APPR" in refs
-    for hidden in ("OWED-DRAFT", "OWED-PEND", "OWED-REJ"):
-        assert hidden not in refs
+    # the forecast refers to a bill by the company's bill ID
+    assert appr["bill_number"] in refs
+    for hidden in (draft["id"], pend["id"], rej["id"]):
+        hidden_number = app_client.get(f"{BASE}/{hidden}", cookies=admin_cookies).json()["bill_number"]
+        assert hidden_number not in refs
 
     attention = app_client.get("/api/finance/reports/attention-queue", cookies=admin_cookies).json()
     titles = " ".join(i["title"] for i in attention.get("items", []))

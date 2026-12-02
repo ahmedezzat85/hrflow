@@ -67,7 +67,7 @@ class BillPdfExtractor:
                 unreadable_reason="No extractable text layer detected (image-only or scanned PDF). Manual entry required.",
                 extraction_confidence=0.0,
                 field_confidence={},
-                missing_fields=["vendor", "bill_number", "issue_date", "due_date", "total", "line_items", "department", "category"],
+                missing_fields=["vendor", "vendor_reference", "issue_date", "due_date", "total", "line_items", "department", "category"],
                 file_fingerprint=file_fingerprint,
                 raw_text_snippet=None,
             )
@@ -80,10 +80,10 @@ class BillPdfExtractor:
         currency = cls._extract_currency(raw_text)
 
         # 2. Bill / Invoice Number
-        bill_number, bn_conf = cls._extract_bill_number(raw_text)
-        field_confidence["bill_number"] = bn_conf
-        if not bill_number or bn_conf < 0.7:
-            missing_fields.append("bill_number")
+        vendor_reference, bn_conf = cls._extract_vendor_reference(raw_text)
+        field_confidence["vendor_reference"] = bn_conf
+        if not vendor_reference or bn_conf < 0.7:
+            missing_fields.append("vendor_reference")
 
         # 3. Dates (Issue Date & Due Date)
         issue_date, id_conf = cls._extract_date(raw_text, is_due_date=False)
@@ -118,10 +118,10 @@ class BillPdfExtractor:
         missing_fields.extend(["department", "category"])
 
         # 7. Compute overall confidence score
-        # Weights: vendor (0.25), bill_number (0.25), total (0.25), issue_date (0.15), due_date (0.10)
+        # Weights: vendor (0.25), vendor reference (0.25), total (0.25), issue_date (0.15), due_date (0.10)
         overall_conf = (
             (field_confidence.get("vendor", 0.0) * 0.25)
-            + (field_confidence.get("bill_number", 0.0) * 0.25)
+            + (field_confidence.get("vendor_reference", 0.0) * 0.25)
             + (field_confidence.get("total", 0.0) * 0.25)
             + (field_confidence.get("issue_date", 0.0) * 0.15)
             + (field_confidence.get("due_date", 0.0) * 0.10)
@@ -136,7 +136,7 @@ class BillPdfExtractor:
             missing_fields=sorted(list(set(missing_fields))),
             vendor_id=vendor_id,
             vendor_name=vendor_name,
-            bill_number=bill_number,
+            vendor_reference=vendor_reference,
             issue_date=issue_date,
             due_date=due_date,
             currency=currency,
@@ -161,7 +161,7 @@ class BillPdfExtractor:
         return "USD"
 
     @staticmethod
-    def _extract_bill_number(text: str) -> Tuple[Optional[str], float]:
+    def _extract_vendor_reference(text: str) -> Tuple[Optional[str], float]:
         """Extract invoice or bill number."""
         patterns = [
             r"(?i)(?:invoice\s*(?:number|no\.?|#)|bill\s*(?:number|no\.?|#))\s*[:#\-]?\s*([A-Za-z0-9\-_/]+)",

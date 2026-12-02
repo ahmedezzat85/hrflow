@@ -2,6 +2,7 @@
 be/finance/services/bills_service.py
 Business logic and validation for Vendor Bills and outgoing Payments.
 """
+import logging
 import os
 import uuid
 import hashlib
@@ -10,6 +11,7 @@ from datetime import datetime, date
 from dataclasses import dataclass, field
 from typing import FrozenSet, List, Optional, Tuple
 from fastapi import HTTPException, status, UploadFile
+from sqlalchemy.exc import IntegrityError
 
 from finance.repositories.bills_repository import BillsRepository
 from finance.storage_paths import ensure_dir, resolve_uploads_dir
@@ -22,6 +24,7 @@ from finance.schemas import (
     BillDuplicateCheckRequest,
     BillDuplicateCheckResponse,
     BillDuplicateCandidate,
+    BillNextNumberResponse,
     BillQueueCountsResponse,
     BillMoney,
     BillSummaryBucket,
@@ -39,11 +42,14 @@ from finance.schemas import (
 )
 from finance.models import BillDB, PaymentDB, VendorDB
 from finance.services.bill_extractor import BillPdfExtractor
+from finance import bill_ids
 from finance import bill_status as bs
 from finance import books
 from finance.bill_payment_rules import BillPaymentError
 from finance.bill_status import VALID_BILL_STATUSES, InvalidBillTransition
 from finance import company_defaults as cd
+
+logger = logging.getLogger(__name__)
 
 VALID_DIRECTIONS = {"incoming", "outgoing"}
 
@@ -99,6 +105,7 @@ class BillsService:
             vendor_id=bill.vendor_id,
             vendor_name=vendor_name,
             bill_number=bill.bill_number,
+            vendor_reference=bill.vendor_reference,
             category_id=bill.category_id,
             category=cat_name,
             category_name=cat_name,
@@ -268,7 +275,7 @@ class BillsService:
     def check_duplicates(self, req: BillDuplicateCheckRequest) -> BillDuplicateCheckResponse:
         raw_candidates = self.repo.find_duplicate_candidates(
             vendor_id=req.vendor_id,
-            bill_number=req.bill_number,
+            vendor_reference=req.vendor_reference,
             issue_date=req.issue_date,
             total=req.total,
             file_fingerprint=req.file_fingerprint,
@@ -316,7 +323,6 @@ class BillsService:
     # Required to leave Draft, field by field (D-019)
     REQUIRED_TO_LEAVE_DRAFT = (
         ("vendor_id", "Vendor is required"),
-        ("bill_number", "Bill number is required"),
         ("issue_date", "Issue date is required"),
         ("due_date", "Due date is required"),
     )
@@ -325,7 +331,7 @@ class BillsService:
         self,
         *,
         vendor_id,
-        bill_number,
+        vendor_reference,
         issue_date,
         due_date,
         category_id,
@@ -337,8 +343,8 @@ class BillsService:
         exclude_id: Optional[int] = None,
     ) -> None:
         """Full checks a bill must pass to leave Draft: required fields (422, one entry per field),
-        category, inactive vendor, bill-number reuse and duplicate detection."""
-        values = {"vendor_id": vendor_id, "bill_number": bill_number, "issue_date": issue_date, "due_date": due_date}
+        category, inactive vendor and duplicate detection (the bill ID itself is assigned and checked separately)."""
+        values = {"vendor_id": vendor_id, "issue_date": issue_date, "due_date": due_date}
         errors = []
         for field_name, message in self.REQUIRED_TO_LEAVE_DRAFT:
             v = values[field_name]
@@ -355,16 +361,9 @@ class BillsService:
         if not vendor.is_active:
             raise HTTPException(status_code=400, detail=f"Vendor '{vendor.name}' is inactive and cannot be assigned to new bills")
 
-        existing = self.repo.get_by_number(bill_number)
-        if existing and existing.id != exclude_id and not is_duplicate_override:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Bill number '{bill_number}' is already in use",
-            )
-
         duplicates = self.repo.find_duplicate_candidates(
             vendor_id=vendor_id,
-            bill_number=bill_number,
+            vendor_reference=vendor_reference,
             issue_date=issue_date,
             total=total,
             file_fingerprint=file_fingerprint,
@@ -382,7 +381,63 @@ class BillsService:
                 detail="A valid reason is required when overriding a duplicate bill detection.",
             )
 
-    def create_bill(self, payload: BillCreate, actor: BillActor) -> BillResponse:
+    # ------------------------------------------------------------------
+    # Bill ID, BILL-<YYYY>-<nnnn> (D-062)
+    # ------------------------------------------------------------------
+    def suggest_next_number(self, year: Optional[int] = None) -> BillNextNumberResponse:
+        """The default for a new bill: the highest number of the year plus one."""
+        y = int(year) if year else datetime.utcnow().year
+        return BillNextNumberResponse(
+            year=y, bill_number=bill_ids.format_bill_id(y, self.repo.max_bill_seq(y) + 1), prefix=f"BILL-{y:04d}-"
+        )
+
+    def _next_bill_number(self, issue_date: Optional[str]) -> str:
+        y = bill_ids.issue_year(issue_date) or datetime.utcnow().year
+        return bill_ids.format_bill_id(y, self.repo.max_bill_seq(y) + 1)
+
+    def _clean_requested_number(
+        self, requested: str, issue_date: Optional[str], exclude_id: Optional[int] = None, frozen_year: Optional[int] = None
+    ) -> str:
+        """A bill ID chosen by the user: BILL-<year>-<n> for the frozen year (the issue year until one is assigned),
+        padded to four digits and not used by another bill."""
+        year = frozen_year or bill_ids.issue_year(issue_date)
+        try:
+            if year is None:  # a draft with no issue date yet: only the shape is checked
+                parsed = bill_ids.parse_bill_id(requested)
+                if parsed is None:
+                    raise ValueError("Bill ID must look like BILL-2026-0001")
+                number = bill_ids.format_bill_id(*parsed)
+            else:
+                number = bill_ids.normalize_bill_id(requested, year)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        existing = self.repo.get_by_number(number)
+        if existing and existing.id != exclude_id:
+            raise HTTPException(status_code=400, detail=f"Bill ID '{number}' is already in use")
+        return number
+
+    def _name_scan_by_bill_id(self, bill: BillDB) -> None:
+        """Once a bill has its ID, its scan is stored as BILL-<YYYY>-<nnnn>.<ext> (moved from the draft name).
+        A failure leaves the file where it is: the bill and its reference stay consistent."""
+        old_ref = bill.attachment_url
+        if not old_ref or not bill.bill_number:
+            return
+        ext = os.path.splitext(old_ref)[1].lstrip(".")
+        new_ref = file_layout.build_ref(
+            "bill", date=bill.issue_date or date.today(), bill_number=bill.bill_number, bill_id=bill.id, ext=ext
+        )
+        if new_ref == old_ref:
+            return
+        try:
+            file_layout.save_file(file_layout.read_file(old_ref), new_ref)
+            self.repo.update_attachment(
+                bill_id=bill.id, attachment_name=bill.attachment_name or os.path.basename(new_ref), attachment_url=new_ref
+            )
+            file_layout.delete_file(old_ref)
+        except Exception:
+            logger.warning("Bill %s: could not rename its scan to the bill ID", bill.id, exc_info=True)
+
+    def create_bill(self, payload: BillCreate, actor: BillActor, system_number: bool = False) -> BillResponse:
         calc_total = sum(
             ln.line_total if ln.line_total else (ln.quantity * ln.unit_price)
             for ln in payload.lines
@@ -394,12 +449,14 @@ class BillsService:
         if payload.save_as_draft and payload.is_paid_now:
             raise HTTPException(status_code=400, detail="A draft cannot be recorded as already paid")
         auto_approved = actor.can("finance.bill.approve") and not payload.save_as_draft
+        bill_number: Optional[str] = None  # the bill ID: chosen by the user, or assigned when the bill leaves Draft
+        auto_number = False
 
         if auto_approved or payload.is_paid_now:
             # Leaving Draft (here: born Approved) runs the full checks
             self._validate_leaving_draft(
                 vendor_id=payload.vendor_id,
-                bill_number=payload.bill_number,
+                vendor_reference=payload.vendor_reference,
                 issue_date=payload.issue_date,
                 due_date=payload.due_date,
                 category_id=payload.category_id,
@@ -409,7 +466,18 @@ class BillsService:
                 is_duplicate_override=payload.is_duplicate_override,
                 duplicate_override_reason=payload.duplicate_override_reason,
             )
+            if payload.bill_number and system_number:  # the subscription module names its own bills (SUB-...)
+                if self.repo.get_by_number(payload.bill_number):
+                    raise HTTPException(status_code=400, detail=f"Bill ID '{payload.bill_number}' is already in use")
+                bill_number = payload.bill_number
+            elif payload.bill_number:
+                bill_number = self._clean_requested_number(payload.bill_number, payload.issue_date)
+            else:
+                auto_number = True
+                bill_number = self._next_bill_number(payload.issue_date)
         else:
+            if payload.bill_number:  # a draft may already hold the chosen ID
+                bill_number = self._clean_requested_number(payload.bill_number, payload.issue_date)
             # A Draft needs a vendor or an attachment; everything else may be filled in later
             if payload.vendor_id is None and not payload.attachment_name:
                 raise HTTPException(
@@ -438,6 +506,7 @@ class BillsService:
 
         data = payload.model_dump(exclude={"lines", "is_paid_now", "payment", "save_as_draft"}) if hasattr(payload, "model_dump") else payload.dict(exclude={"lines", "is_paid_now", "payment", "save_as_draft"})
         data["status"] = initial_status
+        data["bill_number"] = bill_number
         data["is_reviewed"] = is_rev
         data["created_by"] = actor.email
         if auto_approved:
@@ -452,37 +521,45 @@ class BillsService:
         # Create-and-pay commits bill, payment, balance change and ledger row in one transaction;
         # a refused payment leaves no bill behind.
         db = self.repo.db
-        try:
-            bill = self.repo.create(data, lines_data, commit=not payload.is_paid_now)
-            if payload.is_paid_now and payload.payment:
-                pay = payload.payment
-                self.repo.record_payment(
-                    {
-                        "bank_account_id": pay.bank_account_id,
-                        "payment_type_id": pay.payment_type_id,
-                        "amount": pay.amount if pay.amount is not None else round(float(bill.total) - float(bill.withholding_amount or 0.0), 4),
-                        "payment_date": pay.payment_date,
-                        "reference": pay.reference or "",
-                        "details": pay.details,
-                        "cheque_number": pay.cheque_number,
-                        "related_bill_id": bill.id,
-                        "created_by": actor.email,
-                    },
-                    commit=False,
-                )
-                db.commit()
-        except BillPaymentError as e:
-            db.rollback()
-            raise HTTPException(status_code=400, detail=e.detail())
-        except HTTPException:
-            db.rollback()
-            raise
-        except ValueError as e:
-            db.rollback()
-            raise HTTPException(status_code=400, detail=str(e))
-        except Exception:
-            db.rollback()
-            raise
+        for attempt in range(4):
+            try:
+                bill = self.repo.create(data, lines_data, commit=not payload.is_paid_now)
+                if payload.is_paid_now and payload.payment:
+                    pay = payload.payment
+                    self.repo.record_payment(
+                        {
+                            "bank_account_id": pay.bank_account_id,
+                            "payment_type_id": pay.payment_type_id,
+                            "amount": pay.amount if pay.amount is not None else round(float(bill.total) - float(bill.withholding_amount or 0.0), 4),
+                            "payment_date": pay.payment_date,
+                            "reference": pay.reference or "",
+                            "details": pay.details,
+                            "cheque_number": pay.cheque_number,
+                            "related_bill_id": bill.id,
+                            "created_by": actor.email,
+                        },
+                        commit=False,
+                    )
+                    db.commit()
+                break
+            except BillPaymentError as e:
+                db.rollback()
+                raise HTTPException(status_code=400, detail=e.detail())
+            except HTTPException:
+                db.rollback()
+                raise
+            except ValueError as e:
+                db.rollback()
+                raise HTTPException(status_code=400, detail=str(e))
+            except IntegrityError:
+                db.rollback()
+                if auto_number and attempt < 3:  # another bill took the suggested number first: take the next one
+                    data["bill_number"] = self._next_bill_number(payload.issue_date)
+                    continue
+                raise HTTPException(status_code=409, detail="That bill ID is already in use; please try again.")
+            except Exception:
+                db.rollback()
+                raise
 
         bill = self.repo.get_by_id(bill.id)
         self._audit("created", bill.id, actor, None, bill.status)
@@ -560,7 +637,7 @@ class BillsService:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=e.detail())
         self._validate_leaving_draft(
             vendor_id=bill.vendor_id,
-            bill_number=bill.bill_number,
+            vendor_reference=bill.vendor_reference,
             issue_date=bill.issue_date,
             due_date=bill.due_date,
             category_id=bill.category_id,
@@ -571,12 +648,31 @@ class BillsService:
             duplicate_override_reason=bill.duplicate_override_reason,
             exclude_id=bill.id,
         )
-        updated = self._transition(
-            bill,
-            "submit",
-            {"approval_status": "pending", "approved_by": None, "approved_at": None, "approval_comment": None},
-            actor=actor,
-        )
+        # The bill ID: a number the user chose on the draft must carry the issue year; otherwise the next one is assigned
+        extra = {"approval_status": "pending", "approved_by": None, "approved_at": None, "approval_comment": None}
+        year = bill_ids.issue_year(bill.issue_date)
+        auto_number = not bill.bill_number
+        if bill.bill_number:
+            parsed = bill_ids.parse_bill_id(bill.bill_number)
+            if parsed is not None and parsed[0] != year:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"The bill ID {bill.bill_number} does not match the issue year {year}. Change the issue date or the bill ID.",
+                )
+        updated = None
+        for attempt in range(4):
+            if auto_number:
+                extra["bill_number"] = self._next_bill_number(bill.issue_date)
+            try:
+                updated = self._transition(bill, "submit", extra, actor=actor)
+                break
+            except IntegrityError:
+                self.repo.db.rollback()
+                bill = self.repo.get_by_id(bill_id)
+                if not (auto_number and attempt < 3):
+                    raise HTTPException(status_code=409, detail="That bill ID is already in use; please try again.")
+        self._name_scan_by_bill_id(updated)
+        updated = self.repo.get_by_id(bill_id)
         return self._bill_to_response(updated)
 
     def withdraw_bill(self, bill_id: int, actor: BillActor) -> BillResponse:
@@ -619,6 +715,23 @@ class BillsService:
                 raise HTTPException(status_code=400, detail=f"Vendor with ID {data['vendor_id']} not found")
             data["vendor_to_confirm"] = False
             data["suggested_vendor_name"] = None
+        # The bill ID: only the trailing number may change, never the year; an empty value never clears an assigned ID
+        number_changed = False
+        if "bill_number" in data:
+            requested = (data.get("bill_number") or "").strip()
+            if not requested or requested.upper() == (bill.bill_number or "").upper():
+                data.pop("bill_number")
+            else:
+                parsed_current = bill_ids.parse_bill_id(bill.bill_number)
+                if bill.bill_number and parsed_current is None:
+                    raise HTTPException(status_code=400, detail="The number of a subscription bill cannot be changed.")
+                data["bill_number"] = self._clean_requested_number(
+                    requested,
+                    data.get("issue_date", bill.issue_date),
+                    exclude_id=bill_id,
+                    frozen_year=parsed_current[0] if parsed_current else None,
+                )
+                number_changed = True
         lines_data = None
         if payload.lines is not None:
             lines_data = [
@@ -660,7 +773,14 @@ class BillsService:
         send_back = material and bill.status in (bs.APPROVED, bs.SCHEDULED) and not actor.can("finance.bill.approve")
 
         previous = bill.status
-        updated = self.repo.update(bill_id, data, lines_data)
+        try:
+            updated = self.repo.update(bill_id, data, lines_data)
+        except IntegrityError:
+            self.repo.db.rollback()
+            raise HTTPException(status_code=409, detail="That bill ID is already in use.")
+        if number_changed and updated.status != bs.DRAFT:
+            self._name_scan_by_bill_id(updated)
+            updated = self.repo.get_by_id(bill_id)
         if send_back:
             updated = self._transition(
                 updated,
@@ -801,8 +921,8 @@ class BillsService:
                 missing = set(extraction.missing_fields or [])
                 data["extraction_confidence"] = extraction.extraction_confidence
                 data["missing_fields"] = ",".join(sorted(missing)) if missing else None
-                if extraction.bill_number and "bill_number" not in missing:
-                    data["bill_number"] = extraction.bill_number
+                if extraction.vendor_reference and "vendor_reference" not in missing:
+                    data["vendor_reference"] = extraction.vendor_reference
                 if extraction.issue_date and "issue_date" not in missing:
                     data["issue_date"] = extraction.issue_date
                 if extraction.due_date and "due_date" not in missing:
@@ -926,6 +1046,7 @@ class BillsService:
             "bill",
             date=bill.issue_date or bill.created_at or date.today(),
             bill_id=bill.id,
+            bill_number=bill.bill_number,
             vendor_slug=vendor_slug,
             ext=clean_ext,
         )

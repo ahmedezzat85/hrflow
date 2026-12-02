@@ -55,7 +55,7 @@ def test_bill_upload_lands_in_layout_and_stores_relative_ref(app_client, admin_c
         cookies=admin_cookies,
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-F2-001",
+            "vendor_reference": "BILL-F2-001",
             "issue_date": "2026-05-12",
             "due_date": "2026-06-12",
             "currency": "USD",
@@ -78,7 +78,7 @@ def test_bill_upload_lands_in_layout_and_stores_relative_ref(app_client, admin_c
     # 3. Verify ref is relative and in year-first bills layout
     rel_ref = bill_data["attachment_url"]
     assert not os.path.isabs(rel_ref)
-    assert rel_ref.startswith("finance/2026/bills/2026-05/bill-")
+    assert rel_ref.startswith("finance/2026/bills/2026-05/")
     assert rel_ref.endswith(".pdf")
 
     # 4. Verify file exists on disk under tmp_path

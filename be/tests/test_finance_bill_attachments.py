@@ -21,7 +21,7 @@ def test_bill_attachment_lifecycle(app_client, admin_cookies, employee_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-ATT-001",
+            "vendor_reference": "BILL-ATT-001",
             "category": "Legal & Professional",
             "issue_date": "2026-09-10",
             "due_date": "2026-10-10",

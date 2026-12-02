@@ -39,7 +39,7 @@ def test_bill_creation_and_update_with_category_id(app_client, admin_cookies):
     # 3. Create bill with category_id
     bill_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-411-001",
+        "vendor_reference": "BILL-411-001",
         "category_id": cat_id,
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
@@ -147,7 +147,7 @@ def test_record_payment_directly_uses_category_id(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-411-PAY-001",
+            "vendor_reference": "BILL-411-PAY-001",
             "category_id": cat_id,
             "issue_date": "2026-09-02",
             "due_date": "2026-09-20",
@@ -220,7 +220,7 @@ def test_record_payment_fallback_warning_when_category_id_missing(app_client, ad
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-411-UNMAPPED-01",
+            "vendor_reference": "BILL-411-UNMAPPED-01",
             "category": "UnmappedExoticCategory99",
             "issue_date": "2026-09-02",
             "due_date": "2026-09-20",

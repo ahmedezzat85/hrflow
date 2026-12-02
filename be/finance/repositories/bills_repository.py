@@ -113,6 +113,7 @@ class BillsRepository:
             query = query.join(VendorDB, isouter=True).filter(
                 or_(
                     BillDB.bill_number.ilike(s),
+                    BillDB.vendor_reference.ilike(s),
                     VendorDB.name.ilike(s),
                     BillDB.department.ilike(s),
                     BillDB.imported_category.ilike(s),
@@ -213,7 +214,7 @@ class BillsRepository:
     def find_duplicate_candidates(
         self,
         vendor_id: Optional[int] = None,
-        bill_number: Optional[str] = None,
+        vendor_reference: Optional[str] = None,
         issue_date: Optional[str] = None,
         total: Optional[float] = None,
         file_fingerprint: Optional[str] = None,
@@ -227,7 +228,7 @@ class BillsRepository:
                 return ""
             return "".join(c for c in v.lower() if c.isalnum())
 
-        norm_num = _clean_num(bill_number)
+        norm_num = _clean_num(vendor_reference)
 
         query = self.db.query(BillDB).options(joinedload(BillDB.vendor)).filter(BillDB.status != "void")
         if exclude_id is not None:
@@ -237,7 +238,7 @@ class BillsRepository:
         for b in all_bills:
             if b.id in seen:
                 continue
-            b_norm_num = _clean_num(b.bill_number)
+            b_norm_num = _clean_num(b.vendor_reference)
             matched_field = None
             matching_val = ""
 
@@ -245,10 +246,10 @@ class BillsRepository:
             if file_fingerprint and b.file_fingerprint and file_fingerprint == b.file_fingerprint:
                 matched_field = "file_fingerprint"
                 matching_val = file_fingerprint[:16] + "..."
-            # Check 2: Same vendor + matching normalized bill number
+            # Check 2: Same vendor + matching normalized vendor invoice number
             elif vendor_id and b.vendor_id == vendor_id and norm_num and norm_num == b_norm_num:
-                matched_field = "bill_number"
-                matching_val = b.bill_number
+                matched_field = "vendor_reference"
+                matching_val = b.vendor_reference
             # Check 3: Same vendor + same total amount + same issue date
             elif (
                 vendor_id
@@ -266,6 +267,7 @@ class BillsRepository:
                 candidates.append({
                     "id": b.id,
                     "bill_number": b.bill_number,
+                    "vendor_reference": b.vendor_reference,
                     "vendor_id": b.vendor_id,
                     "vendor_name": b.vendor.name if b.vendor else None,
                     "issue_date": b.issue_date,
@@ -278,6 +280,14 @@ class BillsRepository:
 
     def get_by_id(self, bill_id: int) -> Optional[BillDB]:
         return self._load_bill_full(bill_id)
+
+    def max_bill_seq(self, year: int) -> int:
+        """Highest trailing number among the BILL-<year>-<n> IDs (0 when the year has none)."""
+        from finance.bill_ids import parse_bill_id
+
+        rows = self.db.query(BillDB.bill_number).filter(BillDB.bill_number.like(f"BILL-{int(year):04d}-%")).all()
+        seqs = [p[1] for p in (parse_bill_id(r[0]) for r in rows) if p and p[0] == int(year)]
+        return max(seqs) if seqs else 0
 
     def get_by_number(self, bill_number: Optional[str]) -> Optional[BillDB]:
         if not bill_number or not bill_number.strip():
@@ -318,6 +328,7 @@ class BillsRepository:
         bill = BillDB(
             vendor_id=data.get("vendor_id"),
             bill_number=(data.get("bill_number") or "").strip() or None,
+            vendor_reference=(data.get("vendor_reference") or "").strip() or None,
             category_id=category_id,
             imported_category=imported_category,
             issue_date=data.get("issue_date") or None,
@@ -385,7 +396,9 @@ class BillsRepository:
         if "vendor_id" in data and data["vendor_id"] is not None:
             bill.vendor_id = data["vendor_id"]
         if "bill_number" in data and data["bill_number"] is not None:
-            bill.bill_number = data["bill_number"].strip()
+            bill.bill_number = data["bill_number"].strip() or None
+        if "vendor_reference" in data:
+            bill.vendor_reference = (data["vendor_reference"] or "").strip() or None
         if "category_id" in data:
             bill.category_id = data["category_id"]
             if bill.category_id:
@@ -666,6 +679,7 @@ class BillsRepository:
                 unmatched_bills.append({
                     "id": b.id,
                     "bill_number": b.bill_number,
+                    "vendor_reference": b.vendor_reference,
                     "vendor_id": b.vendor_id,
                     "vendor_name": v_name,
                     "category_id": b.category_id,

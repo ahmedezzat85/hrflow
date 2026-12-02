@@ -214,7 +214,7 @@ def test_already_paid_is_atomic(app_client, admin_cookies):
 
     payload = {
         "vendor_id": vid,
-        "bill_number": "ATOM-001",
+        "vendor_reference": "ATOM-001",
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
         "currency": "USD",
@@ -249,7 +249,7 @@ def test_already_paid_is_atomic(app_client, admin_cookies):
         BASE,
         json={
             **payload,
-            "bill_number": "ATOM-002",
+            "vendor_reference": "ATOM-002",
             "lines": [{"description": "Other thing", "quantity": 1, "unit_price": 310.0, "line_total": 310.0}],
             "payment": {**payload["payment"], "bank_account_id": poor, "amount": 310.0},
         },
@@ -263,7 +263,7 @@ def test_new_bills_default_to_egp(app_client, admin_cookies):
     vid = make_vendor(app_client, admin_cookies, "Default Currency Vendor")
     resp = app_client.post(
         BASE,
-        json={"vendor_id": vid, "bill_number": "EGP-DEFAULT", "issue_date": "2026-09-01", "due_date": "2026-09-30", "lines": []},
+        json={"vendor_id": vid, "vendor_reference": "EGP-DEFAULT", "issue_date": "2026-09-01", "due_date": "2026-09-30", "lines": []},
         cookies=admin_cookies,
     )
     assert resp.status_code == 201 and resp.json()["currency"] == "EGP"

@@ -48,7 +48,7 @@ Cloud Hosting & Compute Services 1 450.00 450.00`;
     await expect(confidenceBadge).toContainText('Confidence: 94%');
 
     // Prefilled fields
-    await expect(page.locator('#billNumber')).toHaveValue('INV-2026-991');
+    await expect(page.locator('#billVendorReference')).toHaveValue('INV-2026-991');
     const selectedVendor = await page.locator('#billVendorId option:checked').textContent();
     expect(selectedVendor).toContain('Amazon Web Services');
     await expect(page.locator('#billIssueDate')).toHaveValue('2026-09-10');
@@ -88,7 +88,7 @@ Cloud Hosting & Compute Services 1 450.00 450.00`;
     await expect(confidenceBadge).toContainText('Unreadable (0%)');
 
     // Crucial safeguard: Bill number must NOT have been fabricated with fake INV-OCR-XXXX
-    const billNumberVal = await page.locator('#billNumber').inputValue();
+    const billNumberVal = await page.locator('#billVendorReference').inputValue();
     expect(billNumberVal).not.toContain('INV-OCR-');
     expect(billNumberVal).toBe('');
 

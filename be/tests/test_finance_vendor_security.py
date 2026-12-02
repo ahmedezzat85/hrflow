@@ -214,7 +214,7 @@ def test_inactive_vendor_excluded_from_new_bills_and_history_preserved(app_clien
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": f"BILL-HIST-{vendor_id}",
+            "vendor_reference": f"BILL-HIST-{vendor_id}",
             "issue_date": "2026-08-01",
             "due_date": "2026-08-31",
             "lines": [{"description": "Prior Period Consulting", "quantity": 1, "unit_price": 3000.0}],
@@ -248,7 +248,7 @@ def test_inactive_vendor_excluded_from_new_bills_and_history_preserved(app_clien
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": f"BILL-BLOCKED-{vendor_id}",
+            "vendor_reference": f"BILL-BLOCKED-{vendor_id}",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",
             "lines": [{"description": "Unauthorized spend", "quantity": 1, "unit_price": 500.0}],
@@ -289,7 +289,7 @@ def test_vendor_360_profile_and_spend_metrics(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": f"BILL-360-PAID-{vendor_id}",
+            "vendor_reference": f"BILL-360-PAID-{vendor_id}",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",
             "currency": "USD",
@@ -316,7 +316,7 @@ def test_vendor_360_profile_and_spend_metrics(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": f"BILL-360-OPEN-{vendor_id}",
+            "vendor_reference": f"BILL-360-OPEN-{vendor_id}",
             "issue_date": "2026-09-10",
             "due_date": "2026-10-10",
             "lines": [{"description": "Consumables", "quantity": 1, "unit_price": 4000.0}],

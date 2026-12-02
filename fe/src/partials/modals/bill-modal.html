@@ -97,8 +97,12 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="billNumber">Bill # <span class="req">*</span></label>
-            <input type="text" id="billNumber" placeholder="BILL-2026-001" required oninput="onBillFieldInput()">
+            <label for="billNumber">Bill ID</label>
+            <input type="text" id="billNumber" placeholder="Assigned when submitted" autocomplete="off" title="BILL-YYYY-nnnn. The year follows the bill date; you may change the last number." oninput="onBillNumberInput()">
+          </div>
+          <div class="form-field">
+            <label for="billVendorReference">Vendor invoice no.</label>
+            <input type="text" id="billVendorReference" maxlength="50" autocomplete="off" placeholder="As printed on the vendor's bill" oninput="onBillFieldInput()">
           </div>
           <div class="form-field">
             <label for="billCategoryId">Category <span class="req">*</span></label>

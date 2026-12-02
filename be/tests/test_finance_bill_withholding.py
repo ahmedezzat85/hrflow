@@ -72,14 +72,14 @@ def test_withholding_cannot_exceed_the_total_or_be_negative(app_client, admin_co
     line = {"description": "Item", "quantity": 1, "unit_price": 1000.0, "line_total": 1000.0}
     over = app_client.post(
         BASE,
-        json={"vendor_id": vid, "bill_number": "WHT-OVER", "issue_date": "2026-09-01", "due_date": "2026-09-30",
+        json={"vendor_id": vid, "vendor_reference": "WHT-OVER", "issue_date": "2026-09-01", "due_date": "2026-09-30",
               "currency": "EGP", "withholding_amount": 1500.0, "lines": [line]},
         cookies=admin_cookies,
     )
     assert over.status_code == 400
     neg = app_client.post(
         BASE,
-        json={"vendor_id": vid, "bill_number": "WHT-NEG", "currency": "EGP", "withholding_amount": -1, "lines": [line]},
+        json={"vendor_id": vid, "vendor_reference": "WHT-NEG", "currency": "EGP", "withholding_amount": -1, "lines": [line]},
         cookies=admin_cookies,
     )
     assert neg.status_code == 422
@@ -115,7 +115,7 @@ def test_create_and_pay_defaults_the_cash_to_net_payable(app_client, admin_cooki
     acc = make_account(app_client, admin_cookies, "Paid Now Bank", number="55100005", balance=200000.0)
     resp = app_client.post(
         BASE,
-        json={"vendor_id": vid, "bill_number": "WHT-NOW", "issue_date": "2026-08-01", "due_date": "2026-08-31",
+        json={"vendor_id": vid, "vendor_reference": "WHT-NOW", "issue_date": "2026-08-01", "due_date": "2026-08-31",
               "currency": "USD", "withholding_amount": 3000.0, "is_paid_now": True,
               "payment": {"bank_account_id": acc, "payment_type_id": payment_type_id(), "payment_date": "2026-08-05"},
               "lines": [{"description": "Item", "quantity": 1, "unit_price": 114000.0, "line_total": 114000.0}]},

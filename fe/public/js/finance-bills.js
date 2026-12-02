@@ -239,6 +239,7 @@ function applyAndRenderBills() {
     const q = currentSearch.toLowerCase();
     items = items.filter((bill) =>
       (bill.bill_number && bill.bill_number.toLowerCase().includes(q)) ||
+      (bill.vendor_reference && bill.vendor_reference.toLowerCase().includes(q)) ||
       (bill.vendor_name && bill.vendor_name.toLowerCase().includes(q)) ||
       (bill.category && bill.category.toLowerCase().includes(q)) ||
       (bill.department && bill.department.toLowerCase().includes(q))
@@ -448,7 +449,7 @@ function _renderBillRow(bill, child) {
 
     return `
     <tr data-record-id="${bill.id}" class="is-clickable${child ? " fv-group-child" : ""}">
-      <td><div class="fv-cell-main">${FinanceUI.avatar(vendorText, hue)}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-bill" onclick="FinanceDrawer.open('bill', ${bill.id}, this)" title="View Details & Timeline" aria-label="View Bill ${billNo} details">${vendor}</button><span class="fv-link">${FinanceFormat.escapeHtml(num)}${bill.is_subscription ? ' <span class="fv-recurring-tag" title="' + FinanceFormat.escapeHtml(bill.subscription_name || "Subscription") + '">↻ Monthly</span>' : ""}</span></div></div></td>
+      <td><div class="fv-cell-main">${FinanceUI.avatar(vendorText, hue)}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-bill" onclick="FinanceDrawer.open('bill', ${bill.id}, this)" title="View Details & Timeline" aria-label="View Bill ${billNo} details">${vendor}</button><span class="fv-link">${FinanceFormat.escapeHtml(num)}${bill.vendor_reference ? " · " + FinanceFormat.escapeHtml(bill.vendor_reference) : ""}${bill.is_subscription ? ' <span class="fv-recurring-tag" title="' + FinanceFormat.escapeHtml(bill.subscription_name || "Subscription") + '">↻ Monthly</span>' : ""}</span></div></div></td>
       <td>${FinanceUI.dateCell(bill.issue_date, rel, bill.is_overdue ? "late" : "info", { title: rel ? `Due ${_billDate(bill.due_date)}` : "", extraHtml: _billFlags(bill, false) })}</td>
       <td>${FinanceUI.sourceCell(bill.paid_from_account_name, bill.book, bill.book_source !== "paid")}</td>
       <td>${_billStatusPill(derivedStatus)}</td>
@@ -631,13 +632,43 @@ function _checkBillMissingFields() {
 }
 
 let _duplicateCheckTimer = null;
+// The bill ID is suggested for a new bill (highest of the bill-date year + 1); a value the user typed is kept
+function onBillNumberInput() {
+  const el = document.getElementById("billNumber");
+  if (el) el.dataset.userModified = "1";
+}
+
+async function _prefillNextBillNumber() {
+  const el = document.getElementById("billNumber");
+  if (!el) return;
+  delete el.dataset.userModified;
+  const year = (document.getElementById("billIssueDate")?.value || "").slice(0, 4) || undefined;
+  try {
+    const next = await FinanceApi.getNextBillNumber(year);
+    if (next && !el.dataset.userModified) {
+      el.value = next.bill_number;
+      el.dataset.suggestedYear = String(next.year);
+    }
+  } catch (err) {
+    console.warn("Could not suggest the next bill ID:", err);
+  }
+}
+
 function onBillFieldInput() {
   _checkBillMissingFields();
+
+  // A new bill's suggestion follows the bill-date year until the user types an ID of their own
+  const numEl = document.getElementById("billNumber");
+  const issue = document.getElementById("billIssueDate")?.value || "";
+  if (numEl && !document.getElementById("billModalId")?.value && !numEl.dataset.userModified
+      && issue.length >= 4 && numEl.dataset.suggestedYear !== issue.slice(0, 4)) {
+    _prefillNextBillNumber();
+  }
 
   if (_duplicateCheckTimer) clearTimeout(_duplicateCheckTimer);
   _duplicateCheckTimer = setTimeout(async () => {
     const vendorId = document.getElementById("billVendorId")?.value;
-    const billNumber = document.getElementById("billNumber")?.value.trim();
+    const vendorReference = document.getElementById("billVendorReference")?.value.trim();
     const issueDate = document.getElementById("billIssueDate")?.value;
     const totalStr = document.getElementById("billTotalDisplay")?.textContent || "0";
     const total = parseFloat(totalStr) || 0;
@@ -649,7 +680,7 @@ function onBillFieldInput() {
     const textEl = document.getElementById("billDuplicateText");
     if (!banner) return;
 
-    if (!vendorId && !billNumber && !fingerprint) {
+    if (!vendorId && !vendorReference && !fingerprint) {
       banner.style.display = "none";
       return;
     }
@@ -657,7 +688,7 @@ function onBillFieldInput() {
     try {
       const res = await FinanceApi.checkDuplicateBills({
         vendor_id: vendorId ? parseInt(vendorId, 10) : undefined,
-        bill_number: billNumber || undefined,
+        vendor_reference: vendorReference || undefined,
         issue_date: issueDate || undefined,
         total: total > 0 ? total : undefined,
         file_fingerprint: fingerprint || undefined,
@@ -761,10 +792,10 @@ async function handleBillFileSelected(event) {
   }
 
 
-  // Prefill extracted invoice / bill number
-  if (extraction.bill_number) {
-    const numInput = document.getElementById("billNumber");
-    if (numInput) numInput.value = extraction.bill_number;
+  // Prefill the vendor invoice number read from the document (the company's bill ID is assigned by the system)
+  if (extraction.vendor_reference) {
+    const refInput = document.getElementById("billVendorReference");
+    if (refInput) refInput.value = extraction.vendor_reference;
   }
 
   // Prefill vendor if matched
@@ -1057,6 +1088,8 @@ function openCaptureBillModal() {
   document.getElementById("billFileFingerprint").value = "";
   document.getElementById("billVendorId").value = "";
   document.getElementById("billNumber").value = "";
+  document.getElementById("billVendorReference").value = "";
+  _prefillNextBillNumber();
   document.getElementById("billDepartment").value = "";
   const catSel = document.getElementById("billCategoryId");
   if (catSel) {
@@ -1095,6 +1128,8 @@ function openAddBillModal() {
   document.getElementById("billFileFingerprint").value = "";
   document.getElementById("billVendorId").value = "";
   document.getElementById("billNumber").value = "";
+  document.getElementById("billVendorReference").value = "";
+  _prefillNextBillNumber();
   document.getElementById("billDepartment").value = "";
   const catSel = document.getElementById("billCategoryId");
   if (catSel) {
@@ -1139,12 +1174,15 @@ async function openEditBillModal(billId) {
     const bill = await FinanceApi.getBill(billId);
     _resetBillStatusDisplay(bill);
 
-    document.getElementById("billModalTitleText").textContent = `Edit Bill ${bill.bill_number}`;
+    document.getElementById("billModalTitleText").textContent = bill.bill_number ? `Edit Bill ${bill.bill_number}` : "Edit Draft Bill";
     document.getElementById("billModalId").value = bill.id;
     document.getElementById("billCaptureSource").value = bill.capture_source || "manual";
     document.getElementById("billFileFingerprint").value = bill.file_fingerprint || "";
     document.getElementById("billVendorId").value = bill.vendor_id || "";
-    document.getElementById("billNumber").value = bill.bill_number || "";
+    const billNumEl = document.getElementById("billNumber");
+    billNumEl.value = bill.bill_number || "";
+    delete billNumEl.dataset.userModified;
+    document.getElementById("billVendorReference").value = bill.vendor_reference || "";
     document.getElementById("billDepartment").value = bill.department || "";
     const catSel = document.getElementById("billCategoryId");
     if (catSel) {
@@ -1441,6 +1479,7 @@ function _syncBillAmountField() {
 const BILL_FIELD_IDS = {
   vendor_id: "billVendorId",
   bill_number: "billNumber",
+  vendor_reference: "billVendorReference",
   issue_date: "billIssueDate",
   due_date: "billDueDate",
   category: "billCategoryId",
@@ -1487,7 +1526,10 @@ async function saveBillModal(mode = "primary") {
   FinanceForm.clearErrors("billModal");
 
   const vendorId = document.getElementById("billVendorId").value;
-  const billNumber = document.getElementById("billNumber").value.trim();
+  const billNumberEl = document.getElementById("billNumber");
+  // Only an ID the user typed is sent; otherwise the server assigns the next one when the bill leaves Draft
+  const billNumber = billNumberEl.dataset.userModified === "1" ? billNumberEl.value.trim() : "";
+  const vendorReference = document.getElementById("billVendorReference").value.trim();
   const issueDate = document.getElementById("billIssueDate").value;
   const dueDate = document.getElementById("billDueDate").value;
   const hasAttachment = !!(_currentModalPendingFile || document.getElementById("billAttachedFileName")?.textContent);
@@ -1502,7 +1544,6 @@ async function saveBillModal(mode = "primary") {
   } else {
     const isValid = FinanceForm.validateRequiredFields("billModal", [
       { id: "billVendorId", label: "Vendor" },
-      { id: "billNumber", label: "Bill Number" },
       { id: "billCategoryId", label: "Expense Category" },
       { id: "billIssueDate", label: "Issue Date" },
       { id: "billDueDate", label: "Due Date" },
@@ -1542,7 +1583,7 @@ async function saveBillModal(mode = "primary") {
     // Line items are optional: the Amount becomes a single line
     const vendorSel = document.getElementById("billVendorId");
     const vendorText = vendorSel && vendorSel.selectedOptions[0] ? vendorSel.selectedOptions[0].textContent.trim() : "";
-    lines.push({ description: vendorText && vendorSel.value ? `Bill ${billNumber || vendorText}` : "Bill total", quantity: 1, unit_price: total, line_total: total });
+    lines.push({ description: vendorText && vendorSel.value ? `Bill ${vendorReference || vendorText}` : "Bill total", quantity: 1, unit_price: total, line_total: total });
   }
 
   // Already paid (create only, approvers with pay rights)
@@ -1573,6 +1614,7 @@ async function saveBillModal(mode = "primary") {
   const payload = {
     vendor_id: vendorId ? parseInt(vendorId, 10) : null,
     bill_number: billNumber || null,
+    vendor_reference: vendorReference || null,
     department: document.getElementById("billDepartment").value || null,
     legal_entity: document.getElementById("billLegalEntity").value || _defaultBillEntity(),
     category_id: document.getElementById("billCategoryId")?.value ? parseInt(document.getElementById("billCategoryId").value, 10) : null,

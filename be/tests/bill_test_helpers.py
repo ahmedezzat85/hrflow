@@ -45,7 +45,7 @@ def make_account(client, cookies, name="Helper Account", number="99887766", bala
 def create_draft(client, cookies, vendor_id, bill_number, amount=1000.0, **extra):
     payload = {
         "vendor_id": vendor_id,
-        "bill_number": bill_number,
+        "vendor_reference": bill_number,
         "issue_date": _unique_issue_date(),
         "due_date": "2026-09-30",
         "currency": "USD",
