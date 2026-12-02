@@ -74,13 +74,15 @@ def _counts():
 
 
 # ── Naming ──────────────────────────────────────────────────────────────────
-def test_subscription_bill_number_follows_id_name_date():
-    assert subscription_bill_number(7, "GitHub Team", "2023-03-05") == "SUB-7-GitHub_Team-20230305"
-    assert subscription_bill_number(7, "  Adobe   Creative Cloud ", "2023-03-05") == "SUB-7-Adobe_Creative_Cloud-20230305"
-    assert subscription_bill_number(7, "A/B & C!", "2023-03-05") == "SUB-7-AB_C-20230305"
-    assert subscription_bill_number(7, "", "2023-03-05") == "SUB-7-20230305"
-    long = subscription_bill_number(12, "x" * 200, "2023-03-05")
-    assert len(long) == 50 and long.startswith("SUB-12-") and long.endswith("-20230305")
+def test_subscription_bill_number_follows_name_year_month():
+    assert subscription_bill_number(7, "GitHub Team", "2023-03-05") == "SUB-GITHUBTEAM-2023-03"
+    assert subscription_bill_number(7, "  Adobe   Creative Cloud ", "2023-03-05") == "SUB-ADOBECREATIVECLOUD-2023-03"
+    assert subscription_bill_number(7, "A/B & C!", "2023-03-05") == "SUB-ABC-2023-03"
+    assert subscription_bill_number(7, "", "2023-03-05") == "SUB-SUBSCRIPTION-2023-03"
+    assert subscription_bill_number(7, "GitHub Team", "2023-03-05", with_id=True) == "SUB-GITHUBTEAM-7-2023-03"
+    assert subscription_bill_number(7, "GitHub Team", "2023-03-20", suffix=2) == "SUB-GITHUBTEAM-2023-03_2"
+    long = subscription_bill_number(12, "x" * 200, "2023-03-05", with_id=True)
+    assert len(long) <= 50 and long.endswith("-12-2023-03")
 
 
 # ── Paid bills ──────────────────────────────────────────────────────────────
@@ -215,6 +217,17 @@ def test_subscription_row_records_a_settled_charge_with_the_subscription_bill_nu
     assert charge["linked_transaction_id"] and charge["proof_status"] == "attached"
     assert _balance(app_client, admin_cookies, acc["id"]) == 905.0
     assert _counts()["finance_subscription_charges"] == before["finance_subscription_charges"] + 1
+
+    # the document is stored once, in the subscription folder; the bill shows and serves that file (DOC-ID-1, Part E)
+    from db import get_db_context
+    from finance.models import BillDB, FinanceAttachmentDB
+    with get_db_context() as db:
+        assert db.query(BillDB).filter(BillDB.id == bill["id"]).one().attachment_url in (None, "")
+        refs = [a.storage_ref for a in db.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.subscription_charge_id == charge["id"]).all()]
+    assert len(refs) == 1 and "/subscriptions/" in refs[0] and refs[0].endswith("-03-MAR-2023.pdf") and "/bills/" not in refs[0]
+    assert bill["attachment_name"]
+    served = app_client.get(f"/api/finance/bills/{bill['id']}/attachment", cookies=admin_cookies)
+    assert served.status_code == 200 and served.content.startswith(b"%PDF")
 
     # the same package again: duplicate, nothing paid twice
     again = _post(app_client, admin_cookies, [row], {"bill-0001.pdf": text_pdf("Vendor", "VENDOR-INV-77", 95.0, issue="2023-03-05", due="2023-03-05")}, commit=True, confirm=True).json()

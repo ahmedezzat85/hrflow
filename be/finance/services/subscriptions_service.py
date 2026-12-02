@@ -43,6 +43,7 @@ def add_cycle(day: date, cycle: Optional[str], steps: int = 1) -> date:
 
 FINANCE_UPLOADS_DIR = resolve_uploads_dir("FINANCE_UPLOADS_DIR", "finance_attachments")
 import file_layout
+from finance.services import subscription_docs
 
 
 class SubscriptionsService:
@@ -245,24 +246,25 @@ class SubscriptionsService:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
         if file and file.filename:
-            # Save file locally into private finance uploads
+            # The same folder and naming as a proof uploaded on the charge (DOC-ID-1, Part E)
             safe_filename = os.path.basename(file.filename)
-            unique_name = f"{uuid.uuid4().hex}_{safe_filename}"
-            file_path = os.path.join(FINANCE_UPLOADS_DIR, unique_name)
-
             content = await file.read()
-            file_size = len(content)
-            with open(file_path, "wb") as f:
-                f.write(content)
-
-            self.repo.add_attachment(
+            att = self.repo.add_attachment(
                 subscription_charge_id=charge.id,
                 file_name=safe_filename,
-                file_size=file_size,
+                file_size=len(content),
                 mime_type=file.content_type or "application/octet-stream",
-                storage_ref=file_path,
+                storage_ref="pending",
                 uploaded_by=created_by,
             )
+            ref = subscription_docs.proof_ref(
+                self.repo.db, charge.subscription, charge.billing_date, att.id, os.path.splitext(safe_filename)[1].lstrip(".")
+            )
+            file_layout.save_file(content, ref)
+            att.storage_ref = ref
+            charge.proof_status = "attached"
+            charge.proof_note = None
+            self.repo.db.commit()
 
         # Refresh charge response
         return self.get_charge(charge.id)
@@ -414,8 +416,10 @@ class SubscriptionsService:
                 raise HTTPException(status_code=400, detail={"code": "payment_type_not_allowed", "message": "Choose a payment type for this account."})
             payment_type_id = pt.id
         bill_service = BillsService(BillsRepository(self.repo.db))
-        from finance.subscription_naming import subscription_bill_number
-        number = subscription_bill_number(sub.id, sub.name, charge.billing_date)
+        from finance.services import subscription_docs
+        # Paid from an Overseas account: outside the local book, so a SUB- number; otherwise the normal bill ID
+        overseas = subscription_docs.is_overseas_account(self.repo.db, account_id)
+        number = subscription_docs.free_subscription_bill_number(self.repo.db, sub.id, sub.name, charge.billing_date) if overseas else None
         create = BillCreate(
             vendor_id=sub.vendor_id,
             bill_number=number,
@@ -430,7 +434,7 @@ class SubscriptionsService:
             payment=BillPaymentInline(bank_account_id=account_id, payment_type_id=payment_type_id, payment_date=pay_date, amount=actual),
         )
         try:
-            return bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=True)
+            return bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas)
         except BillPaymentError as e:
             self.repo.db.rollback()
             raise HTTPException(status_code=400, detail=e.detail())
@@ -476,18 +480,7 @@ class SubscriptionsService:
             subscription_charge_id=charge.id, file_name=safe, file_size=len(content),
             mime_type=file.content_type or "application/octet-stream", storage_ref="pending", uploaded_by=uploaded_by,
         )
-        sub = charge.subscription
-        sub_id = sub.id if sub else charge.subscription_id
-        sub_slug = sub.name if sub else "subscription"
-        ref = file_layout.build_ref(
-            "subscription_proof",
-            date=charge.billing_date,
-            subscription_id=sub_id,
-            slug=sub_slug,
-            charge_date=charge.billing_date,
-            att_id=att.id,
-            ext=clean_ext,
-        )
+        ref = subscription_docs.proof_ref(self.repo.db, charge.subscription, charge.billing_date, att.id, clean_ext)
         file_layout.save_file(content, ref)
         att.storage_ref = ref
         charge.proof_status = "attached"

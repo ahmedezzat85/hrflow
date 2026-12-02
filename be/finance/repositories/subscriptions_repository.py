@@ -180,8 +180,15 @@ class SubscriptionsRepository:
         linked_bill_id = None
         # Link or create bill if requested or if auto_generate_bill is True
         if getattr(data, "create_bill", False) or sub.auto_generate_bill:
-            from finance.subscription_naming import subscription_bill_number
-            bill_num = subscription_bill_number(sub.id, sub.name, data.billing_date)
+            # Overseas-paid: a SUB- number (outside the local book); otherwise the next company bill ID
+            from finance import bill_ids
+            from finance.repositories.bills_repository import BillsRepository
+            from finance.services import subscription_docs
+            if subscription_docs.is_overseas_account(self.db, data.bank_account_id or sub.payment_account_id):
+                bill_num = subscription_docs.free_subscription_bill_number(self.db, sub.id, sub.name, data.billing_date)
+            else:
+                year = bill_ids.issue_year(data.billing_date) or datetime.utcnow().year
+                bill_num = bill_ids.format_bill_id(year, BillsRepository(self.db).max_bill_seq(year) + 1)
             bill = BillDB(
                 vendor_id=sub.vendor_id,
                 bill_number=bill_num,

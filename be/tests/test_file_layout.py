@@ -116,10 +116,10 @@ def test_build_ref_all_kinds():
 
     # 5. Subscription proof
     ref = file_layout.build_ref(
-        "subscription_proof", year=2026, subscription_id=3, slug="github-enterprise",
-        charge_date="2026-08-15", att_id=22, ext="pdf"
+        "subscription_proof", date="2026-08-15", subscription_id=3, slug="github-enterprise",
+        name="GitHub Enterprise", att_id=22, ext="pdf"
     )
-    assert ref == "finance/2026/subscriptions/3-github-enterprise/2026-08-15__proof-22.pdf"
+    assert ref == "finance/2026/subscriptions/3-github-enterprise/SUB-GITHUBENTERPRISE-08-AUG-2026.pdf"
 
     # 6. Ledger attachment
     ref = file_layout.build_ref(
@@ -308,3 +308,17 @@ def test_dedupe_ref_never_reuses_a_name_owned_by_another_attachment():
     taken = {"a/X.pdf", "a/X_2.pdf"}
     assert file_layout.dedupe_ref("a/Y.pdf", lambda r: r in taken) == "a/Y.pdf"
     assert file_layout.dedupe_ref("a/X.pdf", lambda r: r in taken) == "a/X_3.pdf"
+
+
+def test_subscription_proof_name_and_bill_number_templates():
+    ref = file_layout.build_ref(
+        "subscription_proof", date="2026-01-31", subscription_id=1, slug="google-cloud", name="Google Cloud", ext="PDF",
+    )
+    assert ref == "finance/2026/subscriptions/1-google-cloud/SUB-GOOGLECLOUD-01-JAN-2026.pdf"
+
+    from finance import subscription_naming as sn
+    assert sn.subscription_bill_number(1, "Google Cloud", "2026-01-31") == "SUB-GOOGLECLOUD-2026-01"
+    assert sn.subscription_bill_number(7, "Google Cloud", "2026-01-31", with_id=True) == "SUB-GOOGLECLOUD-7-2026-01"
+    assert sn.subscription_bill_number(1, "Google Cloud", "2026-01-31", suffix=2) == "SUB-GOOGLECLOUD-2026-01_2"
+    long_name = sn.subscription_bill_number(12, "An Extremely Long Subscription Name " * 3, "2026-11-30", with_id=True, suffix=3)
+    assert len(long_name) <= 50 and long_name.endswith("-2026-11_3") and "-12-" not in long_name[:4]

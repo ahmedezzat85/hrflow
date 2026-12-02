@@ -197,6 +197,13 @@ def build_account_folder(
 _MONTH_ABBR = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
 
+def upper_token(text: Optional[str], fallback: str, max_length: int = 30) -> str:
+    """Capitals and digits only ('Google Cloud' -> 'GOOGLECLOUD'): accents dropped, everything else removed."""
+    norm = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode("ascii")
+    token = re.sub(r"[^A-Z0-9]", "", norm.upper())[:max_length]
+    return token or fallback
+
+
 def bank_token(bank_name: Optional[str], account_name: Optional[str] = None) -> str:
     """
     Uppercase bank name for document file names: accents dropped, everything except A-Z and 0-9 removed
@@ -326,7 +333,7 @@ def build_ref(kind: str, **ctx: Any) -> str:
     - "sales_invoice": finance/<yyyy>/sales-invoices/<yyyy-mm>/INV-<invoice_number>__<customer-slug>.<ext>
     - "cheque": finance/<yyyy>/cheques/<account-folder>/<BANK>_CHQ_<number>_<CUR>_<MON>-<DD>-<YYYY>.<ext>
     - "statement": finance/<yyyy>/statements/<account-folder>/<BANK>_STATEMENT_<CUR>_<MM>-<MON>-<YYYY>.<ext>
-    - "subscription_proof": finance/<yyyy>/subscriptions/<id>-<slug>/<charge-date>__proof-<att_id>.<ext>
+    - "subscription_proof": finance/<yyyy>/subscriptions/<id>-<slug>/SUB-<NAME>-<MM>-<MON>-<YYYY>.<ext>
     - "ledger_attachment": finance/<yyyy>/ledger-attachments/<yyyy-mm>/txn-<id>__<att_id>.<ext>
     - "balance_checkpoint": finance/<yyyy>/balance-checkpoints/<account-folder>/chkpt-<checkpoint_id>__<att_id>.<ext>
     - "import_batch": finance/imports/<batch-id>/<clean-filename>
@@ -396,13 +403,15 @@ def build_ref(kind: str, **ctx: Any) -> str:
 
     elif kind == "subscription_proof":
         sub_id = str(ctx.get("subscription_id", ctx.get("id", "0"))).strip()
+        # The folder slug is passed in already frozen (finance.services.subscription_docs); the name part of the file is
+        # the subscription name in capitals, and the month and year come from the charge's billing date.
         sub_slug = slugify(ctx.get("slug", ctx.get("name", "subscription")), max_length=25)
-        charge_date = ctx.get("charge_date") or yyyy_mm
-        if isinstance(charge_date, (datetime.date, datetime.datetime)):
-            charge_date = charge_date.strftime("%Y-%m-%d")
-        charge_date_slug = slugify(str(charge_date), max_length=15)
-        att_id = str(ctx.get("att_id", "0")).strip()
-        ref = f"finance/{yyyy}/subscriptions/{sub_id}-{sub_slug}/{charge_date_slug}__proof-{att_id}{ext_suffix}"
+        name_token = upper_token(ctx.get("name") or ctx.get("slug"), "SUBSCRIPTION")
+        month_no = int(yyyy_mm[5:7])
+        ref = (
+            f"finance/{yyyy}/subscriptions/{sub_id}-{sub_slug}/"
+            f"SUB-{name_token}-{month_no:02d}-{_MONTH_ABBR[month_no - 1]}-{yyyy}{ext_suffix}"
+        )
 
     elif kind == "ledger_attachment":
         txn_id = str(ctx.get("transaction_id", ctx.get("id", "0"))).strip()
