@@ -16,7 +16,7 @@ Configuration is a single file, `D:/services/hrflow-prod/.env` (template: `.env.
 | Invoice template | in git: `docs/templates/` | baked into the image at `/app/templates/` (change it with a new release) |
 | Database | Docker volume `hrflow-prod_pgdata` | PostgreSQL service |
 
-`HRFLOW_FILES_ROOT` is a container path and is not set in the host `.env`; to move the files, change `HRFLOW_DATA_DIR` (and move the folders first). Inside `documents/`: `employees/`, `Company Documents/`, `finance_bills/`, `finance_attachments/`, `_meta/`. The database stores paths relative to this root, so never rename or move files inside it.
+`HRFLOW_FILES_ROOT` is a container path and is not set in the host `.env`; to move the files, change `HRFLOW_DATA_DIR` (and move the folders first). Inside `documents/`: `employees/`, `Company Documents/`, `finance_bills/`, `finance_attachments/`, `_meta/`. The database stores paths relative to this root, so never rename or move files inside it by hand (the one-time renaming job below is the only exception).
 
 All commands run from the repo root of a checkout of `main`. (The automatic deploy builds from the runner's own checkout of the release tag, `D:/services/actions-runner/_work/hrflow/hrflow`; nothing in the stack depends on any other folder or branch.)
 
@@ -84,6 +84,34 @@ All stored file references in HRFlow are root-relative POSIX paths. Moving the f
    $C up -d
    ```
 5. Check health: browse to `http://localhost/api/health` and verify document downloads.
+
+## Renaming existing files to the document names (DOC-ID-1, one-time)
+New uploads already get the readable names (cheque, statement, sales invoice, bill ID, subscription documents). This one-time job renames the files uploaded before that, and updates each stored reference. It is the only supported way to rename files inside the files root: never rename or move them by hand. The tool is `scripts/migrate_file_layout.py` (dry run by default; `--apply` writes). Per file it copies, checks the SHA-256 of the copy, updates the reference, then removes the old file. It never overwrites (a name clash gets `_2`), skips files already at their new name, and can be re-run safely.
+
+What it renames: bill files (to the BILL ID; a draft keeps `bill-<id>__vendor` until it has one), cheque scans, bank statements, sales invoice scans, and (with `--only subscriptions`) subscription charge documents, duplicate bill copies of those and the old `SUB-<id>-...` bill numbers. Salary payment documents keep their stored name.
+
+Prerequisites: the release with DOC-ID-1 slices 1 to 6 is deployed and healthy (its migrations 0084 and 0085 ran at start); nobody is using the app during the apply.
+
+**The script is not inside the app image** (the image holds `be/` only), so it is run in a one-off container with `scripts/` mounted read-only from the checkout. `--entrypoint python` is required: the image's own entrypoint would run migrations and start a second API instead of the script. Run from the repo root of a checkout of `main` (same `$C` as above). Not yet run against production: do step 1 first.
+
+1. **Rehearse on the copy** (local, never touches production): `.\deploy\local\prod-copy.ps1 refresh`; then, from your dev checkout, point `DATABASE_URL` at the copy (127.0.0.1:5434) and `HRFLOW_FILES_ROOT` at `D:/services/hrflow-local/documents` and run `python scripts/migrate_file_layout.py` (dry run), read the report, then `--apply` on the copy and open a few bills, cheques, statements and invoices in a `prod-copy.ps1 run` session to confirm the documents still open.
+2. **Back up**: `powershell deploy/prod/scripts/backup.ps1`, and let `backup-files-clone.ps1` finish. Keep the backup until the check in step 6 passes.
+3. **Dry run on production** (writes only the report CSV, no file or database change):
+   ```bash
+   $C run --rm --no-deps --entrypoint python -v "$(pwd)/scripts:/app/ops:ro" -e PYTHONPATH=/app app /app/ops/migrate_file_layout.py -v
+   ```
+   The report is written to `D:/services/hrflow-prod/data/documents/_meta/migrations/<time>_dryrun_migration.csv` and the summary is printed. Read the CSV: every row shows `old_ref`, `new_ref` and a status. Expect `dry_run_pending` for files to rename and `already_migrated` for the rest. Look at each `error`, `missing_disk_file` (a database row whose file is not on disk: nothing is changed for it) and `orphan_disk_file` (a file no row points to: never deleted). Run the same with `--only subscriptions` and read that report too. Continue only when the lists are as expected.
+4. **Stop the app** so nothing is uploaded meanwhile (the database and the files stay): `$C stop app web`. Keep the database running (`$C up -d postgres`).
+5. **Apply**, main pass first, then subscriptions:
+   ```bash
+   $C run --rm --no-deps --entrypoint python -v "$(pwd)/scripts:/app/ops:ro" -e PYTHONPATH=/app app /app/ops/migrate_file_layout.py --apply -v
+   $C run --rm --no-deps --entrypoint python -v "$(pwd)/scripts:/app/ops:ro" -e PYTHONPATH=/app app /app/ops/migrate_file_layout.py --apply --only subscriptions -v
+   ```
+   Each run writes `<time>_apply_migration.csv` next to the dry-run reports. Summary expectations: `migrated` for the renamed files, no `error`. A run that stops half way is safe to repeat (renamed files show `already_migrated`). Then `$C up -d`.
+6. **Check**: `$C ps` healthy; `http://localhost/api/health`; `$C exec app python scripts/audit_db_integrity.py` shows `No findings.`; open a bill, a cheque, a statement, an invoice and a subscription charge document; check that the new names look right under `data/documents/finance/<year>/...`. A second dry run must show nothing left to rename.
+7. **Google Drive clone**: `backup-files-clone.ps1` is additive and never deletes, so the clone keeps the old names beside the new ones. This is expected; remove old names from the clone by hand only after you are satisfied.
+
+Roll back: if the check fails, restore the step 2 backup with `restore.ps1` (it replaces both the database and the documents). Do not restore only one of them: references and files must come from the same backup.
 
 ## Adding the Cloudflare Tunnel later
 Run `cloudflared` pointing at `http://web:80` on the `internal` network, add the public https hostname to the OAuth client origins and to `ALLOWED_ORIGINS`. Cloudflare terminates HTTPS; nginx honours `X-Forwarded-Proto`.
