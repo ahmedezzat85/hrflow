@@ -10,22 +10,28 @@
            Production is never written to. Each refresh replaces the previous copy completely.
   run      Starts the backend (uvicorn) on the copy. Your .env stays as it is: the database, files root,
            session cookie name and Sheets export are overridden for this process only.
+  migrate-files  Runs scripts/migrate_file_layout.py (the one-time DOC-ID-1 file renaming) on the copy only: a dry run
+           by default, -Apply to write, -Only subscriptions for the subscription pass. Reports go to
+           <LocalRoot>\documents\_meta\migrations. Production is not touched.
   status   Shows the container and when the copy was taken.
   reset    Removes the container and its database volume (add -IncludeFiles to delete the files copy too).
 
   The copy contains real personal and financial data. It stays on this PC, outside the repository.
 .EXAMPLE   .\deploy\local\prod-copy.ps1 refresh
 .EXAMPLE   .\deploy\local\prod-copy.ps1 run
+.EXAMPLE   .\deploy\local\prod-copy.ps1 migrate-files -Apply
 #>
 param(
-    [Parameter(Mandatory, Position = 0)][ValidateSet('refresh', 'run', 'status', 'reset')][string]$Command,
+    [Parameter(Mandatory, Position = 0)][ValidateSet('refresh', 'run', 'migrate-files', 'status', 'reset')][string]$Command,
     [string]$LocalRoot = 'D:\services\hrflow-local',
     [string]$ProdDocuments = 'D:\services\hrflow-prod\data\documents',
     [int]$DbPort = 5434,
     [int]$ApiPort = 5000,
     [switch]$SkipFiles,
     [switch]$NoReload,
-    [switch]$IncludeFiles
+    [switch]$IncludeFiles,
+    [switch]$Apply,
+    [ValidateSet('', 'subscriptions')][string]$Only = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -197,6 +203,29 @@ function Invoke-Run {
     }
 }
 
+function Invoke-MigrateFiles {
+    if ((Get-ContainerState) -ne 'running') {
+        if (-not (Get-ContainerState)) { throw "No local copy yet. Run: .\deploy\local\prod-copy.ps1 refresh" }
+        Invoke-Native 'docker start' { docker start $Container | Out-Null }
+        Wait-LocalPostgres
+    }
+    $overrides = @{
+        DB_TYPE              = 'postgres'
+        DATABASE_URL         = (Get-DatabaseUrl)
+        FILE_STORAGE_BACKEND = 'local'
+        HRFLOW_FILES_ROOT    = $LocalDocuments
+    }
+    $saved = @{}
+    foreach ($k in $overrides.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $overrides[$k]) }
+    $argv = @((Join-Path $RepoRoot 'scripts\migrate_file_layout.py'), '-v')
+    if ($Apply) { $argv += '--apply' }
+    if ($Only) { $argv += @('--only', $Only) }
+    Write-Host "File migration on the COPY ($(if ($Apply) { 'APPLY' } else { 'dry run' })): $LocalDocuments"
+    try { & (Get-Python) @argv; if ($LASTEXITCODE) { throw "migrate_file_layout.py failed (exit $LASTEXITCODE)" } } finally {
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    }
+}
+
 function Invoke-Status {
     $state = Get-ContainerState
     Write-Host "Container ${Container}: $(if ($state) { $state } else { 'not created' })"
@@ -215,6 +244,7 @@ function Invoke-Reset {
 switch ($Command) {
     'refresh' { Invoke-Refresh }
     'run'     { Invoke-Run }
+    'migrate-files' { Invoke-MigrateFiles }
     'status'  { Invoke-Status }
     'reset'   { Invoke-Reset }
 }
