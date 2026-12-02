@@ -29,7 +29,7 @@ test.describe('Story FUX-408 — Combined create-and-pay bill action with settle
     // Defaults: currency EGP; line items are optional
     await expect(page.locator('#billCurrency')).toHaveValue('EGP');
     await page.selectOption('#billVendorId', { index: 1 });
-    await page.fill('#billNumber', 'BILL-FUX408-001');
+    await page.fill('#billVendorReference', 'FUX408-001');
     await page.selectOption('#billCategoryId', { label: 'Infrastructure' });
     await page.fill('#billAmount', '450');
 
@@ -46,7 +46,7 @@ test.describe('Story FUX-408 — Combined create-and-pay bill action with settle
     await page.click('#billModalSaveBtn');
     await expect(page.locator('#billModal')).not.toBeVisible();
 
-    const createdRow = page.locator('#financeBillsTableBody tr:has-text("BILL-FUX408-001")');
+    const createdRow = page.locator('#financeBillsTableBody tr:has-text("FUX408-001")');
     await expect(createdRow).toBeVisible();
     await expect(createdRow.locator('.status-badge-wrap')).toContainText('Paid');
 
@@ -71,13 +71,13 @@ test.describe('Story FUX-408 — Combined create-and-pay bill action with settle
     await expect(page.locator('#billSaveDraftBtn')).toBeVisible();
 
     await page.selectOption('#billVendorId', { index: 1 });
-    await page.fill('#billNumber', 'BILL-FIN-SUBMIT-1');
+    await page.fill('#billVendorReference', 'FIN-SUBMIT-1');
     await page.selectOption('#billCategoryId', { label: 'Infrastructure' });
     await page.fill('#billAmount', '75');
     await page.click('#billModalSaveBtn');
     await expect(page.locator('#billModal')).not.toBeVisible();
     await page.evaluate(() => setBillWorkQueue('pending_approval'));
-    const row = page.locator('#financeBillsTableBody tr:has-text("BILL-FIN-SUBMIT-1")');
+    const row = page.locator('#financeBillsTableBody tr:has-text("FIN-SUBMIT-1")');
     await expect(row).toBeVisible();
     // and cannot approve it
     await expect(row.locator('button.btn-approve-bill')).toHaveCount(0);

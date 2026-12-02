@@ -99,7 +99,7 @@ def core_reports_env(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": f"BILL-TEST-{int(datetime.utcnow().timestamp())}",
+            "vendor_reference": f"BILL-TEST-{int(datetime.utcnow().timestamp())}",
             "issue_date": (today - timedelta(days=40)).strftime("%Y-%m-%d"),
             "due_date": (today - timedelta(days=10)).strftime("%Y-%m-%d"),
             "currency": "USD",

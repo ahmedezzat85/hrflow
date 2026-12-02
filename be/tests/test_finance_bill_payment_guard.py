@@ -19,7 +19,7 @@ def test_direct_status_paid_rejected_on_create(app_client, admin_cookies):
     # 1. Attempt status="paid" directly without is_paid_now
     bad_paid_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-GUARD-PAID-01",
+        "vendor_reference": "BILL-GUARD-PAID-01",
         "category": "Software",
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
@@ -33,7 +33,7 @@ def test_direct_status_paid_rejected_on_create(app_client, admin_cookies):
     # 2. Attempt status="partially_paid" directly without is_paid_now
     bad_partial_payload = {
         **bad_paid_payload,
-        "bill_number": "BILL-GUARD-PARTIAL-01",
+        "vendor_reference": "BILL-GUARD-PARTIAL-01",
         "status": "partially_paid",
     }
     resp_part = app_client.post("/api/finance/bills", json=bad_partial_payload, cookies=admin_cookies)
@@ -53,7 +53,7 @@ def test_direct_status_paid_rejected_on_update(app_client, admin_cookies):
     # Create bill legitimately as ready_to_pay
     create_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-GUARD-UPDATE-01",
+        "vendor_reference": "BILL-GUARD-UPDATE-01",
         "category": "Services",
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
@@ -102,7 +102,7 @@ def test_combined_create_and_pay_action_full_settlement(app_client, admin_cookie
     # Combined create-and-pay
     combined_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-COMBINED-FULL-01",
+        "vendor_reference": "BILL-COMBINED-FULL-01",
         "category": "Office Supplies",
         "issue_date": "2026-09-10",
         "due_date": "2026-09-25",
@@ -120,7 +120,7 @@ def test_combined_create_and_pay_action_full_settlement(app_client, admin_cookie
     resp = app_client.post("/api/finance/bills", json=combined_payload, cookies=admin_cookies)
     assert resp.status_code == 201
     created_bill = resp.json()
-    assert created_bill["bill_number"] == "BILL-COMBINED-FULL-01"
+    assert created_bill["vendor_reference"] == "BILL-COMBINED-FULL-01"
     assert created_bill["status"] == "paid"
     assert created_bill["amount_paid"] == 500.0
     assert created_bill["remaining_balance"] == 0.0
@@ -166,7 +166,7 @@ def test_combined_create_and_pay_action_partial_settlement(app_client, admin_coo
     # Bill total is 1000, paid now is 400
     combined_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-COMBINED-PARTIAL-01",
+        "vendor_reference": "BILL-COMBINED-PARTIAL-01",
         "category": "Hosting",
         "issue_date": "2026-09-10",
         "due_date": "2026-09-25",
@@ -215,7 +215,7 @@ def test_combined_create_and_pay_blocked_without_approve_and_pay_permissions(app
 
     combined_payload = {
         "vendor_id": vendor_id,
-        "bill_number": "BILL-COMBINED-APP-01",
+        "vendor_reference": "BILL-COMBINED-APP-01",
         "category": "Capital Expenditure",
         "issue_date": "2026-09-10",
         "due_date": "2026-09-25",

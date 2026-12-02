@@ -55,7 +55,7 @@ def test_draft_saves_with_only_a_vendor_or_only_an_attachment(app_client, admin_
     assert only_vendor.status_code == 201, only_vendor.text
     body = only_vendor.json()
     assert body["status"] == "draft"
-    assert body["bill_number"] is None and body["issue_date"] is None and body["due_date"] is None
+    assert body["bill_number"] is None and body["vendor_reference"] is None and body["issue_date"] is None and body["due_date"] is None
 
     only_attachment = app_client.post(
         BASE, json={"attachment_name": "scan.pdf", "file_fingerprint": "abc123"}, cookies=maker
@@ -80,10 +80,10 @@ def test_leaving_draft_is_refused_field_by_field(app_client, admin_cookies):
     refused = app_client.post(f"{BASE}/{draft['id']}/submit", cookies=maker)
     assert refused.status_code == 422
     fields = {e["loc"][-1] for e in refused.json()["detail"]}
-    assert fields == {"bill_number", "issue_date", "due_date"}
+    assert fields == {"issue_date", "due_date"}
     assert app_client.get(f"{BASE}/{draft['id']}", cookies=maker).json()["status"] == "draft"
 
-    app_client.put(f"{BASE}/{draft['id']}", json={"bill_number": "LD-001"}, cookies=maker)
+    app_client.put(f"{BASE}/{draft['id']}", json={"vendor_reference": "LD-001"}, cookies=maker)
     refused2 = app_client.post(f"{BASE}/{draft['id']}/submit", cookies=maker)
     assert {e["loc"][-1] for e in refused2.json()["detail"]} == {"issue_date", "due_date"}
 
@@ -95,7 +95,7 @@ def test_leaving_draft_is_refused_field_by_field(app_client, admin_cookies):
     # an approver's incomplete bill cannot be born Approved either
     incomplete = app_client.post(BASE, json={"vendor_id": vid}, cookies=admin_cookies)
     assert incomplete.status_code == 422
-    assert {e["loc"][-1] for e in incomplete.json()["detail"]} >= {"bill_number", "issue_date", "due_date"}
+    assert {e["loc"][-1] for e in incomplete.json()["detail"]} >= {"issue_date", "due_date"}
 
 
 def test_leaving_draft_checks_inactive_vendor_and_duplicates(app_client, admin_cookies):
@@ -105,16 +105,16 @@ def test_leaving_draft_checks_inactive_vendor_and_duplicates(app_client, admin_c
 
     draft = app_client.post(
         BASE,
-        json={"vendor_id": vid, "bill_number": "DUP-ORIG", "issue_date": "2026-08-16", "due_date": "2026-09-16"},
+        json={"vendor_id": vid, "vendor_reference": "DUP-ORIG", "issue_date": "2026-08-16", "due_date": "2026-09-16"},
         cookies=maker,
     ).json()
     assert draft["status"] == "draft"  # a draft may hold anything; the checks run on leaving
     reused = app_client.post(f"{BASE}/{draft['id']}/submit", cookies=maker)
-    assert reused.status_code == 400 and "already in use" in reused.json()["detail"]
+    assert reused.status_code == 409 and "duplicate" in reused.json()["detail"].lower()
 
     other = app_client.post(
         BASE,
-        json={"vendor_id": vid, "bill_number": "DUP-NEW", "issue_date": "2026-08-17", "due_date": "2026-09-16"},
+        json={"vendor_id": vid, "vendor_reference": "DUP-NEW", "issue_date": "2026-08-17", "due_date": "2026-09-16"},
         cookies=maker,
     ).json()
     inactive = app_client.patch(f"/api/finance/vendors/{vid}", json={"is_active": False}, cookies=admin_cookies)
@@ -152,7 +152,8 @@ def test_multi_file_upload_creates_one_draft_per_file(app_client, admin_cookies)
     assert bills["zenith_1.pdf"]["vendor_id"] == a and bills["zenith_2.pdf"]["vendor_id"] == a
     assert bills["borealis_1.pdf"]["vendor_id"] == b and bills["borealis_2.pdf"]["vendor_id"] == b
     assert bills["zenith_1.pdf"]["vendor_to_confirm"] is False
-    assert bills["zenith_1.pdf"]["bill_number"] == "ZEN-001"
+    assert bills["zenith_1.pdf"]["vendor_reference"] == "ZEN-001"
+    assert bills["zenith_1.pdf"]["bill_number"] is None  # the bill ID is assigned when the draft leaves Draft
     assert bills["zenith_1.pdf"]["total"] == 100.0
     assert bills["zenith_1.pdf"]["attachment_name"] == "zenith_1.pdf"
 
@@ -226,7 +227,7 @@ def test_discard_draft_removes_row_and_file_and_other_bills_are_refused(app_clie
     approved = create_approved(app_client, admin_cookies, vid, "DISC-001", 50.0)
     refused = app_client.delete(f"{BASE}/{approved['id']}", cookies=admin_cookies)
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "delete_not_allowed"
-    pending = app_client.post(BASE, json={"vendor_id": vid, "bill_number": "DISC-002", "issue_date": "2026-08-01", "due_date": "2026-09-01"}, cookies=maker).json()
+    pending = app_client.post(BASE, json={"vendor_id": vid, "vendor_reference": "DISC-002", "issue_date": "2026-08-01", "due_date": "2026-09-01"}, cookies=maker).json()
     app_client.post(f"{BASE}/{pending['id']}/submit", cookies=maker)
     assert app_client.delete(f"{BASE}/{pending['id']}", cookies=admin_cookies).status_code == 409
     assert app_client.get(f"{BASE}/{approved['id']}", cookies=admin_cookies).status_code == 200
@@ -287,7 +288,7 @@ def test_save_as_draft_keeps_an_approvers_bill_a_draft(app_client, admin_cookies
     vid = make_vendor(app_client, admin_cookies, "Save As Draft Vendor")
     resp = app_client.post(
         BASE,
-        json={"vendor_id": vid, "save_as_draft": True, "bill_number": "SAD-001"},
+        json={"vendor_id": vid, "save_as_draft": True, "vendor_reference": "SAD-001"},
         cookies=admin_cookies,
     )
     assert resp.status_code == 201, resp.text

@@ -24,7 +24,7 @@ def _vendor(app_client, cookies):
 
 def _bill_payload(vendor_id, **extra):
     body = {
-        "vendor_id": vendor_id, "bill_number": "BILL-SEC-1", "category": "Legal & Professional",
+        "vendor_id": vendor_id, "vendor_reference": "BILL-SEC-1", "category": "Legal & Professional",
         "issue_date": "2026-09-10", "due_date": "2026-10-10", "currency": "USD",
         "lines": [{"description": "x", "quantity": 1.0, "unit_price": 10.0, "line_total": 10.0}],
     }
@@ -42,7 +42,7 @@ def test_client_cannot_set_attachment_url_on_create_or_update(app_client, admin_
     secret.write_bytes(SECRET_CONTENT)
     vendor_id = _vendor(app_client, admin_cookies)
     for n, evil in enumerate(("/etc/passwd", r"C:\Windows\win.ini", str(secret))):
-        r = app_client.post("/api/finance/bills", json=_bill_payload(vendor_id, bill_number=f"BILL-SEC-{n}", issue_date=f"2026-09-1{n}", attachment_url=evil), cookies=admin_cookies)
+        r = app_client.post("/api/finance/bills", json=_bill_payload(vendor_id, vendor_reference=f"BILL-SEC-{n}", issue_date=f"2026-09-1{n}", attachment_url=evil), cookies=admin_cookies)
         assert r.status_code == 201
         bill_id = r.json()["id"]
         assert _stored_ref(bill_id) in (None, "")

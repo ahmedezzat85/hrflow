@@ -172,7 +172,7 @@ def test_invoice_void_reason(client, db_session):
 def test_bill_void_reason(client, db_session):
     payload = {
         "vendor_id": 1,
-        "bill_number": "BILL-VOID-001",
+        "vendor_reference": "BILL-VOID-001",
         "issue_date": "2026-09-13",
         "due_date": "2026-10-13",
         "currency": "USD",

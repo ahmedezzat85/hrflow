@@ -145,7 +145,7 @@ def test_bill_activity_timeline_and_payments(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-DD-101",
+            "vendor_reference": "BILL-DD-101",
             "category": "SaaS",
             "issue_date": "2026-09-03",
             "due_date": "2026-09-20",
@@ -162,7 +162,7 @@ def test_bill_activity_timeline_and_payments(app_client, admin_cookies):
     data = act_res.json()
 
     assert data["entity_type"] == "bill"
-    assert data["title"] == "Bill BILL-DD-101"
+    assert data["title"] == "Bill BILL-2026-0001"
     assert data["summary"]["counterparty"] == "Datadog Observability"
     assert data["summary"]["amount"] == 1200.0
     assert len(data["timeline"]) >= 1

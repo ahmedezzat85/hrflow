@@ -291,6 +291,7 @@ class VendorsService:
             {
                 "id": b.id,
                 "bill_number": b.bill_number,
+                "vendor_reference": b.vendor_reference,
                 "issue_date": b.issue_date,
                 "due_date": b.due_date,
                 "status": b.status,

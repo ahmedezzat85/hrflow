@@ -20,7 +20,7 @@ COMMON_COLUMNS = ("row_ref", "source_file", "confidence", "review_flags", "notes
 KIND_COLUMNS: Dict[str, tuple] = {
     # paid_date, paid_from_account (+ optional payment_type, payment_reference) turn a bill row into an already-paid
     # bill; subscription (exact name) records it as that subscription's charge. All five are optional (D-052).
-    "bills": ("vendor_name", "bill_number", "issue_date", "due_date", "currency", "category", "total_amount", "description",
+    "bills": ("vendor_name", "bill_number", "vendor_reference", "issue_date", "due_date", "currency", "category", "total_amount", "description",
               "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription"),
     # purpose (other | cash_withdrawal | vendor_payment; blank = other) and destination_account (the cash account a
     # cash_withdrawal funds, required for that purpose) are optional.

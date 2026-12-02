@@ -281,9 +281,12 @@ class BillDB(Base):
     __tablename__ = "finance_bills"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    # vendor_id, bill_number, issue_date and due_date may be empty only while the bill is a Draft (D-019)
+    # vendor_id, issue_date and due_date may be empty only while the bill is a Draft (D-019)
     vendor_id = Column(Integer, ForeignKey("finance_vendors.id", ondelete="RESTRICT"), nullable=True, index=True)
+    # The company's own bill ID, BILL-<YYYY>-<nnnn> (SUB-... for a subscription charge's bill); empty only while a Draft (D-062)
     bill_number = Column(String(50), nullable=True, index=True)
+    # The vendor's own invoice number, as printed on the vendor's document (optional; used to catch the same invoice twice)
+    vendor_reference = Column(String(50), nullable=True, index=True)
     category_id = Column(Integer, ForeignKey("finance_transaction_categories.id", ondelete="SET NULL"), nullable=True, index=True)
     # Raw category text, kept only while no transaction category matched it (data-quality report); category_id is the category
     imported_category = Column(String(100), nullable=True)
@@ -323,11 +326,10 @@ class BillDB(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     __table_args__ = (
-        # The service refuses a number already in use when a bill leaves Draft, unless it is saved with the duplicate
-        # override; a Draft may hold any number (D-019), so drafts are outside the index
+        # One bill ID across the table (D-062): the system assigns it, so there is no duplicate override
         Index("uq_bills_number", "bill_number", unique=True,
-              sqlite_where=text("bill_number IS NOT NULL AND is_duplicate_override = 0 AND status <> 'draft'"),
-              postgresql_where=text("bill_number IS NOT NULL AND is_duplicate_override = false AND status <> 'draft'")),
+              sqlite_where=text("bill_number IS NOT NULL"),
+              postgresql_where=text("bill_number IS NOT NULL")),
         CheckConstraint(_one_of("status", BILL_STATUSES), name="ck_finance_bills_status"),
     )
 

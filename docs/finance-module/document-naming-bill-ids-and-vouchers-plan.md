@@ -86,7 +86,7 @@ Extends the existing layout migration script (`be/scripts/migrate_file_layout.py
 | Slice | Content | Needs migration |
 |---|---|---|
 | 1 | Part A for new uploads: cheque, statement, sales invoice naming in `file_layout.build_ref`; callers pass bank, currency, number, date. Cash-account fallback. | No |
-| 2 | Part B: audit of every `bill_number` use, migration 0084 with backfill, `vendor_reference`, numbering service and next-number suggestion, UI form, extractor and importer, mock mode. New bill file name `BILL-<YYYY>-<nnnn>`. | Yes |
+| 2 | Part B: audit of every `bill_number` use, migration 0084 with backfill, `vendor_reference`, numbering service and next-number suggestion, UI form, extractor and importer, mock mode. New bill file name `BILL-<YYYY>-<nnnn>`. | Yes. **Built** on `feature/bill-id-slice2` (migration 0084). |
 | 3 | Part C: inventory of approval points, counter table and unique index, assignment in bill approval and payroll run approval, screens, search, exports. | Yes |
 | 4 | Part D: file migration for cheques, statements and sales invoices; then bills after slice 2. | No (file moves and `storage_ref` updates only) |
 

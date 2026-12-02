@@ -513,6 +513,7 @@ def get_finance_bills_export_data(
     headers = [
         "Bill ID",
         "Bill Number",
+        "Vendor Invoice No",
         "Vendor Name",
         "Issue Date",
         "Due Date",
@@ -547,6 +548,7 @@ def get_finance_bills_export_data(
             row = [
                 b.id,
                 b.bill_number or "",
+                b.vendor_reference or "",
                 vendor_name,
                 b.issue_date or "",
                 b.due_date or "",

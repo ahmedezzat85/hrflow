@@ -41,7 +41,7 @@ def test_bill_settlement_linking_via_transaction(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-CLOUD-001",
+            "vendor_reference": "BILL-CLOUD-001",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-15",
             "currency": "USD",
@@ -250,7 +250,7 @@ def test_duplicate_settlement_check_endpoint(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "BILL-SOFT-888",
+            "vendor_reference": "BILL-SOFT-888",
             "issue_date": "2026-09-10",
             "due_date": "2026-09-24",
             "currency": "USD",
@@ -280,7 +280,7 @@ def test_duplicate_settlement_check_endpoint(app_client, admin_cookies):
     assert chk["has_match"] is True
     assert chk["match_type"] == "bill"
     assert chk["document_id"] == bill_id
-    assert chk["document_number"] == "BILL-SOFT-888"
+    assert chk["document_number"].startswith("BILL-2026-")
 
     # Duplicate check with completely non-matching amount
     chk_no_res = app_client.get(

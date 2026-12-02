@@ -18,6 +18,7 @@ from finance.schemas import (
     BillResponse,
     BillDuplicateCheckRequest,
     BillDuplicateCheckResponse,
+    BillNextNumberResponse,
     BillQueueCountsResponse,
     BillSummaryResponse,
     BillApprovalRequest,
@@ -108,8 +109,18 @@ def check_bill_duplicate(
     current_user: dict = Depends(require_permission("finance.bill.read")),
     service: BillsService = Depends(get_bills_service),
 ):
-    """Check for duplicate bill candidates based on vendor, bill number, amount, or file fingerprint."""
+    """Check for duplicate bill candidates based on vendor, vendor invoice number, amount, or file fingerprint."""
     return service.check_duplicates(payload)
+
+
+@router.get("/next-number", response_model=BillNextNumberResponse)
+def next_bill_number(
+    year: Optional[int] = Query(None, ge=2000, le=2100, description="Issue-date year; default: the current year"),
+    current_user: dict = Depends(require_permission("finance.bill.read")),
+    service: BillsService = Depends(get_bills_service),
+):
+    """The suggested bill ID for a year (BILL-<YYYY>-<nnnn>): the highest number of that year plus one."""
+    return service.suggest_next_number(year)
 
 
 @router.get("", response_model=List[BillResponse])

@@ -72,7 +72,7 @@ def test_extractor_readable_pdf():
     assert res.extraction_confidence >= 0.70
     assert res.vendor_id == 101
     assert res.vendor_name == "Acme Cloud Solutions"
-    assert res.bill_number == "INV-2026-991"
+    assert res.vendor_reference == "INV-2026-991"
     assert res.issue_date == "2026-04-10"
     assert res.due_date == "2026-05-10"
     assert res.total == 450.0
@@ -95,12 +95,12 @@ def test_extractor_scanned_unreadable_pdf():
     assert res.extraction_confidence == 0.0
     assert res.unreadable_reason is not None
     assert "manual entry required" in res.unreadable_reason.lower()
-    assert res.bill_number is None
+    assert res.vendor_reference is None
     assert res.vendor_name is None
     assert res.total is None
     assert len(res.lines) == 0
     assert "total" in res.missing_fields
-    assert "bill_number" in res.missing_fields
+    assert "vendor_reference" in res.missing_fields
 
 
 def test_extractor_corrupt_pdf():
@@ -124,7 +124,7 @@ def test_api_extract_readable_document(app_client, admin_cookies):
     assert resp.status_code == 200
     data = resp.json()
     assert data["is_readable"] is True
-    assert data["bill_number"] == "INV-2026-991"
+    assert data["vendor_reference"] == "INV-2026-991"
     assert data["total"] == 450.0
     assert data["extraction_confidence"] >= 0.70
 

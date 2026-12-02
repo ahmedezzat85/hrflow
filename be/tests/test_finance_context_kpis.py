@@ -121,7 +121,7 @@ def test_cash_vs_accrual_basis_calculation(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vend_id,
-            "bill_number": f"BILL-KPI-{datetime.utcnow().strftime('%H%M%S')}",
+            "vendor_reference": f"BILL-KPI-{datetime.utcnow().strftime('%H%M%S')}",
             "issue_date": today_str,
             "due_date": today_str,
             "currency": "USD",

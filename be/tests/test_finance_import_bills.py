@@ -86,7 +86,7 @@ def test_commit_creates_unreviewed_drafts_with_the_pdf_attached(app_client, admi
     assert bill["status"] == "draft"  # even for a super admin: nothing is auto-approved
     assert bill["capture_source"] == "import" and bill["is_reviewed"] is False
     assert bill["vendor_id"] == vid and bill["vendor_to_confirm"] is False
-    assert bill["bill_number"] == "IMP-002" and bill["issue_date"] == "2026-04-10" and bill["currency"] == "USD"
+    assert bill["vendor_reference"] == "IMP-002" and bill["bill_number"] is None and bill["issue_date"] == "2026-04-10" and bill["currency"] == "USD"
     assert bill["total"] == 250.5 and bill["lines"][0]["description"] == "Hosting" and bill["amount_paid"] == 0.0
     assert bill["attachment_name"] == "bill-0002.pdf" and bill["file_fingerprint"]
     assert not bill["notes"]  # nothing in the manifest notes column: the note stays empty
@@ -162,9 +162,9 @@ def test_blank_fields_are_listed_not_guessed(app_client, admin_cookies):
     row = report["rows"][0]
     assert row["status"] == "warning" and "currency_defaulted" in [f["code"] for f in row["findings"]]
     bill = app_client.get(f"{BASE}/{row['created_id']}", cookies=admin_cookies).json()
-    assert bill["bill_number"] is None and bill["issue_date"] is None and bill["due_date"] is None
+    assert bill["vendor_reference"] is None and bill["bill_number"] is None and bill["issue_date"] is None and bill["due_date"] is None
     assert bill["lines"] == [] and bill["total"] == 0
-    assert set(bill["missing_fields"].split(",")) >= {"bill_number", "issue_date", "due_date", "total", "category"}
+    assert set(bill["missing_fields"].split(",")) >= {"issue_date", "due_date", "total", "category"}
 
 
 def test_row_without_a_file_needs_a_known_vendor(app_client, admin_cookies):
@@ -203,7 +203,7 @@ def test_invalid_values_are_row_errors_and_one_bad_row_never_blocks_the_rest(app
     report = _run(app_client, admin_cookies, rows, _pdfs(1, 2, 3, 4, 5, 6), commit=True)
     assert [r["status"] for r in report["rows"]] == ["error"] * 5 + ["ok"]
     codes = [r["findings"][0]["code"] for r in report["rows"][:5]]
-    assert codes == ["issue_date_invalid", "total_not_positive", "total_amount_invalid", "currency_unknown", "bill_number_too_long"]
+    assert codes == ["issue_date_invalid", "total_not_positive", "total_amount_invalid", "currency_unknown", "vendor_reference_too_long"]
     assert report["rows_created"] == 1 and report["rows_failed"] == 5
 
 
@@ -229,7 +229,7 @@ def test_duplicate_vendor_and_number_even_when_the_file_differs(app_client, admi
     report = _run(app_client, admin_cookies, [_row(1, row_ref="B-9000", source_file="other.pdf")],
                   {"other.pdf": text_pdf("Import Vendor Co", "IMP-001", 999.0)})
     assert report["rows"][0]["status"] == "duplicate"
-    assert "Vendor and bill number already exist" in report["rows"][0]["findings"][0]["message"]
+    assert "Vendor and vendor invoice number already exist" in report["rows"][0]["findings"][0]["message"]
 
 
 def test_duplicate_of_an_earlier_upload_by_fingerprint(app_client, admin_cookies):
@@ -249,22 +249,22 @@ def test_same_vendor_and_number_twice_in_one_manifest(app_client, admin_cookies)
     assert report["rows_created"] == 1
 
 
-def test_number_used_by_another_vendor_warns(app_client, admin_cookies):
+def test_number_used_by_another_vendor_is_fine(app_client, admin_cookies):
     make_vendor(app_client, admin_cookies, "Import Vendor Co")
     make_vendor(app_client, admin_cookies, "Second Vendor")
     _run(app_client, admin_cookies, [_row(1)], _pdfs(1), commit=True)
     report = _run(app_client, admin_cookies, [_row(5, bill_number="IMP-001", vendor_name="Second Vendor")], _pdfs(5))
-    assert report["rows"][0]["status"] == "warning"
-    assert "bill_number_in_use" in [f["code"] for f in report["rows"][0]["findings"]]
+    assert report["rows"][0]["status"] in ("ok", "warning")  # another vendor may use the same invoice number
+    assert "bill_number_in_use" not in [f["code"] for f in report["rows"][0]["findings"]]
 
 
 # ── The is_reviewed trap ────────────────────────────────────────────────────
 def test_import_capture_source_never_counts_as_reviewed(app_client, admin_cookies):
     vid = make_vendor(app_client, admin_cookies, "Import Vendor Co")
-    base = {"vendor_id": vid, "bill_number": "TRAP-1", "issue_date": "2026-01-01", "due_date": "2026-02-01", "currency": "USD",
+    base = {"vendor_id": vid, "vendor_reference": "TRAP-1", "issue_date": "2026-01-01", "due_date": "2026-02-01", "currency": "USD",
             "save_as_draft": True, "lines": [{"description": "x", "quantity": 1, "unit_price": 5, "line_total": 5}]}
     for source, expected in (("manual", True), ("upload", False), ("ocr", False), ("import", False)):
-        resp = app_client.post(BASE, json={**base, "bill_number": f"TRAP-{source}", "capture_source": source}, cookies=admin_cookies)
+        resp = app_client.post(BASE, json={**base, "vendor_reference": f"TRAP-{source}", "capture_source": source}, cookies=admin_cookies)
         assert resp.status_code == 201, resp.text
         assert resp.json()["is_reviewed"] is expected, source
 
@@ -279,10 +279,10 @@ def test_extractor_cross_check_warns_on_a_mismatched_text_layer_pdf(app_client, 
     mismatches = [f for f in row["findings"] if f["code"] == "extractor_mismatch"]
     assert row["status"] == "warning" and len(mismatches) == 2
     assert all(f["level"] == "warning" for f in mismatches)
-    assert any("bill_number" in f["message"] for f in mismatches) and any("total_amount" in f["message"] for f in mismatches)
+    assert any("vendor invoice number" in f["message"] for f in mismatches) and any("total_amount" in f["message"] for f in mismatches)
     # never overrides, never blocks
     bill = app_client.get(f"{BASE}/{row['created_id']}", cookies=admin_cookies).json()
-    assert bill["bill_number"] == "IMP-707" and bill["total"] == 100.0
+    assert bill["vendor_reference"] == "IMP-707" and bill["total"] == 100.0
 
 
 def test_extractor_cross_check_is_silent_when_values_agree_or_the_pdf_is_image_only(app_client, admin_cookies):

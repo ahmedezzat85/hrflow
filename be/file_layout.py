@@ -322,7 +322,7 @@ def build_ref(kind: str, **ctx: Any) -> str:
     Pure function to construct a root-relative POSIX ref according to §4 layout.
     
     Supported kinds:
-    - "bill": finance/<yyyy>/bills/<yyyy-mm>/bill-<id>__<vendor-slug>.<ext>
+    - "bill": finance/<yyyy>/bills/<yyyy-mm>/<bill_number>.<ext>  (bill-<id>__<vendor-slug>.<ext> until the bill has its ID)
     - "sales_invoice": finance/<yyyy>/sales-invoices/<yyyy-mm>/INV-<invoice_number>__<customer-slug>.<ext>
     - "cheque": finance/<yyyy>/cheques/<account-folder>/<BANK>_CHQ_<number>_<CUR>_<MON>-<DD>-<YYYY>.<ext>
     - "statement": finance/<yyyy>/statements/<account-folder>/<BANK>_STATEMENT_<CUR>_<MM>-<MON>-<YYYY>.<ext>
@@ -347,8 +347,12 @@ def build_ref(kind: str, **ctx: Any) -> str:
 
     if kind == "bill":
         bill_id = str(ctx.get("bill_id", ctx.get("id", ""))).strip()
-        vendor_slug = slugify(ctx.get("vendor_slug", ctx.get("vendor_name", "vendor")), max_length=30)
-        ref = f"finance/{yyyy}/bills/{yyyy_mm}/bill-{bill_id}__{vendor_slug}{ext_suffix}"
+        if ctx.get("bill_number"):
+            # A bill with its ID is stored under it: BILL-<YYYY>-<nnnn>.<ext> (D-062)
+            ref = f"finance/{yyyy}/bills/{yyyy_mm}/{literal_number_token(ctx['bill_number'], fallback=f'bill-{bill_id}')}{ext_suffix}"
+        else:
+            vendor_slug = slugify(ctx.get("vendor_slug", ctx.get("vendor_name", "vendor")), max_length=30)
+            ref = f"finance/{yyyy}/bills/{yyyy_mm}/bill-{bill_id}__{vendor_slug}{ext_suffix}"
 
     elif kind == "sales_invoice":
         inv_id = str(ctx.get("invoice_id", ctx.get("id", ""))).strip()

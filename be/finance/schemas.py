@@ -771,7 +771,8 @@ class BillLineResponse(BillLineBase):
 class BillBase(BaseModel):
     # vendor, bill number and dates may be empty on a Draft; leaving Draft requires them (D-019)
     vendor_id: Optional[int] = Field(None, description="ID of the vendor")
-    bill_number: Optional[str] = Field(None, min_length=1, max_length=50, description="Unique bill reference number")
+    bill_number: Optional[str] = Field(None, min_length=1, max_length=50, description="The company's own bill ID, BILL-<YYYY>-<nnnn>. Assigned by the system when the bill leaves Draft; a client may send it to choose the trailing number")
+    vendor_reference: Optional[str] = Field(None, min_length=1, max_length=50, description="The vendor's own invoice number, as printed on the vendor's document")
     category_id: Optional[int] = Field(None, description="ID of the governed transaction category")
     category: Optional[str] = Field("Operating Expense", max_length=100)
     issue_date: Optional[str] = Field(None, description="Date issued (YYYY-MM-DD)")
@@ -859,6 +860,7 @@ class BillUpdate(BaseModel):
 
     vendor_id: Optional[int] = None
     bill_number: Optional[str] = Field(None, max_length=50)
+    vendor_reference: Optional[str] = Field(None, max_length=50)
     category_id: Optional[int] = None
     category: Optional[str] = Field(None, max_length=100)
     issue_date: Optional[str] = None
@@ -937,7 +939,7 @@ class BillDocumentExtractionResponse(BaseModel):
     missing_fields: List[str] = Field(default_factory=list, description="Fields that could not be confidently extracted")
     vendor_id: Optional[int] = Field(None, description="Matched vendor ID if found in database")
     vendor_name: Optional[str] = Field(None, description="Extracted vendor name")
-    bill_number: Optional[str] = Field(None, description="Extracted invoice/bill number")
+    vendor_reference: Optional[str] = Field(None, description="Extracted vendor invoice number")
     issue_date: Optional[str] = Field(None, description="Extracted issue date (YYYY-MM-DD)")
     due_date: Optional[str] = Field(None, description="Extracted due date (YYYY-MM-DD)")
     currency: Optional[str] = Field("USD", description="Extracted or default currency code")
@@ -952,6 +954,7 @@ class BillDocumentExtractionResponse(BaseModel):
 class BillCategoryQualityReportItem(BaseModel):
     id: int
     bill_number: Optional[str] = None
+    vendor_reference: Optional[str] = None
     vendor_id: Optional[int] = None
     vendor_name: Optional[str] = None
     category_id: Optional[int] = None
@@ -1003,7 +1006,7 @@ class PaymentReversalRequest(BaseModel):
 
 class BillDuplicateCheckRequest(BaseModel):
     vendor_id: Optional[int] = None
-    bill_number: Optional[str] = None
+    vendor_reference: Optional[str] = None
     issue_date: Optional[str] = None
     total: Optional[float] = None
     file_fingerprint: Optional[str] = None
@@ -1013,6 +1016,7 @@ class BillDuplicateCheckRequest(BaseModel):
 class BillDuplicateCandidate(BaseModel):
     id: int
     bill_number: Optional[str] = None
+    vendor_reference: Optional[str] = None
     vendor_id: Optional[int] = None
     vendor_name: Optional[str] = None
     issue_date: Optional[str] = None
@@ -3289,3 +3293,11 @@ class CommissionQuarterReport(BaseModel):
     period_end: str
     salespeople: List[CommissionSalespersonReport]
     grand_totals: List[CommissionTotal]
+
+
+class BillNextNumberResponse(BaseModel):
+    """The suggested bill ID for an issue-date year: the highest number of that year plus one."""
+
+    year: int
+    bill_number: str
+    prefix: str

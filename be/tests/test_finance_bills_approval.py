@@ -51,7 +51,7 @@ def test_server_owned_fields_refused_on_create_and_update(app_client, admin_cook
     vid = make_vendor(app_client, admin_cookies, f"Refuse {field}")
     base = {
         "vendor_id": vid,
-        "bill_number": f"REF-{field}",
+        "vendor_reference": f"REF-{field}",
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
         "lines": [],
@@ -213,7 +213,7 @@ def test_already_paid_create_needs_pay_and_approve_permissions(app_client, admin
     acct = make_account(app_client, admin_cookies, "Already Paid Account", number="27182818")
     payload = {
         "vendor_id": vid,
-        "bill_number": "AP-PAID-001",
+        "vendor_reference": "AP-PAID-001",
         "currency": "USD",
         "issue_date": "2026-09-01",
         "due_date": "2026-09-30",
@@ -222,7 +222,7 @@ def test_already_paid_create_needs_pay_and_approve_permissions(app_client, admin
         "payment": {"bank_account_id": acct, "payment_date": "2026-09-02", "amount": 200.0, "payment_type_id": payment_type_id("OUTBOUND_TRANS")},
     }
     assert app_client.post(BASE, json=payload, cookies=maker).status_code == 403
-    ok = app_client.post(BASE, json={**payload, "bill_number": "AP-PAID-002"}, cookies=admin_cookies)
+    ok = app_client.post(BASE, json={**payload, "vendor_reference": "AP-PAID-002"}, cookies=admin_cookies)
     assert ok.status_code == 201 and ok.json()["status"] == "paid"
 
 

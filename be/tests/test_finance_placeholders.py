@@ -52,7 +52,7 @@ def test_finance_stubs_admin_authorized(app_client, admin_cookies):
         "/api/finance/bills",
         json={
             "vendor_id": vendor_id,
-            "bill_number": "STUB-BILL-001",
+            "vendor_reference": "STUB-BILL-001",
             "issue_date": "2026-09-01",
             "due_date": "2026-09-30",
             "lines": [],

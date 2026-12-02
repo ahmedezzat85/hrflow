@@ -177,18 +177,17 @@ class BillsImporter:
             except ValueError as e:
                 err("total_amount_invalid", f"total_amount: {e}")
 
-        # Bill number. A subscription charge's bill is numbered by the one subscription rule; the vendor's own
-        # invoice number from the manifest is kept in the notes.
+        # The manifest's bill_number (or vendor_reference) column is the vendor's own invoice number (D-062); the
+        # company's bill ID is assigned by the system when the bill leaves Draft. A subscription charge's bill is
+        # numbered by the one subscription rule (SUB-...) and the vendor's number is also kept in its notes.
+        vendor_reference = (row.get("vendor_reference") or row.get("bill_number") or None)
+        bill_number = None
         vendor_bill_number = None
-        bill_number = row.get("bill_number") or None
         if subscription is not None:
-            vendor_bill_number = bill_number
+            vendor_bill_number = vendor_reference
             bill_number = subscription_bill_number(subscription.id, subscription.name, dates.get("issue_date") or "") if dates.get("issue_date") else None
-        if bill_number is None:
-            if subscription is None:
-                missing.append("bill_number")
-        elif len(bill_number) > 50:
-            err("bill_number_too_long", "bill_number is longer than 50 characters")
+        if vendor_reference and len(vendor_reference) > 50:
+            err("vendor_reference_too_long", "The vendor invoice number is longer than 50 characters")
 
         # Vendor: exact name (case-insensitive) among active vendors; never created. A subscription brings its own.
         vendor_id = None
@@ -251,6 +250,7 @@ class BillsImporter:
             "vendor_to_confirm": vendor_id is None,
             "suggested_vendor_name": suggested,
             "bill_number": bill_number,
+            "vendor_reference": vendor_reference,
             "issue_date": dates.get("issue_date"),
             "due_date": dates.get("due_date"),
             "currency": currency,
@@ -387,35 +387,26 @@ class BillsImporter:
                 findings.append(finding(LEVEL_DUPLICATE, "duplicate_existing", f"This file is already attached to bill #{dup.id}"))
                 return findings
 
-        number = data["bill_number"]
+        number = data["vendor_reference"]
         if number:
             key = (data["vendor_id"] or (data["suggested_vendor_name"] or "").lower(), _norm_number(number))
             if data["vendor_id"] is not None:
                 dup = (
                     self.db.query(BillDB)
-                    .filter(BillDB.vendor_id == data["vendor_id"], BillDB.bill_number == number, BillDB.status != bs.VOID)
+                    .filter(BillDB.vendor_id == data["vendor_id"], BillDB.vendor_reference == number, BillDB.status != bs.VOID)
                     .first()
                 )
                 if dup:
                     findings.append(
-                        finding(LEVEL_DUPLICATE, "duplicate_existing", f"Vendor and bill number already exist as bill #{dup.id}")
+                        finding(LEVEL_DUPLICATE, "duplicate_existing", f"Vendor and vendor invoice number already exist as bill #{dup.id}")
                     )
                     return findings
             if key in self._seen_keys:
                 findings.append(
-                    finding(LEVEL_DUPLICATE, "duplicate_in_manifest", f"Same vendor and bill number as line {self._seen_keys[key]}")
+                    finding(LEVEL_DUPLICATE, "duplicate_in_manifest", f"Same vendor and vendor invoice number as line {self._seen_keys[key]}")
                 )
                 return findings
             self._seen_keys[key] = ctx.row.line
-            other = self.db.query(BillDB).filter(BillDB.bill_number == number, BillDB.status != bs.VOID).first()
-            if other:
-                findings.append(
-                    finding(
-                        LEVEL_WARNING,
-                        "bill_number_in_use",
-                        f"Bill number '{number}' is already used by bill #{other.id} (another vendor); submitting this Draft will need a different number",
-                    )
-                )
 
         if data["_pay"] is not None:
             findings.extend(self._check_paid_row(ctx, data))
@@ -435,7 +426,7 @@ class BillsImporter:
         # The same checks a bill must pass to leave Draft (vendor, number, dates, category, duplicates)
         try:
             self.service._validate_leaving_draft(
-                vendor_id=data["vendor_id"], bill_number=data["bill_number"], issue_date=data["issue_date"],
+                vendor_id=data["vendor_id"], vendor_reference=data["vendor_reference"], issue_date=data["issue_date"],
                 due_date=data["due_date"], category_id=data["category_id"], category=data["category"], total=total,
                 file_fingerprint=hashlib.sha256(ctx.entry.data).hexdigest() if ctx.entry is not None else None,
                 is_duplicate_override=False, duplicate_override_reason=None,
@@ -503,9 +494,9 @@ class BillsImporter:
                 )
             )
 
-        if data["bill_number"] and extraction.bill_number and "bill_number" not in missing:
-            if _norm_number(extraction.bill_number) != _norm_number(data["bill_number"]):
-                mismatch("bill_number", extraction.bill_number, data["bill_number"])
+        if data["vendor_reference"] and extraction.vendor_reference and "vendor_reference" not in missing:
+            if _norm_number(extraction.vendor_reference) != _norm_number(data["vendor_reference"]):
+                mismatch("vendor invoice number", extraction.vendor_reference, data["vendor_reference"])
         manifest_total = ctx.row.get("total_amount")
         if manifest_total and extraction.total is not None and "total" not in missing:
             try:
@@ -603,7 +594,7 @@ class BillsImporter:
             else:
                 payload = BillCreate(
                     vendor_id=data["vendor_id"],
-                    bill_number=data["bill_number"],
+                    vendor_reference=data["vendor_reference"],
                     category_id=data["category_id"],
                     category=data["category"],
                     issue_date=data["issue_date"],
@@ -622,7 +613,7 @@ class BillsImporter:
                         payment_date=pay["date"], reference=pay["reference"],
                     ),
                 )
-                bill_id = self.service.create_bill(payload, actor).id
+                bill_id = self.service.create_bill(payload, actor, system_number=True).id
         except HTTPException:
             self.db.rollback()
             self._drop_empty_charge(charge_id, created_charge_here)
@@ -648,7 +639,7 @@ class BillsImporter:
                 bill.file_fingerprint = fingerprint
                 bill.attachment_name = _clean_display_name(ctx.entry.base_name)
                 ref = file_layout.build_ref(
-                    "bill", date=bill.issue_date or datetime.date.today(), bill_id=bill.id,
+                    "bill", date=bill.issue_date or datetime.date.today(), bill_id=bill.id, bill_number=bill.bill_number,
                     vendor_slug=(bill.vendor.name if bill.vendor else "vendor"), ext=ext,
                 )
                 file_layout.save_file(content, ref)

@@ -32,7 +32,7 @@ test.describe('Story 4.1 — Bill capture and AP inbox', () => {
 
     // Fill bill details
     await page.selectOption('#billVendorId', { index: 1 });
-    await page.fill('#billNumber', 'BILL-CAPTURE-001');
+    await page.fill('#billVendorReference', 'CAPTURE-001');
     await openBillMore(page);
     await page.selectOption('#billDepartment', 'Engineering');
     await page.selectOption('#billCategoryId', { label: 'Infrastructure' });
@@ -59,7 +59,7 @@ test.describe('Story 4.1 — Bill capture and AP inbox', () => {
     await expect(page.locator('#billModal')).not.toBeVisible();
 
     // Verify the bill appears in the table
-    const createdRow = page.locator('#financeBillsTableBody tr:has-text("BILL-CAPTURE-001")');
+    const createdRow = page.locator('#financeBillsTableBody tr:has-text("CAPTURE-001")');
     await expect(createdRow).toBeVisible();
     // Bills have no review state any more (D-016)
     expect(await createdRow.innerText()).not.toContain('Unreviewed');
@@ -99,12 +99,12 @@ test.describe('Story 4.1 — Bill capture and AP inbox', () => {
     const dupBanner = page.locator('#billDuplicateBanner');
     await expect(dupBanner).not.toBeVisible();
 
-    // Use vendor 1 and an existing bill number "BILL-2026-001"
+    // Use vendor 1 and an existing vendor invoice number "AWS-INV-001"
     await page.selectOption('#billVendorId', { index: 1 });
-    await page.fill('#billNumber', 'BILL-2026-001');
+    await page.fill('#billVendorReference', 'AWS-INV-001');
     await page.fill('#billIssueDate', '2026-02-01');
     await page.fill('#billDueDate', '2026-03-01');
-    await page.dispatchEvent('#billNumber', 'input');
+    await page.dispatchEvent('#billVendorReference', 'input');
 
     // Wait for duplicate check debounce
     await page.waitForTimeout(400);
