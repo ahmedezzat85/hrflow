@@ -478,7 +478,7 @@ async function openSubscriptionHistoryModal(subId) {
 
       const attachmentLinks = (c.attachments || []).length
         ? c.attachments.map((att) => `
-            <a href="/api/finance/attachments/${att.id}/download" target="_blank" class="btn btn-sm btn-outline" style="font-size:11px; padding:3px 8px; gap:4px;" title="Download private accounting receipt">
+            <a href="${API_BASE_URL}/api/finance/attachments/${att.id}/download" target="_blank" class="btn btn-sm btn-outline" style="font-size:11px; padding:3px 8px; gap:4px;" title="Download private accounting receipt">
               <i class="fa-solid fa-paperclip"></i> ${escapeHtml(att.file_name)}
             </a>
           `).join(" ")
