@@ -679,6 +679,12 @@ This document records durable product and architectural decisions approved by th
 - **Compatibility:** additive (nullable columns, new counter table, partial unique indexes). Downgrade drops them and loses issued numbers.
 - **Related References:** `be/finance/vouchers.py`, `be/migrations/versions/0085_voucher_numbers.py`, `be/tests/test_voucher_numbers.py`, `fe/tests/ui/finance-voucher.spec.js`, `docs/finance-module/document-naming-bill-ids-and-vouchers-plan.md`.
 
+### D-064 — Salary Payment PDFs Get a Second Copy in the Employee Folder
+- **Status:** Accepted, December 2, 2026.
+- **Decision:** (1) Every generated salary payment PDF is also saved to `hr/employees/<id>-<name-slug>/salary-payments/<yyyy>/` under the same file name; the main copy in `hr/salary-payment-docs/<yyyy>/<yyyy-mm>/` stays the one the database points to. Word drafts are not copied. (2) A failed second copy is logged and never fails the document. (3) No copy is put under `finance/`: D-8b keeps salary data out of the finance year folders so they can be shared. (4) Folder names keep the existing lowercase `<id>-<slug>` format. (5) Documents generated earlier are copied by `scripts/copy_salary_docs_to_employee_folders.py` (dry run by default, never overwrites).
+- **Compatibility:** additive; local storage driver only (the Google Drive driver is unchanged).
+- **Related References:** `be/storage.py`, `be/file_layout.py`, `be/scripts/copy_salary_docs_to_employee_folders.py`, `be/tests/test_hr_file_layout.py`.
+
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
 
 - **Modular Monolith Architecture:** Established architectural pattern canonically documented in [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).

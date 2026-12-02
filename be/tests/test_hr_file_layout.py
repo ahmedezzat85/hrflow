@@ -197,3 +197,38 @@ def test_safe_display_filename_drops_only_windows_unsafe_characters():
     assert file_layout.safe_display_filename('Invoice_A:B*C?.docx') == "Invoice_ABC.docx"
     assert file_layout.safe_display_filename("../../Invoice_X_1") == "Invoice_X_1"
     assert file_layout.safe_display_filename("CON") == "_CON"
+
+
+def test_salary_payment_pdf_also_lands_in_the_employee_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("HRFLOW_FILES_ROOT", str(tmp_path))
+    client = LocalStorageClient()
+    pdf_bytes = b"%PDF-1.4 employee copy"
+    client.upload_invoice_file(
+        payment_year=2026, payment_month=7, file_name="Invoice_SARAH_CONNOR_260207.docx", file_bytes=b"PK docx",
+        employee_id=2, employee_name="Sarah Connor", pdf_bytes=pdf_bytes,
+    )
+    main = tmp_path / "hr/salary-payment-docs/2026/2026-07/Invoice_SARAH_CONNOR_260207.pdf"
+    copy = tmp_path / "hr/employees/2-sarah-connor/salary-payments/2026/Invoice_SARAH_CONNOR_260207.pdf"
+    assert main.read_bytes() == pdf_bytes
+    assert copy.read_bytes() == pdf_bytes
+    # The Word draft is not copied
+    assert not list((tmp_path / "hr/employees/2-sarah-connor/salary-payments").rglob("*.docx"))
+
+
+def test_a_failed_employee_copy_does_not_fail_the_document(tmp_path, monkeypatch):
+    monkeypatch.setenv("HRFLOW_FILES_ROOT", str(tmp_path))
+    client = LocalStorageClient()
+    real_save = file_layout.save_file
+
+    def flaky(content, ref, root=None):
+        if "/salary-payments/" in ref:
+            raise OSError("disk full")
+        return real_save(content, ref, root=root)
+
+    monkeypatch.setattr(file_layout, "save_file", flaky)
+    res = client.upload_invoice_file(
+        payment_year=2026, payment_month=7, file_name="Invoice_X_260207.docx", file_bytes=b"PK", employee_id=3,
+        employee_name="X Y", pdf_bytes=b"%PDF",
+    )
+    assert res["file_id"].startswith("hr/salary-payment-docs/2026/2026-07/")
+    assert (tmp_path / "hr/salary-payment-docs/2026/2026-07/Invoice_X_260207.pdf").is_file()

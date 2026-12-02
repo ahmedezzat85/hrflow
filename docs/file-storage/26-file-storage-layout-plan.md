@@ -45,7 +45,8 @@ Consequence: two upload roots plus the `StorageClient` root, three env vars, mix
 │  │  └─ <employee_id>-<name-slug>/       id first and immutable; slug is cosmetic and is NOT renamed later
 │  │     ├─ documents/                    contracts, IDs, general uploads
 │  │     ├─ claims/<yyyy>/                claim attachments (RESERVED/planned: no claim upload code exists yet, only `document_url`)
-│  │     └─ bank-account-proofs/          EMPLOYEE bank account evidence (never mixed with company accounts)
+│  │     ├─ bank-account-proofs/          EMPLOYEE bank account evidence (never mixed with company accounts)
+│  │     └─ salary-payments/<yyyy>/       the employee's own copy of each generated salary payment PDF (D-064)
 │  ├─ salary-payment-docs/                HR salary payment documents (NOT sales invoices)
 │  │  └─ <yyyy>/<yyyy-mm>/                <doc_number>__<employee_id>-<slug>.docx / .pdf
 │  └─ company-documents/                  policies, templates, general company files
