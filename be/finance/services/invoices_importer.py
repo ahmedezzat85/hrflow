@@ -231,6 +231,7 @@ class InvoicesImporter:
                     "sales_invoice",
                     date=invoice.issue_date,
                     invoice_id=invoice.id,
+                    invoice_number=invoice.invoice_number,
                     customer_name=cust_name,
                     ext=clean_ext,
                 )

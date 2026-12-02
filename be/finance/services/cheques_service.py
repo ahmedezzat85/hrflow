@@ -17,6 +17,7 @@ from finance.bill_payment_rules import BillPaymentError
 from finance.models import FinanceChequeDB, FinanceBankAccountDB, BillDB, FinanceAttachmentDB
 from finance.services.subscriptions_service import FINANCE_UPLOADS_DIR
 import file_layout
+from finance.services.attachment_refs import ref_taken_by_other
 
 MAX_SCAN_BYTES = 15 * 1024 * 1024
 
@@ -320,9 +321,13 @@ class ChequesService:
                 date=cheque.issue_date,
                 account_folder=account_folder,
                 cheque_number=cheque.cheque_number,
+                bank_name=acc.bank_name if acc else None,
+                account_name=acc.account_name if acc else None,
+                currency=acc.currency if acc else cheque.currency,
                 att_id=att.id,
                 ext=clean_ext,
             )
+            ref = file_layout.dedupe_ref(ref, ref_taken_by_other(self.repo.db, att.id))
             file_layout.save_file(content, ref)
             att.storage_ref = ref
             self.repo.db.commit()
