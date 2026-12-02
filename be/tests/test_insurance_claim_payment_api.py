@@ -12,7 +12,7 @@ from finance.models import LedgerTransactionDB, PaymentTypeDB
 from models_db import InsuranceClaimDB
 
 OLD_CLAIM_FIELDS = {"id", "employee_id", "employee_name", "category", "provider", "amount", "date", "status", "document_url", "submitted_by"}
-NEW_CLAIM_FIELDS = {"payment_status", "paid_at", "ledger_transaction_id"}
+NEW_CLAIM_FIELDS = {"payment_status", "paid_at", "ledger_transaction_id", "payment_voucher_number"}
 
 
 def _type_id(code="OUTBOUND_TRANS"):

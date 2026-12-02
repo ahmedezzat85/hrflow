@@ -290,8 +290,11 @@ class InsuranceClaimDB(Base):
     paid_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True)
     ledger_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="RESTRICT"), nullable=True)
     payment_reversal_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="RESTRICT"), nullable=True)
+    payment_voucher_number = Column(String(12), nullable=True)  # YYNNNN paper number of the payment (D-063)
 
     __table_args__ = (
+        Index("uq_insurance_claims_voucher_number", "payment_voucher_number", unique=True,
+              sqlite_where=text("payment_voucher_number IS NOT NULL"), postgresql_where=text("payment_voucher_number IS NOT NULL")),
         CheckConstraint("payment_status IN ('unpaid', 'paid', 'reversed')", name="ck_insurance_claims_payment_status"),
         UniqueConstraint("ledger_transaction_id", name="uq_insurance_claims_ledger_transaction_id"),
     )

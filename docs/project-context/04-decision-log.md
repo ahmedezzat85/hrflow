@@ -673,6 +673,12 @@ This document records durable product and architectural decisions approved by th
 - **Compatibility:** slice 1 changes only the ref of new files; existing refs keep resolving. Slice 2 changes the meaning of `bill_number` (migration 0084, back up first).
 - **Related References:** `be/file_layout.py`, `be/finance/services/attachment_refs.py`, `be/tests/test_file_layout.py`, `be/tests/test_finance_file_layout.py`.
 
+### D-063 — Voucher Numbers (YYNNNN) for Approval Decisions and Recorded Payments (DOC-ID-1 slice 3)
+- **Status:** Accepted, December 2, 2026. Built on `feature/voucher-slice3` (migration 0085).
+- **Decision:** (1) A voucher number is the paper-trail number of one decision, format `YYNNNN` (`260001`), one global sequence restarting each January, stored as text. (2) It is taken in the same transaction as the decision, by one atomic UPDATE of a per-year counter row; a rollback returns it; never reused; rejected decisions take none; void records keep theirs. (3) Who gets one: bills at approval (not overseas `SUB-` subscription bills), payroll runs that pay internal salaries at approval, each statutory remittance payment, each insurance claim payment; payments of a bill share the bill's voucher. Bank statements, internal transfers and FX conversions are excluded. (4) Re-approval of a bill or a re-payment of a claim keeps the first number. (5) Records approved before release get no voucher; numbering starts with the first approval after release.
+- **Compatibility:** additive (nullable columns, new counter table, partial unique indexes). Downgrade drops them and loses issued numbers.
+- **Related References:** `be/finance/vouchers.py`, `be/migrations/versions/0085_voucher_numbers.py`, `be/tests/test_voucher_numbers.py`, `fe/tests/ui/finance-voucher.spec.js`, `docs/finance-module/document-naming-bill-ids-and-vouchers-plan.md`.
+
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
 
 - **Modular Monolith Architecture:** Established architectural pattern canonically documented in [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).

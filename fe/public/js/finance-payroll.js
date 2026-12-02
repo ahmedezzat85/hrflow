@@ -458,7 +458,7 @@
       };
       const rowHtml = (o) => `
         <tr class="clickable" data-cat="${o.cat}" data-stat-open="${o.statOpen ? 1 : 0}" onclick="PayrollApp.openRun('${o.arg}')">
-          <td data-label="Period"><strong class="pv-period">${escapeHtml(o.period)}</strong><span class="pv-period-sub">${rangeText(o.start, o.end)}</span><span class="sr-only">${escapeHtml(o.periodLabel || '')}</span></td>
+          <td data-label="Period"><strong class="pv-period">${escapeHtml(o.period)}</strong><span class="pv-period-sub">${rangeText(o.start, o.end)}${o.voucher ? ` · V${escapeHtml(o.voucher)}` : ''}</span><span class="sr-only">${escapeHtml(o.periodLabel || '')}</span></td>
           <td data-label="Salaries">${o.salaries}</td>
           <td data-label="Statutory">${o.statutory}</td>
           <td data-label="Employees" class="num">${o.hc}</td>
@@ -511,7 +511,7 @@
         }
         rows.push({
           arg: String(r.id || r.period_label), cat: (sKey === 'paid' || sKey === 'partially_paid') ? 'paid' : 'draft', statOpen,
-          period: monthName(r.period_label), periodLabel: r.period_label, start: r.period_start || (r.period_label + '-01'), end: r.period_end || (r.period_label + '-30'),
+          period: monthName(r.period_label), voucher: r.voucher_number || '', periodLabel: r.period_label, start: r.period_start || (r.period_label + '-01'), end: r.period_end || (r.period_label + '-30'),
           salaries: salaryPill(sKey, sBadge[0], this.resolvePayrollRunState(r, []).stepIndex + 1), statutory, hc, net: this.money(netVal), upd: displayUpd, action, primary
         });
       });

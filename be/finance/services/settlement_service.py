@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from finance import bill_status as bs
 from finance import bill_payment_rules as rules
+from finance import vouchers
 from finance import invoice_status as inv_status
 
 from finance.models import (
@@ -387,6 +388,7 @@ class SettlementService:
             reference=ref_str,
             is_reversed=False,
         )
+        payment.voucher_number = vouchers.next_voucher_number(self.db)  # the remittance's paper number (D-063)
         self.db.add(payment)
 
         # Update obligation amounts and status

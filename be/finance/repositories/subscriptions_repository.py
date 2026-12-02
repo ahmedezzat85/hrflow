@@ -211,6 +211,9 @@ class SubscriptionsRepository:
                 created_at=datetime.utcnow(),
                 created_by=created_by or "system",
             )
+            if not bill_num.upper().startswith("SUB-"):  # a Local-paid subscription bill follows the normal bill rules (D-063)
+                from finance import vouchers
+                bill.voucher_number = vouchers.next_voucher_number(self.db)
             self.db.add(bill)
             self.db.flush()
             line = BillLineDB(

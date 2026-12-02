@@ -798,6 +798,7 @@ BILL_SERVER_OWNED_FIELDS = (
     "approved_by",
     "approved_at",
     "approval_comment",
+    "voucher_number",
     "requires_approval",
     "created_by",
     "amount_paid",
@@ -893,6 +894,7 @@ class BillResponse(BillBase):
     approved_by: Optional[str] = None
     approved_at: Optional[datetime] = None
     approval_comment: Optional[str] = None
+    voucher_number: Optional[str] = None  # YYNNNN paper number of the approval (D-063); none for overseas subscription bills
     scheduled_payment_date: Optional[str] = None
     amount_paid: float = 0.0
     vendor_to_confirm: bool = False
@@ -2584,6 +2586,7 @@ class PayrollRunResponse(BaseModel):
     submitted_by: Optional[str] = None
     approved_at: Optional[datetime] = None
     approved_by: Optional[str] = None
+    voucher_number: Optional[str] = None  # YYNNNN, set when a run that pays internal salaries is approved (D-063)
     finalized_at: Optional[datetime] = None
     finalized_by: Optional[str] = None
     paid_at: Optional[datetime] = None
@@ -2743,6 +2746,7 @@ class StatutoryObligationUpdate(BaseModel):
 
 class StatutoryObligationResponse(BaseModel):
     id: int
+    voucher_numbers: List[str] = []  # YYNNNN paper numbers of the remittances still in force (D-063)
     obligation_type: str
     period: str
     amount_estimated: Optional[float] = None

@@ -42,8 +42,15 @@ class StatutoryObligationsService:
             .filter(PaymentDB.related_statutory_obligation_id == obl.id, PaymentDB.is_reversed == False)  # noqa: E712
             .scalar()
         )
+        voucher_numbers = [
+            v for (v,) in self.db.query(PaymentDB.voucher_number)
+            .filter(PaymentDB.related_statutory_obligation_id == obl.id, PaymentDB.is_reversed == False,  # noqa: E712
+                    PaymentDB.voucher_number.isnot(None))
+            .order_by(PaymentDB.id).all()
+        ]
         return {
             "id": obl.id,
+            "voucher_numbers": voucher_numbers,  # one paper number per remittance still in force (D-063)
             "obligation_type": obl.obligation_type,
             "period": obl.period,
             "amount_estimated": obl.amount_estimated,
