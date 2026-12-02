@@ -32,6 +32,7 @@ import file_layout
 from config import Config
 from finance import books
 from finance.services import subscription_docs
+from finance.services.attachment_refs import ref_taken_by_other
 from db import get_db_context
 from models_db import (
     EmployeeDB,
@@ -72,6 +73,7 @@ class FileMigrator:
         self.verbose = verbose
         self.report_rows: List[Dict[str, str]] = []
         self.all_db_refs: Set[str] = set()
+        self._planned_refs: Set[str] = set()  # target refs chosen earlier in this run (a dry run writes nothing yet)
 
     def log(self, msg: str):
         if self.verbose:
@@ -175,6 +177,25 @@ class FileMigrator:
         except OSError:
             return os.path.abspath(a) == os.path.abspath(b)
 
+    def _free_ref(self, db, new_ref: str, current_ref: Optional[str], att_id: Optional[int] = None) -> str:
+        """The target ref for a file: `new_ref`, or with _2, _3 when another attachment row, another file already on
+        disk or an earlier file of this run uses the name. A migration never overwrites and never shares a file."""
+        try:
+            own_path = file_layout.resolve_path(current_ref, root=self.root, must_exist=True) if current_ref else None
+        except (FileNotFoundError, ValueError):
+            own_path = None
+        owned_by_other = ref_taken_by_other(db, att_id) if att_id is not None else (lambda r: False)
+
+        def taken(ref: str) -> bool:
+            if ref in self._planned_refs or owned_by_other(ref):
+                return True
+            target = os.path.join(self.root, os.path.normpath(ref))
+            return os.path.exists(target) and not (own_path and self._same_file(own_path, target))
+
+        chosen = file_layout.dedupe_ref(new_ref, taken)
+        self._planned_refs.add(chosen)
+        return chosen
+
     def run_subscription_migration(self, db) -> None:
         """Three passes, in this order: (1) every subscription charge document goes to its new name in the subscription
         folder, including the older flat <uuid>_<name> files; (2) a bill file that is a copy of its charge's document is
@@ -203,17 +224,7 @@ class FileMigrator:
                 continue
             ext = os.path.splitext(a.file_name or a.storage_ref)[1].lstrip(".") or "pdf"
             new_ref = subscription_docs.proof_ref(db, sub, charge.billing_date, a.id, ext)
-            try:
-                own_path = file_layout.resolve_path(a.storage_ref, root=self.root, must_exist=True)
-            except (FileNotFoundError, ValueError):
-                own_path = None
-
-            def _taken_on_disk(ref: str, own=own_path) -> bool:
-                target = os.path.join(self.root, os.path.normpath(ref))
-                return os.path.exists(target) and not (own and self._same_file(own, target))
-
-            # Never overwrite: a name already used on disk by another file takes _2, _3 (a migration must not lose data)
-            new_ref = file_layout.dedupe_ref(new_ref, _taken_on_disk)
+            new_ref = self._free_ref(db, new_ref, a.storage_ref, att_id=a.id)
 
             def _update_att(r, att=a):
                 att.storage_ref = r
@@ -315,9 +326,13 @@ class FileMigrator:
             self.run_subscription_migration(db)
             return self.get_summary()
 
-        # 1. Finance Bills
+        # 1. Finance Bills: BILL-<YYYY>-<nnnn>.<ext> (bill-<id>__<vendor> while a bill has no ID). The file of a subscription
+        # charge's bill is left to the subscription pass (it is a copy of the charge's document, or kept as it is).
+        sub_bill_ids = {bid for (bid,) in db.query(SubscriptionChargeDB.linked_bill_id).filter(SubscriptionChargeDB.linked_bill_id.isnot(None)).all()}
         bills = db.query(BillDB).filter(BillDB.scan.has(FinanceAttachmentDB.storage_ref != "")).all()
         for b in bills:
+            if b.id in sub_bill_ids:
+                continue
             vendor_name = b.vendor.name if b.vendor else (b.suggested_vendor_name or "vendor")
             clean_name = b.attachment_name or b.attachment_url or "bill.pdf"
             ext = os.path.splitext(clean_name)[1].lstrip(".") or "pdf"
@@ -325,9 +340,11 @@ class FileMigrator:
                 "bill",
                 date=b.issue_date or b.created_at,
                 bill_id=b.id,
+                bill_number=b.bill_number,
                 vendor_slug=vendor_name,
                 ext=ext,
             )
+            new_ref = self._free_ref(db, new_ref, b.attachment_url, att_id=b.scan.id if b.scan is not None else None)
 
             def _update_bill(r, bill=b):
                 bill.attachment_url = r
@@ -353,10 +370,12 @@ class FileMigrator:
                 )
                 new_ref = file_layout.build_ref(
                     "cheque",
-                    date=chq.fiscal_year or chq.issue_date,
+                    date=chq.issue_date,
                     account_folder=acc_folder,
                     cheque_number=chq.cheque_number,
-                    cheque_id=chq.id,
+                    bank_name=acc.bank_name if acc else None,
+                    account_name=acc.account_name if acc else None,
+                    currency=acc.currency if acc else chq.currency,
                     att_id=a.id,
                     ext=ext,
                 )
@@ -384,6 +403,7 @@ class FileMigrator:
                     "sales_invoice",
                     date=inv.issue_date if inv else None,
                     invoice_id=inv.id if inv else a.sales_invoice_id,
+                    invoice_number=inv.invoice_number if inv else None,
                     customer_name=cust_name,
                     ext=ext,
                 )
@@ -398,7 +418,7 @@ class FileMigrator:
                 )
             elif a.statement_import_id and a.statement_import:
                 st = a.statement_import
-                acc = st.bank_account
+                acc = db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.id == st.account_id).first()
                 acc_folder = file_layout.build_account_folder(
                     account_id=acc.id if acc else st.account_id,
                     bank_name=acc.bank_name if acc else None,
@@ -410,6 +430,9 @@ class FileMigrator:
                     date=st.period_month,
                     account_folder=acc_folder,
                     period=st.period_month,
+                    bank_name=acc.bank_name if acc else None,
+                    account_name=acc.account_name if acc else None,
+                    currency=acc.currency if acc else None,
                     att_id=a.id,
                     ext=ext,
                 )
@@ -425,6 +448,8 @@ class FileMigrator:
                 )
 
             if new_ref:
+                new_ref = self._free_ref(db, new_ref, a.storage_ref, att_id=a.id)
+
                 def _update_att(r, att=a):
                     att.storage_ref = r
                     db.commit()
@@ -473,16 +498,28 @@ class FileMigrator:
                 year=sd.payment_year,
                 month=sd.payment_month,
                 doc_number=sd.invoice_number,
+                filename=sd.document_name or None,  # the generated Invoice_<NAME>_<number> name, as the app stores it
                 employee_id=sd.employee_id,
                 employee_name=sd.employee_name,
                 ext=ext,
             )
+            old_docx_ref = sd.drive_file_id
 
             def _update_sal_doc(r, doc=sd):
                 doc.drive_file_id = r
                 db.commit()
 
-            self.migrate_single_record("SalaryPaymentDocDB", str(sd.id), sd.drive_file_id, new_ref, _update_sal_doc)
+            self.migrate_single_record("SalaryPaymentDocDB", str(sd.id), old_docx_ref, new_ref, _update_sal_doc)
+
+            # The PDF next to the Word file has no database column: it lives in the month folder, the Word file in drafts/
+            if ext.lower() == "docx":
+                old_pdf = file_layout.pdf_ref_for_salary_doc_ref(old_docx_ref)
+                try:
+                    file_layout.resolve_path(old_pdf, root=self.root, must_exist=True)
+                except (FileNotFoundError, ValueError):
+                    continue
+                new_pdf = self._free_ref(db, file_layout.pdf_ref_for_salary_doc_ref(new_ref), old_pdf)
+                self.migrate_single_record("SalaryPaymentDocPdf", str(sd.id), old_pdf, new_pdf, lambda r: None)
 
         self.run_subscription_migration(db)
         return self.get_summary()

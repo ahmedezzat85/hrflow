@@ -70,7 +70,7 @@ def test_dry_run_leaves_files_untouched_and_reports_pending(db_session, monkeypa
     assert legacy_file.exists()
 
     # Target path under root must NOT exist yet
-    expected_ref = file_layout.build_ref("bill", date="2026-04-10", bill_id=bill.id, vendor_slug="Acme Corp", ext="pdf")
+    expected_ref = file_layout.build_ref("bill", date="2026-04-10", bill_id=bill.id, bill_number="BILL-DRY-01", vendor_slug="Acme Corp", ext="pdf")
     target_path = root / expected_ref
     assert not target_path.exists()
 
@@ -114,7 +114,7 @@ def test_apply_migration_moves_file_verifies_sha256_and_updates_db(db_session, m
 
     # DB record must now have relative layout-v1 ref
     db_session.refresh(bill)
-    expected_ref = file_layout.build_ref("bill", date="2026-05-15", bill_id=bill.id, vendor_slug="Vercel", ext="pdf")
+    expected_ref = file_layout.build_ref("bill", date="2026-05-15", bill_id=bill.id, bill_number="BILL-APPLY-01", vendor_slug="Vercel", ext="pdf")
     assert bill.attachment_url == expected_ref
 
     # Target file must exist and match original SHA-256
@@ -132,7 +132,7 @@ def test_idempotent_rerun_reports_already_migrated(db_session, monkeypatch, tmp_
     monkeypatch.setenv("HRFLOW_FILES_ROOT", str(root))
 
     # Set up already migrated bill
-    ref = file_layout.build_ref("bill", date="2026-06-01", bill_id=99, vendor_slug="AWS", ext="pdf")
+    ref = file_layout.build_ref("bill", date="2026-06-01", bill_id=99, bill_number="BILL-AWS-01", vendor_slug="AWS", ext="pdf")
     target_path = root / ref
     target_path.parent.mkdir(parents=True, exist_ok=True)
     target_path.write_bytes(b"AWS invoice content")
@@ -355,3 +355,99 @@ def test_subscription_migration_leaves_the_old_number_of_a_local_paid_bill(app_c
         assert ("BillNumber", "local_paid_old_number_kept") in {(r["entity_type"], r["status"]) for r in live.report_rows}
         db.expire_all()
         assert db.query(BillDB).filter(BillDB.id == bill_id).one().bill_number == old
+
+
+# ── Cheques, statements, sales invoices and bills (DOC-ID-1 slice 4) ─────────────────────────────────────────
+def _finance_fixture(db):
+    from finance.models import BankStatementImportDB, CustomerDB, SalesInvoiceDB
+
+    acc = FinanceBankAccountDB(account_name="Main", bank_name="Arab Bank", account_number="111", currency="EGP")
+    db.add(acc)
+    cust = CustomerDB(name="Edusoft")
+    db.add(cust)
+    db.flush()
+    chq = FinanceChequeDB(cheque_number="0127295", account_id=acc.id, issue_date="2026-01-26", amount=100.0, payee="X", fiscal_year=2026, currency="EGP")
+    st = BankStatementImportDB(account_id=acc.id, period_month="2026-01")
+    inv = SalesInvoiceDB(customer_id=cust.id, invoice_number="25060002", issue_date="2026-04-02", due_date="2026-05-02")
+    db.add_all([chq, st, inv])
+    db.flush()
+    return acc, chq, st, inv
+
+
+def test_migrates_cheque_statement_and_invoice_scans_to_the_new_names(db_session, monkeypatch, tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    monkeypatch.setenv("HRFLOW_FILES_ROOT", str(root))
+    monkeypatch.setenv("FINANCE_UPLOADS_DIR", str(legacy))
+    acc, chq, st, inv = _finance_fixture(db_session)
+    files = {"front.jpg": b"front scan", "back.jpg": b"back scan", "stmt.pdf": b"statement", "inv.pdf": b"invoice scan"}
+    for name, data in files.items():
+        (legacy / name).write_bytes(data)
+    rows = [
+        FinanceAttachmentDB(cheque_id=chq.id, file_name="front.jpg", file_size=10, mime_type="image/jpeg", storage_ref=str(legacy / "front.jpg")),
+        FinanceAttachmentDB(cheque_id=chq.id, file_name="back.jpg", file_size=9, mime_type="image/jpeg", storage_ref=str(legacy / "back.jpg")),
+        FinanceAttachmentDB(statement_import_id=st.id, file_name="stmt.pdf", file_size=9, mime_type="application/pdf", storage_ref=str(legacy / "stmt.pdf")),
+        FinanceAttachmentDB(sales_invoice_id=inv.id, file_name="inv.pdf", file_size=12, mime_type="application/pdf", storage_ref=str(legacy / "inv.pdf")),
+    ]
+    db_session.add_all(rows)
+    db_session.commit()
+    ids = [r.id for r in rows]
+
+    dry = FileMigrator(root=str(root), apply=False)
+    dry.run_migrations(db_session)
+    planned = [r["new_ref"] for r in dry.report_rows if r["entity_type"] == "FinanceAttachmentDB"]
+    assert len(planned) == 4 and len(set(planned)) == 4  # the two cheque scans do not plan the same name
+    assert all((legacy / n).exists() for n in files)
+
+    live = FileMigrator(root=str(root), apply=True)
+    live.run_migrations(db_session)
+    db_session.expire_all()
+    refs = {i: db_session.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.id == i).one().storage_ref for i in ids}
+    folder = f"finance/2026/cheques/{acc.id}-arab-bank-egp"
+    assert refs[ids[0]] == f"{folder}/ARABBANK_CHQ_0127295_EGP_JAN-26-2026.jpg"
+    assert refs[ids[1]] == f"{folder}/ARABBANK_CHQ_0127295_EGP_JAN-26-2026_2.jpg"
+    assert refs[ids[2]] == f"finance/2026/statements/{acc.id}-arab-bank-egp/ARABBANK_STATEMENT_EGP_01-JAN-2026.pdf"
+    assert refs[ids[3]] == "finance/2026/sales-invoices/2026-04/INV-25060002__edusoft.pdf"
+    for i, name in zip(ids, files):
+        assert (root / refs[i]).read_bytes() == files[name]
+    assert not any((legacy / n).exists() for n in files)
+
+    again = FileMigrator(root=str(root), apply=True)
+    again.run_migrations(db_session)
+    assert not [r for r in again.report_rows if r["status"] in ("migrated", "dry_run_pending", "error")]
+
+
+def test_bill_file_takes_its_bill_id_and_a_subscription_bill_is_left_to_its_own_pass(db_session, monkeypatch, tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    monkeypatch.setenv("HRFLOW_FILES_ROOT", str(root))
+    monkeypatch.setenv("BILL_UPLOADS_DIR", str(legacy))
+    (legacy / "a.pdf").write_bytes(b"ordinary bill")
+    (legacy / "b.pdf").write_bytes(b"subscription bill copy")
+    vendor = VendorDB(name="Acme Corp", category="Software")
+    db_session.add(vendor)
+    db_session.flush()
+    ordinary = BillDB(bill_number="BILL-2026-0007", vendor_id=vendor.id, issue_date="2026-03-05", due_date="2026-04-05", currency="USD",
+                      total=10.0, status="approved", attachment_url=str(legacy / "a.pdf"), attachment_name="a.pdf")
+    subscription = BillDB(bill_number="SUB-GITHUB-2026-03", vendor_id=vendor.id, issue_date="2026-03-05", due_date="2026-03-05", currency="USD",
+                          total=10.0, status="paid", attachment_url=str(legacy / "b.pdf"), attachment_name="b.pdf")
+    db_session.add_all([ordinary, subscription])
+    db_session.flush()
+    from finance.models import SubscriptionChargeDB, SubscriptionDB
+    sub = SubscriptionDB(vendor_id=vendor.id, name="GitHub", amount=10.0, currency="USD", billing_cycle="monthly", next_renewal_date="2026-04-05")
+    db_session.add(sub)
+    db_session.flush()
+    db_session.add(SubscriptionChargeDB(subscription_id=sub.id, billing_date="2026-03-05", amount=10.0, currency="USD", status="settled", linked_bill_id=subscription.id))
+    db_session.commit()
+
+    FileMigrator(root=str(root), apply=True).run_migrations(db_session)
+    db_session.expire_all()
+    assert db_session.query(BillDB).filter(BillDB.id == ordinary.id).one().attachment_url == "finance/2026/bills/2026-03/BILL-2026-0007.pdf"
+    assert (root / "finance/2026/bills/2026-03/BILL-2026-0007.pdf").read_bytes() == b"ordinary bill"
+    # the subscription bill's file is not renamed into the bills folder
+    assert db_session.query(BillDB).filter(BillDB.id == subscription.id).one().attachment_url == str(legacy / "b.pdf")
+    assert (legacy / "b.pdf").exists()
