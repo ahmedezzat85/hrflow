@@ -172,7 +172,7 @@ function claimPaymentBadge(c){
   const st = claimPaymentStatus(c);
   if (st === 'paid') {
     const day = c.paid_at ? String(c.paid_at).slice(0, 10) : '';
-    const when = day ? ' ' + escapeHtml(fmtDateShort(day) || day) : '';
+    const when = (day ? ' ' + escapeHtml(fmtDateShort(day) || day) : '') + (c.payment_voucher_number ? ' · V' + escapeHtml(c.payment_voucher_number) : '');
     return `<div><span class="badge-pill pill-success" data-claim-payment="paid"><span class="hv-dot hv-dot--success"></span>Paid${when}</span></div>`;
   }
   if (st === 'reversed') return '<div><span class="badge-pill pill-warning" data-claim-payment="reversed"><span class="hv-dot hv-dot--warning"></span>Payment reversed</span></div>';

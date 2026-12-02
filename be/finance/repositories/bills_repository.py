@@ -114,6 +114,7 @@ class BillsRepository:
                 or_(
                     BillDB.bill_number.ilike(s),
                     BillDB.vendor_reference.ilike(s),
+                    BillDB.voucher_number.ilike(s),
                     VendorDB.name.ilike(s),
                     BillDB.department.ilike(s),
                     BillDB.imported_category.ilike(s),
@@ -346,6 +347,7 @@ class BillsRepository:
             vendor_id=data.get("vendor_id"),
             bill_number=(data.get("bill_number") or "").strip() or None,
             vendor_reference=(data.get("vendor_reference") or "").strip() or None,
+            voucher_number=data.get("voucher_number"),
             category_id=category_id,
             imported_category=imported_category,
             issue_date=data.get("issue_date") or None,

@@ -317,6 +317,7 @@ class BillDB(Base):
     approved_by = Column(String(255), nullable=True)
     approved_at = Column(DateTime, nullable=True)
     approval_comment = Column(Text, nullable=True)
+    voucher_number = Column(String(12), nullable=True)  # YYNNNN: the number of the approval decision on paper (D-063)
     scheduled_payment_date = Column(String(20), nullable=True)
     vendor_to_confirm = Column(Boolean, default=False, nullable=False)  # upload could not match the vendor with confidence
     suggested_vendor_name = Column(String(255), nullable=True)  # vendor name read from the document; never auto-created
@@ -330,6 +331,9 @@ class BillDB(Base):
         Index("uq_bills_number", "bill_number", unique=True,
               sqlite_where=text("bill_number IS NOT NULL"),
               postgresql_where=text("bill_number IS NOT NULL")),
+        Index("uq_bills_voucher_number", "voucher_number", unique=True,
+              sqlite_where=text("voucher_number IS NOT NULL"),
+              postgresql_where=text("voucher_number IS NOT NULL")),
         CheckConstraint(_one_of("status", BILL_STATUSES), name="ck_finance_bills_status"),
     )
 
@@ -614,9 +618,13 @@ class PaymentDB(Base):
     ledger_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     created_by = Column(String(255), nullable=True)  # who recorded the payment (activity timeline)
+    # YYNNNN paper number of a statutory remittance (D-063); NULL for bill and receipt payments, which share their document's
+    voucher_number = Column(String(12), nullable=True)
 
     __table_args__ = (
         Index("uq_finance_payments_ledger_transaction_id", "ledger_transaction_id", unique=True),
+        Index("uq_finance_payments_voucher_number", "voucher_number", unique=True,
+              sqlite_where=text("voucher_number IS NOT NULL"), postgresql_where=text("voucher_number IS NOT NULL")),
         CheckConstraint(_one_of("direction", ("incoming", "outgoing")), name="ck_finance_payments_direction"),
         CheckConstraint("reversal_kind IS NULL OR " + _one_of("reversal_kind", ("refund", "correction")), name="ck_finance_payments_reversal_kind"),
     )
@@ -638,6 +646,14 @@ BillDB.amount_paid = column_property(
     .correlate_except(PaymentDB)
     .scalar_subquery()
 )
+
+
+class VoucherCounterDB(Base):
+    """Last voucher sequence used per year (D-063). Incremented by one atomic UPDATE in the approval's own transaction."""
+    __tablename__ = "finance_voucher_counters"
+
+    year = Column(Integer, primary_key=True)
+    last_seq = Column(Integer, nullable=False, default=0)
 
 
 class SubscriptionDB(Base):
@@ -939,6 +955,7 @@ class PayrollRunDB(Base):
     submitted_by = Column(String(255), nullable=True)
     approved_at = Column(DateTime, nullable=True)
     approved_by = Column(String(255), nullable=True)
+    voucher_number = Column(String(12), nullable=True)  # YYNNNN: the number of the approval decision on paper (D-063)
     finalized_at = Column(DateTime, nullable=True)
     finalized_by = Column(String(255), nullable=True)
     paid_at = Column(DateTime, nullable=True)
@@ -961,6 +978,8 @@ class PayrollRunDB(Base):
     __table_args__ = (
         Index("uq_payroll_runs_period_active", "period_label", unique=True,
               sqlite_where=text("status <> 'cancelled'"), postgresql_where=text("status <> 'cancelled'")),
+        Index("uq_payroll_runs_voucher_number", "voucher_number", unique=True,
+              sqlite_where=text("voucher_number IS NOT NULL"), postgresql_where=text("voucher_number IS NOT NULL")),
     )
 
     lines = relationship("PayrollLineDB", back_populates="payroll_run", cascade="all, delete-orphan")

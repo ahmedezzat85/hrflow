@@ -15,6 +15,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from finance.services.claim_payment_service import ClaimLedgerError, ClaimPaymentPosting
+from finance.vouchers import assign_voucher
 from models_db import InsuranceClaimDB
 
 # Only claims dated on or after this day can be paid through HRFlow. Older claims are left alone, not flagged. One place.
@@ -98,6 +99,7 @@ def pay_claim(
             raise _wrap(exc)
 
         claim.payment_status = PAID
+        assign_voucher(db, claim, "payment_voucher_number")  # the payment's paper number (D-063); a re-payment keeps it
         claim.paid_at = datetime.utcnow()
         claim.paid_by_user_id = user_id
         claim.ledger_transaction_id = ledger_id
@@ -145,4 +147,5 @@ def _state(claim: InsuranceClaimDB) -> dict:
         "paid_at": claim.paid_at.isoformat() if claim.paid_at else None,
         "ledger_transaction_id": claim.ledger_transaction_id,
         "payment_reversal_transaction_id": claim.payment_reversal_transaction_id,
+        "payment_voucher_number": claim.payment_voucher_number,
     }

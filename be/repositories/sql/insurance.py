@@ -36,6 +36,7 @@ def _claim_to_dict(c: InsuranceClaimDB) -> dict:
         "payment_status": c.payment_status or "unpaid",
         "paid_at": c.paid_at.isoformat() if c.paid_at else None,
         "ledger_transaction_id": c.ledger_transaction_id,
+        "payment_voucher_number": c.payment_voucher_number,
     }
 
 

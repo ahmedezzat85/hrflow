@@ -38,7 +38,7 @@
     err.status = 403;
     return err;
   };
-  const SERVER_OWNED = ["status", "approval_status", "approved_by", "approved_at", "approval_comment", "requires_approval", "created_by", "amount_paid", "is_reviewed", "scheduled_payment_date"];
+  const SERVER_OWNED = ["status", "approval_status", "approved_by", "approved_at", "approval_comment", "requires_approval", "created_by", "voucher_number", "amount_paid", "is_reviewed", "scheduled_payment_date"];
   const _refuseServerOwned = (payload) => {
     const sent = SERVER_OWNED.filter((k) => k in payload);
     if (sent.length) {
@@ -96,6 +96,17 @@
       if (m && Number(m[1]) === y) max = Math.max(max, Number(m[2]));
     }
     return `BILL-${y}-${String(max + 1).padStart(4, "0")}`;
+  };
+  // The paper number of an approval, YYNNNN, one sequence per year (as the server does); overseas SUB- bills get none
+  const _mockAssignVoucher = (bill) => {
+    if (bill.voucher_number || String(bill.bill_number || "").toUpperCase().startsWith("SUB-")) return;
+    const yy = String(new Date().getFullYear()).slice(2);
+    let max = 0;
+    for (const b of FinanceMockState.bills) {
+      const v = String(b.voucher_number || "");
+      if (v.startsWith(yy)) max = Math.max(max, Number(v.slice(2)));
+    }
+    bill.voucher_number = `${yy}${String(max + 1).padStart(4, "0")}`;
   };
   const _mockAssignBillNumber = (bill) => {
     if (!bill.bill_number) bill.bill_number = _mockNextBillNumber(String(bill.issue_date || "").slice(0, 4));
@@ -471,6 +482,7 @@
       };
       newBill.bill_number = newBill.bill_number ? _mockCleanBillNumber(newBill.bill_number, newBill.issue_date, null, null) : null;
       if (st !== "draft") _mockAssignBillNumber(newBill);
+      if (autoApproved) _mockAssignVoucher(newBill);
       FinanceMockState.bills.push(newBill);
 
       // FUX-408: Record settlement if is_paid_now is True
@@ -664,6 +676,7 @@
       bill.approved_at = new Date().toISOString();
       bill.approval_comment = decision === "approve" ? (payload.comment || null) : payload.comment.trim();
       bill.status = target;
+      if (decision === "approve") _mockAssignVoucher(bill);
       return bill;
     }
     return apiRequest("POST", `/api/finance/bills/${id}/approve`, payload);

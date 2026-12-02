@@ -113,13 +113,24 @@ Migration (extends Part D):
 - Rename existing subscription bill numbers (`SUB-1-Google_Cloud-20230131` becomes `SUB-GOOGLECLOUD-2023-01`). This is a data update in the slice 2 migration, and the unique index must still hold afterwards.
 - **Remove duplicates:** where a charge's bill file and its proof are the same document (equal SHA-256), keep the copy in the subscription folder, delete the copy in `bills/`, and clear the bill's file reference; the bill's duplicate-detection fingerprint stays. If the two files differ, keep both and report it. Dry run first, after a fresh backup. The additive Drive clone still holds the old copy.
 
+### Slice 3 as built (2026-12-02)
+
+Inventory result: the system has two approval decisions, bill approval and payroll run approval. Insurance claim payments and statutory remittances (tax, social insurance) have no approval step, only a recorded payment; there is no transport module. Owner decisions: number those payments too (option B), and give no voucher to anything approved before release.
+
+- **Bills:** voucher taken when the bill is approved (approved when created, imported or auto-approved, or approved after submit). A bill sent back and approved again keeps its first number. Subscription bills with a `SUB-` number (overseas-paid) get none; a Local-paid subscription bill gets one. Payments of a bill show the bill's voucher. Clients cannot set it (server-owned field).
+- **Payroll runs:** taken in `approve_run` when the run has at least one line that is not `external_usd`; a run of external salaries only gets none.
+- **Statutory remittances:** one voucher per payment recorded (`finance_payments.voucher_number`); the obligation shows the vouchers of its payments still in force.
+- **Insurance claims:** one voucher when the claim is paid (`payment_voucher_number`); a re-payment after a reversal keeps it.
+- **Counter:** `finance_voucher_counters(year, last_seq)`, one atomic UPDATE in the approval's own transaction (a rollback gives the number back); a partial unique index on each table backs it. Verified on PostgreSQL 16 with 12 concurrent takers.
+- **Shown/searchable/exported:** bills list (`V260001` next to the bill ID, searchable, also in the Excel/CSV bills export as "Voucher No"), payroll runs table, statutory table, insurance claim badge. Not done: the voucher cover sheet (deferred), the statutory remitted report and payroll exports.
+
 ## Slices
 
 | Slice | Content | Needs migration |
 |---|---|---|
 | 1 | Part A for new uploads: cheque, statement, sales invoice naming in `file_layout.build_ref`; callers pass bank, currency, number, date. Cash-account fallback. | No |
 | 2 | Part B: audit of every `bill_number` use, migration 0084 with backfill, `vendor_reference`, numbering service and next-number suggestion, UI form, extractor and importer, mock mode. New bill file name `BILL-<YYYY>-<nnnn>`. | Yes. **Built** on `feature/bill-id-slice2` (migration 0084). |
-| 3 | Part C: inventory of approval points, counter table and unique index, assignment in bill approval and payroll run approval, screens, search, exports. | Yes |
+| 3 | Part C: inventory of approval points, counter table and unique index, assignment in bill approval and payroll run approval, screens, search, exports. | Yes. **Built** on `feature/voucher-slice3` (migration 0085); see "Slice 3 as built" below. |
 | 4 | Part D: file migration for cheques, statements and sales invoices; then bills after slice 2. | No (file moves and `storage_ref` updates only) |
 | 5 | Part E for new documents: subscription file and bill naming, one stored file per charge document, frozen folder slug, Bills screen shows the charge's proof, Log charge route moved into the layout, SUB- bill numbers for overseas-paid charges only. | No. **Built** on `feature/doc-naming-subscriptions`. |
 | 6 | Part E migration: rename subscription proofs and legacy files, remove duplicates; rename existing `SUB-<id>-…` bill numbers (run with slice 4, after slice 2). | No (file moves, references and bill-number data) |

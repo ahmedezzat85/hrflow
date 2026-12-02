@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
+from finance import vouchers
 import csv
 import io
 from fastapi import HTTPException, status
@@ -2104,6 +2105,9 @@ class PayrollService:
         run.status = "approved"
         run.approved_at = datetime.utcnow()
         run.approved_by = actor
+        # One voucher per monthly run that pays internal salaries; a run of external (overseas) salaries only gets none (D-063)
+        if any((ln.compensation_type or "") != "external_usd" for ln in (run.lines or [])):
+            vouchers.assign_voucher(self.db, run)
         for adj in (run.adjustments or []):
             adj.status = "APPROVED"
             adj.updated_at = datetime.utcnow()
@@ -2671,6 +2675,7 @@ class PayrollService:
             "submitted_by": run.submitted_by,
             "approved_at": run.approved_at,
             "approved_by": run.approved_by,
+            "voucher_number": run.voucher_number,
             "finalized_at": run.finalized_at,
             "finalized_by": run.finalized_by,
             "paid_at": run.paid_at,

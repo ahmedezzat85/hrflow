@@ -43,6 +43,7 @@ from finance.schemas import (
 from finance.models import BillDB, PaymentDB, VendorDB
 from finance.services.bill_extractor import BillPdfExtractor
 from finance import bill_ids
+from finance import vouchers
 from finance import bill_status as bs
 from finance import books
 from finance.bill_payment_rules import BillPaymentError
@@ -148,6 +149,7 @@ class BillsService:
             requires_approval=bill.requires_approval or False,
             approval_status=bill.approval_status,
             approved_by=bill.approved_by,
+            voucher_number=bill.voucher_number,
             approved_at=bill.approved_at,
             approval_comment=bill.approval_comment,
             scheduled_payment_date=bill.scheduled_payment_date,
@@ -530,6 +532,8 @@ class BillsService:
         # a refused payment leaves no bill behind.
         db = self.repo.db
         for attempt in range(4):
+            if auto_approved and not vouchers.is_exempt_number(bill_number):
+                data["voucher_number"] = vouchers.next_voucher_number(db)  # the approval's paper number (D-063)
             try:
                 bill = self.repo.create(data, lines_data, commit=not payload.is_paid_now)
                 if payload.is_paid_now and payload.payment:
@@ -618,6 +622,9 @@ class BillsService:
                 "approved_at": datetime.utcnow(),
                 "approval_comment": req.comment,
             }
+            # The paper number of this decision (D-063); a bill sent back and approved again keeps its first one
+            if not bill.voucher_number and not vouchers.is_exempt_bill(bill):
+                updates["voucher_number"] = vouchers.next_voucher_number(self.repo.db)
         else:
             if not req.comment or not req.comment.strip():
                 raise HTTPException(
