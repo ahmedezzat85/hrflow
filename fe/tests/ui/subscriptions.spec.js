@@ -87,6 +87,19 @@ test.describe('Story 4.4: Recurring Spend and Subscriptions', () => {
     await expect(chargeModal).not.toBeVisible();
   });
 
+  test('a proof link in Charge History is built on the API address, so it opens when the app and the API are on different ports', async ({ page }) => {
+    await page.evaluate(() => {
+      const charge = FinanceMockState.subscriptionCharges.find((c) => c.subscription_id === 1);
+      charge.attachments = [{ id: 99, file_name: 'proof.pdf' }];
+    });
+    await page.locator('#financeSubscriptionsTableBody .btn-sub-history').first().click();
+    const link = page.locator('#subHistoryTableBody a[href$="/api/finance/attachments/99/download"]');
+    await expect(link).toBeVisible();
+    const expected = await page.evaluate(() => `${API_BASE_URL}/api/finance/attachments/99/download`);
+    await expect(link).toHaveAttribute('href', expected);
+    await page.locator('#subscriptionHistoryModal .modal-close').click();
+  });
+
   test('AC 1 & 2: Charge History displays variance badge, reason, and linked AP bill badge', async ({ page }) => {
     // Open charges history modal on the first subscription
     const historyBtn = page.locator('#financeSubscriptionsTableBody .btn-sub-history').first();
