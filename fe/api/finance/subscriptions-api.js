@@ -29,7 +29,7 @@
 
   if (!FinanceMockState.subscriptionCharges) {
     FinanceMockState.subscriptionCharges = [
-    { id: 1, subscription_id: 1, subscription_name: "AWS Cloud Infrastructure", vendor_name: "Amazon Web Services", billing_date: "2026-09-01", amount: 4200.0, currency: "USD", linked_transaction_id: null, linked_bill_id: 1, variance_amount: 0.0, variance_reason: null, note: "Monthly cloud compute charges", created_at: "2026-09-01T08:00:00", attachments: [] },
+    { id: 1, subscription_id: 1, subscription_name: "AWS Cloud Infrastructure", vendor_name: "Amazon Web Services", billing_date: "2026-09-01", amount: 4200.0, currency: "USD", linked_transaction_id: null, linked_bill_id: 1, variance_amount: 0.0, variance_reason: null, note: "Monthly cloud compute charges", created_at: "2026-09-01T08:00:00", attachments: [{ id: 91, file_name: "invoice-656951b5bb3ffd18-20240101.pdf", mime_type: "application/pdf" }] },
     { id: 2, subscription_id: 2, subscription_name: "Slack Business+", vendor_name: "Slack Technologies", billing_date: "2026-09-03", amount: 320.0, currency: "USD", linked_transaction_id: null, linked_bill_id: 2, variance_amount: 0.0, variance_reason: null, note: "40 user licenses renewal", created_at: "2026-09-03T09:00:00", attachments: [] },
     { id: 3, subscription_id: 2, billing_date: "2026-10-03", amount: 320.0, expected_amount: 320.0, currency: "USD", linked_transaction_id: null, linked_bill_id: null, variance_amount: 0.0, variance_reason: null, note: "", created_at: "2026-10-03T00:00:00", attachments: [], status: "expected" },
   ];
@@ -251,6 +251,20 @@
       return s;
     }
     return apiRequest("PATCH", `/api/finance/subscriptions/${id}`, payload);
+  },
+  async getSubscriptionAttachmentBlobUrl(attachmentId) {
+    if (_isMock()) {
+      const blob = new Blob([`%PDF-1.4
+% Mock subscription proof ${attachmentId}
+%%EOF`], { type: "application/pdf" });
+      return URL.createObjectURL(blob);
+    }
+    const token = typeof TokenStore !== "undefined" ? TokenStore.get() : null;
+    const headers = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE_URL}/api/finance/attachments/${attachmentId}/download`, { headers, credentials: "include" });
+    if (!res.ok) throw new Error(`Failed to load proof: ${res.statusText}`);
+    return URL.createObjectURL(await res.blob());
   },
   async getSubscriptionCharges(subscriptionId) {
     if (_isMock()) {
