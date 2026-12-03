@@ -1,11 +1,12 @@
         <section class="page-section fv" id="a-finance-analytics">
-          <!-- Analytics (D-068): Revenue and Compare. Figures come from the cash-basis revenue breakdown, consolidated view. -->
+          <!-- Analytics (D-068): Revenue, Compare and Commissions. Revenue figures come from the cash-basis breakdown, consolidated view. -->
           <div class="filter-tabs fv-subnav" id="analyticsTabs" role="tablist" aria-label="Analytics views">
             <button type="button" class="filter-tab active" role="tab" aria-selected="true" data-analytics-tab="revenue">Revenue</button>
             <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="compare">Compare</button>
+            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="commissions">Commissions</button>
           </div>
 
-          <div class="fv-an-toolbar">
+          <div class="fv-an-toolbar" id="analyticsFilters">
             <div class="fv-book-switch" id="analyticsCompany" role="group" aria-label="Company">
               <button type="button" class="fv-book-switch__btn" data-company="local" aria-pressed="false">Egypt</button>
               <button type="button" class="fv-book-switch__btn" data-company="overseas" aria-pressed="false">US</button>
@@ -115,5 +116,44 @@
           </div>
 
             <div class="fv-sub">Money received, VAT included, one currency at a time. Money moved between the Egypt and US companies is not revenue, so Egypt here can be lower than the Local profit and loss.</div>
+          </div>
+          <div id="analyticsCommissionsPane" class="fv-an-body" style="display:none">
+            <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="commissionError" role="alert" style="display:none">
+              <span id="commissionErrorText"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="commissionRetry">Retry</button>
+            </div>
+            <div id="commissionContent" class="fv-an-body">
+              <div class="fv-cards fv-an-cards3" id="commissionCards"></div>
+              <div class="fv-an-toolbar">
+                <div class="fv-pills" id="commissionStatus" role="group" aria-label="Status">
+                  <button type="button" class="filter-tab fv-pill active" data-status="all" aria-pressed="true">All <span class="fv-pill__count">0</span></button>
+                  <button type="button" class="filter-tab fv-pill" data-status="to_pay" aria-pressed="false">To pay <span class="fv-pill__count">0</span></button>
+                  <button type="button" class="filter-tab fv-pill" data-status="paid" aria-pressed="false">Paid <span class="fv-pill__count">0</span></button>
+                  <button type="button" class="filter-tab fv-pill" data-status="in_progress" aria-pressed="false">In progress <span class="fv-pill__count">0</span></button>
+                </div>
+                <div class="fv-an-toolbar__group">
+                  <select id="commissionRep" class="fv-select" data-hv-dropdown="sm" aria-label="Salesperson"></select>
+                  <select id="commissionYear" class="fv-select" data-hv-dropdown="sm" aria-label="Year"></select>
+                </div>
+              </div>
+              <div class="fv-table-card">
+                <div class="fv-table-scroll">
+                  <table class="fv-table" id="commissionTable">
+                    <thead><tr><th scope="col">Salesperson</th><th scope="col">Period</th><th scope="col">Status</th><th scope="col" class="fv-num">Invoices</th><th scope="col" class="fv-num">Commission</th><th scope="col" class="col-actions" aria-label="Actions"></th></tr></thead>
+                    <tbody id="commissionRows"></tbody>
+                  </table>
+                </div>
+              </div>
+              <h2 class="fv-an-title">Not earned yet</h2>
+              <div class="fv-table-card">
+                <div class="fv-table-scroll">
+                  <table class="fv-table" id="commissionPendingTable">
+                    <thead><tr><th scope="col">Open invoice</th><th scope="col">Customer</th><th scope="col">Salesperson</th><th scope="col">Issued</th><th scope="col" class="fv-num">Net before VAT</th><th scope="col" class="fv-num">Commission when paid</th></tr></thead>
+                    <tbody id="commissionPendingRows"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="fv-sub">Commission is earned when an invoice is fully paid, on the amount before VAT. Unpaid earlier years stay listed. Marking a period as paid only records it: the money is paid elsewhere.</div>
+            </div>
           </div>
         </section>

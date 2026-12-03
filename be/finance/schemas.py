@@ -3305,6 +3305,49 @@ class CommissionQuarterReport(BaseModel):
     grand_totals: List[CommissionTotal]
 
 
+class CommissionStatementPeriod(BaseModel):
+    """One salesperson's month or quarter on the Analytics page (D-068). `status`: to_pay, paid or in_progress."""
+
+    salesperson_id: int
+    salesperson_name: str
+    settlement_frequency: str
+    period_start: str
+    period_end: str
+    label: str
+    status: str
+    totals: List[CommissionTotal]
+    due: List[CommissionTotal]
+    unsettled_count: int
+    lines: List[CommissionLine]
+    settlements: List[SettlementResponse] = Field(default_factory=list)
+
+
+class CommissionPeriodsResponse(BaseModel):
+    year: int
+    years: List[int]
+    periods: List[CommissionStatementPeriod]
+    to_pay: List[CommissionTotal]
+    paid_in_year: List[CommissionTotal]
+    in_progress: List[CommissionTotal]
+
+
+class CommissionPendingInvoice(BaseModel):
+    """An open invoice of a commissioned customer: nothing is earned until it is fully paid."""
+
+    invoice_id: int
+    invoice_number: str
+    customer_name: str
+    salesperson_id: int
+    salesperson_name: str
+    issue_date: str
+    due_date: Optional[str] = None
+    status: str
+    currency: str
+    base_amount: float
+    rate: float
+    expected_amount: float
+
+
 class BillNextNumberResponse(BaseModel):
     """The suggested bill ID for an issue-date year: the highest number of that year plus one."""
 

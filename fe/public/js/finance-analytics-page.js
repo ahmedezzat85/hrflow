@@ -1,6 +1,6 @@
 /**
  * fe/public/js/finance-analytics-page.js
- * Analytics page (D-068): the shared figures and filters, and the Revenue tab. Compare is in finance-analytics-compare.js.
+ * Analytics page (D-068): the tabs, the shared figures and filters, and the Revenue tab. Compare and Commissions have their own files.
  * One currency at a time. Only rows the server marks `counted` are revenue; the rest is shown as needing review.
  */
 (() => {
@@ -236,7 +236,7 @@
   }
 
   function render() {
-    if (!state.ready) return;
+    if (!state.ready || state.tab === "commissions") return;
     state.product = fillFilter("analyticsProduct", "All products", "product_name", state.product);
     state.customer = fillFilter("analyticsCustomer", "All customers", "customer_name", state.customer);
     const compareTab = state.tab === "compare";
@@ -284,27 +284,45 @@
       if (ticket !== state.ticket) return;
       state.rows = data.rows || [];
       state.ready = true;
-      $("analyticsError").style.display = "none";
-      $("analyticsBody").style.display = "";
+      state.failed = false;
+      showPanes();
       render();
     } catch (err) {
       if (ticket !== state.ticket) return;
       console.error("Failed to load analytics:", err);
       state.ready = false;
+      state.failed = true;
       $("analyticsErrorText").textContent = describeLoadFailure("Analytics", err);
-      $("analyticsError").style.display = "";
-      $("analyticsBody").style.display = "none";
+      showPanes();
     }
   }
 
+  // Revenue and Compare read the revenue report; Commissions needs its own permission (D-068).
+  const TAB_PERMISSIONS = { revenue: "finance.report.read", compare: "finance.report.read", commissions: "finance.commission.read" };
+  const allowed = (tab) => typeof SessionInfo === "undefined" || SessionInfo.hasPermission(TAB_PERMISSIONS[tab]);
+
+  function showPanes() {
+    const commissions = state.tab === "commissions";
+    $("analyticsFilters").style.display = commissions ? "none" : "";
+    $("analyticsBody").style.display = commissions || state.failed ? "none" : "";
+    $("analyticsError").style.display = !commissions && state.failed ? "" : "none";
+    $("analyticsCommissionsPane").style.display = commissions ? "" : "none";
+  }
+
   function selectTab(tab) {
-    state.tab = tab === "compare" ? "compare" : "revenue";
+    const wanted = TAB_PERMISSIONS[tab] ? tab : "revenue";
+    state.tab = allowed(wanted) ? wanted : Object.keys(TAB_PERMISSIONS).find(allowed) || "revenue";
     $("analyticsTabs").querySelectorAll("[data-analytics-tab]").forEach((b) => {
       const on = b.dataset.analyticsTab === state.tab;
       b.classList.toggle("active", on);
       b.setAttribute("aria-selected", String(on));
+      b.style.display = allowed(b.dataset.analyticsTab) ? "" : "none";
     });
+    showPanes();
+    if (state.tab === "commissions") return AnalyticsCommissions.load();
+    if (!state.ready) return load();
     render();
+    return Promise.resolve();
   }
 
   function segmented(hostId, attr, apply, activeClass) {
@@ -336,6 +354,7 @@
       if (window.Router) Router.setParams([v], ["a-finance-analytics"]);
     }, "active");
     AnalyticsCompare.wire(segmented);
+    AnalyticsCommissions.wire(segmented);
   }
 
   window.AnalyticsPage = { state, MONTHS, SIZES, COMPANIES, esc, money, periodsFor, thisMonth, isRunning, total, groupBy, inPeriod, filtered, ofCompany, usMissing, change, changeHtml, reviewNote, missingUsNote, showNotes };
@@ -345,7 +364,8 @@
   window.loadFinanceAnalyticsPage = function loadFinanceAnalyticsPage() {
     wire();
     fillPeriods();
-    selectTab("revenue");
-    return load();
+    state.ready = false;
+    state.failed = false;
+    return selectTab("revenue");
   };
 })();

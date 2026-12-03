@@ -23,6 +23,7 @@ const MOCK_PERMISSIONS_FINANCE = [
   "finance.account.read", "finance.account.write",
   "finance.bank_account.reveal", "finance.adjustment.manage",
   "finance.report.read",
+  "finance.commission.read", "finance.commission.write",
   "finance.settings.read", "finance.settings.write",
   "finance.payroll.read", "finance.payroll.approve", "finance.payroll.pay",
   "finance.payroll_tax.read", "finance.payroll_tax.write",

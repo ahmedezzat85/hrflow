@@ -18,10 +18,14 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from finance.invoice_status import OPEN_STATUSES
 from finance.models import CommissionSettlementDB, CustomerDB, SalesCommissionDB, SalesInvoiceDB, SalespersonDB
 from finance.schemas import (
     CommissionLine,
+    CommissionPendingInvoice,
     CommissionPeriod,
+    CommissionPeriodsResponse,
+    CommissionStatementPeriod,
     CommissionQuarterReport,
     CommissionSalespersonReport,
     CommissionTotal,
@@ -90,6 +94,18 @@ def quarter_bounds(year: int, quarter: int) -> Tuple[str, str]:
     first_month = (quarter - 1) * 3 + 1
     last_month = first_month + 2
     return f"{year:04d}-{first_month:02d}-01", f"{year:04d}-{last_month:02d}-{monthrange(year, last_month)[1]:02d}"
+
+
+def today() -> date:
+    return date.today()
+
+
+def period_of(frequency: str, earned_date: str) -> Tuple[str, str]:
+    """The calendar month (monthly salespeople) or quarter that a commission earned on this date belongs to."""
+    year, month = int(earned_date[:4]), int(earned_date[5:7])
+    if frequency == "monthly":
+        return f"{year:04d}-{month:02d}-01", f"{year:04d}-{month:02d}-{monthrange(year, month)[1]:02d}"
+    return quarter_bounds(year, (month - 1) // 3 + 1)
 
 
 def _totals(lines: List[CommissionLine]) -> List[CommissionTotal]:
@@ -260,6 +276,8 @@ class CommissionsService:
             raise HTTPException(status_code=404, detail=f"Salesperson {payload.salesperson_id} not found")
         self._check_period(sp.settlement_frequency or "quarterly", payload.period_start, payload.period_end)
         self._parse(payload.settled_date, "settled_date")
+        if self._parse(payload.period_end, "period_end") >= today():
+            raise HTTPException(status_code=400, detail=f"This period has not ended yet: it can be marked as paid after {payload.period_end[:10]}")
         rows = (
             self.db.query(SalesCommissionDB)
             .filter(
@@ -300,6 +318,84 @@ class CommissionsService:
         self.db.commit()
         self.db.refresh(st)
         return self._settlement_response(st)
+
+    # --- periods (Analytics, D-068) --------------------------------------------------------------------------
+    def _statement_periods(self, lines: List[CommissionLine]) -> List[CommissionStatementPeriod]:
+        people = {sp.id: sp for sp in self.db.query(SalespersonDB).all()}
+        grouped: Dict[Tuple[int, str, str], List[CommissionLine]] = {}
+        for ln in lines:
+            frequency = people[ln.salesperson_id].settlement_frequency or "quarterly"
+            grouped.setdefault((ln.salesperson_id, *period_of(frequency, ln.earned_date)), []).append(ln)
+        # Settlements are found through the rows they cover, so a later change of frequency cannot hide one
+        ids = {ln.settlement_id for ln in lines if ln.settlement_id}
+        settlements = {}
+        if ids:
+            for st in self.db.query(CommissionSettlementDB).filter(CommissionSettlementDB.id.in_(ids)).all():
+                settlements[st.id] = self._settlement_response(st)
+        now = today().isoformat()
+        periods = []
+        for (sid, start, end), group in grouped.items():
+            unsettled = [ln for ln in group if ln.settlement_id is None]
+            state = "paid" if not unsettled else ("in_progress" if end >= now else "to_pay")
+            periods.append(CommissionStatementPeriod(
+                salesperson_id=sid, salesperson_name=group[0].salesperson_name,
+                settlement_frequency=people[sid].settlement_frequency or "quarterly",
+                period_start=start, period_end=end, label=self._period_label(start, end), status=state,
+                totals=_totals(group), due=_totals(unsettled), unsettled_count=len(unsettled), lines=group,
+                settlements=[settlements[i] for i in sorted({ln.settlement_id for ln in group if ln.settlement_id})],
+            ))
+        periods.sort(key=lambda p: p.salesperson_name.lower())
+        periods.sort(key=lambda p: p.period_end, reverse=True)
+        return periods
+
+    def periods(self, year: int) -> CommissionPeriodsResponse:
+        """The year's periods, plus every earlier one still unpaid so that nothing owed is hidden."""
+        every = self._statement_periods(self.list_commissions(status=ACCRUED))
+        shown = [p for p in every if p.period_start[:4] == f"{year:04d}" or (p.unsettled_count and p.period_start[:4] < f"{year:04d}")]
+        paid_ids = {
+            row.id for row in self.db.query(CommissionSettlementDB.id).filter(
+                CommissionSettlementDB.status == SETTLED,
+                CommissionSettlementDB.settled_date >= f"{year:04d}-01-01",
+                CommissionSettlementDB.settled_date <= f"{year:04d}-12-31",
+            )
+        }
+        due = lambda state: _totals([ln for p in every if p.status == state for ln in p.lines if ln.settlement_id is None])
+        return CommissionPeriodsResponse(
+            year=year,
+            years=sorted({int(p.period_start[:4]) for p in every} | {today().year}, reverse=True),
+            periods=shown,
+            to_pay=due("to_pay"),
+            paid_in_year=_totals([ln for p in every for ln in p.lines if ln.settlement_id in paid_ids]),
+            in_progress=due("in_progress"),
+        )
+
+    def statement(self, salesperson_id: int, period_start: str, period_end: str) -> CommissionStatementPeriod:
+        start, end = self._parse(period_start, "period_start").isoformat(), self._parse(period_end, "period_end").isoformat()
+        lines = self.list_commissions(salesperson_id=salesperson_id, status=ACCRUED)
+        for period in self._statement_periods(lines):
+            if period.period_start == start and period.period_end == end:
+                return period
+        raise HTTPException(status_code=404, detail="No commissions for this salesperson and period")
+
+    def pending_invoices(self, salesperson_id: Optional[int] = None) -> List[CommissionPendingInvoice]:
+        q = (
+            self.db.query(SalesInvoiceDB, CustomerDB, SalespersonDB)
+            .join(CustomerDB, CustomerDB.id == SalesInvoiceDB.customer_id)
+            .join(SalespersonDB, SalespersonDB.id == CustomerDB.salesperson_id)
+            .filter(SalesInvoiceDB.status.in_(OPEN_STATUSES), CustomerDB.commission_rate > 0)
+        )
+        if salesperson_id:
+            q = q.filter(SalespersonDB.id == salesperson_id)
+        return [
+            CommissionPendingInvoice(
+                invoice_id=inv.id, invoice_number=inv.invoice_number, customer_name=cust.name,
+                salesperson_id=sp.id, salesperson_name=sp.name, issue_date=str(inv.issue_date)[:10],
+                due_date=str(inv.due_date)[:10] if inv.due_date else None, status=inv.status, currency=inv.currency,
+                base_amount=round(float(inv.subtotal or 0.0), 2), rate=float(cust.commission_rate),
+                expected_amount=commission_amount(inv.subtotal, cust.commission_rate),
+            )
+            for inv, cust, sp in q.order_by(SalesInvoiceDB.issue_date, SalesInvoiceDB.invoice_number).all()
+        ]
 
     # --- report --------------------------------------------------------------------------------------------
     def quarter_report(self, year: int, quarter: int, salesperson_id: Optional[int] = None) -> CommissionQuarterReport:

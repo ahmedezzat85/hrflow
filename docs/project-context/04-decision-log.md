@@ -705,10 +705,11 @@ This document records durable product and architectural decisions approved by th
 - **Not in this slice:** overrides and mapping rules, moving dates or combining lines, an entered opening balance, keeping shared copies.
 - **Related References:** `be/finance/accountant_sheet/`, `be/tests/test_accountant_sheet_export.py`, `fe/tests/ui/finance-accountant-sheet.spec.js`.
 
-### D-068 — Analytics Page, Separate from Reports (Phase 1: Revenue)
+### D-068 — Analytics Page, Separate from Reports
 - **Status:** Accepted by the owner, December 3, 2026. Plan: `docs/finance-module/analytics-page-plan.md`.
 - **Decision:** (1) A new Finance page, Analytics, sits beside Reports & Export, which is unchanged. (2) One currency at a time (USD or EGP); a converted total needs a new decision and an owner-maintained rate. (3) Egypt and US are the consolidated figures split by the book of the receiving account; money between the two companies is never revenue. (4) Analytics counts only money linked to an invoice, a revenue receipt, or money with a revenue category; anything else shows as "Not counted, needs review". Existing reports keep their rule. (5) A year with no US receipts reads "No US revenue recorded", with no US percentage change. (6) For later phases: a salesperson's sales collected is the commission base; a running period cannot be marked paid; access is `finance.report.read` for revenue, `finance.commission.read` and `.write` for commissions.
 - **Compatibility:** no schema change. `revenue-breakdown` rows gain `customer_id` and `counted`; its totals and exports keep their columns.
+- **Phase 3 (Commissions):** the Commissions tab lists periods per salesperson, with a statement that can be printed or downloaded as Excel (downloads are audited). Settling a period that has not ended is now refused by the server (400) for every client, including the older commission report.
 - **Open:** a separate income report for money received from the US company, with Egyptian tax and legal treatment.
 - **Related References:** `fe/public/js/finance-analytics-page.js`, `be/tests/test_finance_analytics_page.py`, `fe/tests/ui/finance-analytics-page-revenue.spec.js`.
 
