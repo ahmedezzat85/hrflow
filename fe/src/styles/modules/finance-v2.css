@@ -1074,11 +1074,32 @@
   table-layout: fixed;
 }
 
-.fv .fv-table--bills th:nth-child(1) { width: 29%; }
-.fv .fv-table--bills th:nth-child(2) { width: 11.5%; }
-.fv .fv-table--bills th:nth-child(3) { width: 16.5%; } /* Source: account names such as "Voyance Overseas USD" stay readable */
-.fv .fv-table--bills th:nth-child(4) { width: 14%; } /* Status: "Pending Approval" must fit at 1000 px */
-.fv .fv-table--bills th:nth-child(5) { width: 10%; }
+/* Actions is a fixed width ("Edit & resubmit" plus two icons); the other columns share the rest in these proportions */
+.fv .fv-table--bills th:nth-child(1) { width: 28.4%; }
+.fv .fv-table--bills th:nth-child(2) { width: 10.65%; }
+.fv .fv-table--bills th:nth-child(3) { width: 17%; } /* Source: account names such as "Voyance Overseas USD" stay readable */
+.fv .fv-table--bills th:nth-child(4) { width: 14.2%; } /* Status: "Pending Approval" must fit */
+.fv .fv-table--bills th:nth-child(5) { width: 10.75%; }
+.fv .fv-table--bills th:nth-child(6) { width: 215px; }
+/* Tighter side padding than other registers so every column fits at 1440 px (first and last keep 16 px) */
+.fv .fv-table.fv-table--bills thead th,
+.fv .fv-table.fv-table--bills tbody td { padding-left: 8px; padding-right: 8px; }
+.fv .fv-table.fv-table--bills th:first-child,
+.fv .fv-table.fv-table--bills td:first-child { padding-left: 16px; }
+.fv .fv-table.fv-table--bills th:last-child,
+.fv .fv-table.fv-table--bills td:last-child { padding-right: 16px; }
+.fv .fv-table--bills .fv-date .fv-note { white-space: normal; }
+
+/* When the table scrolls sideways, Amount is pinned beside the pinned Actions column so it is never covered */
+@media (min-width: 769px) {
+  .fv .fv-table--bills th:nth-child(5),
+  .fv .fv-table--bills td:nth-child(5) {
+    position: sticky;
+    right: 215px;
+    z-index: 1;
+    background: var(--surface);
+  }
+}
 
 .fv .fv-table--vendors th:nth-child(1) { width: 27%; }
 .fv .fv-table--vendors th:nth-child(2) { width: 14%; }
@@ -1446,11 +1467,12 @@
    percentage columns squeezing buttons and badges over their neighbours. Phones use the card layout. */
 @media (min-width: 769px) {
   .fv .fv-table--invoices,
-  .fv .fv-table--bills,
   .fv .fv-table--ledger,
   .fv .fv-table--cheques,
   .fv .fv-table--statutory,
   .fv .fv-table--statements { min-width: 1150px; }
+  /* Bills fits its card at 1440 px (1082 px wide) */
+  .fv .fv-table--bills { min-width: 1080px; }
 }
 
 .fv .fv-table--statutory { table-layout: fixed; }
