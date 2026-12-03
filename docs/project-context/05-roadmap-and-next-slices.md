@@ -397,6 +397,10 @@ Decision D-061 (proposed), open question Q-028. Plan: `docs/finance-module/invoi
 | 4 | Decision, open question, roadmap and module doc | S | 1-3 |
 | Later | Owner answers to Q-028; the same dating for bill payment reversals | S | Q-028 |
 
+## 3S. Analytics Page (D-068 accepted December 3, 2026)
+
+Phases in `docs/finance-module/analytics-page-plan.md`. Phase 1 (page and Revenue) built. Next: Phase 2 Compare, Phase 3 Commissions, Phase 4 Sales performance.
+
 ## 4. Deferred Until Decision
 
 The following initiatives remain on hold until formally decided in [04-decision-log.md](04-decision-log.md):

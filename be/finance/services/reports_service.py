@@ -60,6 +60,10 @@ from finance.services.payroll_read_service import PayrollReadService
 ACCRUAL_PARTIAL_NOTE = "Partial: excludes payroll, statutory and bank fees"
 
 
+# Ledger sources the Analytics page always counts as revenue (D-068)
+REVENUE_RECEIPT_SOURCES = frozenset({"revenue_receipt", "revenue_receipt_reversal"})
+
+
 class ReportsService:
     def __init__(self, db: Session):
         self.db = db
@@ -545,7 +549,9 @@ class ReportsService:
         book: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Cash-basis revenue (the same classification as the P&L) grouped by month, book, source, product and customer.
-        Currencies are never added together (D-026). Revenue with no product shows as 'Untagged revenue'."""
+        Currencies are never added together (D-026). Revenue with no product shows as 'Untagged revenue'.
+        Each row also says whether the Analytics page counts it (D-068): the money is linked to an invoice, is a revenue
+        receipt, or has a revenue category. Totals here include every row, as before."""
         from finance.models import ProductDB, RevenueSourceDB, CustomerDB
         scope = self._scope(book)
         curr_norm = (currency or "ALL").upper()
@@ -566,12 +572,12 @@ class ReportsService:
         customers = {c.id: c.name for c in self.db.query(CustomerDB).all()}
         UNTAGGED = "Untagged revenue"
 
-        agg: Dict[Tuple[str, str, str, str, Optional[int], str, str], float] = {}
+        agg: Dict[Tuple[str, str, str, str, Optional[int], str, str, Optional[int], bool], float] = {}
 
-        def add(month, book_code, source, product_id, customer_id, cur, amount):
+        def add(month, book_code, source, product_id, customer_id, cur, amount, counted):
             product_name = products.get(product_id) if product_id else UNTAGGED
             customer_name = customers.get(customer_id) if customer_id else "No customer"
-            key = (month, book_code, source, product_name, product_id, customer_name, cur)
+            key = (month, book_code, source, product_name, product_id, customer_name, cur, customer_id, counted)
             agg[key] = agg.get(key, 0.0) + amount
 
         for t, kind in q.all():
@@ -583,28 +589,29 @@ class ReportsService:
             month = (t.date or "")[:7]
             book_code = scope.book_of(t.account_id)
             invoice = t.linked_invoice
+            counted = bool(t.linked_invoice_id) or t.source in REVENUE_RECEIPT_SOURCES or kind == "revenue"
             customer_id = t.customer_id or (invoice.customer_id if invoice is not None else None)
             source = label or (sources.get(t.revenue_source_id) if t.revenue_source_id else None) or ("Invoice" if invoice is not None else "Unspecified")
             if t.product_id:
-                add(month, book_code, source, t.product_id, customer_id, cur, amount)
+                add(month, book_code, source, t.product_id, customer_id, cur, amount, counted)
             elif invoice is not None and invoice.lines:
                 # An invoice receipt is split across the invoice's lines by their share of the subtotal
                 total = sum(float(ln.line_total or 0.0) for ln in invoice.lines)
                 if total > 0:
                     for ln in invoice.lines:
                         share = float(ln.line_total or 0.0) / total
-                        add(month, book_code, source, ln.product_id, customer_id, cur, amount * share)
+                        add(month, book_code, source, ln.product_id, customer_id, cur, amount * share, counted)
                 else:
-                    add(month, book_code, source, None, customer_id, cur, amount)
+                    add(month, book_code, source, None, customer_id, cur, amount, counted)
             else:
-                add(month, book_code, source, None, customer_id, cur, amount)
+                add(month, book_code, source, None, customer_id, cur, amount, counted)
 
         rows = [
             {
                 "month": k[0], "book_code": k[1], "source": k[2], "product_id": k[4], "product_name": k[3],
-                "customer_name": k[5], "currency": k[6], "amount": round(v, 2),
+                "customer_name": k[5], "customer_id": k[7], "currency": k[6], "amount": round(v, 2), "counted": k[8],
             }
-            for k, v in sorted(agg.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2], kv[0][3], kv[0][5], kv[0][6]))
+            for k, v in sorted(agg.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2], kv[0][3], kv[0][5], kv[0][6], kv[0][7] or 0, kv[0][8]))
         ]
         totals: Dict[str, float] = {}
         untagged: Dict[str, float] = {}

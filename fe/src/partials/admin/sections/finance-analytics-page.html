@@ -1,0 +1,79 @@
+        <section class="page-section fv" id="a-finance-analytics">
+          <!-- Analytics, Revenue (D-068). Figures come from the cash-basis revenue breakdown, consolidated view. -->
+          <div class="fv-an-toolbar">
+            <div class="fv-pills" id="analyticsGrain" role="group" aria-label="Period length">
+              <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+              <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+              <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+              <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+            </div>
+            <div class="fv-an-toolbar__group">
+              <label for="analyticsPeriod">Show</label>
+              <select id="analyticsPeriod" class="fv-select" data-hv-dropdown="sm"></select>
+              <label for="analyticsCompare">compared with</label>
+              <select id="analyticsCompare" class="fv-select" data-hv-dropdown="sm"></select>
+            </div>
+          </div>
+
+          <div class="fv-an-toolbar">
+            <div class="fv-book-switch" id="analyticsCompany" role="group" aria-label="Company">
+              <button type="button" class="fv-book-switch__btn" data-company="local" aria-pressed="false">Egypt</button>
+              <button type="button" class="fv-book-switch__btn" data-company="overseas" aria-pressed="false">US</button>
+              <button type="button" class="fv-book-switch__btn is-active" data-company="all" aria-pressed="true">Consolidated</button>
+            </div>
+            <div class="fv-book-switch" id="analyticsCurrency" role="group" aria-label="Currency">
+              <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
+              <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
+            </div>
+            <div class="fv-an-toolbar__group">
+              <select id="analyticsProduct" class="fv-select" data-hv-dropdown="sm" aria-label="Product"></select>
+              <select id="analyticsCustomer" class="fv-select" data-hv-dropdown="sm" aria-label="Customer"></select>
+            </div>
+          </div>
+
+          <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="analyticsError" role="alert" style="display:none">
+            <span id="analyticsErrorText"></span>
+            <button type="button" class="btn btn-outline btn-sm" id="analyticsRetry">Retry</button>
+          </div>
+
+          <div id="analyticsBody" class="fv-an-body">
+            <div class="fv-callout fv-callout--warn" id="analyticsNotes" style="display:none"></div>
+            <div class="fv-cards" id="analyticsCards"></div>
+
+            <div class="fv-an-split">
+              <div class="fv-card">
+                <div class="fv-an-head">
+                  <h2 class="fv-an-title" id="analyticsMonthsTitle">Revenue by month</h2>
+                  <div class="fv-an-legend" id="analyticsLegend">
+                    <span><span class="fv-an-key fv-an-key--local" aria-hidden="true"></span>Egypt</span>
+                    <span><span class="fv-an-key fv-an-key--overseas" aria-hidden="true"></span>US</span>
+                  </div>
+                </div>
+                <div class="fv-an-months" id="analyticsMonths" role="list"></div>
+              </div>
+              <div class="fv-card">
+                <h2 class="fv-an-title">By product</h2>
+                <div class="fv-an-products" id="analyticsProducts"></div>
+              </div>
+            </div>
+
+            <div class="fv-table-card">
+              <div class="fv-table-scroll">
+                <table class="fv-table" id="analyticsCustomersTable">
+                  <thead>
+                    <tr>
+                      <th scope="col">Customer</th>
+                      <th scope="col" class="fv-num" id="analyticsCompareHead"></th>
+                      <th scope="col" class="fv-num" id="analyticsPeriodHead"></th>
+                      <th scope="col" class="fv-num">Change</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analyticsCustomersBody"></tbody>
+                  <tfoot id="analyticsCustomersFoot"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="fv-sub">Money received, VAT included, one currency at a time. Money moved between the Egypt and US companies is not revenue, so Egypt here can be lower than the Local profit and loss.</div>
+          </div>
+        </section>

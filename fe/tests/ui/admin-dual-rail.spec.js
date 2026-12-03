@@ -348,20 +348,21 @@ test.describe('Slice 3 — Payroll Module', () => {
     await expect(settingsItem).not.toHaveClass(/active/);
   });
 
-  test('AC 3: Finance panel lists exactly six pages and does not include Payroll', async ({ page }) => {
+  test('AC 3: Finance panel lists exactly seven pages and does not include Payroll', async ({ page }) => {
     await openAdminModule(page, 'finance');
     const group = page.locator('#adminFinanceNavGroup');
     await expect(group).toBeVisible();
 
-    // Verify exactly 6 pages
+    // Verify exactly 7 pages
     const financeNavItems = group.locator('a.nav-item');
-    await expect(financeNavItems).toHaveCount(6);
+    await expect(financeNavItems).toHaveCount(7);
 
     const expectedPages = [
       'a-finance-dashboard',
       'a-finance-sales',
       'a-finance-spend',
       'a-finance-banking',
+      'a-finance-analytics',
       'a-finance-reports',
       'a-finance-settings',
     ];
