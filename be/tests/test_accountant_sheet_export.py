@@ -146,17 +146,17 @@ def test_rows_follow_the_money(app_client):
     assert data.usd_cash_month_end[1] == 1900.0      # less February salaries
 
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher and not ln.usd_out}
-    kitchen = by_voucher["V250001"]
+    kitchen = by_voucher["250001"]
     assert (kitchen.category, kitchen.tax, kitchen.egp_out) == ("بوفيه", labels.TAXABLE, {"cash": 100.0})
     assert not kitchen.pending
 
-    medical = by_voucher["V250002"]
+    medical = by_voucher["250002"]
     assert (medical.category, medical.tax, medical.egp_out) == (labels.MEDICAL, labels.NON_TAXABLE, {"arab": 40.0})
 
-    unknown = by_voucher["V250003"]
+    unknown = by_voucher["250003"]
     assert unknown.category == "" and unknown.pending == ["no accountant category", "no tax status"]
 
-    remittance = by_voucher["V250004"]
+    remittance = by_voucher["250004"]
     assert (remittance.category, remittance.tax) == (labels.SOCIAL_INSURANCE, labels.TAXABLE)
     assert "ديسمبر 2024" in remittance.description
 
@@ -173,13 +173,13 @@ def test_rows_follow_the_money(app_client):
     conversion, salaries = on("2025-02-02")
     assert conversion.egp_in == {"cash": 15000.0} and not conversion.usd_out
     assert (salaries.egp_out, salaries.category, salaries.tax, salaries.voucher) == (
-        {"cash": 15000.0}, labels.SALARIES, labels.TAXABLE, "V250005")
+        {"cash": 15000.0}, labels.SALARIES, labels.TAXABLE, "250005")
 
     (receipt,) = on("2025-03-02")
     assert receipt.egp_in == {"arab": 800.0} and "INV-7" in receipt.description
     assert not on("2025-03-03") and not on("2025-03-04")     # reversed receipt: both left out
     (fee,) = on("2025-03-05")
-    assert (fee.category, fee.tax, fee.pending) == (labels.BANK_FEES, "", [])
+    assert (fee.category, fee.tax, fee.pending) == (labels.BANK_FEES, labels.TAXABLE, [])
 
     (kept,), (refund,) = on("2025-04-01"), on("2025-04-02")    # a real refund: both stay
     assert (kept.usd_in, refund.usd_out, refund.description) == (60.0, 60.0, "رد قيمة فاتورة رقم INV-7")
@@ -203,7 +203,7 @@ def test_workbook_layout_and_formulas(app_client):
     assert (ws["C20"].value, ws["L20"].value) == (1000, 5000)
     assert ws["B21"].value == "=MAX(0,SUM(Q21:T21)-SUM(U21:X21))"
     assert ws["D21"].value == "=MAX(0,SUM(U21:X21)-SUM(Q21:T21))"
-    assert ws["X21"].value == 100 and ws["J21"].value == "V250001" and ws["P21"].value == labels.TAXABLE
+    assert ws["X21"].value == 100 and ws["J21"].value == 250001 and ws["P21"].value == labels.TAXABLE
 
     totals = [r for r in range(21, ws.max_row + 1) if ws.cell(r, 5).value in labels.MONTHS]
     assert [ws.cell(r, 5).value for r in totals] == labels.MONTHS
