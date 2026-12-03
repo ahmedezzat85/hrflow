@@ -1,6 +1,6 @@
 /**
  * fe/public/js/finance-analytics-page.js
- * Analytics page, Revenue (D-068): money received per period, company, product and customer.
+ * Analytics page (D-068): the shared figures and filters, and the Revenue tab. Compare is in finance-analytics-compare.js.
  * One currency at a time. Only rows the server marks `counted` are revenue; the rest is shown as needing review.
  */
 (() => {
@@ -9,7 +9,7 @@
   const COMPANIES = { local: "Egypt", overseas: "US" };
   const SIZES = { month: 1, quarter: 3, half: 6, year: 12 };
 
-  const state = { grain: "quarter", period: null, compare: null, company: "all", currency: "USD", product: "", customer: "", rows: [], loaded: "", ticket: 0, wired: false };
+  const state = { tab: "revenue", grain: "quarter", period: null, compare: null, company: "all", currency: "USD", product: "", customer: "", rows: [], ready: false, ticket: 0, wired: false };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => FinanceUI.esc(v);
   const money = (v) => FinanceUI.moneyHtml(v, state.currency);
@@ -200,22 +200,31 @@
       <tr class="fv-total-row"><td><strong>Total</strong></td><td class="fv-num"><strong>${money(before)}</strong></td><td class="fv-num"><strong>${money(now)}</strong></td><td class="fv-num">${cell(change(now, before))}</td></tr>` : "";
   }
 
-  function renderNotes(period, compare) {
+  // Money the page does not count: no company or filter narrows it, so nothing disappears silently.
+  function reviewNote(months, label) {
+    const review = state.rows.filter((r) => !r.counted && r.currency === state.currency && months.includes(r.month));
+    return review.length ? `<span id="analyticsNotCounted">Not counted, needs review: ${money(total(review))} came in during ${esc(label)} with no invoice, revenue receipt or revenue category.</span>` : "";
+  }
+
+  function missingUsNote(periods) {
+    const missing = [...new Set(periods.filter(usMissing).map((p) => p.year))];
+    return missing.length && state.company !== "local" ? `No US revenue is recorded for ${esc(missing.join(" and "))}. US and total figures are not like for like.` : "";
+  }
+
+  // `notes` are ready HTML: every value in them is escaped where it is built.
+  function showNotes(notes) {
+    const list = notes.filter(Boolean);
+    const el = $("analyticsNotes");
+    el.innerHTML = list.map((n) => `<div>${n}</div>`).join("");
+    el.style.display = list.length ? "" : "none";
+  }
+
+  function revenueNotes(period, compare) {
     const notes = [];
     const running = [period, compare].filter(isRunning).map((p) => p.label);
     if (running.length) notes.push(`${esc(running.join(" and "))} is not finished yet, so the periods may not be like for like.`);
-    const missing = [...new Set([period, compare].filter(usMissing).map((p) => p.year))];
-    if (missing.length && state.company !== "local") {
-      notes.push(`No US revenue is recorded for ${esc(missing.join(" and "))}. US and total figures are not like for like.`);
-    }
-    // Money the page does not count: no company or filter narrows it, so nothing disappears silently.
-    const review = inPeriod(state.rows.filter((r) => !r.counted && r.currency === state.currency), period);
-    if (review.length) {
-      notes.push(`<span id="analyticsNotCounted">Not counted, needs review: ${money(total(review))} came in during ${esc(period.label)} with no invoice, revenue receipt or revenue category.</span>`);
-    }
-    const el = $("analyticsNotes");
-    el.innerHTML = notes.map((n) => `<div>${n}</div>`).join("");
-    el.style.display = notes.length ? "" : "none";
+    notes.push(missingUsNote([period, compare]), reviewNote(period.months, period.label));
+    return notes;
   }
 
   function fillFilter(id, allLabel, key, selected) {
@@ -227,13 +236,22 @@
   }
 
   function render() {
+    if (!state.ready) return;
+    state.product = fillFilter("analyticsProduct", "All products", "product_name", state.product);
+    state.customer = fillFilter("analyticsCustomer", "All customers", "customer_name", state.customer);
+    const compareTab = state.tab === "compare";
+    $("analyticsRevenuePane").style.display = compareTab ? "none" : "";
+    $("analyticsComparePane").style.display = compareTab ? "" : "none";
+    if (compareTab) AnalyticsCompare.render();
+    else renderRevenue();
+  }
+
+  function renderRevenue() {
     const list = periodsFor(state.grain);
     const period = find(list, state.period);
     const compare = find(list, state.compare);
-    state.product = fillFilter("analyticsProduct", "All products", "product_name", state.product);
-    state.customer = fillFilter("analyticsCustomer", "All customers", "customer_name", state.customer);
     const all = filtered();
-    renderNotes(period, compare);
+    showNotes(revenueNotes(period, compare));
     renderCards(all, period, compare);
     renderMonths(all, period);
     renderProducts(all, period, compare);
@@ -257,34 +275,40 @@
     });
   }
 
-  // Loads the whole years both periods touch, so the month chart and the "not recorded" check have what they need.
-  async function load(force) {
-    const list = periodsFor(state.grain);
-    const years = [find(list, state.period).year, find(list, state.compare).year];
-    const range = { date_from: `${Math.min(...years)}-01-01`, date_to: `${Math.max(...years)}-12-31` };
-    const key = `${range.date_from}:${range.date_to}`;
+  // Loads every year the page can show: Compare needs them all, and switching periods then needs no request.
+  async function load() {
+    const range = { date_from: `${FIRST_YEAR}-01-01`, date_to: `${thisMonth().slice(0, 4)}-12-31` };
     const ticket = ++state.ticket;
     try {
-      if (force || state.loaded !== key) {
-        const data = await FinanceApi.getAnalyticsRevenue(range);
-        if (ticket !== state.ticket) return;
-        state.rows = data.rows || [];
-        state.loaded = key;
-      }
+      const data = await FinanceApi.getAnalyticsRevenue(range);
+      if (ticket !== state.ticket) return;
+      state.rows = data.rows || [];
+      state.ready = true;
       $("analyticsError").style.display = "none";
       $("analyticsBody").style.display = "";
       render();
     } catch (err) {
       if (ticket !== state.ticket) return;
       console.error("Failed to load analytics:", err);
-      state.loaded = "";
+      state.ready = false;
       $("analyticsErrorText").textContent = describeLoadFailure("Analytics", err);
       $("analyticsError").style.display = "";
       $("analyticsBody").style.display = "none";
     }
   }
 
+  function selectTab(tab) {
+    state.tab = tab === "compare" ? "compare" : "revenue";
+    $("analyticsTabs").querySelectorAll("[data-analytics-tab]").forEach((b) => {
+      const on = b.dataset.analyticsTab === state.tab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    render();
+  }
+
   function segmented(hostId, attr, apply, activeClass) {
+    const prop = attr.replace(/-(\w)/g, (_, c) => c.toUpperCase());
     $(hostId).addEventListener("click", (ev) => {
       const btn = ev.target.closest(`[data-${attr}]`);
       if (!btn) return;
@@ -292,26 +316,36 @@
         b.classList.toggle(activeClass, b === btn);
         b.setAttribute("aria-pressed", String(b === btn));
       });
-      apply(btn.dataset[attr]);
+      apply(btn.dataset[prop]);
     });
   }
 
   function wire() {
     if (state.wired) return;
     state.wired = true;
-    segmented("analyticsGrain", "grain", (v) => { state.grain = v; state.period = null; fillPeriods(); load(); }, "active");
+    segmented("analyticsGrain", "grain", (v) => { state.grain = v; state.period = null; fillPeriods(); render(); }, "active");
     segmented("analyticsCompany", "company", (v) => { state.company = v; render(); }, "is-active");
     segmented("analyticsCurrency", "currency", (v) => { state.currency = v; render(); }, "is-active");
-    $("analyticsPeriod").addEventListener("change", (e) => { state.period = e.target.value; state.compare = null; fillPeriods(); load(); });
-    $("analyticsCompare").addEventListener("change", (e) => { state.compare = e.target.value; load(); });
+    $("analyticsPeriod").addEventListener("change", (e) => { state.period = e.target.value; state.compare = null; fillPeriods(); render(); });
+    $("analyticsCompare").addEventListener("change", (e) => { state.compare = e.target.value; render(); });
     $("analyticsProduct").addEventListener("change", (e) => { state.product = e.target.value; render(); });
     $("analyticsCustomer").addEventListener("change", (e) => { state.customer = e.target.value; render(); });
-    $("analyticsRetry").addEventListener("click", () => load(true));
+    $("analyticsRetry").addEventListener("click", () => load());
+    segmented("analyticsTabs", "analytics-tab", (v) => {
+      selectTab(v);
+      if (window.Router) Router.setParams([v], ["a-finance-analytics"]);
+    }, "active");
+    AnalyticsCompare.wire(segmented);
   }
 
+  window.AnalyticsPage = { state, MONTHS, SIZES, COMPANIES, esc, money, periodsFor, thisMonth, isRunning, total, groupBy, inPeriod, filtered, ofCompany, usMissing, change, changeHtml, reviewNote, missingUsNote, showNotes };
+  window.openAnalyticsTab = selectTab;
+
+  // The sidebar opens Revenue; a link with a tab in it switches after the load (router.js).
   window.loadFinanceAnalyticsPage = function loadFinanceAnalyticsPage() {
     wire();
     fillPeriods();
-    return load(true);
+    selectTab("revenue");
+    return load();
   };
 })();

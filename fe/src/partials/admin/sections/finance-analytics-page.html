@@ -1,18 +1,8 @@
         <section class="page-section fv" id="a-finance-analytics">
-          <!-- Analytics, Revenue (D-068). Figures come from the cash-basis revenue breakdown, consolidated view. -->
-          <div class="fv-an-toolbar">
-            <div class="fv-pills" id="analyticsGrain" role="group" aria-label="Period length">
-              <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
-              <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
-              <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
-              <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
-            </div>
-            <div class="fv-an-toolbar__group">
-              <label for="analyticsPeriod">Show</label>
-              <select id="analyticsPeriod" class="fv-select" data-hv-dropdown="sm"></select>
-              <label for="analyticsCompare">compared with</label>
-              <select id="analyticsCompare" class="fv-select" data-hv-dropdown="sm"></select>
-            </div>
+          <!-- Analytics (D-068): Revenue and Compare. Figures come from the cash-basis revenue breakdown, consolidated view. -->
+          <div class="filter-tabs fv-subnav" id="analyticsTabs" role="tablist" aria-label="Analytics views">
+            <button type="button" class="filter-tab active" role="tab" aria-selected="true" data-analytics-tab="revenue">Revenue</button>
+            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="compare">Compare</button>
           </div>
 
           <div class="fv-an-toolbar">
@@ -38,6 +28,23 @@
 
           <div id="analyticsBody" class="fv-an-body">
             <div class="fv-callout fv-callout--warn" id="analyticsNotes" style="display:none"></div>
+
+          <div id="analyticsRevenuePane" class="fv-an-body">
+          <div class="fv-an-toolbar">
+            <div class="fv-pills" id="analyticsGrain" role="group" aria-label="Period length">
+              <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+              <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+              <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+              <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+            </div>
+            <div class="fv-an-toolbar__group">
+              <label for="analyticsPeriod">Show</label>
+              <select id="analyticsPeriod" class="fv-select" data-hv-dropdown="sm"></select>
+              <label for="analyticsCompare">compared with</label>
+              <select id="analyticsCompare" class="fv-select" data-hv-dropdown="sm"></select>
+            </div>
+          </div>
+
             <div class="fv-cards" id="analyticsCards"></div>
 
             <div class="fv-an-split">
@@ -73,6 +80,39 @@
                 </table>
               </div>
             </div>
+          </div>
+
+          <div id="analyticsComparePane" class="fv-an-body" style="display:none">
+            <div class="fv-an-toolbar">
+              <span class="fv-sub">Columns</span>
+              <div class="fv-pills" id="compareGrain" role="group" aria-label="Column length">
+                <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+                <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+                <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+                <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+              </div>
+              <span class="fv-sub">Rows</span>
+              <div class="fv-pills" id="compareRows" role="group" aria-label="Rows">
+                <button type="button" class="filter-tab fv-pill active" data-rows="product" aria-pressed="true">Product</button>
+                <button type="button" class="filter-tab fv-pill" data-rows="company" aria-pressed="false">Company</button>
+                <button type="button" class="filter-tab fv-pill" data-rows="customer" aria-pressed="false">Customer</button>
+              </div>
+              <div class="fv-an-toolbar__group">
+                <button type="button" class="filter-tab fv-pill active" id="compareEqual" aria-pressed="true" title="When a period is not finished, compare only the months both have finished">Equal months only</button>
+              </div>
+            </div>
+            <div class="fv-sub">Click two column headings to compare them. Darker cells earned more.</div>
+            <div class="fv-table-card">
+              <div class="fv-table-scroll" id="compareScroll">
+                <table class="fv-table fv-an-matrix" id="compareTable">
+                  <thead id="compareHead"></thead>
+                  <tbody id="compareBody"></tbody>
+                  <tfoot id="compareFoot"></tfoot>
+                </table>
+              </div>
+            </div>
+            <div class="fv-card" id="comparePanel" aria-live="polite"></div>
+          </div>
 
             <div class="fv-sub">Money received, VAT included, one currency at a time. Money moved between the Egypt and US companies is not revenue, so Egypt here can be lower than the Local profit and loss.</div>
           </div>

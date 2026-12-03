@@ -58,6 +58,8 @@ for (const mock of ['admin', 'employee']) {
     await page.goto(`/?mock=${mock}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(mock === 'admin' ? '#adminSidebar' : 'body', { timeout: 20000 });
     await page.waitForTimeout(2500);
+    // Read settled colours: the body fades between themes, and a slow machine could be sampled mid-fade.
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
     const current = {};
     for (const theme of ['light', 'dark']) current[`${mock}/${theme}`] = await collect(page, theme);
 
