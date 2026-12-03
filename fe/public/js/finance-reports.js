@@ -15,7 +15,38 @@ let _currentDrilldownContext = {};
 // ----------------------------------------------------------------------
 // Report Library Directory View & Domain Filtering
 // ----------------------------------------------------------------------
+function initAccountantSheetCard() {
+  const card = document.getElementById("accountantSheetCard");
+  const select = document.getElementById("accountantSheetYear");
+  if (!card || !select) return;
+  const allowed = typeof hasPermission !== "function" || hasPermission("finance.payroll.read");
+  card.style.display = allowed ? "" : "none";
+  if (select.options.length) return;
+  const current = new Date().getFullYear();
+  for (let year = current; year >= 2023; year -= 1) {
+    select.add(new Option(String(year), String(year), false, year === current - 1));
+  }
+  select.value = String(current - 1);
+}
+
+async function downloadAccountantSheet() {
+  const year = Number(document.getElementById("accountantSheetYear")?.value);
+  const button = document.getElementById("accountantSheetDownloadBtn");
+  if (!year || !button) return;
+  button.disabled = true;
+  try {
+    await FinanceApi.downloadAccountantSheet(year);
+    showToast(`Accountant sheet ${year} downloaded`, "success");
+  } catch (err) {
+    showToast(err.message || "Failed to generate the accountant sheet", "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+window.downloadAccountantSheet = downloadAccountantSheet;
+
 async function loadReportLibrary() {
+  initAccountantSheetCard();
   try {
     const data = await FinanceApi.getReportLibrary();
     _reportLibrary = (data && data.reports) || [];

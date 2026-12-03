@@ -699,6 +699,12 @@ This document records durable product and architectural decisions approved by th
 - **Open:** historical imports of 2026 still take numbers at import time, in import order; to be changed before 2026 is imported.
 - **Related References:** `be/migrations/versions/0087_voucher_numbers_2025.py`, `be/tests/test_voucher_numbers_2025_migration.py`.
 
+### D-067 — Yearly Accountant Sheet Export (first slice: draft, no schema change)
+- **Status:** Accepted, December 3, 2026. Built on `feature/accountant-sheet-export`.
+- **Decision:** (1) `GET /api/finance/reports/accountant-sheet?year=` generates the accounting office's Arabic sheet from the Local-book ledger in the approved layout (original columns A–P, then `وارد` and `منصرف` split by EGP account). It needs `finance.report.read` and `finance.payroll.read`, and writes an export audit. Nothing is generated from a template holding real data. (2) The expense entry number is the voucher number (`Vyynnnn`). (3) Salaries paid in USD show as an exchange into cash EGP at the run's rate, then the EGP salary. (4) Salaries and remittances are taxable; a bill uses its own label; bank fees are left blank. (5) A corrected entry and its reversal are both left out; a refund keeps both. (6) Lines with no accountant category or tax status are highlighted and listed on a `Review` tab. (7) No employee name or per-employee amount appears in a description.
+- **Not in this slice:** overrides and mapping rules, moving dates or combining lines, an entered opening balance, keeping shared copies.
+- **Related References:** `be/finance/accountant_sheet/`, `be/tests/test_accountant_sheet_export.py`, `fe/tests/ui/finance-accountant-sheet.spec.js`.
+
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
 
 - **Modular Monolith Architecture:** Established architectural pattern canonically documented in [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).
