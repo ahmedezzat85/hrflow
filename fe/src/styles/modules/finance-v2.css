@@ -2768,3 +2768,37 @@
   font-size: 12px;
   color: var(--ink-muted);
 }
+
+
+/* ---------- Analytics page (D-068) ---------- */
+.fv .fv-an-body { display: flex; flex-direction: column; gap: 14px; }
+.fv .fv-an-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.fv .fv-an-toolbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; color: var(--ink-muted); }
+.fv .fv-an-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 1100px) {
+  .fv .fv-an-split { grid-template-columns: minmax(0, 1fr); }
+}
+.fv .fv-an-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.fv .fv-an-title { margin: 0; font-family: var(--font-head); font-size: 15px; color: var(--ink-strong); }
+.fv .fv-an-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--ink-muted); }
+.fv .fv-an-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.fv .fv-an-key--local, .fv .fv-an-seg--local { background: var(--id-blue); }
+.fv .fv-an-key--overseas, .fv .fv-an-seg--overseas { background: var(--id-teal); }
+.fv .fv-an-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; min-height: 230px; }
+.fv .fv-an-month { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; border-radius: var(--radius-xs); text-align: center; }
+.fv .fv-an-month.is-selected { background: var(--brand-wash); }
+.fv .fv-an-month__stack { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 190px; }
+.fv .fv-an-seg { width: 70%; max-width: 28px; }
+.fv .fv-an-month__label { font-size: 12px; color: var(--ink-muted); }
+.fv .fv-an-products { display: flex; flex-direction: column; gap: 14px; }
+.fv .fv-an-product { display: flex; flex-direction: column; gap: 6px; }
+.fv .fv-an-product__line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fv .fv-an-product__line .fv-progress { flex: 1; }
+.fv .fv-an-product__name { font-weight: 600; color: var(--ink-strong); }
+.fv .fv-an-change { font-size: 12.5px; font-weight: 700; white-space: nowrap; color: var(--ink-muted); }
+.fv .fv-an-change--up { color: var(--success); }
+.fv .fv-an-change--down { color: var(--danger); }
+.fv .fv-card--hero .fv-an-change { color: var(--fv-on-brand); }
+.fv .fv-card__value .fv-an-missing { font-size: 16px; white-space: normal; }
+.fv .fv-card__value .fv-an-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.fv .fv-an-empty { text-align: center; color: var(--ink-muted); }

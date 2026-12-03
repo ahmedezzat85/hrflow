@@ -42,6 +42,7 @@
         'a-finance-transfers',
         'a-finance-cheques',
         'a-finance-statements',
+        'a-finance-analytics',
         'a-finance-reports',
         'a-finance-settings',
       ],

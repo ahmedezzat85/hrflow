@@ -21,6 +21,30 @@
       { id: 9002, account_id: 5, account_name: "Voyance Overseas USD", book_code: "overseas", date: "2026-09-20", amount: 10000.0, currency: "USD", direction: "in", revenue_source_id: 3, revenue_source_name: "Direct transfer", product_id: 2, product_name: "Implementation Services", customer_id: null, customer_name: null, period_start: null, period_end: null, memo_gross_amount: null, memo_fee_amount: null, reference: "WIRE-77", description: "Revenue receipt: Direct transfer", is_reversal: false, has_attachment: false, attachment_name: null },
     ];
   }
+  // Sample receipts for the Analytics page: 2025 has no US revenue, 2026 has both companies and one uncounted deposit
+  const _mockAnalyticsRows = () => {
+    if (FinanceMockState.analyticsRevenueRows) return FinanceMockState.analyticsRevenueRows;
+    const rows = [];
+    const add = (month, book_code, product_name, customer_name, currency, amount, counted = true) =>
+      rows.push({ month, book_code, source: counted ? "Invoice" : "Unspecified", product_name, customer_name, currency, amount, counted });
+    for (let m = 1; m <= 12; m += 1) {
+      const mm = String(m).padStart(2, "0");
+      add(`2025-${mm}`, "local", "Cloud", "Apex Health Partners", "USD", 1000);
+      add(`2025-${mm}`, "local", "VoyanceX", "BioCare Diagnostics", "USD", 500);
+    }
+    add("2025-02", "local", "Support", "Delta Medical", "EGP", 40000);
+    for (let m = 1; m <= 11; m += 1) {
+      const mm = String(m).padStart(2, "0");
+      add(`2026-${mm}`, "local", "Cloud", "Apex Health Partners", "USD", 1500);
+      add(`2026-${mm}`, "overseas", "VoyanceX", "CareFirst Health", "USD", 2000);
+    }
+    add("2026-02", "local", "Support", "Delta Medical", "EGP", 60000);
+    add("2026-03", "local", "Untagged revenue", "Echo Clinics", "USD", 300);
+    add("2026-03", "local", "Untagged revenue", "No customer", "USD", 750, false);
+    FinanceMockState.analyticsRevenueRows = rows;
+    return rows;
+  };
+
   const _mockSource = (id) => FinanceMockState.revenueSources.find((s) => s.id === Number(id));
 
   const FinanceRevenueApi = {
@@ -116,6 +140,16 @@
       const formData = new FormData();
       formData.append("file", file);
       return apiRequest("POST", `/api/finance/revenue-receipts/${id}/attachment`, formData);
+    },
+    // Analytics page (D-068): consolidated rows of every currency, split by the book of the receiving account
+    async getAnalyticsRevenue(range = {}) {
+      const params = { ...range, currency: "ALL", book: "consolidated" };
+      if (_isMock()) {
+        const from = (params.date_from || "").slice(0, 7);
+        const to = (params.date_to || "9999-12").slice(0, 7);
+        return { rows: _mockAnalyticsRows().filter((r) => r.month >= from && r.month <= to) };
+      }
+      return apiRequest("GET", `/api/finance/reports/revenue-breakdown?${new URLSearchParams(params).toString()}`);
     },
     async getRevenueBreakdown(params = {}) {
       params = _withBook(params, "revenue");

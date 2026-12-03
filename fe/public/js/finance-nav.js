@@ -16,6 +16,7 @@ const APP_AREA_BY_PAGE = {
   "a-finance-transfers": { name: "Banking", hue: "sky", icon: "fa-building-columns" },
   "a-finance-cheques": { name: "Banking", hue: "sky", icon: "fa-building-columns" },
   "a-finance-statements": { name: "Banking", hue: "sky", icon: "fa-building-columns" },
+  "a-finance-analytics": { name: "Reports", hue: "violet", icon: "fa-chart-column" },
   "a-finance-reports": { name: "Reports", hue: "violet", icon: "fa-file-excel" },
   "a-finance-settings": { name: "Settings", hue: "slate", icon: "fa-sliders" },
 
@@ -276,6 +277,8 @@ function runFinanceLoader(pageId) {
     loading = loadFinanceSubscriptions();
   } else if (pageId === "a-finance-statutory") {
     loading = loadFinanceStatutory();
+  } else if (pageId === "a-finance-analytics") {
+    loading = loadFinanceAnalyticsPage();
   } else if (pageId === "a-finance-reports") {
     loading = loadFinanceReports();
   } else if (pageId === "a-finance-settings") {
