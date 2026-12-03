@@ -107,7 +107,7 @@ class BillsRepository:
         if vendor_id is not None:
             query = query.filter(BillDB.vendor_id == vendor_id)
         if tax_status == tax.MISSING:
-            query = query.filter(BillDB.tax_status.is_(None))
+            query = query.filter(BillDB.tax_status.is_(None), BillDB.currency == tax.CURRENCY)
         elif tax_status:
             query = query.filter(BillDB.tax_status == tax_status)
         if has_attachment is True:

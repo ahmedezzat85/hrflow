@@ -114,7 +114,7 @@ Prerequisites: the release with DOC-ID-1 slices 1 to 6 is deployed and healthy (
 Roll back: if the check fails, restore the step 2 backup with `restore.ps1` (it replaces both the database and the documents). Do not restore only one of them: references and files must come from the same backup.
 
 ## Labelling one year's bills Taxable / Non-taxable (D-065, one-time)
-Existing bills have no tax status. `scripts/label_bill_tax_status.py` fills one year from a spreadsheet. It needs the release with migration 0086 to be deployed. It only fills bills that have no value, only bills dated in `--year`, records each change in the activity log, changes nothing if any row is wrong, and is safe to repeat. The spreadsheet holds financial data: keep it outside the repository.
+Existing bills have no tax status. `scripts/label_bill_tax_status.py` fills one year from a spreadsheet. Only EGP bills have a tax status. It needs the release with migration 0086 to be deployed. It only fills bills that have no value, only bills dated in `--year`, records each change in the activity log, changes nothing if any row is wrong, and is safe to repeat. The spreadsheet holds financial data: keep it outside the repository.
 
 Like the file renaming above, it runs in a one-off container (`$C` as above, from a checkout of `main`); `/work` is a folder on this PC for the file:
 

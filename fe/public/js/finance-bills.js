@@ -581,7 +581,18 @@ function onBillVendorChange() {
   onBillFieldInput();
 }
 
+// Only EGP bills have a tax status (D-065)
+function _billHasTaxStatus() {
+  return (document.getElementById("billCurrency")?.value || "EGP") === "EGP";
+}
+
+function _syncBillTaxField() {
+  const field = document.getElementById("billTaxStatusField");
+  if (field) field.style.display = _billHasTaxStatus() ? "" : "none";
+}
+
 function _billTaxStatus() {
+  if (!_billHasTaxStatus()) return "";
   return document.querySelector("input[name='billTaxStatus']:checked")?.value || "";
 }
 
@@ -876,6 +887,7 @@ async function handleBillFileSelected(event) {
   if (extraction.currency) {
     const currSel = document.getElementById("billCurrency");
     if (currSel) currSel.value = extraction.currency;
+    _syncBillTaxField();
   }
 
   // Populate extracted line items
@@ -1149,6 +1161,7 @@ function openCaptureBillModal() {
   document.getElementById("billIssueDate").value = "";
   document.getElementById("billDueDate").value = "";
   document.getElementById("billCurrency").value = "EGP";
+  _syncBillTaxField();
   document.getElementById("billNotes").value = "";
   document.getElementById("billLinesBody").innerHTML = "";
 
@@ -1191,6 +1204,7 @@ function openAddBillModal() {
   document.getElementById("billIssueDate").value = today;
   document.getElementById("billDueDate").value = today;
   document.getElementById("billCurrency").value = "EGP";
+  _syncBillTaxField();
   document.getElementById("billNotes").value = "";
   document.getElementById("billLinesBody").innerHTML = "";
   const amountEl = document.getElementById("billAmount");
@@ -1253,6 +1267,7 @@ async function openEditBillModal(billId) {
     document.getElementById("billIssueDate").value = bill.issue_date || "";
     document.getElementById("billDueDate").value = bill.due_date || "";
     document.getElementById("billCurrency").value = bill.currency || "USD";
+    _syncBillTaxField();
     _setBillWithholding(bill.withholding_amount || 0, (bill.amount_paid || 0) > 0);
     document.getElementById("billNotes").value = bill.notes || "";
 
@@ -1432,6 +1447,7 @@ function onBillPaidChoiceChange() {
 }
 
 function onBillCurrencyChange() {
+  _syncBillTaxField();
   // Changing the currency moves the payment account to that currency's cash account
   if (document.getElementById("billIsPaidNow")?.checked) _populateBillPaidNowAccounts();
 }
@@ -1609,7 +1625,7 @@ async function saveBillModal(mode = "primary") {
 
   // Required when the bill leaves Draft; overseas subscription (SUB-) bills are exempt, as on the server
   const leavingDraft = !isDraftSave && (!billId || _billEditStatus === "draft" || _billEditStatus === "rejected");
-  if (leavingDraft && !_billTaxStatus() && !billNumberEl.value.trim().toUpperCase().startsWith("SUB-")) {
+  if (leavingDraft && _billHasTaxStatus() && !_billTaxStatus() && !billNumberEl.value.trim().toUpperCase().startsWith("SUB-")) {
     FinanceForm.setFieldError("billTaxStatus", "Choose Taxable or Non-taxable.");
     return;
   }
@@ -1967,7 +1983,10 @@ function openBillApprovalModal(billId, decision) {
   if (deptEl) deptEl.textContent = bill.department || "General";
   if (createdEl) createdEl.textContent = bill.created_by || "System";
   const taxEl = document.getElementById("billApprovalTaxStatus");
-  if (taxEl) taxEl.textContent = BILL_TAX_LABELS[bill.tax_status] || "Not set";
+  if (taxEl) {
+    taxEl.textContent = BILL_TAX_LABELS[bill.tax_status] || "Not set";
+    taxEl.parentElement.style.display = bill.currency === "EGP" ? "" : "none";
+  }
 
   // Check maker-checker segregation of duties
   const currentUserEmail = (window.currentUser && window.currentUser.email) || (typeof Api !== "undefined" && Api.getCurrentUser && Api.getCurrentUser()?.email) || "";

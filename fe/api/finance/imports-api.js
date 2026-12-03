@@ -222,7 +222,7 @@
             FinanceMockState.bills.push({
               id, vendor_id: vendor ? vendor.id : null, vendor_name: vendor ? vendor.name : null, vendor_to_confirm: !vendor,
               suggested_vendor_name: vendor ? null : v.vendor_name || null, bill_number: v.bill_number || null,
-              tax_status: ({ taxable: "taxable", non_taxable: "non_taxable" })[String(v.tax_status || "").toLowerCase().replace(/[\s-]+/g, "_")] || (vendor && vendor.default_tax_status) || null,
+              tax_status: (v.currency || "EGP").toUpperCase() !== "EGP" ? null : ({ taxable: "taxable", non_taxable: "non_taxable" })[String(v.tax_status || "").toLowerCase().replace(/[\s-]+/g, "_")] || (vendor && vendor.default_tax_status) || null,
               issue_date: v.issue_date || null, due_date: v.due_date || null, status: "draft", currency: v.currency || "EGP",
               subtotal: Number(v.total_amount) || 0, tax_amount: 0, total: Number(v.total_amount) || 0, amount_paid: 0,
               capture_source: "import", is_reviewed: false, import_batch_id: batchId,

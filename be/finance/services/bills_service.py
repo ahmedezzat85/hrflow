@@ -490,7 +490,7 @@ class BillsService:
                 is_duplicate_override=payload.is_duplicate_override,
                 duplicate_override_reason=payload.duplicate_override_reason,
                 tax_status=payload.tax_status or self.repo.vendor_tax_default(payload.vendor_id),
-                require_tax_status=require_tax_status and not vouchers.is_exempt_number(payload.bill_number),
+                require_tax_status=require_tax_status and tax.applies(payload.currency) and not vouchers.is_exempt_number(payload.bill_number),
             )
             if payload.bill_number and system_number:  # the subscription module names its own bills (SUB-...)
                 if self.repo.get_by_number(payload.bill_number):
@@ -679,7 +679,7 @@ class BillsService:
             duplicate_override_reason=bill.duplicate_override_reason,
             exclude_id=bill.id,
             tax_status=bill.tax_status or self.repo.vendor_tax_default(bill.vendor_id),
-            require_tax_status=not vouchers.is_exempt_bill(bill),
+            require_tax_status=tax.applies(bill.currency) and not vouchers.is_exempt_bill(bill),
         )
         # The bill ID: a number the user chose on the draft must carry the issue year; otherwise the next one is assigned
         extra = {"approval_status": "pending", "approved_by": None, "approved_at": None, "approval_comment": None}
@@ -752,7 +752,10 @@ class BillsService:
             data["suggested_vendor_name"] = None
         # Tax status can be decided or changed at any time (no re-approval), but not cleared once the bill left Draft
         previous_tax_status = bill.tax_status
-        if "tax_status" in data and data["tax_status"] is None and previous_tax_status and bill.status != bs.DRAFT:
+        taxed = tax.applies(data.get("currency") or bill.currency)
+        if data.get("tax_status") and not taxed:
+            raise HTTPException(status_code=400, detail=tax.NOT_APPLICABLE)
+        if "tax_status" in data and data["tax_status"] is None and previous_tax_status and bill.status != bs.DRAFT and taxed:
             raise HTTPException(status_code=400, detail="The tax status can be changed but not removed once the bill has left Draft.")
         # The bill ID: only the trailing number may change, never the year; an empty value never clears an assigned ID
         number_changed = False

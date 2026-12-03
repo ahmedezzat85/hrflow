@@ -5,7 +5,7 @@
     python label_bill_tax_status.py apply  --year 2025 --file bills-2025.csv --apply --by you@company.com
 
 `apply` reads the `bill_number` and `tax_status` columns (Taxable, Non-taxable, ضريبي, غير ضريبي; empty = leave it).
-It only fills bills that have no value yet, only bills dated in the given year, and writes through the bill service,
+Only EGP bills have a tax status. It only fills bills that have no value yet, only bills dated in the given year, and writes through the bill service,
 so each change is recorded as `bill.tax_status_changed`. A file with any wrong row changes nothing. Safe to repeat.
 """
 import argparse
@@ -38,6 +38,7 @@ KEPT = "has another value, kept"
 NOT_FOUND = "ERROR: no bill with this number"
 WRONG_YEAR = "ERROR: bill is not dated in the chosen year"
 VOID = "ERROR: bill is void"
+NOT_EGP = "ERROR: only EGP bills have a tax status"
 BAD_VALUE = "ERROR: unknown tax status"
 REPEATED = "ERROR: bill number appears more than once"
 
@@ -62,7 +63,7 @@ def export_rows(db, year):
             "tax_status": tax.LABELS.get(b.tax_status, ""),
         }
         for b in bills
-        if _in_year(b, year)
+        if _in_year(b, year) and tax.applies(b.currency)
     ]
 
 
@@ -110,6 +111,8 @@ def plan(db, rows, year):
             outcome = BLANK
         elif bill.status == "void":
             outcome = VOID
+        elif not tax.applies(bill.currency):
+            outcome = NOT_EGP
         elif not bill.tax_status:
             outcome = SET
         else:

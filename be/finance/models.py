@@ -18,6 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     CheckConstraint,
     text,
+    event,
 )
 from sqlalchemy import func, select
 from sqlalchemy.orm import column_property, relationship
@@ -25,7 +26,7 @@ from sqlalchemy.orm import column_property, relationship
 from db import Base
 from finance.bill_status import BILL_STATUSES
 from finance.invoice_status import INVOICE_STATUSES
-from finance.tax_status import TAX_STATUSES
+from finance.tax_status import TAX_STATUSES, applies as tax_status_applies
 from finance.money import Money, Quantity, Rate
 from finance import company_defaults as cd
 
@@ -388,6 +389,14 @@ class BillDB(Base):
         if self.transaction_category is not None:
             return self.transaction_category.name
         return self.imported_category or ""
+
+
+@event.listens_for(BillDB, "before_insert")
+@event.listens_for(BillDB, "before_update")
+def _tax_status_only_on_egp_bills(mapper, connection, bill):
+    """D-065: whatever path writes the bill, a bill in another currency carries no tax status."""
+    if bill.tax_status and not tax_status_applies(bill.currency):
+        bill.tax_status = None
 
 
 class BillLineDB(Base):
