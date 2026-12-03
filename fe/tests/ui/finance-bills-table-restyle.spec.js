@@ -36,9 +36,21 @@ test.describe('Bills table, direction A', () => {
     await expect(page.locator('#financeBillsTable')).not.toContainText('Reviewed');
   });
 
+  test('amounts are never covered by the pinned Actions column, also when the table scrolls', async ({ page }) => {
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const covered = await page.evaluate(() => [...document.querySelectorAll('#financeBillsTableBody tr')].filter((tr) => {
+        const amount = tr.children[4].getBoundingClientRect();
+        const actions = tr.children[5].getBoundingClientRect();
+        return amount.right > actions.left + 1;
+      }).length);
+      expect(covered, `covered amounts at ${width}px`).toBe(0);
+    }
+  });
+
   test('no horizontal scroll at 1440 px and rows follow the density setting', async ({ page }) => {
     const scrolls = await page.evaluate(() => {
-      const c = document.getElementById('financeBillsContainer');
+      const c = document.querySelector('#financeBillsContainer .fv-table-scroll');
       return c.scrollWidth > c.clientWidth + 1;
     });
     expect(scrolls).toBe(false);
