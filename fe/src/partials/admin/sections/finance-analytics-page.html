@@ -1,8 +1,9 @@
         <section class="page-section fv" id="a-finance-analytics">
-          <!-- Analytics (D-068): Revenue, Compare and Commissions. Revenue figures come from the cash-basis breakdown, consolidated view. -->
+          <!-- Analytics (D-068): Revenue, Compare, Sales performance and Commissions. Revenue figures come from the cash-basis breakdown, consolidated view. -->
           <div class="filter-tabs fv-subnav" id="analyticsTabs" role="tablist" aria-label="Analytics views">
             <button type="button" class="filter-tab active" role="tab" aria-selected="true" data-analytics-tab="revenue">Revenue</button>
             <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="compare">Compare</button>
+            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="performance">Sales performance</button>
             <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="commissions">Commissions</button>
           </div>
 
@@ -116,6 +117,62 @@
           </div>
 
             <div class="fv-sub">Money received, VAT included, one currency at a time. Money moved between the Egypt and US companies is not revenue, so Egypt here can be lower than the Local profit and loss.</div>
+          </div>
+          <div id="analyticsPerformancePane" class="fv-an-body" style="display:none">
+            <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="salesError" role="alert" style="display:none">
+              <span id="salesErrorText"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="salesRetry">Retry</button>
+            </div>
+            <div id="salesContent" class="fv-an-body">
+              <div class="fv-an-toolbar">
+                <div class="fv-pills" id="salesTeam" role="group" aria-label="Salesperson"></div>
+                <div class="fv-an-toolbar__group">
+                  <div class="fv-book-switch" id="salesCurrency" role="group" aria-label="Currency">
+                    <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
+                    <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fv-an-toolbar">
+                <div class="fv-pills" id="salesGrain" role="group" aria-label="Period length">
+                  <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+                  <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+                  <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+                  <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+                </div>
+                <div class="fv-an-toolbar__group">
+                  <label for="salesPeriod">Show</label>
+                  <select id="salesPeriod" class="fv-select" data-hv-dropdown="sm"></select>
+                  <label for="salesCompare">compared with</label>
+                  <select id="salesCompare" class="fv-select" data-hv-dropdown="sm"></select>
+                </div>
+              </div>
+              <div class="fv-callout fv-callout--warn" id="salesNote" style="display:none"></div>
+              <div class="fv-cards" id="salesCards"></div>
+              <div class="fv-an-split">
+                <div class="fv-card">
+                  <h2 class="fv-an-title">Sales collected by quarter</h2>
+                  <div class="fv-an-months fv-an-months--quarters" id="salesTrend" role="list"></div>
+                </div>
+                <div class="fv-card">
+                  <h2 class="fv-an-title">By product</h2>
+                  <div class="fv-an-products" id="salesProducts"></div>
+                </div>
+              </div>
+              <div class="fv-an-toolbar__group">
+                <button type="button" class="btn btn-outline btn-sm" id="salesOpenCommissions" style="display:none">Open commissions</button>
+              </div>
+              <div class="fv-table-card">
+                <div class="fv-table-scroll">
+                  <table class="fv-table" id="salesTable">
+                    <thead id="salesHead"></thead>
+                    <tbody id="salesBody"></tbody>
+                    <tfoot id="salesFoot"></tfoot>
+                  </table>
+                </div>
+              </div>
+              <div class="fv-sub">Sales collected is the amount before VAT of invoices that were fully paid, counted on that date: the base the commission is worked out on. Partly paid invoices and customers without a commission rate are not included. Credit stays with the salesperson at that time.</div>
+            </div>
           </div>
           <div id="analyticsCommissionsPane" class="fv-an-body" style="display:none">
             <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="commissionError" role="alert" style="display:none">

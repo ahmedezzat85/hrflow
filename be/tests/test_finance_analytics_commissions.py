@@ -1,7 +1,7 @@
 """
 be/tests/test_finance_analytics_commissions.py
 Analytics Commissions tab (D-068): periods per salesperson with their status, open invoices not yet earned, the Excel
-statement, and refusing to mark a running period as paid.
+statement, refusing to mark a running period as paid, and the Sales performance figures.
 """
 import io
 from datetime import date
@@ -14,6 +14,7 @@ from test_finance_sales_commissions import SETTLE, SP, _customer, _salesperson
 
 P = "/api/finance/commissions/periods"
 PENDING = "/api/finance/commissions/pending-invoices"
+PERFORMANCE = "/api/finance/commissions/performance"
 STATEMENT = "/api/finance/commissions/statement.xlsx"
 
 
@@ -91,5 +92,41 @@ def test_pending_invoices_statement_export_audit_and_permissions(app_client, adm
     assert audits and audits[0]["row_count"] == 1
     assert app_client.get(STATEMENT, params={**params, "period_start": "2024-01-01", "period_end": "2024-03-31"}, cookies=admin_cookies).status_code == 404
 
-    for path, query in ((P, {}), (PENDING, {}), (STATEMENT, params)):
+    for path, query in ((P, {}), (PENDING, {}), (PERFORMANCE, {}), (STATEMENT, params)):
         assert app_client.get(path, params=query, cookies=employee_cookies).status_code == 403
+
+
+def _product(client, cookies, name, code):
+    resp = client.post("/api/finance/products", json={"name": name, "code": code, "product_type": "saas_subscription", "default_currency": "USD"}, cookies=cookies)
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]
+
+
+def test_performance_ties_to_the_commission_rows_and_splits_products(app_client, admin_cookies):
+    acc = make_account(app_client, admin_cookies, balance=0.0)
+    sp = _salesperson(app_client, admin_cookies, "APC Performer")
+    idle = _salesperson(app_client, admin_cookies, "APC Idle")
+    cust = _customer(app_client, admin_cookies, "APC Perf Co", sp["id"], 7)
+    cloud = _product(app_client, admin_cookies, "APC Cloud", "APCCL")
+    support = _product(app_client, admin_cookies, "APC Support", "APCSU")
+    # three lines whose shares do not divide evenly into cents
+    lines = [
+        {"description": "a", "quantity": 1, "unit_price": 100.0, "line_total": 100.0, "product_id": cloud},
+        {"description": "b", "quantity": 1, "unit_price": 100.0, "line_total": 100.0, "product_id": support},
+        {"description": "c", "quantity": 1, "unit_price": 100.0, "line_total": 100.0},
+    ]
+    inv = create_invoice(app_client, admin_cookies, cust["id"], amount=300.0, send=True, lines=lines)
+    assert receipt(app_client, admin_cookies, inv["id"], acc, inv["total"], reference="APC-P1", date="2025-05-20").status_code == 201
+    _pay(app_client, admin_cookies, cust["id"], acc, 1000.0, "2025-06-02", "APC-P2")
+
+    data = app_client.get(PERFORMANCE, cookies=admin_cookies).json()
+    mine = [r for r in data["rows"] if r["salesperson_id"] == sp["id"]]
+    commissions = app_client.get("/api/finance/commissions", params={"salesperson_id": sp["id"]}, cookies=admin_cookies).json()
+    for month in ("2025-05", "2025-06"):
+        for key in ("base_amount", "amount"):
+            shown = round(sum(r[key] for r in mine if r["month"] == month), 2)
+            earned = round(sum(c[key] for c in commissions if c["earned_date"].startswith(month)), 2)
+            assert shown == earned, (month, key)
+    may = {r["product_name"]: r["base_amount"] for r in mine if r["month"] == "2025-05"}
+    assert set(may) == {"APC Cloud", "APC Support", "Untagged revenue"} and round(sum(may.values()), 2) == 300.0
+    assert {sp["id"], idle["id"]} <= {p["id"] for p in data["salespeople"]}  # active ones show even with nothing earned

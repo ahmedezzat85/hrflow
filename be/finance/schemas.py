@@ -3331,6 +3331,32 @@ class CommissionPeriodsResponse(BaseModel):
     in_progress: List[CommissionTotal]
 
 
+class CommissionPerformanceRow(BaseModel):
+    """Commission base ("sales collected") and commission earned, by salesperson, customer, product, month and currency."""
+
+    salesperson_id: int
+    salesperson_name: str
+    customer_id: int
+    customer_name: str
+    product_id: Optional[int] = None
+    product_name: str
+    month: str
+    currency: str
+    base_amount: float
+    amount: float
+
+
+class CommissionPerformancePerson(BaseModel):
+    id: int
+    name: str
+    is_active: bool
+
+
+class CommissionPerformanceResponse(BaseModel):
+    salespeople: List[CommissionPerformancePerson]
+    rows: List[CommissionPerformanceRow]
+
+
 class CommissionPendingInvoice(BaseModel):
     """An open invoice of a commissioned customer: nothing is earned until it is fully paid."""
 

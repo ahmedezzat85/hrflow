@@ -19,10 +19,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from finance.invoice_status import OPEN_STATUSES
-from finance.models import CommissionSettlementDB, CustomerDB, SalesCommissionDB, SalesInvoiceDB, SalespersonDB
+from finance.models import CommissionSettlementDB, CustomerDB, ProductDB, SalesCommissionDB, SalesInvoiceDB, SalesInvoiceLineDB, SalespersonDB
 from finance.schemas import (
     CommissionLine,
     CommissionPendingInvoice,
+    CommissionPerformancePerson,
+    CommissionPerformanceResponse,
+    CommissionPerformanceRow,
     CommissionPeriod,
     CommissionPeriodsResponse,
     CommissionStatementPeriod,
@@ -106,6 +109,18 @@ def period_of(frequency: str, earned_date: str) -> Tuple[str, str]:
     if frequency == "monthly":
         return f"{year:04d}-{month:02d}-01", f"{year:04d}-{month:02d}-{monthrange(year, month)[1]:02d}"
     return quarter_bounds(year, (month - 1) // 3 + 1)
+
+
+def _split_cents(value: float, weights: List[float]) -> List[int]:
+    """Share an amount over the weights, in cents, so that the parts always add up to the amount exactly."""
+    cents, total = round(value * 100), sum(weights)
+    parts, done, running = [], 0, 0.0
+    for weight in weights:
+        running += weight
+        upto = round(cents * running / total)
+        parts.append(upto - done)
+        done = upto
+    return parts
 
 
 def _totals(lines: List[CommissionLine]) -> List[CommissionTotal]:
@@ -396,6 +411,44 @@ class CommissionsService:
             )
             for inv, cust, sp in q.order_by(SalesInvoiceDB.issue_date, SalesInvoiceDB.invoice_number).all()
         ]
+
+    def performance(self) -> CommissionPerformanceResponse:
+        """Accrued commissions for the Sales performance view (D-068). Each commission is split over its invoice's lines
+        by their share of the subtotal to give products, so the parts add up to the commission row."""
+        lines = self.list_commissions(status=ACCRUED)
+        products = {p.id: p.name for p in self.db.query(ProductDB).all()}
+        invoice_lines: Dict[int, List[Tuple[Optional[int], float]]] = {}
+        invoice_ids = {ln.invoice_id for ln in lines}
+        if invoice_ids:
+            for row in self.db.query(SalesInvoiceLineDB).filter(SalesInvoiceLineDB.invoice_id.in_(invoice_ids)).order_by(SalesInvoiceLineDB.id):
+                invoice_lines.setdefault(row.invoice_id, []).append((row.product_id, float(row.line_total or 0.0)))
+        grouped: Dict[Tuple, List] = {}
+        for ln in lines:
+            parts = invoice_lines.get(ln.invoice_id) or []
+            if sum(weight for _, weight in parts) <= 0:
+                parts = [(None, 1.0)]
+            weights = [weight for _, weight in parts]
+            for (product_id, _), base, amount in zip(parts, _split_cents(ln.base_amount, weights), _split_cents(ln.amount, weights)):
+                key = (ln.earned_date[:7], ln.salesperson_id, ln.customer_id, product_id, ln.currency)
+                cell = grouped.setdefault(key, [ln.salesperson_name, ln.customer_name, 0, 0])
+                cell[2] += base
+                cell[3] += amount
+        rows = [
+            CommissionPerformanceRow(
+                month=month, salesperson_id=sid, salesperson_name=cell[0], customer_id=customer_id, customer_name=cell[1],
+                product_id=product_id, product_name=products.get(product_id, "Untagged revenue"), currency=currency,
+                base_amount=cell[2] / 100, amount=cell[3] / 100,
+            )
+            for (month, sid, customer_id, product_id, currency), cell in sorted(grouped.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2], kv[0][3] or 0, kv[0][4]))
+        ]
+        # Active salespeople, and anyone else who has earned something
+        earned = {ln.salesperson_id for ln in lines}
+        people = [
+            CommissionPerformancePerson(id=sp.id, name=sp.name, is_active=bool(sp.is_active))
+            for sp in self.db.query(SalespersonDB).order_by(SalespersonDB.name).all()
+            if sp.is_active or sp.id in earned
+        ]
+        return CommissionPerformanceResponse(salespeople=people, rows=rows)
 
     # --- report --------------------------------------------------------------------------------------------
     def quarter_report(self, year: int, quarter: int, salesperson_id: Optional[int] = None) -> CommissionQuarterReport:

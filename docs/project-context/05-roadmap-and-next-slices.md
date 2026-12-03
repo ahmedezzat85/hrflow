@@ -399,7 +399,7 @@ Decision D-061 (proposed), open question Q-028. Plan: `docs/finance-module/invoi
 
 ## 3S. Analytics Page (D-068 accepted December 3, 2026)
 
-Phases in `docs/finance-module/analytics-page-plan.md`. Phases 1 (page and Revenue), 2 (Compare) and 3 (Commissions) built. Next: Phase 4 Sales performance.
+Phases in `docs/finance-module/analytics-page-plan.md`. Phases 1 (page and Revenue), 2 (Compare), 3 (Commissions) and 4 (Sales performance) built. Phase 5 (a converted total) is not scheduled: it needs a new decision.
 
 ## 4. Deferred Until Decision
 
