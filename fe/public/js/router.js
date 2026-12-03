@@ -120,6 +120,8 @@ const Router = (() => {
       await viewProfile(params[0], params[1]);
     } else if ((pageId === 'a-finance-accounts' || pageId === 'a-finance-banking') && typeof openAccountWorkspace === 'function' && /^\d+$/.test(params[0])) {
       await openAccountWorkspace(parseInt(params[0], 10));
+    } else if (pageId === 'a-finance-analytics' && typeof openAnalyticsTab === 'function') {
+      openAnalyticsTab(params[0]);
     } else if (pageId === 'a-finance-reports' && typeof openReportFromLibrary === 'function') {
       await openReportFromLibrary(params[0]);
     } else if ((pageId === 'a-finance-payroll-runs' || pageId === 'a-finance-payroll') && window.PayrollApp) {

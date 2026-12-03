@@ -1,6 +1,6 @@
 # Analytics Page — Build Plan
 
-- **Status:** D1 to D5 and the stricter revenue rule (§2.1) accepted by the owner (3 December 2026). Phase 1 (page and Revenue tab) built; Phases 2 to 4 not started. Recorded as D-068.
+- **Status:** D1 to D5 and the stricter revenue rule (§2.1) accepted by the owner (3 December 2026). Phases 1 (Revenue) and 2 (Compare) built; Phases 3 and 4 not started. Recorded as D-068.
 - **Chosen design:** Idea A "Dashboard", with the Compare tab from Idea B "Matrix".
 - **Prototype (sample data):** https://claude.ai/artifact/FSN98zMvxq9r2XZ9rFuARj (Round 3; Sales performance comes from Round 2).
 - **Risk level:** High (finance figures, commission payment records). Follow the high-risk workflow in `AGENTS.md`.

@@ -2802,3 +2802,25 @@
 .fv .fv-card__value .fv-an-missing { font-size: 16px; white-space: normal; }
 .fv .fv-card__value .fv-an-name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .fv .fv-an-empty { text-align: center; color: var(--ink-muted); }
+
+.fv .fv-an-matrix { --fv-an-heat: 0%; }
+.fv .fv-an-matrix th:first-child, .fv .fv-an-matrix td:first-child { position: sticky; left: 0; z-index: 1; background: var(--fv-surface); min-width: 160px; }
+.fv .fv-an-matrix tbody td:first-child { font-weight: 600; color: var(--ink-strong); }
+.fv .fv-an-matrix tbody td, .fv .fv-an-matrix tfoot td { white-space: nowrap; }
+.fv .fv-an-matrix tbody td.fv-an-heat { background: color-mix(in srgb, var(--brand) var(--fv-an-heat), transparent); }
+.fv .fv-an-colbtn { width: 100%; min-height: 34px; padding: 0 8px; border: 2px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-label); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.fv .fv-an-colbtn.is-from { border-color: var(--ink-faint); color: var(--ink-strong); }
+.fv .fv-an-colbtn.is-to { border-color: var(--brand-text); background: var(--brand-tint); color: var(--brand-ink); }
+.fv .fv-an-mover { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr) minmax(90px, auto); gap: 12px; align-items: center; }
+.fv .fv-an-mover__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv .fv-an-mover__track { position: relative; height: 12px; }
+.fv .fv-an-mover__track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--fv-line); }
+.fv .fv-an-mover__bar { position: absolute; top: 0; height: 12px; }
+.fv .fv-an-mover__bar--up { left: 50%; border-radius: 0 var(--radius-xs) var(--radius-xs) 0; background: var(--success); }
+.fv .fv-an-mover__bar--down { right: 50%; border-radius: var(--radius-xs) 0 0 var(--radius-xs); background: var(--danger); }
+.fv .fv-an-mover__diff { text-align: right; font-variant-numeric: tabular-nums; }
+.fv .fv-an-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; }
+.fv .fv-an-body .fv-table tfoot td { padding: 10px 12px; border-top: 1px solid var(--fv-line); color: var(--ink-strong); }
+.fv .fv-an-body .fv-table tfoot td:first-child { padding-left: 16px; }
+.fv .fv-an-body .fv-table tfoot td:last-child { padding-right: 16px; }
+.fv .fv-an-body .fv-table tfoot td.fv-num { text-align: right; font-variant-numeric: tabular-nums; }
