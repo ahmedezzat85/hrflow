@@ -88,7 +88,7 @@ def db_session():
     cust = models_db.Base.metadata.tables.get("finance_customers")
     from finance.models import CustomerDB, VendorDB
     customer = CustomerDB(name="Acme Corp")
-    vendor = VendorDB(name="Cloud Host")
+    vendor = VendorDB(default_tax_status="taxable", name="Cloud Host")
     session.add_all([usd_acc, customer, vendor])
     session.commit()
 

@@ -11,7 +11,7 @@ def test_bill_attachment_lifecycle(app_client, admin_cookies, employee_cookies):
     # 1. Create vendor and bill
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Attachment Test Vendor", "category": "Legal & Professional"},
+        json={"default_tax_status": "taxable", "name": "Attachment Test Vendor", "category": "Legal & Professional"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201

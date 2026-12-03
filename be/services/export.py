@@ -18,6 +18,7 @@ from models_db import (
     VacationHistoryDB,
     SalaryPaymentDocDB,
 )
+from finance.tax_status import LABELS as TAX_STATUS_LABELS
 from finance.models import (
     LedgerTransactionDB,
     FinanceBankAccountDB,
@@ -526,6 +527,7 @@ def get_finance_bills_export_data(
         "Amount Paid",
         "Balance Due",
         "Payment Method",
+        "Tax Status",
         "Created At",
     ]
     rows = []
@@ -561,7 +563,8 @@ def get_finance_bills_export_data(
                 float(b.total or 0.0),
                 float(b.amount_paid or 0.0),
                 balance,
-                b.payment_method or "",
+                ", ".join(sorted({p.method for p in b.payments if not p.is_reversed and p.method})),
+                TAX_STATUS_LABELS.get(b.tax_status, ""),
                 created_str,
             ]
             rows.append(row)

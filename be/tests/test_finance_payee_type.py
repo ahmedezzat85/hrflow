@@ -95,7 +95,7 @@ def test_payee_type_vendor_and_employee(app_client, admin_cookies):
     # 2. Create Vendor
     v_res = app_client.post(
         "/api/finance/vendors",
-        json={
+        json={"default_tax_status": "taxable", 
             "name": "Global Cloud Services Ltd",
             "country": "United States",
             "default_currency": "USD",
@@ -292,7 +292,7 @@ def test_reports_include_internal_filtering(app_client, admin_cookies):
     # 2. Create Vendor
     v_res = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Office Supplies Corp", "country": "Egypt", "default_currency": "USD"},
+        json={"default_tax_status": "taxable", "name": "Office Supplies Corp", "country": "Egypt", "default_currency": "USD"},
         cookies=admin_cookies,
     )
     vendor_id = v_res.json()["id"]

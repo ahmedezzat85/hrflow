@@ -112,7 +112,7 @@ def test_cash_vs_accrual_basis_calculation(app_client, admin_cookies):
     # 5. Create Vendor and Bill (Accrual spend)
     vend_res = app_client.post(
         "/api/finance/vendors",
-        json={"name": "KPI Test Vendor"},
+        json={"default_tax_status": "taxable", "name": "KPI Test Vendor"},
         cookies=admin_cookies,
     )
     vend_id = vend_res.json()["id"]

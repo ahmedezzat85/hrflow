@@ -45,6 +45,7 @@ from finance.services.bill_extractor import BillPdfExtractor
 from finance import bill_ids
 from finance import vouchers
 from finance import bill_status as bs
+from finance import tax_status as tax
 from finance import books
 from finance.bill_payment_rules import BillPaymentError
 from finance.bill_status import VALID_BILL_STATUSES, InvalidBillTransition
@@ -126,6 +127,7 @@ class BillsService:
             voided_by=bill.voided_by,
             voided_at=bill.voided_at,
             currency=bill.currency,
+            tax_status=bill.tax_status,
             subtotal=bill.subtotal,
             tax_amount=bill.tax_amount,
             total=bill.total,
@@ -213,6 +215,7 @@ class BillsService:
         overdue: Optional[bool] = None,
         book: Optional[str] = None,
         kind: Optional[str] = None,
+        tax_status: Optional[str] = None,
     ) -> List[BillResponse]:
         if status and status not in VALID_BILL_STATUSES:
             raise HTTPException(
@@ -221,6 +224,8 @@ class BillsService:
             )
         if kind is not None and kind not in ("subscription", "one_off"):
             raise HTTPException(status_code=400, detail="Invalid kind. Must be one of: subscription, one_off")
+        if tax_status is not None and tax_status not in (*tax.TAX_STATUSES, tax.MISSING):
+            raise HTTPException(status_code=400, detail="Invalid tax_status. Must be one of: taxable, non_taxable, missing")
         view = books.validate_view(book)
         restricts = view in (books.LOCAL, books.OVERSEAS)
         bills = self.repo.list_all(
@@ -234,6 +239,7 @@ class BillsService:
             offset=0 if restricts else offset,
             overdue=overdue,
             kind=kind,
+            tax_status=tax_status,
         )
         if restricts:
             placements = books.bill_placements(self.repo.db, bills)
@@ -351,6 +357,8 @@ class BillsService:
         is_duplicate_override,
         duplicate_override_reason,
         exclude_id: Optional[int] = None,
+        tax_status: Optional[str] = None,
+        require_tax_status: bool = False,
     ) -> None:
         """Full checks a bill must pass to leave Draft: required fields (422, one entry per field),
         category, inactive vendor and duplicate detection (the bill ID itself is assigned and checked separately)."""
@@ -362,6 +370,8 @@ class BillsService:
                 errors.append({"loc": ["body", field_name], "msg": message, "type": "missing_field"})
         if not category_id and not (category and category.strip()):
             errors.append({"loc": ["body", "category"], "msg": "Category is required", "type": "missing_field"})
+        if require_tax_status and not tax_status:
+            errors.append({"loc": ["body", "tax_status"], "msg": "Tax status is required (Taxable or Non-taxable)", "type": "missing_field"})
         if errors:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=errors)
 
@@ -447,7 +457,11 @@ class BillsService:
         except Exception:
             logger.warning("Bill %s: could not rename its scan to the bill ID", bill.id, exc_info=True)
 
-    def create_bill(self, payload: BillCreate, actor: BillActor, system_number: bool = False) -> BillResponse:
+    def create_bill(
+        self, payload: BillCreate, actor: BillActor, system_number: bool = False, require_tax_status: bool = True
+    ) -> BillResponse:
+        """`require_tax_status` is False for the automatic paths (subscription charge, bulk import), which a vendor
+        without a default must not block (D-065)."""
         calc_total = sum(
             ln.line_total if ln.line_total else (ln.quantity * ln.unit_price)
             for ln in payload.lines
@@ -475,6 +489,8 @@ class BillsService:
                 file_fingerprint=payload.file_fingerprint,
                 is_duplicate_override=payload.is_duplicate_override,
                 duplicate_override_reason=payload.duplicate_override_reason,
+                tax_status=payload.tax_status or self.repo.vendor_tax_default(payload.vendor_id),
+                require_tax_status=require_tax_status and not vouchers.is_exempt_number(payload.bill_number),
             )
             if payload.bill_number and system_number:  # the subscription module names its own bills (SUB-...)
                 if self.repo.get_by_number(payload.bill_number):
@@ -662,10 +678,14 @@ class BillsService:
             is_duplicate_override=bool(bill.is_duplicate_override),
             duplicate_override_reason=bill.duplicate_override_reason,
             exclude_id=bill.id,
+            tax_status=bill.tax_status or self.repo.vendor_tax_default(bill.vendor_id),
+            require_tax_status=not vouchers.is_exempt_bill(bill),
         )
         # The bill ID: a number the user chose on the draft must carry the issue year; otherwise the next one is assigned
         extra = {"approval_status": "pending", "approved_by": None, "approved_at": None, "approval_comment": None}
         year = bill_ids.issue_year(bill.issue_date)
+        if not bill.tax_status:  # the vendor's default may have been set after the draft was made
+            extra["tax_status"] = self.repo.vendor_tax_default(bill.vendor_id)
         auto_number = not bill.bill_number
         if bill.bill_number:
             parsed = bill_ids.parse_bill_id(bill.bill_number)
@@ -730,6 +750,10 @@ class BillsService:
                 raise HTTPException(status_code=400, detail=f"Vendor with ID {data['vendor_id']} not found")
             data["vendor_to_confirm"] = False
             data["suggested_vendor_name"] = None
+        # Tax status can be decided or changed at any time (no re-approval), but not cleared once the bill left Draft
+        previous_tax_status = bill.tax_status
+        if "tax_status" in data and data["tax_status"] is None and previous_tax_status and bill.status != bs.DRAFT:
+            raise HTTPException(status_code=400, detail="The tax status can be changed but not removed once the bill has left Draft.")
         # The bill ID: only the trailing number may change, never the year; an empty value never clears an assigned ID
         number_changed = False
         if "bill_number" in data:
@@ -793,6 +817,11 @@ class BillsService:
         except IntegrityError:
             self.repo.db.rollback()
             raise HTTPException(status_code=409, detail="That bill ID is already in use.")
+        if updated.tax_status != previous_tax_status:
+            self._audit(
+                "tax_status_changed", bill_id, actor, updated.status, updated.status,
+                f"tax status {previous_tax_status or 'not set'} -> {updated.tax_status or 'not set'}",
+            )
         if number_changed and updated.status != bs.DRAFT:
             self._name_scan_by_bill_id(updated)
             updated = self.repo.get_by_id(bill_id)

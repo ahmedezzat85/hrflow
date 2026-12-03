@@ -133,6 +133,7 @@ def list_vendor_bills(
     vendor_id: Optional[int] = Query(None, description="Filter by vendor ID"),
     search: Optional[str] = Query(None, description="Search by bill number, vendor name, or department"),
     has_attachment: Optional[bool] = Query(None, description="Filter bills having or missing attachment"),
+    tax_status: Optional[str] = Query(None, description="taxable | non_taxable | missing"),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
     current_user: dict = Depends(require_permission("finance.bill.read")),
@@ -150,6 +151,7 @@ def list_vendor_bills(
         overdue=overdue,
         book=book,
         kind=kind,
+        tax_status=tax_status,
     )
 
 

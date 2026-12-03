@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from db import get_db
 from auth import get_current_user
 from core.permissions import get_current_user_permissions
+from finance.tax_status import LABELS as TAX_STATUS_LABELS
 from finance import invoice_status as inv_status
 from finance import company_defaults as cd
 from finance.models import (
@@ -534,6 +535,7 @@ def get_entity_activity(
 
         attributes = [
             EntitySummaryAttribute(label="Category", value=bill.category or "Operating Expense"),
+            EntitySummaryAttribute(label="Tax Status", value=TAX_STATUS_LABELS.get(bill.tax_status, "Not set")),
             EntitySummaryAttribute(label="Subtotal", value=f"{bill.subtotal:,.2f} {bill.currency}"),
             EntitySummaryAttribute(label="Tax Amount", value=f"{bill.tax_amount:,.2f} {bill.currency}"),
         ]

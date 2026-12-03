@@ -11,7 +11,7 @@ def test_issue_vendor_payment_cheque(app_client, admin_cookies):
     # 1. Setup vendor and bill
     v_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Cheque Vendor Corp", "category": "Equipment"},
+        json={"default_tax_status": "taxable", "name": "Cheque Vendor Corp", "category": "Equipment"},
         cookies=admin_cookies,
     )
     assert v_resp.status_code == 201

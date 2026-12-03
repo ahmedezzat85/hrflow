@@ -52,6 +52,14 @@
               </select>
             </div>
             <div class="form-field">
+              <label for="fVendorDefaultTaxStatus">Default Tax Status</label>
+              <select id="fVendorDefaultTaxStatus">
+                <option value="">— None (choose per bill) —</option>
+                <option value="taxable">Taxable</option>
+                <option value="non_taxable">Non-taxable</option>
+              </select>
+            </div>
+            <div class="form-field">
               <label for="fVendorTaxId">Tax ID / Commercial Register</label>
               <input id="fVendorTaxId" placeholder="e.g. VAT-1294819" oninput="onVendorFieldInput()">
             </div>

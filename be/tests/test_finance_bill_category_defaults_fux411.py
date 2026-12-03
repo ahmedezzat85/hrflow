@@ -30,7 +30,7 @@ def test_bill_creation_and_update_with_category_id(app_client, admin_cookies):
     # 2. Create vendor
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX-411 Test Vendor 1"},
+        json={"default_tax_status": "taxable", "name": "FUX-411 Test Vendor 1"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -81,7 +81,7 @@ def test_vendor_default_category_persistence(app_client, admin_cookies):
     # Create vendor with default_category_id
     v_resp = app_client.post(
         "/api/finance/vendors",
-        json={
+        json={"default_tax_status": "taxable", 
             "name": "FUX-411 Default Cat Vendor",
             "default_category_id": cat1["id"],
         },
@@ -137,7 +137,7 @@ def test_record_payment_directly_uses_category_id(app_client, admin_cookies):
     # 3. Create vendor and bill
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX-411 Payment Test Vendor"},
+        json={"default_tax_status": "taxable", "name": "FUX-411 Payment Test Vendor"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -211,7 +211,7 @@ def test_record_payment_fallback_warning_when_category_id_missing(app_client, ad
     # 2. Create vendor and bill with NO category_id and unmapped category string
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX-411 Unmapped Vendor"},
+        json={"default_tax_status": "taxable", "name": "FUX-411 Unmapped Vendor"},
         cookies=admin_cookies,
     )
     vendor_id = vend_resp.json()["id"]

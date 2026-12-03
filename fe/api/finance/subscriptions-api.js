@@ -300,6 +300,7 @@
           vendor_name: sub ? sub.vendor_name : "Vendor",
           bill_number: `SUB-${sub ? sub.id : 1}${sub && sub.name ? "-" + String(sub.name).trim().replace(/\s+/g, "_") : ""}-${billingDate.replace(/-/g, "")}`,
           category: "SaaS",
+          tax_status: ((FinanceMockState.vendors || []).find((v) => sub && v.id === sub.vendor_id) || {}).default_tax_status || null,
           department: sub ? sub.department || "Operations" : "Operations",
           legal_entity: "Voyance Health Inc",
           issue_date: billingDate,

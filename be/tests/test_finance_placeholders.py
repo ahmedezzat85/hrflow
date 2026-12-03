@@ -42,7 +42,7 @@ def test_finance_stubs_admin_authorized(app_client, admin_cookies):
     # 2. Bills
     ven_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "PlaceholderTest Vendor"},
+        json={"default_tax_status": "taxable", "name": "PlaceholderTest Vendor"},
         cookies=admin_cookies,
     )
     assert ven_resp.status_code == 201

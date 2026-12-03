@@ -35,7 +35,7 @@ def test_the_browser_reads_the_same_defaults(app_client, admin_cookies, employee
 
 
 def test_new_records_take_the_configured_defaults(app_client, admin_cookies):
-    vendor = app_client.post("/api/finance/vendors", json={"name": f"Defaults Vendor {datetime.utcnow().timestamp()}"},
+    vendor = app_client.post("/api/finance/vendors", json={"default_tax_status": "taxable", "name": f"Defaults Vendor {datetime.utcnow().timestamp()}"},
                              cookies=admin_cookies).json()
     assert (vendor["default_currency"], vendor["country"], vendor["payment_terms_days"]) == (
         cd.DEFAULT_VENDOR_CURRENCY, cd.DEFAULT_COUNTRY, cd.DEFAULT_PAYMENT_TERMS_DAYS)

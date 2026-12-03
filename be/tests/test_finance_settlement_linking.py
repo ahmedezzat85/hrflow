@@ -26,7 +26,7 @@ def test_bill_settlement_linking_via_transaction(app_client, admin_cookies):
     # 2. Create vendor
     vend_res = app_client.post(
         "/api/finance/vendors",
-        json={
+        json={"default_tax_status": "taxable", 
             "name": "Cloud Infra Vendor",
             "country": "United States",
             "default_currency": "USD",
@@ -239,7 +239,7 @@ def test_duplicate_settlement_check_endpoint(app_client, admin_cookies):
     # Create vendor
     vend_res = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Software Licensor", "default_currency": "USD"},
+        json={"default_tax_status": "taxable", "name": "Software Licensor", "default_currency": "USD"},
         cookies=admin_cookies,
     )
     assert vend_res.status_code == 201

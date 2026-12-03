@@ -20,6 +20,7 @@ from fastapi import HTTPException
 
 from finance import bill_payment_rules as rules
 from finance import bill_status as bs
+from finance import tax_status as tax
 from finance import import_config as cfg
 from finance.import_manifest import parse_amount, parse_iso_date
 from finance.import_report import LEVEL_DUPLICATE, LEVEL_ERROR, LEVEL_WARNING, Finding
@@ -164,6 +165,11 @@ class BillsImporter:
         if pay is not None and currency in cfg.KNOWN_CURRENCIES and currency != (pay["account"].currency or "").upper():
             err("currency_mismatch", f"currency {currency} differs from the paying account's currency {pay['account'].currency}: a bill is paid from an account in its own currency")
 
+        # Tax status (D-065): optional; blank or unknown leaves it to the vendor's default
+        row_tax_status = tax.parse(row.get("tax_status"))
+        if row.get("tax_status") and row_tax_status is None:
+            warn("tax_status_unknown", f"tax_status '{row.get('tax_status')}' is not Taxable or Non-taxable; it was ignored")
+
         # Total
         total = None
         raw_total = row.get("total_amount")
@@ -257,6 +263,7 @@ class BillsImporter:
             "currency": currency,
             "category_id": category_id,
             "category": category_name,
+            "tax_status": row_tax_status,
             "extraction_confidence": ctx.confidence,
             "missing_fields": ",".join(missing) if missing else None,
             "import_batch_id": ctx.batch_id,
@@ -601,6 +608,7 @@ class BillsImporter:
                     issue_date=data["issue_date"],
                     due_date=data["due_date"],
                     currency=data["currency"],
+                    tax_status=data["tax_status"],
                     notes=notes,
                     legal_entity=cfg.DEFAULT_LEGAL_ENTITY,
                     capture_source=CAPTURE_SOURCE,
@@ -614,7 +622,7 @@ class BillsImporter:
                         payment_date=pay["date"], reference=pay["reference"],
                     ),
                 )
-                bill_id = self.service.create_bill(payload, actor, system_number=True).id
+                bill_id = self.service.create_bill(payload, actor, system_number=True, require_tax_status=False).id
         except HTTPException:
             self.db.rollback()
             self._drop_empty_charge(charge_id, created_charge_here)
@@ -634,6 +642,8 @@ class BillsImporter:
             bill.extraction_confidence = data["extraction_confidence"]
             bill.notes = notes
             bill.legal_entity = cfg.DEFAULT_LEGAL_ENTITY
+            if data["tax_status"]:  # the row's own value wins over the vendor default (a subscription settlement uses the default)
+                bill.tax_status = data["tax_status"]
             if ctx.entry is not None:
                 content = ctx.entry.data
                 ext = os.path.splitext(ctx.entry.base_name)[1].lower().lstrip(".")

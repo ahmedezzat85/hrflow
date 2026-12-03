@@ -17,7 +17,7 @@ SECRET_CONTENT = b"TOP-SECRET-SERVER-FILE"
 
 
 def _vendor(app_client, cookies):
-    r = app_client.post("/api/finance/vendors", json={"name": "Sec Vendor", "category": "Legal & Professional"}, cookies=cookies)
+    r = app_client.post("/api/finance/vendors", json={"default_tax_status": "taxable", "name": "Sec Vendor", "category": "Legal & Professional"}, cookies=cookies)
     assert r.status_code == 201
     return r.json()["id"]
 

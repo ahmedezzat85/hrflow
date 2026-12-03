@@ -25,6 +25,7 @@ from sqlalchemy.orm import column_property, relationship
 from db import Base
 from finance.bill_status import BILL_STATUSES
 from finance.invoice_status import INVOICE_STATUSES
+from finance.tax_status import TAX_STATUSES
 from finance.money import Money, Quantity, Rate
 from finance import company_defaults as cd
 
@@ -154,12 +155,17 @@ class VendorDB(Base):
     category = Column(String(100), default="General")
     default_department = Column(String(100), nullable=True)
     tax_treatment = Column(String(50), default="standard", nullable=True)
+    default_tax_status = Column(String(20), nullable=True)  # prefills the tax status of this vendor's bills (D-065)
     withholding_tax_rate = Column(Rate, default=0.0, nullable=True)
     onboarding_status = Column(String(50), default="active", nullable=False)
     default_category_id = Column(Integer, ForeignKey("finance_transaction_categories.id", ondelete="SET NULL"), nullable=True, index=True)
     notes = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        CheckConstraint(_one_of("default_tax_status", TAX_STATUSES), name="ck_finance_vendors_default_tax_status"),
+    )
 
     default_category = relationship("TransactionCategoryDB", foreign_keys=[default_category_id])
     bills = relationship("BillDB", back_populates="vendor")
@@ -297,6 +303,8 @@ class BillDB(Base):
     subtotal = Column(Money, default=0.0)
     tax_amount = Column(Money, default=0.0)
     total = Column(Money, default=0.0)
+    # taxable | non_taxable | NULL (not decided). A label for the accountant (D-065); never changes an amount.
+    tax_status = Column(String(20), nullable=True)
     # Tax the company withholds from the vendor payment (rare; typed from the paper bill). 0 = none. The payment that settles
     # the bill pays total - withholding in cash and records the withholding as withheld_amount (D-024 amendment).
     withholding_amount = Column(Money, default=0.0, nullable=False, server_default="0")
@@ -335,6 +343,7 @@ class BillDB(Base):
               sqlite_where=text("voucher_number IS NOT NULL"),
               postgresql_where=text("voucher_number IS NOT NULL")),
         CheckConstraint(_one_of("status", BILL_STATUSES), name="ck_finance_bills_status"),
+        CheckConstraint(_one_of("tax_status", TAX_STATUSES), name="ck_finance_bills_tax_status"),
     )
 
     vendor = relationship("VendorDB", back_populates="bills")

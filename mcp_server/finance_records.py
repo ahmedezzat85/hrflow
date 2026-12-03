@@ -88,7 +88,7 @@ def finance_list_bills(client: HRFlowClient, date_from: str, date_to: str, vendo
     view = [{"id": b.get("id"), "number": b.get("bill_number"), "vendor": b.get("vendor_name"), "issue_date": b.get("issue_date"),
              "due_date": b.get("due_date"), "status": b.get("status"), "total": _money(b.get("total")),
              "amount_paid": _money(b.get("amount_paid")), "remaining_balance": _money(b.get("remaining_balance")),
-             "currency": b.get("currency"), "category": b.get("category_name"), "book": b.get("book"),
+             "currency": b.get("currency"), "category": b.get("category_name"), "book": b.get("book"), "tax_status": b.get("tax_status"),
              "paid_from_account": b.get("paid_from_account_name"), "book_source": b.get("book_source"),
              "capture_source": b.get("capture_source"), "import_batch_id": b.get("import_batch_id")} for b in page]
     return {"date_from": date_from, "date_to": date_to, "matching_rows": len(keep), "bills": view,
