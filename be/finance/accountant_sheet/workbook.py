@@ -127,7 +127,9 @@ def _ledger_row(ws, proto, row, previous, line):
         ws.cell(row, 11).value = line.usd_in
     if line.usd_out:
         ws.cell(row, 13).value = line.usd_out
-    for col, value in ((5, line.category), (6, line.description), (10, line.voucher), (16, line.tax)):
+    if line.voucher:
+        ws.cell(row, 10).value = int(line.voucher) if line.voucher.isdigit() else sanitize_cell_value(line.voucher)
+    for col, value in ((5, line.category), (6, line.description), (16, line.tax)):
         if value:
             ws.cell(row, col).value = sanitize_cell_value(value)
     if line.pending:

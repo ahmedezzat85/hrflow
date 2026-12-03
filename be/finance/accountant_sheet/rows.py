@@ -285,6 +285,7 @@ class RowBuilder:
                 self._fee_bank(self.local[tx.account_id])
             dollars = " (دولار)" if tx.currency == "USD" else ""
             line.category, line.description = labels.BANK_FEES, f"{labels.BANK_FEES}{dollars} {bank}"
+            line.tax = labels.TAXABLE
         else:
             line.category = category if spend else ""
             line.description = "مصروف خاص بموظف" if tx.payee_type == "employee" else (tx.description or "")
@@ -312,7 +313,7 @@ class RowBuilder:
 
     @staticmethod
     def _voucher(number: Optional[str]) -> str:
-        return f"V{number}" if number else ""
+        return str(number or "").removeprefix("V")  # the sheet shows the number alone
 
     def _bill(self, tx, line: Line) -> None:
         bill = self.db.get(BillDB, tx.linked_bill_id)
