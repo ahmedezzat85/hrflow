@@ -692,6 +692,13 @@ This document records durable product and architectural decisions approved by th
 - **Compatibility:** additive nullable columns with check constraints; downgrade drops them and the values. An API client that creates approved bills for a vendor without a default must now send `tax_status`.
 - **Related References:** `be/finance/tax_status.py`, `be/migrations/versions/0086_bill_tax_status.py`, `be/finance/services/bills_service.py`, `be/tests/test_finance_bill_tax_status.py`, `fe/public/js/finance-bills.js`, `fe/tests/ui/finance-bill-tax-status.spec.js`.
 
+### D-066 — 2025 Records Get Voucher Numbers by Migration
+- **Status:** Accepted, December 3, 2026. Migration 0087. Amends D-063 point (5) for 2025 only.
+- **Decision:** (1) The accountant sheet's expense entry number is the HRFlow voucher number for every year, so the 2025 records entered before numbering existed are numbered once. (2) Migration 0087 numbers approved bills (not overseas `SUB-`), salary runs that pay internal salaries and unreversed statutory remittances whose date is in 2025, as `25nnnn` in date order. A bill's date is its first payment, or its issue date while unpaid. (3) Existing numbers never change. (4) 2023, 2024 and 2026 are not touched.
+- **Compatibility:** data only. Runs on the next production deploy. Downgrade clears all `25nnnn` numbers.
+- **Open:** historical imports of 2026 still take numbers at import time, in import order; to be changed before 2026 is imported.
+- **Related References:** `be/migrations/versions/0087_voucher_numbers_2025.py`, `be/tests/test_voucher_numbers_2025_migration.py`.
+
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
 
 - **Modular Monolith Architecture:** Established architectural pattern canonically documented in [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).

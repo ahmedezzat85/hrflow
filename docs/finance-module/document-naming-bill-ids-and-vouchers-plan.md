@@ -121,6 +121,7 @@ Inventory result: the system has two approval decisions, bill approval and payro
 - **Payroll runs:** taken in `approve_run` when the run has at least one line that is not `external_usd`; a run of external salaries only gets none.
 - **Statutory remittances:** one voucher per payment recorded (`finance_payments.voucher_number`); the obligation shows the vouchers of its payments still in force.
 - **Insurance claims:** one voucher when the claim is paid (`payment_voucher_number`); a re-payment after a reversal keeps it.
+- **2025 (D-066):** the one exception to "nothing before release": migration 0087 numbers the 2025 records, in date order.
 - **Counter:** `finance_voucher_counters(year, last_seq)`, one atomic UPDATE in the approval's own transaction (a rollback gives the number back); a partial unique index on each table backs it. Verified on PostgreSQL 16 with 12 concurrent takers.
 - **Shown/searchable/exported:** bills list (`V260001` next to the bill ID, searchable, also in the Excel/CSV bills export as "Voucher No"), payroll runs table, statutory table, insurance claim badge. Not done: the voucher cover sheet (deferred), the statutory remitted report and payroll exports.
 
