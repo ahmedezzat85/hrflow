@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openAdminPage } from './helpers/admin-nav.js';
 
-// D-065: Taxable / Non-taxable on vendor bills. Mock vendors: 1 defaults to Taxable, 2 to Non-taxable, 3 has none.
+// D-065: Taxable / Non-taxable on EGP vendor bills. Mock vendors: 1 defaults to Taxable, 2 to Non-taxable, 3 has none.
 const checked = (page) => page.locator("input[name='billTaxStatus']:checked");
 
 async function fillBill(page, vendorId, reference) {
@@ -16,6 +16,13 @@ test.describe('Bill tax status', () => {
     page.on('pageerror', (err) => console.error('BROWSER ERROR:', err));
     await page.goto('/?mock=admin');
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    // the demo bills are in USD: put the ones used here in EGP before the list loads
+    await page.evaluate(async () => {
+      await FinanceApi.getBills();
+      for (const [id, tax] of [[1, 'taxable'], [2, 'non_taxable'], [7, null]]) {
+        Object.assign(FinanceMockState.bills.find((b) => b.id === id), { currency: 'EGP', tax_status: tax });
+      }
+    });
     await openAdminPage(page, 'a-finance-bills');
     await page.click('#tabBillQueueAll');
     await expect(page.locator('#financeBillsTableBody tr').first()).toBeVisible({ timeout: 10000 });
@@ -75,6 +82,21 @@ test.describe('Bill tax status', () => {
     await page.click('#billModalSaveBtn');
     await expect(page.locator('#billModal')).not.toBeVisible();
     expect(await page.evaluate(() => FinanceMockState.bills.find((b) => b.id === 7).tax_status || null)).toBeNull();
+  });
+
+  test('only EGP bills have a tax status', async ({ page }) => {
+    await page.click('#financeRecordBillBtn');
+    await fillBill(page, 1, 'TAX-UI-USD');
+    await expect(page.locator('#billTaxStatusField')).toBeVisible();
+    await page.selectOption('#billCurrency', 'USD');
+    await expect(page.locator('#billTaxStatusField')).toBeHidden();
+    await page.click('#billModalSaveBtn');
+    await expect(page.locator('#billModal')).not.toBeVisible();
+    expect(await page.evaluate(() => FinanceMockState.bills.find((b) => b.vendor_reference === 'TAX-UI-USD').tax_status || null)).toBeNull();
+
+    await page.selectOption('#financeBillTaxFilter', 'missing');
+    await expect(page.locator('#financeBillsTableBody tr').filter({ hasText: 'BILL-2026-007' })).toBeVisible();
+    await expect(page.locator('#financeBillsTableBody tr').filter({ hasText: 'BILL-2026-004' })).toHaveCount(0);
   });
 
   test('the vendor form keeps the default tax status', async ({ page }) => {

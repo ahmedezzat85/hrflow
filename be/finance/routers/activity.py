@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from db import get_db
 from auth import get_current_user
 from core.permissions import get_current_user_permissions
-from finance.tax_status import LABELS as TAX_STATUS_LABELS
+from finance.tax_status import LABELS as TAX_STATUS_LABELS, applies as tax_status_applies
 from finance import invoice_status as inv_status
 from finance import company_defaults as cd
 from finance.models import (
@@ -535,10 +535,11 @@ def get_entity_activity(
 
         attributes = [
             EntitySummaryAttribute(label="Category", value=bill.category or "Operating Expense"),
-            EntitySummaryAttribute(label="Tax Status", value=TAX_STATUS_LABELS.get(bill.tax_status, "Not set")),
             EntitySummaryAttribute(label="Subtotal", value=f"{bill.subtotal:,.2f} {bill.currency}"),
             EntitySummaryAttribute(label="Tax Amount", value=f"{bill.tax_amount:,.2f} {bill.currency}"),
         ]
+        if tax_status_applies(bill.currency):
+            attributes.insert(1, EntitySummaryAttribute(label="Tax Status", value=TAX_STATUS_LABELS.get(bill.tax_status, "Not set")))
         if vendor_tax_id:
             attributes.append(EntitySummaryAttribute(label="Vendor Tax ID", value=_mask_sensitive(vendor_tax_id, is_admin)))
 

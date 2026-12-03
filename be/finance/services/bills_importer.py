@@ -169,6 +169,9 @@ class BillsImporter:
         row_tax_status = tax.parse(row.get("tax_status"))
         if row.get("tax_status") and row_tax_status is None:
             warn("tax_status_unknown", f"tax_status '{row.get('tax_status')}' is not Taxable or Non-taxable; it was ignored")
+        elif row_tax_status and not tax.applies(currency):
+            warn("tax_status_not_egp", f"{tax.NOT_APPLICABLE} The value was ignored")
+            row_tax_status = None
 
         # Total
         total = None

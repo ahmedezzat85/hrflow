@@ -29,9 +29,10 @@ def bills(app_client):
             ("BILL-2025-0004", "2025-04-05", "paid", "non_taxable"),
             ("BILL-2025-0005", "2025-05-05", "void", None),
             ("BILL-2026-0001", "2026-01-05", "paid", None),
+            ("BILL-2025-0006", "2025-06-05", "paid", None),  # USD
         ):
             db.add(BillDB(bill_number=number, vendor_id=vendor.id, issue_date=date, due_date=date,
-                          currency="EGP", total=100.0, status=status, tax_status=value))
+                          currency="USD" if number == "BILL-2025-0006" else "EGP", total=100.0, status=status, tax_status=value))
 
 
 def _file(tmp_path, rows, delimiter=",", encoding="utf-8-sig"):
@@ -52,7 +53,7 @@ def _apply(path, *extra):
     return tool.main(["apply", "--year", "2025", "--file", path, *extra])
 
 
-def test_export_lists_only_that_years_bills_and_never_overwrites(bills, tmp_path):
+def test_export_lists_only_that_years_egp_bills_and_never_overwrites(bills, tmp_path):
     path = str(tmp_path / "out.csv")
     assert tool.main(["export", "--year", "2025", "--file", path]) == 0
     with open(path, encoding="utf-8-sig", newline="") as handle:
@@ -93,6 +94,7 @@ def test_dry_run_changes_nothing_then_apply_fills_only_empty_bills(bills, tmp_pa
     ["BILL-2026-0001", "Taxable"],
     ["BILL-2025-0005", "Taxable"],
     ["BILL-2025-0002", "yes"],
+    ["BILL-2025-0006", "Taxable"],  # not an EGP bill
     ["BILL-2025-0001", "Non-taxable"],  # the same bill twice
 ])
 def test_one_wrong_row_stops_the_whole_file(bills, tmp_path, bad_row):

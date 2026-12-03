@@ -41,7 +41,7 @@ def _payload(vendor_id, **extra):
     n = next(_seq)
     body = {
         "vendor_id": vendor_id, "vendor_reference": f"TAX-{n}", "issue_date": f"2025-0{1 + n % 9}-{1 + n % 28:02d}",
-        "due_date": "2026-09-30", "currency": "USD", "category": "Operations",
+        "due_date": "2026-09-30", "currency": "EGP", "category": "Operations",
         "lines": [{"description": f"Item {n}", "quantity": 1, "unit_price": 100.0 + n, "line_total": 100.0 + n}],
     }
     body.update(extra)
@@ -86,7 +86,7 @@ def test_vendor_default_can_be_changed_and_cleared_without_touching_bills(app_cl
 def test_a_draft_may_be_blank_but_cannot_be_submitted_blank(app_client, admin_cookies):
     maker = make_maker()
     vid = _vendor(app_client, admin_cookies)
-    draft = create_draft(app_client, maker, vid, "TAX-DRAFT")
+    draft = create_draft(app_client, maker, vid, "TAX-DRAFT", currency="EGP")
     assert draft["status"] == "draft" and draft["tax_status"] is None
     _asks_for_tax_status(app_client.post(f"{BILLS}/{draft['id']}/submit", cookies=maker))
     assert _get(app_client, admin_cookies, draft["id"])["status"] == "draft"
@@ -101,7 +101,7 @@ def test_a_draft_may_be_blank_but_cannot_be_submitted_blank(app_client, admin_co
 def test_changeable_after_payment_without_reapproval_but_not_removable(app_client, admin_cookies):
     vid = _vendor(app_client, admin_cookies, "taxable")
     bill = app_client.post(BILLS, json=_payload(vid), cookies=admin_cookies).json()
-    account = make_account(app_client, admin_cookies, "Tax Bank", number="66100001", balance=5000.0)
+    account = make_account(app_client, admin_cookies, "Tax Bank", number="66100001", balance=5000.0, currency="EGP")
     assert pay(app_client, admin_cookies, bill["id"], account, bill["total"]).status_code in (200, 201)
     paid = _get(app_client, admin_cookies, bill["id"])
 
@@ -131,8 +131,8 @@ def test_list_filter_and_export(app_client, admin_cookies):
     vid = _vendor(app_client, admin_cookies)
     taxed = app_client.post(BILLS, json=_payload(vid, tax_status="taxable"), cookies=admin_cookies).json()
     exempt = app_client.post(BILLS, json=_payload(vid, tax_status="non_taxable"), cookies=admin_cookies).json()
-    blank = create_draft(app_client, make_maker(), vid, "TAX-BLANK")
-    account = make_account(app_client, admin_cookies, "Export Bank", number="66100002", balance=5000.0)
+    blank = create_draft(app_client, make_maker(), vid, "TAX-BLANK", currency="EGP")
+    account = make_account(app_client, admin_cookies, "Export Bank", number="66100002", balance=5000.0, currency="EGP")
     assert pay(app_client, admin_cookies, taxed["id"], account, taxed["total"]).status_code in (200, 201)
 
     for wanted, bill in (("taxable", taxed), ("non_taxable", exempt), ("missing", blank)):
@@ -151,7 +151,7 @@ def test_list_filter_and_export(app_client, admin_cookies):
 
 def test_uploaded_files_become_drafts_with_the_vendor_default(app_client, admin_cookies):
     _vendor(app_client, admin_cookies, "non_taxable", name="Uploadco Hosting")
-    r = app_client.post(f"{BILLS}/upload", files=[("files", ("uploadco.pdf", io.BytesIO(text_pdf("Uploadco Hosting", "U-1", 50.0)), "application/pdf"))],
+    r = app_client.post(f"{BILLS}/upload", files=[("files", ("uploadco.pdf", io.BytesIO(text_pdf("Uploadco Hosting", "U-1", 50.0).replace(b" USD)", b" EGP)")), "application/pdf"))],
                         cookies=admin_cookies)
     assert r.status_code in (200, 201), r.text
     bill = r.json()["results"][0]["bill"]
@@ -165,14 +165,14 @@ def test_import_reads_the_column_and_never_blocks_a_paid_row(app_client, admin_c
 
     _vendor(app_client, admin_cookies, "taxable", name="Import Default Co")
     _vendor(app_client, admin_cookies, None, name="Import Blank Co")
-    account = make_account(app_client, admin_cookies, "Import Bank", number="66100003", balance=5000.0)
+    account = make_account(app_client, admin_cookies, "Import Bank", number="66100003", balance=5000.0, currency="EGP")
     account_name = app_client.get(f"/api/finance/accounts/{account}", cookies=admin_cookies).json()["account_name"]
     with get_db_context() as db:
         category = db.query(TransactionCategoryDB).filter(TransactionCategoryDB.is_active == True).first().name  # noqa: E712
 
     def row(n, vendor, tax_status, paid=True):
         data = {"row_ref": f"T-{n}", "source_file": f"t{n}.pdf", "vendor_name": vendor, "bill_number": f"IMP-TAX-{n}",
-                "issue_date": f"2023-03-0{n}", "due_date": f"2023-03-0{n}", "currency": "USD", "category": category,
+                "issue_date": f"2023-03-0{n}", "due_date": f"2023-03-0{n}", "currency": "EGP", "category": category,
                 "total_amount": f"{100 + n}.00", "description": "Hosting", "tax_status": tax_status,
                 "paid_date": "", "paid_from_account": ""}
         if paid:
@@ -206,14 +206,14 @@ def test_subscription_bill_takes_the_vendor_default_and_is_never_blocked(app_cli
     for default in ("non_taxable", None):
         vid = _vendor(app_client, admin_cookies, default)
         with get_db_context() as db:
-            sub = SubscriptionDB(vendor_id=vid, name=f"Tax SaaS {vid}", amount=50.0, currency="USD", billing_cycle="monthly",
+            sub = SubscriptionDB(vendor_id=vid, name=f"Tax SaaS {vid}", amount=50.0, currency="EGP", billing_cycle="monthly",
                                  next_renewal_date="2026-11-01", is_active=True, auto_generate_bill=True)
             db.add(sub)
             db.commit()
             sub_id = sub.id
         with get_db_context() as db:
             charge = SubscriptionsRepository(db).create_charge(
-                SubscriptionChargeCreate(subscription_id=sub_id, billing_date="2026-10-01", amount=50.0, currency="USD"),
+                SubscriptionChargeCreate(subscription_id=sub_id, billing_date="2026-10-01", amount=50.0, currency="EGP"),
                 created_by="tester",
             )
             assert db.query(BillDB).filter(BillDB.id == charge.linked_bill_id).one().tax_status == default
@@ -253,3 +253,37 @@ def test_migration_adds_empty_columns_and_runs_down(tmp_path):
     assert "tax_status" not in [c["name"] for c in sa.inspect(engine).get_columns("finance_bills")]
     assert "default_tax_status" not in [c["name"] for c in sa.inspect(engine).get_columns("finance_vendors")]
     engine.dispose()
+
+
+def test_only_egp_bills_have_a_tax_status(app_client, admin_cookies):
+    vid = _vendor(app_client, admin_cookies, "taxable")
+    r = app_client.post(BILLS, json=_payload(vid, currency="USD"), cookies=admin_cookies)
+    assert r.status_code == 201, r.text  # not required, and the vendor default is not applied
+    usd = r.json()
+    assert usd["status"] == "approved" and usd["tax_status"] is None
+
+    refused = app_client.put(f"{BILLS}/{usd['id']}", json={"tax_status": "taxable"}, cookies=admin_cookies)
+    assert refused.status_code == 400 and "EGP" in refused.text, refused.text
+    missing = app_client.get(BILLS, params={"tax_status": "missing"}, cookies=admin_cookies).json()
+    assert usd["id"] not in [b["id"] for b in missing]
+
+    egp = app_client.post(BILLS, json=_payload(vid), cookies=admin_cookies).json()
+    changed = app_client.put(f"{BILLS}/{egp['id']}", json={"currency": "USD", "tax_status": None}, cookies=admin_cookies)
+    assert changed.status_code == 200 and changed.json()["tax_status"] is None, changed.text
+
+
+def test_migration_0088_clears_the_value_on_other_currencies():
+    path = os.path.join(BE_DIR, "migrations", "versions", "0088_tax_status_egp_only.py")
+    spec = importlib.util.spec_from_file_location("migration_0088", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.down_revision == "0087_voucher_numbers_2025"
+
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE finance_bills (id INTEGER, currency TEXT, tax_status TEXT)"))
+        conn.execute(sa.text("INSERT INTO finance_bills VALUES (1, 'EGP', 'taxable'), (2, 'USD', 'taxable'), (3, 'EUR', 'non_taxable')"))
+        with Operations.context(MigrationContext.configure(conn)):
+            migration.upgrade()
+        rows = conn.execute(sa.text("SELECT id, tax_status FROM finance_bills ORDER BY id")).fetchall()
+    assert [tuple(r) for r in rows] == [(1, "taxable"), (2, None), (3, None)]
