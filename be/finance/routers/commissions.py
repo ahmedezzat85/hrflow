@@ -8,13 +8,16 @@ Sales commissions: salespeople and the quarterly report.
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from core.permissions import AccessContext, get_access_context, require_permission
 from db import get_db
+from finance.commission_statement import build_statement_xlsx
 from finance.schemas import (
     CommissionLine,
+    CommissionPendingInvoice,
+    CommissionPeriodsResponse,
     CommissionQuarterReport,
     SalespersonCreate,
     SalespersonResponse,
@@ -24,8 +27,9 @@ from finance.schemas import (
 )
 from finance.services.commissions_service import CommissionsService, quarter_bounds
 
-from finance.deps import get_idempotency_key, get_idempotency_service
+from finance.deps import get_idempotency_key, get_idempotency_service, get_reports_service
 from finance.services.idempotency import IdempotencyService
+from finance.services.reports_service import ReportsService
 
 router = APIRouter(prefix="/api/finance", tags=["Finance - Commissions"])
 
@@ -103,6 +107,53 @@ def commission_quarter_report(
     year = year or today.year
     quarter = quarter or (today.month - 1) // 3 + 1
     return service.quarter_report(year, quarter, salesperson_id=salesperson_id)
+
+
+@router.get("/commissions/periods", response_model=CommissionPeriodsResponse)
+def commission_periods(
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    current_user: dict = Depends(require_permission("finance.commission.read")),
+    service: CommissionsService = Depends(get_commissions_service),
+):
+    """Per salesperson and month or quarter: totals, status and what is still due; earlier unpaid periods included."""
+    return service.periods(year or datetime.utcnow().year)
+
+
+@router.get("/commissions/pending-invoices", response_model=List[CommissionPendingInvoice])
+def commission_pending_invoices(
+    salesperson_id: Optional[int] = Query(None),
+    current_user: dict = Depends(require_permission("finance.commission.read")),
+    service: CommissionsService = Depends(get_commissions_service),
+):
+    return service.pending_invoices(salesperson_id=salesperson_id)
+
+
+@router.get("/commissions/statement.xlsx")
+def commission_statement_xlsx(
+    salesperson_id: int = Query(...),
+    period_start: str = Query(...),
+    period_end: str = Query(...),
+    current_user: dict = Depends(require_permission("finance.commission.read")),
+    service: CommissionsService = Depends(get_commissions_service),
+    reports: ReportsService = Depends(get_reports_service),
+):
+    period = service.statement(salesperson_id, period_start, period_end)
+    email = current_user.get("email") or "user"
+    content = build_statement_xlsx(period, requested_by=email, generated_at=datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
+    file_name = f"commission-statement-{period.salesperson_id}-{period.period_start}-{period.period_end}.xlsx"
+    reports.record_export_audit(
+        report_key="commission_statement",
+        export_format="xlsx",
+        user_email=email,
+        row_count=len(period.lines),
+        file_name=file_name,
+        filters={"salesperson_id": period.salesperson_id, "period_start": period.period_start, "period_end": period.period_end},
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"', "Cache-Control": "no-store"},
+    )
 
 
 def _actor(current_user) -> str:

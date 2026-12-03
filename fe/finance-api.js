@@ -919,7 +919,93 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     return Object.values(acc).sort((a, b) => a.currency.localeCompare(b.currency));
   };
 
+  const _today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  const _periodOf = (frequency, earned) => {
+    const year = Number(earned.slice(0, 4)), month = Number(earned.slice(5, 7));
+    if (frequency !== "monthly") {
+      const quarter = Math.floor((month - 1) / 3) + 1;
+      const [start, end] = _quarterBounds(year, quarter);
+      return { start, end, label: `Q${quarter} ${year}` };
+    }
+    const mm = earned.slice(5, 7);
+    return { start: `${year}-${mm}-01`, end: `${year}-${mm}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`, label: `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]} ${year}` };
+  };
+
+  // Open invoices of commissioned customers (Analytics, "Not earned yet")
+  if (!FinanceMockState.commissionPending) {
+    FinanceMockState.commissionPending = [
+      { invoice_id: 201, invoice_number: "INV-2026-201", customer_name: "Apex Health Partners", salesperson_id: 1, salesperson_name: "Sarah Connor", issue_date: "2026-08-05", due_date: "2026-09-05", status: "sent", currency: "USD", base_amount: 8000, rate: 5, expected_amount: 400 },
+    ];
+  }
+
+  // Mirrors the backend: periods per salesperson with their status, earlier unpaid ones included
+  const _mockPeriods = (year) => {
+    const groups = {};
+    FinanceMockState.commissions.filter((c) => c.status === "accrued").forEach((c) => {
+      const freq = (FinanceMockState.salespeople.find((s) => s.id === c.salesperson_id) || {}).settlement_frequency || "quarterly";
+      const period = _periodOf(freq, c.earned_date);
+      const key = `${c.salesperson_id}|${period.start}`;
+      (groups[key] || (groups[key] = { freq, period, lines: [] })).lines.push(c);
+    });
+    const now = _today();
+    const every = Object.values(groups).map(({ freq, period, lines }) => {
+      const unsettled = lines.filter((l) => !l.settlement_id);
+      const ids = [...new Set(lines.map((l) => l.settlement_id).filter(Boolean))];
+      return {
+        salesperson_id: lines[0].salesperson_id, salesperson_name: lines[0].salesperson_name, settlement_frequency: freq,
+        period_start: period.start, period_end: period.end, label: period.label,
+        status: !unsettled.length ? "paid" : period.end >= now ? "in_progress" : "to_pay",
+        totals: _totals(lines), due: _totals(unsettled), unsettled_count: unsettled.length, lines,
+        settlements: FinanceMockState.commissionSettlements.filter((s) => ids.includes(s.id)),
+      };
+    }).sort((a, b) => b.period_end.localeCompare(a.period_end) || a.salesperson_name.localeCompare(b.salesperson_name));
+    const dueOf = (status) => _totals(every.filter((p) => p.status === status).flatMap((p) => p.lines.filter((l) => !l.settlement_id)));
+    const paidIds = FinanceMockState.commissionSettlements.filter((s) => s.status === "settled" && s.settled_date.startsWith(`${year}-`)).map((s) => s.id);
+    return {
+      year,
+      years: [...new Set([...every.map((p) => Number(p.period_start.slice(0, 4))), new Date().getFullYear()])].sort((a, b) => b - a),
+      periods: every.filter((p) => Number(p.period_start.slice(0, 4)) === year || (p.unsettled_count && Number(p.period_start.slice(0, 4)) < year)),
+      to_pay: dueOf("to_pay"),
+      paid_in_year: _totals(every.flatMap((p) => p.lines.filter((l) => paidIds.includes(l.settlement_id)))),
+      in_progress: dueOf("in_progress"),
+    };
+  };
+
   const FinanceCommissionsApi = {
+    async getCommissionPeriods(year) {
+      if (_isMock()) return _mockPeriods(Number(year));
+      return apiRequest("GET", `/api/finance/commissions/periods?year=${encodeURIComponent(year)}`);
+    },
+    async getCommissionPendingInvoices() {
+      if (_isMock()) return [...FinanceMockState.commissionPending];
+      return apiRequest("GET", "/api/finance/commissions/pending-invoices");
+    },
+    async downloadCommissionStatement(params) {
+      const fallbackName = `commission-statement-${params.salesperson_id}-${params.period_start}.xlsx`;
+      const save = (blob, fileName) => {
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      };
+      if (_isMock()) return save(new Blob(["HRFlow Mock Binary Export Content"]), fallbackName);
+      const res = await fetch(`${API_BASE_URL}/api/finance/commissions/statement.xlsx?${new URLSearchParams(params).toString()}`, { credentials: "include" });
+      if (res.status === 401) {
+        if (typeof forceSessionExpiredLogout === "function") forceSessionExpiredLogout();
+        throw new Error("Session expired. Please sign in again.");
+      }
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const match = (res.headers.get("Content-Disposition") || "").match(/filename="?([^"]+)"?/);
+      return save(await res.blob(), match ? match[1] : fallbackName);
+    },
     async getSalespeople(params) {
       if (_isMock()) {
         let list = [...FinanceMockState.salespeople];
@@ -997,6 +1083,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       if (_isMock()) {
         const sp = FinanceMockState.salespeople.find((s) => s.id === Number(payload.salesperson_id));
         if (!sp) throw new Error("Salesperson not found");
+        if (payload.period_end >= _today()) throw new Error(`This period has not ended yet: it can be marked as paid after ${payload.period_end}`);
         const lines = FinanceMockState.commissions.filter((c) => c.salesperson_id === sp.id && c.status === "accrued" && !c.settlement_id && c.earned_date >= payload.period_start && c.earned_date <= payload.period_end);
         if (!lines.length) throw new Error("Nothing to settle: no unsettled commissions in this period");
         const st = { id: Math.max(0, ...FinanceMockState.commissionSettlements.map((x) => x.id)) + 1, salesperson_id: sp.id, period_start: payload.period_start, period_end: payload.period_end, settled_date: payload.settled_date, reference: payload.reference || null, notes: payload.notes || null, settled_by: "admin@hrflow.test", status: "settled", line_count: lines.length, totals: _totals(lines) };

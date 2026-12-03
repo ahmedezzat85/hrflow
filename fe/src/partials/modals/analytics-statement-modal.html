@@ -1,0 +1,33 @@
+  <!-- Analytics, Commissions: one salesperson's statement for a month or quarter, docked to the side -->
+  <div class="modal-overlay fv fv-dialog fv-area-violet fv-an-sidepanel" id="analyticsStatementModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="analyticsStatementTitle">
+      <div class="modal-head">
+        <span class="modal-head-icon"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
+        <div class="modal-head-text">
+          <h3 id="analyticsStatementTitle">Commission statement</h3>
+          <p id="analyticsStatementSub"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('analyticsStatementModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-an-body" id="analyticsStatementBody"></div>
+        <div class="form-section" id="analyticsStatementPay" style="display:none">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="analyticsPaidDate">Date paid <span class="req">*</span></label>
+              <input type="date" id="analyticsPaidDate">
+            </div>
+            <div class="form-field">
+              <label for="analyticsPaidReference">Reference</label>
+              <input id="analyticsPaidReference" maxlength="255" placeholder="e.g. transfer number">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="analyticsStatementPrintBtn"><i class="fa-solid fa-print" aria-hidden="true"></i> Print</button>
+        <button type="button" class="btn btn-outline" id="analyticsStatementExcelBtn"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Excel</button>
+        <button type="button" class="btn btn-fill" id="analyticsStatementPayBtn" style="display:none">Mark as paid</button>
+      </div>
+    </div>
+  </div>

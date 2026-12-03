@@ -2824,3 +2824,22 @@
 .fv .fv-an-body .fv-table tfoot td:first-child { padding-left: 16px; }
 .fv .fv-an-body .fv-table tfoot td:last-child { padding-right: 16px; }
 .fv .fv-an-body .fv-table tfoot td.fv-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.fv .fv-an-cards3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  .fv .fv-an-cards3 { grid-template-columns: minmax(0, 1fr); }
+}
+.fv .fv-card__value.fv-an-money { font-size: 20px; white-space: normal; }
+/* The Review button stays in view when the table scrolls sideways */
+.fv #commissionTable .col-actions { position: sticky; right: 0; background: var(--surface); }
+.fv .fv-an-statement__total { font-family: var(--font-head); font-size: 22px; color: var(--ink-strong); }
+.modal-overlay.fv.fv-an-sidepanel { align-items: stretch; justify-content: flex-end; padding: 0; }
+.modal-overlay.fv.fv-an-sidepanel > .modal { width: min(680px, 100%); max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; display: flex; flex-direction: column; }
+.modal-overlay.fv.fv-an-sidepanel .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+@media print {
+  body.fv-an-printing > *:not(#analyticsStatementModal) { display: none !important; }
+  body.fv-an-printing #analyticsStatementModal.modal-overlay.fv.fv-an-sidepanel { position: static; display: block; background: none; }
+  body.fv-an-printing #analyticsStatementModal.modal-overlay.fv.fv-an-sidepanel > .modal { width: 100%; height: auto; max-height: none; box-shadow: none; }
+  body.fv-an-printing #analyticsStatementModal .modal-body { overflow: visible; }
+  body.fv-an-printing #analyticsStatementModal :is(.modal-foot, .modal-close, #analyticsStatementPay, .btn) { display: none !important; }
+}
