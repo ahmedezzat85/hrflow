@@ -3,6 +3,7 @@ be/tests/test_accountant_sheet_export.py
 D-067: the yearly Arabic accountant sheet generated from the Local-book ledger. Synthetic data only.
 """
 from io import BytesIO
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 
@@ -10,7 +11,7 @@ from bill_test_helpers import make_user
 from db import get_db_context
 from finance.accountant_sheet import labels
 from finance.accountant_sheet.rows import build_sheet_data
-from finance.accountant_sheet.workbook import build_workbook
+from finance.accountant_sheet.workbook import TEMPLATE, build_workbook
 from finance.models import (
     AccountTransferDB,
     BillDB,
@@ -192,6 +193,12 @@ def test_workbook_layout_and_formulas(app_client):
         wb = load_workbook(BytesIO(build_workbook(build_sheet_data(db, YEAR))))
     ws = wb[labels.SHEET_TITLE]
     assert ws.sheet_view.rightToLeft
+    # the look comes from the template: folded month rows, the accountant's header colour, both tax colour rules
+    assert ws.row_dimensions[2].hidden and ws.row_dimensions[13].hidden
+    assert ws["A18"].fill.fgColor.indexed == 13  # yellow
+    assert ws["F21"].alignment.readingOrder == 2 and ws.auto_filter.ref.startswith("A19:K")
+    assert sum(len(f.rules) for f in ws.conditional_formatting) == 2
+    assert wb.sheetnames == [labels.SHEET_TITLE, "Review"]
     assert (ws["Q18"].value, ws["U18"].value, ws["T19"].value) == ("وارد", "منصرف", "الخزينة")
     assert (ws["C20"].value, ws["L20"].value) == (1000, 5000)
     assert ws["B21"].value == "=MAX(0,SUM(Q21:T21)-SUM(U21:X21))"
@@ -208,6 +215,15 @@ def test_workbook_layout_and_formulas(app_client):
     assert not [t for t in texts if t.startswith("=HYPERLINK")]     # no formula injection from bill text
     review = [c.value for row in wb["Review"].iter_rows() for c in row if c.value]
     assert "no accountant category, no tax status" in review
+
+
+def test_template_holds_no_value():
+    """The template is committed to the repository: it may carry styles only."""
+    template = load_workbook(TEMPLATE)
+    assert template.sheetnames == ["proto"] and not template.defined_names
+    assert not [c.coordinate for row in template["proto"].iter_rows() for c in row if c.value is not None]
+    with ZipFile(TEMPLATE) as archive:
+        assert not [n for n in archive.namelist() if "sharedStrings" in n or "external" in n or "comment" in n]
 
 
 def test_unknown_egp_account_is_refused(app_client, admin_cookies):
