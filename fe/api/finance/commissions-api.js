@@ -102,7 +102,29 @@
     };
   };
 
+  // Products of the mock invoices' lines, by share of the invoice (the backend splits by line total)
+  const _mockInvoiceProducts = {
+    "INV-2026-101": [["HRFlow Cloud", 0.6], ["VoyanceX", 0.4]],
+    "INV-2026-102": [["Support", 1]],
+  };
+
+  const _mockPerformance = () => ({
+    salespeople: FinanceMockState.salespeople
+      .filter((s) => s.is_active || FinanceMockState.commissions.some((c) => c.salesperson_id === s.id && c.status === "accrued"))
+      .map((s) => ({ id: s.id, name: s.name, is_active: s.is_active })),
+    rows: FinanceMockState.commissions.filter((c) => c.status === "accrued").flatMap((c) =>
+      (_mockInvoiceProducts[c.invoice_number] || [["Untagged revenue", 1]]).map(([product, part]) => ({
+        salesperson_id: c.salesperson_id, salesperson_name: c.salesperson_name, customer_id: c.customer_id, customer_name: c.customer_name,
+        product_id: null, product_name: product, month: c.earned_date.slice(0, 7), currency: c.currency,
+        base_amount: _round(c.base_amount * part), amount: _round(c.amount * part),
+      }))),
+  });
+
   const FinanceCommissionsApi = {
+    async getCommissionPerformance() {
+      if (_isMock()) return _mockPerformance();
+      return apiRequest("GET", "/api/finance/commissions/performance");
+    },
     async getCommissionPeriods(year) {
       if (_isMock()) return _mockPeriods(Number(year));
       return apiRequest("GET", `/api/finance/commissions/periods?year=${encodeURIComponent(year)}`);

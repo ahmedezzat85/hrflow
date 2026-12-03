@@ -1,6 +1,6 @@
 /**
  * fe/public/js/finance-analytics-page.js
- * Analytics page (D-068): the tabs, the shared figures and filters, and the Revenue tab. Compare and Commissions have their own files.
+ * Analytics page (D-068): the tabs, the shared figures and filters, and the Revenue tab. The other tabs have their own files.
  * One currency at a time. Only rows the server marks `counted` are revenue; the rest is shown as needing review.
  */
 (() => {
@@ -236,7 +236,7 @@
   }
 
   function render() {
-    if (!state.ready || state.tab === "commissions") return;
+    if (!state.ready || !usesRevenue()) return;
     state.product = fillFilter("analyticsProduct", "All products", "product_name", state.product);
     state.customer = fillFilter("analyticsCustomer", "All customers", "customer_name", state.customer);
     const compareTab = state.tab === "compare";
@@ -297,16 +297,19 @@
     }
   }
 
-  // Revenue and Compare read the revenue report; Commissions needs its own permission (D-068).
-  const TAB_PERMISSIONS = { revenue: "finance.report.read", compare: "finance.report.read", commissions: "finance.commission.read" };
+  // Revenue and Compare read the revenue report; the sales tabs need the commission permission (D-068).
+  const TAB_PERMISSIONS = { revenue: "finance.report.read", compare: "finance.report.read", commissions: "finance.commission.read", performance: "finance.commission.read" };
   const allowed = (tab) => typeof SessionInfo === "undefined" || SessionInfo.hasPermission(TAB_PERMISSIONS[tab]);
 
+  const usesRevenue = () => state.tab === "revenue" || state.tab === "compare";
+
   function showPanes() {
-    const commissions = state.tab === "commissions";
-    $("analyticsFilters").style.display = commissions ? "none" : "";
-    $("analyticsBody").style.display = commissions || state.failed ? "none" : "";
-    $("analyticsError").style.display = !commissions && state.failed ? "" : "none";
-    $("analyticsCommissionsPane").style.display = commissions ? "" : "none";
+    const revenue = usesRevenue();
+    $("analyticsFilters").style.display = revenue ? "" : "none";
+    $("analyticsBody").style.display = revenue && !state.failed ? "" : "none";
+    $("analyticsError").style.display = revenue && state.failed ? "" : "none";
+    $("analyticsCommissionsPane").style.display = state.tab === "commissions" ? "" : "none";
+    $("analyticsPerformancePane").style.display = state.tab === "performance" ? "" : "none";
   }
 
   function selectTab(tab) {
@@ -320,6 +323,7 @@
     });
     showPanes();
     if (state.tab === "commissions") return AnalyticsCommissions.load();
+    if (state.tab === "performance") return AnalyticsPerformance.load();
     if (!state.ready) return load();
     render();
     return Promise.resolve();
@@ -355,6 +359,7 @@
     }, "active");
     AnalyticsCompare.wire(segmented);
     AnalyticsCommissions.wire(segmented);
+    AnalyticsPerformance.wire(segmented);
   }
 
   window.AnalyticsPage = { state, MONTHS, SIZES, COMPANIES, esc, money, periodsFor, thisMonth, isRunning, total, groupBy, inPeriod, filtered, ofCompany, usMissing, change, changeHtml, reviewNote, missingUsNote, showNotes };

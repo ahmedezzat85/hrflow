@@ -238,5 +238,13 @@ window.AnalyticsCommissions = (() => {
     $("analyticsStatementPrintBtn").addEventListener("click", print);
   }
 
-  return { load, wire };
+  // Used by Sales performance before it opens this tab on one salesperson.
+  function preset(rep, year) {
+    state.rep = String(rep);
+    state.status = "all";
+    if (year) state.year = year;
+    state.data = null;
+  }
+
+  return { load, wire, preset };
 })();

@@ -235,7 +235,7 @@ const titles = {
   'a-finance-payroll':['Payroll runs','Review and execute company payroll cycles.'],
   'a-finance-payroll-runs':['Payroll runs','Review and execute company payroll cycles.'],
   'a-finance-payroll-settings':['Payroll settings','Configure payroll company bank accounts and cycle defaults.'],
-  'a-finance-analytics':['Analytics','Revenue by period, company, product and customer, comparisons, and sales commissions.'],
+  'a-finance-analytics':['Analytics','Revenue by period, company, product and customer, comparisons, sales performance and commissions.'],
   'a-finance-reports':['Financial Reports & Export','Category spend rollups, annual spend matrix, point-in-time balances, and Excel downloads.'],
   'a-finance-settings':['Finance Settings','Configure transaction categories and payment method rules.'],
   'a-finance-invoices':['Sales Invoices','Manage customer invoices and accounts receivable.'],

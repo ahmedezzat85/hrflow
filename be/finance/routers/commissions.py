@@ -17,6 +17,7 @@ from finance.commission_statement import build_statement_xlsx
 from finance.schemas import (
     CommissionLine,
     CommissionPendingInvoice,
+    CommissionPerformanceResponse,
     CommissionPeriodsResponse,
     CommissionQuarterReport,
     SalespersonCreate,
@@ -117,6 +118,15 @@ def commission_periods(
 ):
     """Per salesperson and month or quarter: totals, status and what is still due; earlier unpaid periods included."""
     return service.periods(year or datetime.utcnow().year)
+
+
+@router.get("/commissions/performance", response_model=CommissionPerformanceResponse)
+def commission_performance(
+    current_user: dict = Depends(require_permission("finance.commission.read")),
+    service: CommissionsService = Depends(get_commissions_service),
+):
+    """Sales collected (the commission base) and commission by salesperson, customer, product, month and currency."""
+    return service.performance()
 
 
 @router.get("/commissions/pending-invoices", response_model=List[CommissionPendingInvoice])
