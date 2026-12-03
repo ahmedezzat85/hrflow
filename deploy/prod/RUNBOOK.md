@@ -113,6 +113,25 @@ Prerequisites: the release with DOC-ID-1 slices 1 to 6 is deployed and healthy (
 
 Roll back: if the check fails, restore the step 2 backup with `restore.ps1` (it replaces both the database and the documents). Do not restore only one of them: references and files must come from the same backup.
 
+## Labelling one year's bills Taxable / Non-taxable (D-065, one-time)
+Existing bills have no tax status. `scripts/label_bill_tax_status.py` fills one year from a spreadsheet. It needs the release with migration 0086 to be deployed. It only fills bills that have no value, only bills dated in `--year`, records each change in the activity log, changes nothing if any row is wrong, and is safe to repeat. The spreadsheet holds financial data: keep it outside the repository.
+
+Like the file renaming above, it runs in a one-off container (`$C` as above, from a checkout of `main`); `/work` is a folder on this PC for the file:
+
+```bash
+mkdir -p D:/services/hrflow-prod/labels
+RUN='run --rm --no-deps --entrypoint python -e PYTHONPATH=/app'
+# 1. Write the list of the year's bills (void bills are left out)
+$C $RUN -v "$(pwd)/scripts:/app/ops:ro" -v "D:/services/hrflow-prod/labels:/work" app /app/ops/label_bill_tax_status.py export --year 2025 --file /work/bills-2025.csv
+# 2. Fill the tax_status column (Taxable, Non-taxable, ضريبي, غير ضريبي; empty = leave it) and save as CSV UTF-8
+# 3. Dry run: counts and every row that would be refused or kept
+$C $RUN -v "$(pwd)/scripts:/app/ops:ro" -v "D:/services/hrflow-prod/labels:/work" app /app/ops/label_bill_tax_status.py apply --year 2025 --file /work/bills-2025.csv
+# 4. Back up (scripts/backup.ps1), then write
+$C $RUN -v "$(pwd)/scripts:/app/ops:ro" -v "D:/services/hrflow-prod/labels:/work" app /app/ops/label_bill_tax_status.py apply --year 2025 --file /work/bills-2025.csv --apply --by you@company.com
+```
+
+To rehearse first, run the same script against the local copy of production (`deploy/local/prod-copy.ps1 refresh`). A wrong value applied by mistake is corrected on the bill itself (the tool never overwrites).
+
 ## Adding the Cloudflare Tunnel later
 Run `cloudflared` pointing at `http://web:80` on the `internal` network, add the public https hostname to the OAuth client origins and to `ALLOWED_ORIGINS`. Cloudflare terminates HTTPS; nginx honours `X-Forwarded-Proto`.
 
