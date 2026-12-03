@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field, model_validator, field_validator
 from finance.invoice_status import INVOICE_SERVER_OWNED_FIELDS
 from finance import company_defaults as cd
 
+TaxStatus = Literal["taxable", "non_taxable"]  # finance.tax_status.TAX_STATUSES
+
 
 # ==========================================
 # Bank Account Schemas
@@ -491,6 +493,7 @@ class VendorBase(BaseModel):
     default_department: Optional[str] = Field(None, max_length=100)
     default_category_id: Optional[int] = Field(None, description="Optional default bill category ID for this vendor")
     tax_treatment: Optional[str] = Field("standard", max_length=50)
+    default_tax_status: Optional[TaxStatus] = Field(None, description="Prefills the tax status of this vendor's bills")
     withholding_tax_rate: Optional[float] = Field(0.0, ge=0.0, le=100.0)
     onboarding_status: Optional[str] = Field("active", max_length=50)
     notes: Optional[str] = None
@@ -515,6 +518,7 @@ class VendorUpdate(BaseModel):
     default_department: Optional[str] = Field(None, max_length=100)
     default_category_id: Optional[int] = None
     tax_treatment: Optional[str] = Field(None, max_length=50)
+    default_tax_status: Optional[TaxStatus] = None
     withholding_tax_rate: Optional[float] = Field(None, ge=0.0, le=100.0)
     onboarding_status: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = None
@@ -778,6 +782,7 @@ class BillBase(BaseModel):
     issue_date: Optional[str] = Field(None, description="Date issued (YYYY-MM-DD)")
     due_date: Optional[str] = Field(None, description="Payment due date (YYYY-MM-DD)")
     currency: str = Field("EGP", min_length=3, max_length=10)
+    tax_status: Optional[TaxStatus] = Field(None, description="taxable | non_taxable; empty takes the vendor's default. Needed to leave Draft")
     withholding_amount: Optional[float] = Field(0.0, ge=0.0, description="Tax withheld from the vendor payment, typed from the paper bill (0 = none); at most the bill total")
     notes: Optional[str] = None
     capture_source: Optional[str] = Field("manual", max_length=20)
@@ -867,6 +872,7 @@ class BillUpdate(BaseModel):
     issue_date: Optional[str] = None
     due_date: Optional[str] = None
     currency: Optional[str] = Field(None, min_length=3, max_length=10)
+    tax_status: Optional[TaxStatus] = None
     withholding_amount: Optional[float] = Field(None, ge=0.0)
     notes: Optional[str] = None
     capture_source: Optional[str] = None

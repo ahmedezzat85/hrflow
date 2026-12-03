@@ -49,7 +49,7 @@ def core_reports_env(app_client, admin_cookies):
     # 3. Vendor
     vend_res = app_client.post(
         "/api/finance/vendors",
-        json={
+        json={"default_tax_status": "taxable", 
             "name": f"Cloud Hosting Co {datetime.utcnow().timestamp()}",
             "currency": "USD",
         },

@@ -122,7 +122,7 @@ test.describe('Finance Import screen (I2)', () => {
     const [tpl] = await Promise.all([page.waitForEvent('download'), page.click('#financeImportTemplateBtn')]);
     expect(tpl.suggestedFilename()).toBe('import-template-bills.csv');
     const tplText = await (await import('fs')).promises.readFile(await tpl.path(), 'utf-8');
-    expect(tplText.replace('﻿', '').trim()).toBe(HEADER + ',paid_date,paid_from_account,payment_type,payment_reference,subscription');
+    expect(tplText.replace('﻿', '').trim()).toBe(HEADER + ',paid_date,paid_from_account,payment_type,payment_reference,subscription,tax_status');
 
     await chooseFiles(page, csv(GOOD, 'B-0009,x.pdf,,,,"=HYPERLINK(""http://x"")",IMP-9,2026-04-10,2026-05-10,USD,,5.00,x'));
     await page.click('#financeImportDryRunBtn');

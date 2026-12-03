@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
 from finance import bill_status as bs
+from finance import tax_status as tax
 from finance import bill_payment_rules as rules
 from finance.repositories.ledger_repository import LedgerRepository
 
@@ -72,6 +73,7 @@ class BillsRepository:
         offset: int = 0,
         overdue: Optional[bool] = None,
         kind: Optional[str] = None,
+        tax_status: Optional[str] = None,
     ) -> List[BillDB]:
         """`limit=None` returns every match (the service uses it when it must filter by book before paging)."""
         query = (
@@ -104,6 +106,10 @@ class BillsRepository:
 
         if vendor_id is not None:
             query = query.filter(BillDB.vendor_id == vendor_id)
+        if tax_status == tax.MISSING:
+            query = query.filter(BillDB.tax_status.is_(None))
+        elif tax_status:
+            query = query.filter(BillDB.tax_status == tax_status)
         if has_attachment is True:
             query = query.filter(BillDB.scan.has(FinanceAttachmentDB.storage_ref != ""))
         elif has_attachment is False:
@@ -324,6 +330,12 @@ class BillsRepository:
             .all()
         )
 
+    def vendor_tax_default(self, vendor_id: Optional[int]) -> Optional[str]:
+        """The tax status a vendor's bills start with (D-065); None when the vendor has none."""
+        if not vendor_id:
+            return None
+        return self.db.query(VendorDB.default_tax_status).filter(VendorDB.id == vendor_id).scalar()
+
     # ------------------------------------------------------------------
     # Writes: Bill
     # ------------------------------------------------------------------
@@ -354,6 +366,7 @@ class BillsRepository:
             due_date=data.get("due_date") or None,
             status=data.get("status", bs.DRAFT),
             currency=data.get("currency", "EGP"),
+            tax_status=data.get("tax_status") or self.vendor_tax_default(data.get("vendor_id")),
             withholding_amount=round(float(data.get("withholding_amount") or 0.0), 4),
             notes=data.get("notes", ""),
             capture_source=data.get("capture_source", "manual"),
@@ -414,6 +427,10 @@ class BillsRepository:
 
         if "vendor_id" in data and data["vendor_id"] is not None:
             bill.vendor_id = data["vendor_id"]
+            if "tax_status" not in data and not bill.tax_status:
+                bill.tax_status = self.vendor_tax_default(bill.vendor_id)
+        if "tax_status" in data:
+            bill.tax_status = data["tax_status"]
         if "bill_number" in data and data["bill_number"] is not None:
             bill.bill_number = data["bill_number"].strip() or None
         if "vendor_reference" in data:

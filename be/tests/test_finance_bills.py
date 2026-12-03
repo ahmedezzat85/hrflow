@@ -15,7 +15,7 @@ def test_bill_crud_and_validation(app_client, admin_cookies):
     # ── Pre-conditions: ensure a vendor exists ─────────────────────
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "BillTest Vendor", "category": "Infrastructure"},
+        json={"default_tax_status": "taxable", "name": "BillTest Vendor", "category": "Infrastructure"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -122,7 +122,7 @@ def test_bill_payment_recording(app_client, admin_cookies):
     # ── Setup: vendor ──────────────────────────────────────────
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Bill Payment Test Vendor"},
+        json={"default_tax_status": "taxable", "name": "Bill Payment Test Vendor"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201

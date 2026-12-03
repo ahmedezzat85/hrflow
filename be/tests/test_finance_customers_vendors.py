@@ -121,7 +121,7 @@ def test_customers_vendors_rbac(app_client, employee_cookies):
     v_resp = app_client.get("/api/finance/vendors", cookies=employee_cookies)
     assert v_resp.status_code == 403
 
-    v_post = app_client.post("/api/finance/vendors", json={"name": "Shady Vendor"}, cookies=employee_cookies)
+    v_post = app_client.post("/api/finance/vendors", json={"default_tax_status": "taxable", "name": "Shady Vendor"}, cookies=employee_cookies)
     assert v_post.status_code == 403
 
     # Unauthenticated
@@ -428,7 +428,7 @@ def test_vendor_payables_on_list_and_detail(app_client, admin_cookies):
     # 1. Create a normal vendor
     v_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Acme Equipment Supplies", "default_currency": "USD", "category": "Operations"},
+        json={"default_tax_status": "taxable", "name": "Acme Equipment Supplies", "default_currency": "USD", "category": "Operations"},
         cookies=admin_cookies,
     )
     assert v_resp.status_code == 201
@@ -497,7 +497,7 @@ def test_vendor_payables_on_list_and_detail(app_client, admin_cookies):
     else:
         misc_resp = app_client.post(
             "/api/finance/vendors",
-            json={"name": "Miscellaneous", "default_currency": "EGP", "category": "Operations"},
+            json={"default_tax_status": "taxable", "name": "Miscellaneous", "default_currency": "EGP", "category": "Operations"},
             cookies=admin_cookies,
         )
         misc_id = misc_resp.json()["id"]

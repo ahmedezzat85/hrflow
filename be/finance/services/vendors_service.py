@@ -62,6 +62,7 @@ class VendorsService:
             default_category_id=vendor.default_category_id,
             default_category_name=vendor.default_category.name if vendor.default_category else None,
             tax_treatment=vendor.tax_treatment,
+            default_tax_status=vendor.default_tax_status,
             withholding_tax_rate=vendor.withholding_tax_rate,
             onboarding_status=vendor.onboarding_status,
             notes=vendor.notes,

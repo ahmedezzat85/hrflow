@@ -200,6 +200,7 @@ class SubscriptionsRepository:
                 approved_by="system",
                 approved_at=datetime.utcnow(),
                 currency=data.currency.upper(),
+                tax_status=BillsRepository(self.db).vendor_tax_default(sub.vendor_id),
                 subtotal=charged_amount,
                 tax_amount=0.0,
                 total=charged_amount,

@@ -21,7 +21,7 @@ def _unique_issue_date():
 
 
 def make_vendor(client, cookies, name="Helper Vendor Co"):
-    resp = client.post("/api/finance/vendors", json={"name": name, "category": "Operations"}, cookies=cookies)
+    resp = client.post("/api/finance/vendors", json={"default_tax_status": "taxable", "name": name, "category": "Operations"}, cookies=cookies)
     assert resp.status_code == 201, resp.text
     return resp.json()["id"]
 

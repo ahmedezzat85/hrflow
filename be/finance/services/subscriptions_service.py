@@ -434,7 +434,7 @@ class SubscriptionsService:
             payment=BillPaymentInline(bank_account_id=account_id, payment_type_id=payment_type_id, payment_date=pay_date, amount=actual),
         )
         try:
-            return bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas)
+            return bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas, require_tax_status=False)
         except BillPaymentError as e:
             self.repo.db.rollback()
             raise HTTPException(status_code=400, detail=e.detail())

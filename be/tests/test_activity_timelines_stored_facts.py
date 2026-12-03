@@ -121,7 +121,7 @@ def test_customer_and_vendor_timelines_name_only_real_people(app_client, admin_c
     assert all(e["actor"] == ME for e in data["timeline"])
     _assert_only_real_actors(data["timeline"])
 
-    vendor = app_client.post("/api/finance/vendors", json={"name": f"H1 Vendor {datetime.utcnow().timestamp()}"},
+    vendor = app_client.post("/api/finance/vendors", json={"default_tax_status": "taxable", "name": f"H1 Vendor {datetime.utcnow().timestamp()}"},
                              cookies=admin_cookies)
     assert vendor.status_code == 201, vendor.text
     from bill_test_helpers import create_draft

@@ -10,7 +10,7 @@ def test_direct_status_paid_rejected_on_create(app_client, admin_cookies):
     """Attempting to directly create a bill with status='paid' or 'partially_paid' without settlement is rejected."""
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX408 Vendor Direct Paid"},
+        json={"default_tax_status": "taxable", "name": "FUX408 Vendor Direct Paid"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -44,7 +44,7 @@ def test_direct_status_paid_rejected_on_update(app_client, admin_cookies):
     """Attempting to update an existing unpaid bill to status='paid' or 'partially_paid' is rejected."""
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX408 Vendor Update Paid"},
+        json={"default_tax_status": "taxable", "name": "FUX408 Vendor Update Paid"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -77,7 +77,7 @@ def test_combined_create_and_pay_action_full_settlement(app_client, admin_cookie
     """Creating a bill with is_paid_now=True and valid payment details atomically creates bill and marks it paid."""
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX408 Vendor Combined Pay Full"},
+        json={"default_tax_status": "taxable", "name": "FUX408 Vendor Combined Pay Full"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -143,7 +143,7 @@ def test_combined_create_and_pay_action_partial_settlement(app_client, admin_coo
     """Creating a bill with is_paid_now=True and amount < total marks status as partially_paid."""
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX408 Vendor Combined Pay Partial"},
+        json={"default_tax_status": "taxable", "name": "FUX408 Vendor Combined Pay Partial"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201
@@ -193,7 +193,7 @@ def test_combined_create_and_pay_blocked_without_approve_and_pay_permissions(app
     """A finance user without finance.bill.approve / finance.bill.pay cannot use the combined create-and-pay action."""
     vend_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "FUX408 Vendor Approval Required"},
+        json={"default_tax_status": "taxable", "name": "FUX408 Vendor Approval Required"},
         cookies=admin_cookies,
     )
     assert vend_resp.status_code == 201

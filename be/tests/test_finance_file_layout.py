@@ -44,7 +44,7 @@ def test_bill_upload_lands_in_layout_and_stores_relative_ref(app_client, admin_c
     vendor_resp = app_client.post(
         "/api/finance/vendors",
         cookies=admin_cookies,
-        json={"name": "Cloud Infra Inc", "category": "Operations"},
+        json={"name": "Cloud Infra Inc", "category": "Operations", "default_tax_status": "taxable"},
     )
     assert vendor_resp.status_code == 201
     vendor_id = vendor_resp.json()["id"]
@@ -251,7 +251,7 @@ def test_legacy_fallback_downloads_still_work(app_client, admin_cookies, monkeyp
     # Insert a bill directly with legacy attachment_url
     from db import get_db_context
     with get_db_context() as db:
-        vendor = VendorDB(name="Legacy Vendor", category="Operations")
+        vendor = VendorDB(default_tax_status="taxable", name="Legacy Vendor", category="Operations")
         db.add(vendor)
         db.commit()
 

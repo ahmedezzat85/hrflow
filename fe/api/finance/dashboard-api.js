@@ -1034,6 +1034,7 @@ async getEntityActivity(entityType, entityId) {
             sensitive_masked: false,
             attributes: [
               { label: "Category", value: bill.category || "General" },
+              { label: "Tax Status", value: ({ taxable: "Taxable", non_taxable: "Non-taxable" })[bill.tax_status] || "Not set" },
               { label: "Subtotal", value: `${(bill.subtotal || bill.total).toLocaleString()} ${bill.currency || "USD"}` },
               { label: "Amount Paid", value: `${paidSoFar.toLocaleString()} ${bill.currency || "USD"}` },
               { label: "Remaining Balance", value: `${remaining.toLocaleString()} ${bill.currency || "USD"}` },

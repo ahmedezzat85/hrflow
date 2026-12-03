@@ -75,7 +75,7 @@ def test_payment_instructions_masking_and_rbac(app_client, admin_cookies, employ
     # 1. Create vendor
     v_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Secure Cloud Provider Inc", "tax_id": "VEND-SEC-01"},
+        json={"default_tax_status": "taxable", "name": "Secure Cloud Provider Inc", "tax_id": "VEND-SEC-01"},
         cookies=admin_cookies,
     )
     assert v_resp.status_code == 201
@@ -143,7 +143,7 @@ def test_payment_detail_audit_and_verification(app_client, admin_cookies):
         # 1. Create vendor and payment instruction
         v_resp = app_client.post(
             "/api/finance/vendors",
-            json={"name": "Audit Tracked Supplies Ltd"},
+            json={"default_tax_status": "taxable", "name": "Audit Tracked Supplies Ltd"},
             cookies=admin_cookies,
         )
         vendor_id = v_resp.json()["id"]
@@ -204,7 +204,7 @@ def test_inactive_vendor_excluded_from_new_bills_and_history_preserved(app_clien
     # 1. Create vendor
     v_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Retiring Vendor Services"},
+        json={"default_tax_status": "taxable", "name": "Retiring Vendor Services"},
         cookies=admin_cookies,
     )
     vendor_id = v_resp.json()["id"]
@@ -264,7 +264,7 @@ def test_vendor_360_profile_and_spend_metrics(app_client, admin_cookies):
     # 1. Create vendor
     v_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Premier Diagnostics Tech", "category": "Diagnostics"},
+        json={"default_tax_status": "taxable", "name": "Premier Diagnostics Tech", "category": "Diagnostics"},
         cookies=admin_cookies,
     )
     vendor_id = v_resp.json()["id"]

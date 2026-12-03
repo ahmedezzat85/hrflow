@@ -89,6 +89,7 @@ class VendorsRepository:
             default_department=data.get("default_department", "").strip() if data.get("default_department") else None,
             default_category_id=data.get("default_category_id"),
             tax_treatment=data.get("tax_treatment", "standard") or "standard",
+            default_tax_status=data.get("default_tax_status"),
             withholding_tax_rate=float(data.get("withholding_tax_rate", 0.0) or 0.0),
             onboarding_status=data.get("onboarding_status", "active") or "active",
             notes=data.get("notes", "").strip() if data.get("notes") else None,
@@ -132,6 +133,8 @@ class VendorsRepository:
             vendor.default_category_id = data["default_category_id"]
         if "tax_treatment" in data and data["tax_treatment"] is not None:
             vendor.tax_treatment = data["tax_treatment"].strip()
+        if "default_tax_status" in data:
+            vendor.default_tax_status = data["default_tax_status"]
         if "withholding_tax_rate" in data and data["withholding_tax_rate"] is not None:
             vendor.withholding_tax_rate = float(data["withholding_tax_rate"])
         if "onboarding_status" in data and data["onboarding_status"] is not None:

@@ -16,7 +16,7 @@
   // Column lists mirror be/finance/import_manifest.py (plan 25, section 5)
   const COMMON = ["row_ref", "source_file", "confidence", "review_flags", "notes"];
   const KIND_COLUMNS = {
-    bills: ["vendor_name", "bill_number", "issue_date", "due_date", "currency", "category", "total_amount", "description", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription"],
+    bills: ["vendor_name", "bill_number", "issue_date", "due_date", "currency", "category", "total_amount", "description", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status"],
     cheques: ["account", "cheque_number", "payee", "amount", "currency", "issue_date", "purpose", "destination_account"],
     invoices: ["customer_name", "invoice_number", "issue_date", "due_date", "currency", "description", "amount", "vat_rate", "expected_account", "revenue_channel"],
     transfers: ["from_account", "to_account", "date", "from_amount", "to_amount", "fx_rate", "fee", "exchange_reference"],
@@ -24,7 +24,7 @@
   };
   // Optional for one kind only: the same name is required elsewhere (currency on bills, cheques and invoices)
   const KIND_OPTIONAL = { bank_fees: ["currency", "description", "category", "reference"] };
-  const OPTIONAL_COLUMNS = ["source_file", "confidence", "review_flags", "notes", "vat_rate", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "purpose", "destination_account", "expected_account", "revenue_channel", "to_amount", "fx_rate", "fee", "exchange_reference"];
+  const OPTIONAL_COLUMNS = ["source_file", "confidence", "review_flags", "notes", "vat_rate", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status", "purpose", "destination_account", "expected_account", "revenue_channel", "to_amount", "fx_rate", "fee", "exchange_reference"];
   const IMPORT_PERMISSIONS = { bills: "finance.bill.write", cheques: "finance.account.write", invoices: "finance.invoice.write", transfers: "finance.account.write", bank_fees: "finance.account.write" };
   const LIMITS = {
     max_documents_per_run: 50,
@@ -222,6 +222,7 @@
             FinanceMockState.bills.push({
               id, vendor_id: vendor ? vendor.id : null, vendor_name: vendor ? vendor.name : null, vendor_to_confirm: !vendor,
               suggested_vendor_name: vendor ? null : v.vendor_name || null, bill_number: v.bill_number || null,
+              tax_status: ({ taxable: "taxable", non_taxable: "non_taxable" })[String(v.tax_status || "").toLowerCase().replace(/[\s-]+/g, "_")] || (vendor && vendor.default_tax_status) || null,
               issue_date: v.issue_date || null, due_date: v.due_date || null, status: "draft", currency: v.currency || "EGP",
               subtotal: Number(v.total_amount) || 0, tax_amount: 0, total: Number(v.total_amount) || 0, amount_paid: 0,
               capture_source: "import", is_reviewed: false, import_batch_id: batchId,

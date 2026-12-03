@@ -135,7 +135,7 @@ def test_bill_activity_timeline_and_payments(app_client, admin_cookies):
     """Vendor bills expose plain-language timeline and linked payment records."""
     vendor_res = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Datadog Observability", "tax_id": "VAT-554433", "category": "SaaS"},
+        json={"default_tax_status": "taxable", "name": "Datadog Observability", "tax_id": "VAT-554433", "category": "SaaS"},
         cookies=admin_cookies,
     )
     assert vendor_res.status_code == 201
@@ -300,7 +300,7 @@ def test_vendor_and_customer_activity_timeline(app_client, admin_cookies):
     # 1. Vendor activity
     ven_resp = app_client.post(
         "/api/finance/vendors",
-        json={"name": "Activity Test Vendor", "category": "SaaS"},
+        json={"default_tax_status": "taxable", "name": "Activity Test Vendor", "category": "SaaS"},
         cookies=admin_cookies,
     )
     assert ven_resp.status_code == 201

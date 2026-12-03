@@ -21,7 +21,7 @@ KIND_COLUMNS: Dict[str, tuple] = {
     # paid_date, paid_from_account (+ optional payment_type, payment_reference) turn a bill row into an already-paid
     # bill; subscription (exact name) records it as that subscription's charge. All five are optional (D-052).
     "bills": ("vendor_name", "bill_number", "vendor_reference", "issue_date", "due_date", "currency", "category", "total_amount", "description",
-              "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription"),
+              "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status"),
     # purpose (other | cash_withdrawal | vendor_payment; blank = other) and destination_account (the cash account a
     # cash_withdrawal funds, required for that purpose) are optional.
     "cheques": ("account", "cheque_number", "payee", "amount", "currency", "issue_date", "purpose", "destination_account"),
@@ -38,7 +38,7 @@ KIND_COLUMNS: Dict[str, tuple] = {
 # acceptable is decided per kind by the importer. Optional headers are treated as blank when absent.
 OPTIONAL_HEADERS = (
     "source_file", "confidence", "review_flags", "notes", "vat_rate",
-    "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription",  # bills
+    "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status",  # bills
     "purpose", "destination_account",  # cheques
     "expected_account", "revenue_channel",  # invoices
     "to_amount", "fx_rate", "fee", "exchange_reference",  # transfers

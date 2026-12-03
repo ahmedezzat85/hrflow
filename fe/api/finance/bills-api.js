@@ -132,6 +132,16 @@
     if (!b.category_id && !String(b.category || "").trim()) errors.push({ loc: ["body", "category"], msg: "Category is required", type: "missing_field" });
     return errors;
   };
+  // Tax status (D-065), as the server does: a label from the bill, else the vendor's default
+  const _mockVendorTaxDefault = (vendorId) => {
+    const v = (FinanceMockState.vendors || []).find((x) => x.id === parseInt(vendorId, 10));
+    return (v && v.default_tax_status) || null;
+  };
+  const _mockRequireTaxStatus = (errors, b) => {
+    if (b.tax_status || String(b.bill_number || "").toUpperCase().startsWith("SUB-")) return errors;
+    errors.push({ loc: ["body", "tax_status"], msg: "Tax status is required (Taxable or Non-taxable)", type: "missing_field" });
+    return errors;
+  };
   const _validationError = (errors) => {
     const err = new Error(errors.map((e) => e.msg).join("; "));
     err.status = 422;
@@ -188,9 +198,9 @@
 
   if (!FinanceMockState.vendors) {
     FinanceMockState.vendors = [
-    { id: 1, name: "Amazon Web Services", legal_name: "Amazon Web Services Inc", category: "Infrastructure", default_category_id: 8, contact_name: "AWS Accounts Team", contact_email: "aws-receivables@amazon.com", contact_phone: "+1 800-555-0199", tax_id: "VAT-1294819", remit_address: "410 Terry Ave N, Seattle WA", country: "United States", payment_terms_days: 30, default_currency: "USD", default_department: "Engineering", tax_treatment: "standard", onboarding_status: "active", notes: "Hosting & compute", is_active: true },
-    { id: 2, name: "Slack Technologies", legal_name: "Slack Technologies LLC", category: "SaaS", default_category_id: 9, contact_name: "Sales Billing", contact_email: "billing@slack.com", contact_phone: "+1 800-555-0188", tax_id: "VAT-9988112", remit_address: "500 Howard St, San Francisco CA", country: "United States", payment_terms_days: 15, default_currency: "USD", default_department: "Operations", tax_treatment: "standard", onboarding_status: "active", notes: "Team communication", is_active: true },
-    { id: 3, name: "Google Workspace", legal_name: "Google LLC", category: "Software", default_category_id: null, contact_name: "Google Cloud Sales", contact_email: "billing@google.com", contact_phone: "+1 800-555-0100", tax_id: "VAT-5544332", remit_address: "1600 Amphitheatre Pkwy, Mountain View CA", country: "United States", payment_terms_days: 30, default_currency: "USD", default_department: "Engineering", tax_treatment: "standard", onboarding_status: "active", notes: "Productivity suite", is_active: true },
+    { id: 1, name: "Amazon Web Services", legal_name: "Amazon Web Services Inc", category: "Infrastructure", default_category_id: 8, contact_name: "AWS Accounts Team", contact_email: "aws-receivables@amazon.com", contact_phone: "+1 800-555-0199", tax_id: "VAT-1294819", remit_address: "410 Terry Ave N, Seattle WA", country: "United States", payment_terms_days: 30, default_currency: "USD", default_department: "Engineering", tax_treatment: "standard", default_tax_status: "taxable", onboarding_status: "active", notes: "Hosting & compute", is_active: true },
+    { id: 2, name: "Slack Technologies", legal_name: "Slack Technologies LLC", category: "SaaS", default_category_id: 9, contact_name: "Sales Billing", contact_email: "billing@slack.com", contact_phone: "+1 800-555-0188", tax_id: "VAT-9988112", remit_address: "500 Howard St, San Francisco CA", country: "United States", payment_terms_days: 15, default_currency: "USD", default_department: "Operations", tax_treatment: "standard", default_tax_status: "non_taxable", onboarding_status: "active", notes: "Team communication", is_active: true },
+    { id: 3, name: "Google Workspace", legal_name: "Google LLC", category: "Software", default_category_id: null, contact_name: "Google Cloud Sales", contact_email: "billing@google.com", contact_phone: "+1 800-555-0100", tax_id: "VAT-5544332", remit_address: "1600 Amphitheatre Pkwy, Mountain View CA", country: "United States", payment_terms_days: 30, default_currency: "USD", default_department: "Engineering", tax_treatment: "standard", default_tax_status: null, onboarding_status: "active", notes: "Productivity suite", is_active: true },
   ];
   }
 
@@ -203,11 +213,11 @@
 
   if (!FinanceMockState.bills) {
     FinanceMockState.bills = [
-    { id: 1, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-001", vendor_reference: "AWS-INV-001", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-01", due_date: "2026-09-30", status: "approved", currency: "USD", subtotal: 4200.0, tax_amount: 0.0, total: 4200.0, amount_paid: 0.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "September cloud hosting", created_at: "2026-09-01T08:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 1, bill_id: 1, description: "EC2 + S3 usage", quantity: 1, unit_price: 4200.0, line_total: 4200.0 }] },
-    { id: 2, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-002", category_id: 9, category: "SaaS", department: "Operations", legal_entity: "Voyance Health Inc", issue_date: "2026-09-03", due_date: "2026-09-18", status: "paid", currency: "USD", subtotal: 320.0, tax_amount: 0.0, total: 320.0, amount_paid: 320.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Team plan renewal", created_at: "2026-09-03T09:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 2, bill_id: 2, description: "Slack Business+ (40 seats)", quantity: 40, unit_price: 8.0, line_total: 320.0 }] },
+    { id: 1, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-001", tax_status: "taxable", vendor_reference: "AWS-INV-001", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-01", due_date: "2026-09-30", status: "approved", currency: "USD", subtotal: 4200.0, tax_amount: 0.0, total: 4200.0, amount_paid: 0.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "September cloud hosting", created_at: "2026-09-01T08:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 1, bill_id: 1, description: "EC2 + S3 usage", quantity: 1, unit_price: 4200.0, line_total: 4200.0 }] },
+    { id: 2, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-002", tax_status: "non_taxable", category_id: 9, category: "SaaS", department: "Operations", legal_entity: "Voyance Health Inc", issue_date: "2026-09-03", due_date: "2026-09-18", status: "paid", currency: "USD", subtotal: 320.0, tax_amount: 0.0, total: 320.0, amount_paid: 320.0, requires_approval: false, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Team plan renewal", created_at: "2026-09-03T09:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 2, bill_id: 2, description: "Slack Business+ (40 seats)", quantity: 40, unit_price: 8.0, line_total: 320.0 }] },
     { id: 3, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-003", category_id: null, category: "", department: "", legal_entity: "Voyance Health Inc", issue_date: "2026-09-08", due_date: "2026-10-08", status: "draft", currency: "USD", subtotal: 1850.0, tax_amount: 0.0, total: 1850.0, amount_paid: 0.0, requires_approval: false, capture_source: "upload", extraction_confidence: 0.82, missing_fields: "category,department", is_reviewed: false, file_fingerprint: "sha256-aws-oct", attachment_name: "aws_september_invoice.pdf", attachment_url: "/api/finance/bills/3/attachment", notes: "Scanned PDF invoice awaiting coding", created_at: "2026-09-08T11:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 3, bill_id: 3, description: "Database Aurora Serverless", quantity: 1, unit_price: 1850.0, line_total: 1850.0 }] },
     { id: 4, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-004", category_id: 9, category: "SaaS", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-05", due_date: "2026-09-25", status: "draft", currency: "USD", subtotal: 750.0, tax_amount: 0.0, total: 750.0, amount_paid: 0.0, requires_approval: false, capture_source: "upload", extraction_confidence: 0.94, missing_fields: "cost_center", is_reviewed: false, notes: "Needs cost center assignment", created_at: "2026-09-05T09:30:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 4, bill_id: 4, description: "Slack Enterprise Grid Add-on", quantity: 1, unit_price: 750.0, line_total: 750.0 }] },
-    { id: 5, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-005", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-09", due_date: "2026-10-09", status: "pending_approval", currency: "USD", subtotal: 8900.0, tax_amount: 0.0, total: 8900.0, amount_paid: 0.0, requires_approval: true, approval_status: "pending", capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Requires VP approval for >$5k", created_at: "2026-09-09T14:00:00", created_by: "mock.creator@hrflow.test", lines: [{ id: 5, bill_id: 5, description: "Direct Connect 10G link", quantity: 1, unit_price: 8900.0, line_total: 8900.0 }] },
+    { id: 5, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-005", tax_status: "taxable", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-09", due_date: "2026-10-09", status: "pending_approval", currency: "USD", subtotal: 8900.0, tax_amount: 0.0, total: 8900.0, amount_paid: 0.0, requires_approval: true, approval_status: "pending", capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Requires VP approval for >$5k", created_at: "2026-09-09T14:00:00", created_by: "mock.creator@hrflow.test", lines: [{ id: 5, bill_id: 5, description: "Direct Connect 10G link", quantity: 1, unit_price: 8900.0, line_total: 8900.0 }] },
     { id: 6, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-006", category_id: 9, category: "SaaS", department: "Operations", legal_entity: "Voyance Health Inc", issue_date: "2026-09-03", due_date: "2026-09-18", status: "rejected", currency: "USD", subtotal: 320.0, tax_amount: 0.0, total: 320.0, amount_paid: 0.0, requires_approval: false, capture_source: "upload", extraction_confidence: 0.70, file_fingerprint: "sha256-slack-dup-10", attachment_name: "slack_renewal_receipt.pdf", attachment_url: "/api/finance/bills/6/attachment", is_reviewed: false, approval_status: "rejected", approval_comment: "Duplicate of BILL-2026-002", notes: "Suspected duplicate of BILL-2026-002", created_at: "2026-09-03T10:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 6, bill_id: 6, description: "Slack duplicate upload", quantity: 1, unit_price: 320.0, line_total: 320.0 }] },
     { id: 7, vendor_id: 1, vendor_name: "Amazon Web Services", bill_number: "BILL-2026-007", category_id: 8, category: "Infrastructure", department: "Engineering", legal_entity: "Voyance Health Inc", issue_date: "2026-09-20", due_date: _mockIsoDay(30), status: "scheduled", scheduled_payment_date: _mockIsoDay(25), currency: "USD", subtotal: 640.0, tax_amount: 0.0, total: 640.0, amount_paid: 0.0, approval_status: "approved", capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Scheduled support plan", created_at: "2026-09-20T09:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 7, bill_id: 7, description: "Support plan", quantity: 1, unit_price: 640.0, line_total: 640.0 }] },
     { id: 8, vendor_id: 2, vendor_name: "Slack Technologies", bill_number: "BILL-2026-008", category_id: 9, category: "SaaS", department: "Operations", legal_entity: "Voyance Health Inc", issue_date: "2026-09-02", due_date: "2026-09-30", status: "void", void_reason: "Duplicate", voided_by: "mock.admin@hrflow.test", currency: "USD", subtotal: 99.0, tax_amount: 0.0, total: 99.0, amount_paid: 0.0, capture_source: "manual", extraction_confidence: 1.0, is_reviewed: true, notes: "Cancelled add-on", created_at: "2026-09-02T09:00:00", created_by: "mock.ap@hrflow.test", lines: [{ id: 8, bill_id: 8, description: "Add-on", quantity: 1, unit_price: 99.0, line_total: 99.0 }] },
@@ -242,6 +252,7 @@
       if (params && params.book && params.book !== "consolidated") list = list.filter((b) => b.book === params.book);
       if (params && params.kind === "subscription") list = list.filter((b) => b.is_subscription);
       if (params && params.kind === "one_off") list = list.filter((b) => !b.is_subscription);
+      if (params && params.tax_status) list = list.filter((b) => params.tax_status === "missing" ? !b.tax_status : b.tax_status === params.tax_status);
       if (params && String(params.overdue) === "true") list = list.filter((b) => b.is_overdue);
       if (params && params.vendor_id) list = list.filter((b) => b.vendor_id === parseInt(params.vendor_id, 10));
       if (params && params.has_attachment !== undefined && params.has_attachment !== null && params.has_attachment !== "") {
@@ -421,9 +432,10 @@
       if (payload.save_as_draft && payload.is_paid_now) throw new Error("A draft cannot be recorded as already paid");
       const autoApproved = _can("finance.bill.approve") && !payload.save_as_draft;
 
+      const taxStatus = payload.tax_status || _mockVendorTaxDefault(payload.vendor_id);
       if (autoApproved || payload.is_paid_now) {
         // Leaving Draft (here: born Approved) runs the full checks
-        const missing = _missingToLeaveDraft(payload);
+        const missing = _mockRequireTaxStatus(_missingToLeaveDraft(payload), { ...payload, tax_status: taxStatus });
         if (missing.length) throw _validationError(missing);
         const dupRes = await this.checkDuplicateBills({
           vendor_id: payload.vendor_id,
@@ -467,6 +479,7 @@
         id: FinanceMockState.bills.length + 1,
         ...payload,
         status: st,
+        tax_status: taxStatus,
         save_as_draft: undefined,
         amount_paid: 0.0,
         is_reviewed: isRev,
@@ -529,6 +542,11 @@
       }
 
       const changes = { ...payload };
+      if ("tax_status" in changes && !changes.tax_status) {
+        if (bill.tax_status && bill.status !== "draft") throw new Error("The tax status can be changed but not removed once the bill has left Draft.");
+      } else if (!("tax_status" in changes) && !bill.tax_status && changes.vendor_id !== undefined && parseInt(changes.vendor_id, 10) !== bill.vendor_id) {
+        changes.tax_status = _mockVendorTaxDefault(changes.vendor_id);
+      }
       if ("bill_number" in changes) {
         const asked = String(changes.bill_number || "").trim().toUpperCase();
         if (!asked || asked === String(bill.bill_number || "").toUpperCase()) delete changes.bill_number;
@@ -606,6 +624,7 @@
           id, vendor_id: vendor ? vendor.id : null, vendor_name: vendor ? vendor.name : null,
           vendor_to_confirm: !vendor, suggested_vendor_name: vendor ? null : base,
           bill_number: null, vendor_reference: null, issue_date: null, due_date: null, status: "draft", currency: "EGP",
+          tax_status: _mockVendorTaxDefault(vendor && vendor.id),
           subtotal: 0, tax_amount: 0, total: 0, amount_paid: 0, capture_source: "upload", is_reviewed: false,
           attachment_name: name, attachment_url: `/api/finance/bills/${id}/attachment`,
           file_fingerprint: `sha256-mock-${name}-${id}`, created_by: "mock.admin@hrflow.test", created_at: new Date().toISOString(), lines: [],
@@ -626,8 +645,10 @@
       const bill = FinanceMockState.bills.find((b) => b.id === parseInt(id, 10));
       if (!bill) throw new Error("Bill not found");
       const target = _billNext("submit", bill);
-      const missing = _missingToLeaveDraft(bill);
+      const taxStatus = bill.tax_status || _mockVendorTaxDefault(bill.vendor_id);
+      const missing = _mockRequireTaxStatus(_missingToLeaveDraft(bill), { ...bill, tax_status: taxStatus });
       if (missing.length) throw _validationError(missing);
+      bill.tax_status = taxStatus;
       _mockAssignBillNumber(bill);
       bill.status = target;
       bill.approval_status = "pending";

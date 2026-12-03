@@ -134,6 +134,17 @@
             <label for="billDueDate">Due date <span class="req">*</span></label>
             <input type="date" id="billDueDate" required>
           </div>
+          <div class="form-field">
+            <label id="billTaxStatusLabel">Tax status <span class="req">*</span></label>
+            <div id="billTaxStatus" class="bill-seg" role="radiogroup" aria-labelledby="billTaxStatusLabel">
+              <label class="bill-seg-opt" for="billTaxTaxable">
+                <input type="radio" name="billTaxStatus" id="billTaxTaxable" value="taxable" onchange="onBillTaxStatusChange()"><span>Taxable</span>
+              </label>
+              <label class="bill-seg-opt" for="billTaxNonTaxable">
+                <input type="radio" name="billTaxStatus" id="billTaxNonTaxable" value="non_taxable" onchange="onBillTaxStatusChange()"><span>Non-taxable</span>
+              </label>
+            </div>
+          </div>
           <div class="form-field" id="billWhtToggleField">
             <label class="fv-dialog-check fv-dialog-check--bar" for="billWhtApplies">
               <span>Withholding tax applies</span>
@@ -382,6 +393,7 @@
         </div>
         <div class="fv-summary__meta">
           <div><span>Department:</span> <strong id="billApprovalDepartment">Engineering</strong></div>
+          <div><span>Tax status:</span> <strong id="billApprovalTaxStatus">—</strong></div>
           <div><span>Created by:</span> <strong id="billApprovalCreatedBy">—</strong></div>
         </div>
       </div>

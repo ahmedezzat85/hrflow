@@ -42,6 +42,9 @@ function _canBill(key) {
 const BILL_PILL_QUEUES = ["attention", "overdue", "to_pay", "paid", "all"];
 const BILL_STATUS_QUEUES = ["draft", "pending_approval", "rejected", "approved", "scheduled", "partially_paid", "paid", "void"];
 let _billKind = ""; // "" | subscription | one_off
+let _billTax = ""; // "" | taxable | non_taxable | missing
+// Tax status (D-065): a label on the bill; it changes no amount
+const BILL_TAX_LABELS = { taxable: "Taxable", non_taxable: "Non-taxable" };
 let _billGroup = false;
 const _billOpenGroups = new Set();
 
@@ -67,6 +70,14 @@ function onBillStatusFilterChange(value) {
 
 function onBillKindFilterChange(value) {
   _billKind = value || "";
+  const state = FinanceTable.getState("finance_bills");
+  state.page = 1;
+  FinanceTable.saveState("finance_bills", state);
+  loadFinanceBills();
+}
+
+function onBillTaxFilterChange(value) {
+  _billTax = value || "";
   const state = FinanceTable.getState("finance_bills");
   state.page = 1;
   FinanceTable.saveState("finance_bills", state);
@@ -208,6 +219,7 @@ async function loadFinanceBills(incomingParams) {
     const book = _billBookParam();
     if (book) params.book = book;
     if (_billKind) params.kind = _billKind;
+    if (_billTax) params.tax_status = _billTax;
 
     const [items] = await Promise.all([
       FinanceApi.getBills(params),
@@ -548,7 +560,7 @@ async function _populateBillVendorDropdown() {
   if (!sel) return;
   try {
     const vendors = await FinanceApi.getVendors({ is_active: true });
-    sel.innerHTML = `<option value="">— Select vendor —</option>` + vendors.map((v) => `<option value="${v.id}" data-default-category-id="${v.default_category_id || ''}">${escapeHtml(v.name)}</option>`).join("");
+    sel.innerHTML = `<option value="">— Select vendor —</option>` + vendors.map((v) => `<option value="${v.id}" data-default-category-id="${v.default_category_id || ''}" data-default-tax-status="${v.default_tax_status || ''}">${escapeHtml(v.name)}</option>`).join("");
   } catch (_) {}
 }
 
@@ -565,7 +577,39 @@ function onBillVendorChange() {
       onBillCategoryChange(true);
     }
   }
+  _applyVendorTaxDefault();
   onBillFieldInput();
+}
+
+function _billTaxStatus() {
+  return document.querySelector("input[name='billTaxStatus']:checked")?.value || "";
+}
+
+// userSet: a value the user chose (or one already stored on the bill) is not replaced by a vendor default
+function _setBillTaxStatus(value, userSet) {
+  document.querySelectorAll("input[name='billTaxStatus']").forEach((r) => { r.checked = r.value === value; });
+  const group = document.getElementById("billTaxStatus");
+  if (!group) return;
+  if (userSet) group.dataset.userModified = "true";
+  else delete group.dataset.userModified;
+}
+
+function _applyVendorTaxDefault() {
+  const group = document.getElementById("billTaxStatus");
+  if (!group || group.dataset.userModified === "true") return;
+  // An approved or paid bill left blank is not labelled by opening or editing it
+  if (_billEditStatus && _billEditStatus !== "draft" && _billEditStatus !== "rejected") return;
+  const opt = document.getElementById("billVendorId")?.selectedOptions[0];
+  _setBillTaxStatus(opt?.dataset?.defaultTaxStatus || "", false);
+}
+
+function onBillTaxStatusChange() {
+  const group = document.getElementById("billTaxStatus");
+  if (!group) return;
+  group.dataset.userModified = "true";
+  group.classList.remove("is-invalid");
+  group.removeAttribute("aria-invalid");
+  group.closest(".form-field")?.querySelector(".field-error-msg")?.remove();
 }
 
 function onBillCategoryChange(isAutoFill = false) {
@@ -1100,6 +1144,7 @@ function openCaptureBillModal() {
     delete catSel.dataset.autoFilled;
   }
   document.getElementById("billCategory").value = "";
+  _setBillTaxStatus("", false);
   document.getElementById("billLegalEntity").value = _defaultBillEntity();
   document.getElementById("billIssueDate").value = "";
   document.getElementById("billDueDate").value = "";
@@ -1140,6 +1185,7 @@ function openAddBillModal() {
     delete catSel.dataset.autoFilled;
   }
   document.getElementById("billCategory").value = "";
+  _setBillTaxStatus("", false);
   document.getElementById("billLegalEntity").value = _defaultBillEntity();
   const today = new Date().toISOString().split("T")[0];
   document.getElementById("billIssueDate").value = today;
@@ -1165,8 +1211,9 @@ async function openEditBillModal(billId) {
   FinanceForm.clearErrors("billModal");
   _resetBillCaptureSection();
   _resetBillMoreSection();
-  _populateBillVendorDropdown();
+  const vendorsLoaded = _populateBillVendorDropdown();
   await _populateBillCategoryDropdown();
+  await vendorsLoaded;
 
   // Hide "Bill is already paid" on edit mode
   const paidNowGroup = document.getElementById("billIsPaidNowGroup");
@@ -1240,6 +1287,8 @@ async function openEditBillModal(billId) {
     const amountEl = document.getElementById("billAmount");
     if (amountEl && !_billHasLineItems()) { amountEl.value = bill.total ? Number(bill.total).toFixed(2) : ""; amountEl.disabled = false; }
     _billEditStatus = bill.status;
+    _setBillTaxStatus(bill.tax_status || "", !!bill.tax_status);
+    _applyVendorTaxDefault();
     _resetBillStatusDisplay(bill);
     _checkBillMissingFields();
     _applyBillRoleView();
@@ -1487,6 +1536,7 @@ const BILL_FIELD_IDS = {
   category: "billCategoryId",
   currency: "billCurrency",
   lines: "billAmount",
+  tax_status: "billTaxStatus",
 };
 const BILL_PAYMENT_ERROR_FIELDS = {
   currency_mismatch: ["billPaidNowBankAccountId", "billPaymentBankAccountId"],
@@ -1557,6 +1607,13 @@ async function saveBillModal(mode = "primary") {
     }
   }
 
+  // Required when the bill leaves Draft; overseas subscription (SUB-) bills are exempt, as on the server
+  const leavingDraft = !isDraftSave && (!billId || _billEditStatus === "draft" || _billEditStatus === "rejected");
+  if (leavingDraft && !_billTaxStatus() && !billNumberEl.value.trim().toUpperCase().startsWith("SUB-")) {
+    FinanceForm.setFieldError("billTaxStatus", "Choose Taxable or Non-taxable.");
+    return;
+  }
+
   // AC 3: Duplicate detection check
   const dupBanner = document.getElementById("billDuplicateBanner");
   const dupVisible = dupBanner && dupBanner.style.display !== "none";
@@ -1621,6 +1678,7 @@ async function saveBillModal(mode = "primary") {
     legal_entity: document.getElementById("billLegalEntity").value || _defaultBillEntity(),
     category_id: document.getElementById("billCategoryId")?.value ? parseInt(document.getElementById("billCategoryId").value, 10) : null,
     category: document.getElementById("billCategory")?.value.trim() || null,
+    tax_status: _billTaxStatus() || null,
     issue_date: issueDate || null,
     due_date: dueDate || null,
     currency: document.getElementById("billCurrency").value,
@@ -1908,6 +1966,8 @@ function openBillApprovalModal(billId, decision) {
   if (amtEl) amtEl.textContent = `${bill.currency || "USD"} ${Number(bill.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
   if (deptEl) deptEl.textContent = bill.department || "General";
   if (createdEl) createdEl.textContent = bill.created_by || "System";
+  const taxEl = document.getElementById("billApprovalTaxStatus");
+  if (taxEl) taxEl.textContent = BILL_TAX_LABELS[bill.tax_status] || "Not set";
 
   // Check maker-checker segregation of duties
   const currentUserEmail = (window.currentUser && window.currentUser.email) || (typeof Api !== "undefined" && Api.getCurrentUser && Api.getCurrentUser()?.email) || "";
@@ -2403,6 +2463,7 @@ async function openAddVendorModal() {
   if (document.getElementById("fVendorLegalName")) document.getElementById("fVendorLegalName").value = "";
   document.getElementById("fVendorCategory").value = "General";
   if (document.getElementById("fVendorDefaultCategoryId")) document.getElementById("fVendorDefaultCategoryId").value = "";
+  document.getElementById("fVendorDefaultTaxStatus").value = "";
   document.getElementById("fVendorEmail").value = "";
   document.getElementById("fVendorPhone").value = "";
   if (document.getElementById("fVendorContactName")) document.getElementById("fVendorContactName").value = "";
@@ -2438,6 +2499,7 @@ async function openEditVendorModal(id) {
   if (document.getElementById("fVendorDefaultCategoryId")) {
     document.getElementById("fVendorDefaultCategoryId").value = v.default_category_id ? String(v.default_category_id) : "";
   }
+  document.getElementById("fVendorDefaultTaxStatus").value = v.default_tax_status || "";
   document.getElementById("fVendorEmail").value = v.contact_email || "";
   document.getElementById("fVendorPhone").value = v.contact_phone || "";
   if (document.getElementById("fVendorContactName")) document.getElementById("fVendorContactName").value = v.contact_name || "";
@@ -2495,6 +2557,7 @@ async function saveVendor() {
     legal_name: legal_name || null,
     category: category || "General",
     default_category_id: default_cat_val ? parseInt(default_cat_val, 10) : null,
+    default_tax_status: document.getElementById("fVendorDefaultTaxStatus").value || null,
     contact_email: contact_email || null,
     contact_phone: contact_phone || null,
     contact_name: contact_name || null,
@@ -2566,6 +2629,8 @@ window.filterFinanceBills = filterFinanceBills;
 window.setBillWorkQueue = setBillWorkQueue;
 window.onBillStatusFilterChange = onBillStatusFilterChange;
 window.onBillKindFilterChange = onBillKindFilterChange;
+window.onBillTaxFilterChange = onBillTaxFilterChange;
+window.onBillTaxStatusChange = onBillTaxStatusChange;
 window.onBillGroupToggle = onBillGroupToggle;
 window.clearBillSearch = clearBillSearch;
 window.loadFinanceBillQueueCounts = loadFinanceBillQueueCounts;

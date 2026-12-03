@@ -71,6 +71,12 @@
                   <option value="subscription">Subscriptions</option>
                   <option value="one_off">One-off</option>
                 </select>
+                <select class="fv-select" id="financeBillTaxFilter" aria-label="Tax status" onchange="onBillTaxFilterChange(this.value)">
+                  <option value="">Tax status: all</option>
+                  <option value="taxable">Taxable</option>
+                  <option value="non_taxable">Non-taxable</option>
+                  <option value="missing">Missing</option>
+                </select>
                 <label for="financeBillGroupToggle" class="fv-toggle">
                   <input type="checkbox" id="financeBillGroupToggle" onchange="onBillGroupToggle(this.checked)"> Group by vendor
                 </label>
