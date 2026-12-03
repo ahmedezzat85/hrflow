@@ -19,6 +19,15 @@
               </div>
             </div>
 
+            <!-- Yearly Arabic accountant sheet (D-067); shown to users who may see salary totals -->
+            <div class="fv-callout fv-callout--row" id="accountantSheetCard" style="display:none">
+              <span><strong>Accountant sheet (<bdi>صندوق</bdi>)</strong>: one year of the Local book in Excel. A draft: check it before sharing.</span>
+              <select id="accountantSheetYear" class="form-input fv-select" data-hv-dropdown="sm" aria-label="Accountant sheet year"></select>
+              <button type="button" class="btn btn-outline btn-sm" id="accountantSheetDownloadBtn" onclick="downloadAccountantSheet()">
+                <i class="fa-solid fa-file-excel"></i> Download
+              </button>
+            </div>
+
             <!-- Report library: one table (the rows keep the .report-catalog-card hook) -->
             <div class="fv-table-card" id="reportLibraryGrid">
               <!-- Dynamically populated by finance-reports.js -->

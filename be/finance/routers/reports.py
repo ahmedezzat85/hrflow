@@ -6,9 +6,11 @@ Supports dual-format responses: default JSON (for UI tables) and XLSX (for Excel
 """
 from typing import Dict, Any, Optional, Set, List
 from datetime import datetime
-from fastapi import APIRouter, Depends, Query, Response, Path
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, Path
 
 from core.permissions import require_permission, get_current_user_permissions
+from finance.accountant_sheet.rows import SheetExportError, build_sheet_data
+from finance.accountant_sheet.workbook import build_workbook
 from finance.deps import get_reports_service, get_attention_service, get_forecast_service
 from finance.services.reports_service import ReportsService
 from finance.services.attention_service import AttentionQueueService
@@ -641,6 +643,35 @@ def export_report_file(
             "X-Export-Report-Key": req.report_key,
             "X-Export-Format": req.format.lower(),
         },
+    )
+
+
+@router.get("/accountant-sheet")
+def export_accountant_sheet(
+    year: int = Query(..., ge=2020, le=2100, description="Calendar year of the Local-book sheet"),
+    service: ReportsService = Depends(get_reports_service),
+    current_user: dict = Depends(require_permission("finance.report.read")),
+    payroll_user: dict = Depends(require_permission("finance.payroll.read")),  # the sheet shows salary totals
+):
+    """The yearly Arabic accountant sheet (D-067), generated from the Local-book ledger. A draft to check."""
+    try:
+        data = build_sheet_data(service.db, year)
+    except SheetExportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    content = build_workbook(data)
+    file_name = f"accountant-sheet-{year}.xlsx"
+    service.record_export_audit(
+        report_key="accountant_sheet",
+        export_format="xlsx",
+        user_email=current_user.get("email"),
+        row_count=len(data.lines),
+        file_name=file_name,
+        filters={"year": year},
+    )
+    return Response(
+        content=content,
+        media_type=XLSX_MIME,
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"', "Cache-Control": "no-store"},
     )
 
 

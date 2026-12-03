@@ -6252,6 +6252,55 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     return { success: true, file_name: fileName };
   },
 
+  async downloadAccountantSheet(year) {
+    const fallbackName = `accountant-sheet-${year}.xlsx`;
+    const save = (blob, fileName) => {
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      return { success: true, file_name: fileName };
+    };
+
+    if (_isMock()) {
+      if (!FinanceMockState.reportExportAudits) FinanceMockState.reportExportAudits = [];
+      FinanceMockState.reportExportAudits.unshift({
+        id: Date.now(),
+        report_key: "accountant_sheet",
+        export_format: "xlsx",
+        user_email: "admin@hrflow.test",
+        row_count: 24,
+        file_name: fallbackName,
+        filters: { year },
+        created_at: new Date().toISOString(),
+      });
+      const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      return save(new Blob(["HRFlow Mock Binary Export Content"], { type: mime }), fallbackName);
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/finance/reports/accountant-sheet?year=${encodeURIComponent(year)}`, {
+      credentials: "include",
+    });
+    if (res.status === 401) {
+      if (typeof forceSessionExpiredLogout === "function") forceSessionExpiredLogout();
+      throw new Error("Session expired. Please sign in again.");
+    }
+    if (!res.ok) {
+      let detail = `Export failed (${res.status})`;
+      try {
+        const data = await res.json();
+        detail = data.detail || data.error || detail;
+      } catch (_) {}
+      throw new Error(detail);
+    }
+    const match = (res.headers.get("Content-Disposition") || "").match(/filename="?([^"]+)"?/);
+    return save(await res.blob(), match ? match[1] : fallbackName);
+  },
+
   async getExportAudits(reportKey, limit = 50) {
     if (_isMock()) {
       let list = [...(FinanceMockState.reportExportAudits || [])];
