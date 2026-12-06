@@ -172,7 +172,7 @@ window.AnalyticsIncome = (() => {
 
   // ---- transfers -------------------------------------------------------------------------------------------
   const FLAG_TEXT = { no_reference: "No reference", not_settled: "Not settled", possible_duplicate: "May be recorded twice" };
-  const statusPill = (t) => FinanceUI.statusPill(t.settlement_status === "settled" && t.confirmed_leg === "both" ? "settled" : "waiting", t.settlement_status === "settled" ? "Settled" : String(t.settlement_status || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
+  const statusPillArgs = (t) => [t.settlement_status === "settled" && t.confirmed_leg === "both" ? "settled" : "waiting", t.settlement_status === "settled" ? "Settled" : String(t.settlement_status || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())];
   const flagPills = (t) => (t.flags || []).filter((f) => f !== "not_settled").map((f) => FinanceUI.statusPill("waiting", FLAG_TEXT[f] || f)).join(" ");
   const received = (t) => (t.to_currency === t.from_currency ? `${money(t.to_amount, t.to_currency)} <span class="fv-sub">received</span>` : `${money(t.to_amount, t.to_currency)} <span class="fv-sub">credited</span>`);
 
@@ -180,10 +180,10 @@ window.AnalyticsIncome = (() => {
     const list = detail.transfers || [];
     const empty = (cols) => `<tr><td colspan="${cols}" class="fv-an-empty">No transfers from the US company in this period.</td></tr>`;
     $("incomeTransfersShortHead").innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Reference</th><th scope=\"col\" class=\"fv-num\">Sent</th><th scope=\"col\" class=\"fv-num\">Received</th><th scope=\"col\">Status</th></tr>";
-    $("incomeTransfersShortBody").innerHTML = list.length ? list.slice(0, 5).map((t) => `<tr data-transfer="${t.id}"><td>${esc(t.date)}</td><td>${esc(t.reference || "No reference")}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${received(t)}</td><td>${statusPill(t)} ${flagPills(t)}</td></tr>`).join("") : empty(5);
+    $("incomeTransfersShortBody").innerHTML = list.length ? list.slice(0, 5).map((t) => `<tr data-transfer="${t.id}"><td>${esc(t.date)}</td><td>${esc(t.reference || "No reference")}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${received(t)}</td><td>${FinanceUI.statusPill(...statusPillArgs(t))} ${flagPills(t)}</td></tr>`).join("") : empty(5);
     $("incomeAllTransfers").style.display = list.length > 5 ? "" : "none";
     $("incomeTransfersHead").innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Reference</th><th scope=\"col\" class=\"fv-num\">Sent</th><th scope=\"col\" class=\"fv-num\">Received</th><th scope=\"col\" class=\"fv-num\">Rate</th><th scope=\"col\" class=\"fv-num\">Fee</th><th scope=\"col\">From</th><th scope=\"col\">To</th><th scope=\"col\">Status</th></tr>";
-    $("incomeTransfersBody").innerHTML = list.length ? list.map((t) => `<tr data-transfer="${t.id}"><td>${esc(t.date)}</td><td>${esc(t.reference || "No reference")}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${received(t)}</td><td class="fv-num">${t.fx_rate ? esc(String(t.fx_rate)) : "&mdash;"}</td><td class="fv-num">${t.fee ? money(t.fee, t.from_currency) : "&mdash;"}</td><td>${esc(t.from_account)}</td><td>${esc(t.to_account)}</td><td>${statusPill(t)} ${flagPills(t)}</td></tr>`).join("") : empty(9);
+    $("incomeTransfersBody").innerHTML = list.length ? list.map((t) => `<tr data-transfer="${t.id}"><td>${esc(t.date)}</td><td>${esc(t.reference || "No reference")}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${received(t)}</td><td class="fv-num">${t.fx_rate ? esc(String(t.fx_rate)) : "&mdash;"}</td><td class="fv-num">${t.fee ? money(t.fee, t.from_currency) : "&mdash;"}</td><td>${esc(t.from_account)}</td><td>${esc(t.to_account)}</td><td>${FinanceUI.statusPill(...statusPillArgs(t))} ${flagPills(t)}</td></tr>`).join("") : empty(9);
   }
 
   // ---- transactions ----------------------------------------------------------------------------------------
