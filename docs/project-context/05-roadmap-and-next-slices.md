@@ -401,7 +401,7 @@ Decision D-061 (proposed), open question Q-028. Plan: `docs/finance-module/invoi
 
 Phases in `docs/finance-module/analytics-page-plan.md`. Phases 1 (page and Revenue), 2 (Compare), 3 (Commissions) and 4 (Sales performance) built. Phase 5 (a converted total) is not scheduled: it needs a new decision.
 
-Income report (money received from the US company): plan proposed in `docs/finance-module/income-report-plan.md`, owner answered Q1 to Q8 on December 6, 2026 (all transfers are payment for development services, backed by an invoice, 0% VAT, USD). Phase 1 (read-only Income tab) can start; Q9 (how such payments are recorded today) is needed before Phase 2.
+Income report (money received from the US company): plan proposed in `docs/finance-module/income-report-plan.md`, owner answered Q1 to Q8 on December 6, 2026 (all transfers are payment for development services, backed by an invoice, 0% VAT, USD). payments are recorded as transfers (Q9). Phase 1 (read-only Income tab) can start.
 
 ## 4. Deferred Until Decision
 

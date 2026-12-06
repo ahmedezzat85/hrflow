@@ -1,6 +1,6 @@
 # Income Report (Money Received from the US Company) — Plan
 
-- **Status:** Owner answered Q1 to Q8 on 6 December 2026 (§3); Q9 is still open. Nothing is built. Phase 1 can start.
+- **Status:** Owner answered Q1 to Q9 on 6 December 2026 (§3). Nothing is built. Phase 1 can start.
 - **Origin:** Raised by the owner on 3 December 2026 while accepting D-068 (Analytics): money received from the US company is not revenue, so Analytics leaves it out. "We can cover that matter in another kind of reporting as income reports, which accounts for the taxes and legal matters in Egypt."
 - **Risk level:** High (finance figures that may support tax filings). Follow the high-risk workflow in `AGENTS.md`.
 - **Decision to record when accepted:** D-069 (next free number).
@@ -37,11 +37,11 @@ Data readiness (measure on production first): number and size of inter-book tran
 | Q7 | Costs paid by the US company | None; it is only payment for development services. | Out of scope. |
 | Q8 | Documents per transfer | **An invoice.** | No transfer attachments. The invoice (already stored and authorized) is the document. |
 
-### Still open
+### Q9 (answered)
 
-| # | Question | Why it matters | Proposed default |
+| # | Question | Answer | Effect on the plan |
 |---|---|---|---|
-| Q9 | How is such a payment recorded today: as a transfer from the US account to the Egyptian account, as a receipt on the invoice of the intercompany customer, or both? Does the Egyptian account receive USD or EGP? | HRFlow has both ways. Recording the same money both ways counts it twice in the Local view (income from the US company and intercompany income). The answer decides the link rule in §4.4 and the EGP column. | One record per payment: a transfer that is linked to the invoice it pays, which then needs no second receipt. The report flags a transfer and an invoice receipt of the same amount close in date as a possible double record. |
+| Q9 | How is such a payment recorded today: as a transfer from the US account to the Egyptian account, as a receipt on the invoice of the intercompany customer, or both? Does the Egyptian account receive USD or EGP? | HRFlow has both ways. Recording the same money both ways counts it twice in the Local view (income from the US company and intercompany income). The answer decides the link rule in §4.4 and the EGP column. | **Recorded as a transfer** from the US account to the Egyptian account. Whether the Egyptian account receives USD or EGP was not stated; the report handles both (§4.2). | A transfer is the one record of the money. Phase 2 links it to the invoice it pays and the invoice then needs no second receipt. Phase 1 flags any invoice receipt on the intercompany customer that matches a transfer in amount and date as a possible double record. |
 
 ## 4. Design
 
@@ -93,7 +93,7 @@ Each phase is one pull request with tests.
 | 2 | Link transfers to invoices (settlement), over-application refused, undo reopens | Paid invoices equal linked transfers; no double count in the Local view; audit entries |
 | 3 | Excel export, audited, with the standing agreement note | Export equals the screen; formula-injection test |
 
-Phase 1 can start now. Q9 should be answered before Phase 2.
+Phase 1 can start now. Phase 2 follows once Phase 1 is reviewed.
 
 ## 8. Tests
 
