@@ -315,12 +315,6 @@
   function selectTab(tab) {
     const wanted = TAB_PERMISSIONS[tab] ? tab : "revenue";
     state.tab = allowed(wanted) ? wanted : Object.keys(TAB_PERMISSIONS).find(allowed) || "revenue";
-    $("analyticsTabs").querySelectorAll("[data-analytics-tab]").forEach((b) => {
-      const on = b.dataset.analyticsTab === state.tab;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", String(on));
-      b.style.display = allowed(b.dataset.analyticsTab) ? "" : "none";
-    });
     showPanes();
     if (state.tab === "commissions") return AnalyticsCommissions.load();
     if (state.tab === "performance") return AnalyticsPerformance.load();
@@ -353,24 +347,21 @@
     $("analyticsProduct").addEventListener("change", (e) => { state.product = e.target.value; render(); });
     $("analyticsCustomer").addEventListener("change", (e) => { state.customer = e.target.value; render(); });
     $("analyticsRetry").addEventListener("click", () => load());
-    segmented("analyticsTabs", "analytics-tab", (v) => {
-      selectTab(v);
-      if (window.Router) Router.setParams([v], ["a-finance-analytics"]);
-    }, "active");
     AnalyticsCompare.wire(segmented);
     AnalyticsCommissions.wire(segmented);
     AnalyticsPerformance.wire(segmented);
+    AnalyticsHub.wire();
   }
 
-  window.AnalyticsPage = { state, MONTHS, SIZES, COMPANIES, esc, money, periodsFor, thisMonth, isRunning, total, groupBy, inPeriod, filtered, ofCompany, usMissing, change, changeHtml, reviewNote, missingUsNote, showNotes };
-  window.openAnalyticsTab = selectTab;
+  window.AnalyticsPage = { selectTab, state, MONTHS, SIZES, COMPANIES, esc, money, periodsFor, thisMonth, isRunning, total, groupBy, inPeriod, filtered, ofCompany, usMissing, change, changeHtml, reviewNote, missingUsNote, showNotes };
+  window.openAnalyticsTab = (id) => AnalyticsHub.open(id);
 
-  // The sidebar opens Revenue; a link with a tab in it switches after the load (router.js).
+  // The sidebar opens the gallery; a link with a report in it opens that report after the load (router.js).
   window.loadFinanceAnalyticsPage = function loadFinanceAnalyticsPage() {
     wire();
     fillPeriods();
     state.ready = false;
     state.failed = false;
-    return selectTab("revenue");
+    return AnalyticsHub.home();
   };
 })();

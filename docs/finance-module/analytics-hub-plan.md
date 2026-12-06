@@ -1,6 +1,6 @@
 # Analytics Hub (Gallery, Report List, Customize) — Plan
 
-- **Status:** Design approved by the owner on 6 December 2026. Nothing is built. Phase H1 can start.
+- **Status:** Design approved by the owner on 6 December 2026. Phase H1 built (see section 10). H2 to H4 not started.
 - **Design canvas:** https://claude.ai/artifact/JVQerX5ocwy6ry6TVnLdWW (boards 1 to 5 are the approved design; the later boards are discarded ideas).
 - **Risk level:** Medium. Navigation and front-end structure; no money figures change in H1. Follow the standard workflow in `AGENTS.md`; the income report (see `income-report-plan.md`) is high risk.
 - **Decision to record when accepted:** D-069 (hub structure). The income report is D-070.
@@ -66,3 +66,9 @@ H1 is a front-end change only. H2 can be built in parallel with H1 because it is
 ## 9. Records to update during the build
 
 `docs/project-context/04-decision-log.md` (D-069, D-070), `05-roadmap-and-next-slices.md` section 3S.
+
+## 10. What H1 delivered, and what it left for later
+
+Built: registry (`fe/public/js/finance-analytics-hub.js`), gallery home with Pinned, groups and "Available to add", the report list (find box, folding groups, Customize), breadcrumb and Pin on each report, Ctrl K search, Customize (switch on or off, group, order, pin, reset), preferences kept in the browser, a Reports button that opens the list on phones, and deep links such as `#/finance/analytics/compare`. The four reports keep their content and permissions; the tab bar is gone. Spec: `finance-analytics-hub.spec.js`.
+
+Left for later: previews on cards (sparklines and figures), folding the list to icons, a bottom sheet for the phone list (H1 opens it inline), and moving preferences to the server. Browser back from a report returns to the gallery, not to the previous report, because switching reports replaces the address instead of adding to it.

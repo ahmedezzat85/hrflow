@@ -11,7 +11,7 @@ test.describe('Analytics page, Commissions (D-068)', () => {
     await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAdminPage(page, 'a-finance-analytics');
-    await page.locator('#analyticsTabs [data-analytics-tab="commissions"]').click();
+    await page.locator('[data-report=\"commissions\"]:visible').first().click();
     await expect(page.locator('#commissionRows tr').first()).toBeVisible({ timeout: 10000 });
   }
 

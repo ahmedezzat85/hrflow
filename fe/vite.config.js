@@ -48,6 +48,7 @@ const APP_SCRIPT_ORDER = [
   'finance-import.js',
   'finance-reports.js',
   'finance-analytics-page.js',
+  'finance-analytics-hub.js',
   'finance-analytics-compare.js',
   'finance-analytics-commissions.js',
   'finance-analytics-performance.js',

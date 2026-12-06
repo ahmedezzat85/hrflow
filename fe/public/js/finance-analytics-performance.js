@@ -187,7 +187,7 @@ window.AnalyticsPerformance = (() => {
     const { period } = periods();
     const earned = state.rows.some((r) => String(r.salesperson_id) === state.rep && r.month.startsWith(`${period.year}-`));
     AnalyticsCommissions.preset(state.rep, earned ? period.year : null);
-    document.querySelector('#analyticsTabs [data-analytics-tab="commissions"]').click();
+    AnalyticsHub.open('commissions');
   }
 
   function wire(segmented) {

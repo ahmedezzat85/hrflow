@@ -8,6 +8,7 @@ test.describe('Analytics page, Compare (D-068)', () => {
 
   async function openAnalytics(page) {
     await openAdminPage(page, 'a-finance-analytics');
+    await page.locator('[data-report="revenue"]:visible').first().click();
     await expect(page.locator('#analyticsCards .fv-card').first()).toBeVisible({ timeout: 10000 });
   }
 
@@ -18,7 +19,7 @@ test.describe('Analytics page, Compare (D-068)', () => {
     await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAnalytics(page);
-    await page.locator('#analyticsTabs [data-analytics-tab="compare"]').click();
+    await page.locator('[data-report=\"compare\"]:visible').first().click();
     await expect(page.locator('#compareTable tbody tr').first()).toBeVisible();
   });
 
@@ -34,7 +35,7 @@ test.describe('Analytics page, Compare (D-068)', () => {
     await expect(page.locator('#comparePanel [data-mover="VoyanceX"]')).toContainText('+$4,500.00');
     await expect(page.locator('#analyticsNotCounted')).toContainText('$750.00');
 
-    await page.locator('#analyticsTabs [data-analytics-tab="revenue"]').click();
+    await page.locator('[data-report=\"revenue\"]:visible').first().click();
     await expect(page.locator('#analyticsRevenuePane')).toBeVisible();
     await expect(page.locator('#analyticsComparePane')).toBeHidden();
   });
