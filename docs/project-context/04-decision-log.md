@@ -711,7 +711,7 @@ This document records durable product and architectural decisions approved by th
 - **Compatibility:** no schema change. `revenue-breakdown` rows gain `customer_id` and `counted`; its totals and exports keep their columns.
 - **Phase 3 (Commissions):** the Commissions tab lists periods per salesperson, with a statement that can be printed or downloaded as Excel (downloads are audited). Settling a period that has not ended is now refused by the server (400) for every client, including the older commission report.
 - **Phase 4 (Sales performance):** needs `finance.commission.read`. Every figure comes from accrued commission rows (`GET /api/finance/commissions/performance`); products are each commission split over its invoice's lines by line total, in cents, so the parts add up to the row.
-- **Open:** a separate income report for money received from the US company, with Egyptian tax and legal treatment. Proposed plan: `docs/finance-module/income-report-plan.md` (awaiting the owner's answers).
+- **Open:** the Analytics hub (gallery, report list, Customize) is planned in `docs/finance-module/analytics-hub-plan.md` and the Egypt income report in `docs/finance-module/income-report-plan.md`; both await build and will be recorded as D-069 and D-070.
 - **Related References:** `fe/public/js/finance-analytics-page.js`, `be/tests/test_finance_analytics_page.py`, `fe/tests/ui/finance-analytics-page-revenue.spec.js`.
 
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:

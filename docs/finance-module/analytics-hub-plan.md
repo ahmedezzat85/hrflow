@@ -1,0 +1,68 @@
+# Analytics Hub (Gallery, Report List, Customize) — Plan
+
+- **Status:** Design approved by the owner on 6 December 2026. Nothing is built. Phase H1 can start.
+- **Design canvas:** https://claude.ai/artifact/JVQerX5ocwy6ry6TVnLdWW (boards 1 to 5 are the approved design; the later boards are discarded ideas).
+- **Risk level:** Medium. Navigation and front-end structure; no money figures change in H1. Follow the standard workflow in `AGENTS.md`; the income report (see `income-report-plan.md`) is high risk.
+- **Decision to record when accepted:** D-069 (hub structure). The income report is D-070.
+
+## 1. Goal
+
+Make Analytics a place that can hold many reports for years, built a report at a time by the owner, without hard navigation or data nobody asked to see. Today every report is a horizontal tab inside one page; that stops working at about eight reports.
+
+## 2. Owner decisions (6 December 2026)
+
+| Topic | Decision |
+|---|---|
+| Home | A gallery of report cards, as in design board 1: Pinned row, groups (Money in, Sales team), and an "Available to add" shelf of reports that are switched off. |
+| Navigation | Gallery for choosing; a left list of reports once a report is open; search with Ctrl K from anywhere. Reports are never tabs beside each other. |
+| Tabs | Only inside one report, for views of the same figures (for example Overview, Transactions, Transfers). |
+| Look | Same page style as the existing app (the style of the current Analytics pages). Idea 3's month cards and money-flow graph are used on the income report. |
+| Growth | New reports are registered once, arrive switched off, and the owner switches them on in Customize. |
+| Reports & Export page | Untouched. Nothing is added to it. |
+| Audience | A report is listed, searchable and openable only for roles that hold its permission. |
+
+## 3. How it works
+
+- **Report registry** (one front-end module): each report has `id`, title, one-line description, group, icon, required permission, entity scope (company, Egypt, US), preview kind (spark or bars), and `defaultOn`. The gallery, the left list, search and Customize all read this one list. Adding a report means adding one entry and its page.
+- **Pages and addresses:** each report is its own page with its own address, following the app's existing page-routing pattern (confirm in H1; the current page id is `a-finance-analytics`). Browser back returns to the previous report or the gallery. Old links to `#revenue`-style tabs keep working through a redirect.
+- **Left list:** same groups as the gallery, a "All reports" link at the top, a find box, Pinned on top once there is a pin, folding groups that remember their state, a fold-to-icons mode on desktop, and on phones a Reports button that opens a bottom sheet.
+- **Search (Ctrl K):** searches titles, descriptions and group names of the reports the user may see.
+- **Customize:** switch on/off, choose the group, pin, and reorder inside a group. Reports the user may not see are not shown at all.
+- **Preferences storage:** per user, in the browser first (no schema change). Moving them to the server, so they follow the user between machines, is an open question (section 8).
+- **Previews on cards:** small sparklines and bars come from a light "preview" call per report, loaded after the gallery paints, and never block it. A card without data shows its description only.
+
+## 4. Phases
+
+| Phase | Delivers | Done when |
+|---|---|---|
+| H1 | The shell: registry, gallery home, left list, search, Customize, pins; the four existing reports (Revenue, Compare, Sales performance, Commissions) moved into it with unchanged content and permissions; the tab bar removed | Every existing figure and export is byte-for-byte the same; a user without a permission sees neither the card, the list entry nor the search hit; mock mode covers admin and employee |
+| H2 | Egypt income backend (see `income-report-plan.md`) | Counted + needing review = Local profit and loss revenue, to the cent, for any period |
+| H3 | Egypt income page: Overview, Transactions, Transfers views, month cards, flow graph, reconciliation, review flow | Matches the design; no console errors; light and dark |
+| H4 | Excel export for the accountant, audited; phone polish | Export equals the screen; formula-injection test |
+
+H1 is a front-end change only. H2 can be built in parallel with H1 because it is backend only.
+
+## 5. Files expected to change in H1
+
+`fe/src/partials/admin/sections/finance-analytics-page.html` (replace the tab bar with the shell and per-report sections), `fe/public/js/finance-analytics-page.js` (split the per-tab logic into per-report modules; keep `TAB_PERMISSIONS` as the registry permissions), a new registry module and shell module under `fe/public/js/`, `fe/public/js/finance-nav.js` (page routing only), `fe/src/styles/modules/finance-v2.css` (shell classes under `.fv`, tokens only), `fe/api/finance/*` mock handlers for previews, and the generated `fe/finance-api.js` via the project's script. No `be/` change.
+
+## 6. Tests
+
+- UI (`finance-analytics-hub.spec.js`): gallery shows only permitted reports; switched-off reports appear only under "Available to add"; switching on adds the card, list entry and search hit; pin appears on Home; each existing report still renders its figures; back button; Ctrl K; phone sheet; light and dark; no console errors.
+- Existing specs (`finance-analytics-page-*.spec.js`) updated for the new entry points, not weakened.
+- Checks: `npm run build`, `lint:finance-tokens`, `lint:token-drift`, the style baseline, route-guard inventory.
+
+## 7. Risks
+
+- Moving the four existing reports into the shell could change what they show. Mitigation: H1 changes no figure; compare mock outputs before and after.
+- Hiding by permission in the front end is not security. Every report endpoint keeps its `require_permission` check; the registry only decides what to show.
+- Per-browser preferences mean a different machine starts from the defaults.
+
+## 8. Open questions
+
+1. **Preferences:** per user in the browser (recommended for H1, no schema), or on the server so they follow the user? A server store needs a small table and a migration.
+2. **Default on:** recommended defaults are the four current reports plus Egypt income for owner and accountant; everything else off.
+
+## 9. Records to update during the build
+
+`docs/project-context/04-decision-log.md` (D-069, D-070), `05-roadmap-and-next-slices.md` section 3S.
