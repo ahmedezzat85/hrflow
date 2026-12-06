@@ -1,6 +1,6 @@
 # Egypt Income Report (Money In, All Sources) — Plan
 
-- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). Nothing is built. H2 can start.
+- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). H2 (backend, `GET /api/finance/reports/income-by-source`) built; H3 and H4 not started.
 - **Origin:** D-068 leaves money received from the US company out of Analytics revenue. The owner asked for an income report for the Egyptian entity that shows all money in, with the US transfers as one source, and that works with the Egyptian tax reports.
 - **Risk level:** High (finance figures that may support tax filings). Follow the high-risk workflow in `AGENTS.md`.
 - **Decision to record when accepted:** D-070. The Analytics shell is D-069 (`analytics-hub-plan.md`).
@@ -35,7 +35,7 @@ Money moved between the entity's own accounts is shown beside the report as "Not
 
 ## 4. Backend (H2)
 
-`GET /api/finance/reports/income-by-source?date_from=&date_to=&currency=` in `reports_service.py` and `routers/reports.py`: totals per source, per month, the reconciliation terms, the transfer list (date, reference, USD sent, EGP credited, rate, fee, status) and a paged transaction list for the ledger view. Reuse `revenue_breakdown` classification and `cash_basis.classify_view`; no second classifier. Access `finance.report.read`. No migration. Only settled transfers with both legs confirmed count; in-transit and one-legged transfers are listed apart. Bank account numbers never appear; accounts are shown by name.
+`GET /api/finance/reports/income-by-source?date_from=&date_to=&currency=` in `reports_service.py` and `routers/reports.py`: totals per source, per month, the reconciliation terms, the transfer list (date, reference, USD sent, EGP credited, rate, fee, status) and a paged transaction list for the ledger view. Reuse `revenue_breakdown` classification and `cash_basis.classify_view`; no second classifier. Access `finance.report.read`. No migration. The figures follow the ledger exactly as the Local profit and loss does, so a transfer whose money-in row exists counts even while it is still in transit; it carries a "not settled" flag instead of being left out. Bank account numbers never appear; accounts are shown by name.
 
 Review flags (never blocking): money with no source (needs review), a transfer with no reference, a transfer still in transit, a transfer that looks recorded twice.
 
@@ -60,3 +60,7 @@ Backend: the four sources tie to Local profit and loss revenue for any period (i
 ## 9. Records to update during the build
 
 `docs/project-context/04-decision-log.md` (D-070, linked from D-028, D-068 and D-069) and `05-roadmap-and-next-slices.md`.
+
+## 10. What H2 delivered
+
+`ReportsService.get_income_by_source` and `GET /api/finance/reports/income-by-source` (`date_from` and `date_to` required, optional `currency`, `limit`, `offset`; permission `finance.report.read`; read-only; no migration). The response has totals per currency and source, a monthly series, a reconciliation row per currency (counted, needing review, total, Local profit and loss revenue taken from `get_profit_and_loss`, difference), the US transfers with their flags (`no_reference`, `not_settled`, `possible_duplicate`), and a paged item list for the Transactions view. A receipt on an intercompany invoice is counted with the US company, because the Local view already labels it "Income from overseas entity". Tests: `be/tests/test_finance_income_by_source.py`.
