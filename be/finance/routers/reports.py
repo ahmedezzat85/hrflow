@@ -157,6 +157,23 @@ def get_income_by_source(
     return service.get_income_by_source(date_from=date_from, date_to=date_to, currency=currency, limit=limit, offset=offset)
 
 
+@router.get("/income-by-source/export")
+def export_income_by_source(
+    date_from: str = Query(..., description="From date (YYYY-MM-DD)"),
+    date_to: str = Query(..., description="To date (YYYY-MM-DD)"),
+    currency: str = Query("ALL", description="Currency filter, or ALL for one figure per currency"),
+    service: ReportsService = Depends(get_reports_service),
+    current_user: dict = Depends(require_permission("finance.report.read")),
+):
+    """The Egypt income report as an Excel file that matches the screen. Every download is audited (D-070)."""
+    content, file_name = service.export_income_by_source(date_from, date_to, currency, current_user.get("email"))
+    return Response(
+        content=content,
+        media_type=XLSX_MIME,
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"', "Cache-Control": "no-store"},
+    )
+
+
 @router.get("/subscription-spend", response_model=Dict[str, Any])
 def get_subscription_spend(
     date_from: Optional[str] = Query(None, description="From billing date (YYYY-MM-DD)"),

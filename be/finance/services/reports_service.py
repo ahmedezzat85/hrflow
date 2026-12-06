@@ -52,6 +52,7 @@ from finance.services.excel_exporter import (
     export_aging_xlsx,
     export_report_csv,
     export_flat_xlsx,
+    export_income_by_source_xlsx,
     FLAT_REPORTS,
 )
 from finance.services.payroll_read_service import PayrollReadService
@@ -653,6 +654,7 @@ class ReportsService:
         currency: Optional[str] = "ALL",
         limit: int = 200,
         offset: int = 0,
+        all_items: bool = False,
     ) -> Dict[str, Any]:
         """Every row the Local profit and loss counts as revenue, split into customer invoices, direct and other
         receipts, money from the US company, and money that needs review. Reuses the P&L classification, so the
@@ -772,11 +774,26 @@ class ReportsService:
             "months": months,
             "reconciliation": reconciliation,
             "transfers": transfer_rows,
-            "items": items[offset:offset + limit],
+            "items": items if all_items else items[offset:offset + limit],
             "item_count": len(items),
             "needs_review_count": len(review_items),
             "conversion_policy": "One figure per currency. Currencies are never added together and no converted total is shown.",
         }
+
+    def export_income_by_source(self, date_from: str, date_to: str, currency: Optional[str], user_email: Optional[str]) -> Tuple[bytes, str]:
+        """The income report as an Excel file that matches the screen (every item, not one page), with an audit row."""
+        data = self.get_income_by_source(date_from=date_from, date_to=date_to, currency=currency, all_items=True)
+        content = export_income_by_source_xlsx(data, {"requesting_user": user_email, "generated_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")})
+        file_name = f"egypt-income-{date_from}_to_{date_to}.xlsx"
+        self.record_export_audit(
+            report_key="income_by_source",
+            export_format="xlsx",
+            user_email=user_email,
+            row_count=len(data["items"]) + len(data["transfers"]),
+            file_name=file_name,
+            filters={"date_from": date_from, "date_to": date_to, "currency": data["currency"]},
+        )
+        return content, file_name
 
     @staticmethod
     def _income_transfer_row(tr, account_names: Dict[int, str], counted: bool) -> Dict[str, Any]:
