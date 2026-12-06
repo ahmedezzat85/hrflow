@@ -143,6 +143,20 @@ def get_revenue_breakdown(
     return service.get_revenue_breakdown(date_from=date_from, date_to=date_to, currency=currency, book=book)
 
 
+@router.get("/income-by-source", response_model=Dict[str, Any])
+def get_income_by_source(
+    date_from: str = Query(..., description="From date (YYYY-MM-DD)"),
+    date_to: str = Query(..., description="To date (YYYY-MM-DD)"),
+    currency: str = Query("ALL", description="Currency filter, or ALL for one figure per currency"),
+    limit: int = Query(200, ge=1, le=1000, description="Items per page"),
+    offset: int = Query(0, ge=0, description="Items to skip"),
+    service: ReportsService = Depends(get_reports_service),
+    current_user: dict = Depends(require_permission("finance.report.read")),
+):
+    """All money received by the Egyptian entity (Local book) by source, tied to the Local profit and loss (D-070)."""
+    return service.get_income_by_source(date_from=date_from, date_to=date_to, currency=currency, limit=limit, offset=offset)
+
+
 @router.get("/subscription-spend", response_model=Dict[str, Any])
 def get_subscription_spend(
     date_from: Optional[str] = Query(None, description="From billing date (YYYY-MM-DD)"),

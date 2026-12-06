@@ -631,6 +631,184 @@ class ReportsService:
         }
 
     # ------------------------------------------------------------------
+    # Income by source: all money received by the Egyptian entity (Local book), tied to the Local P&L (D-070)
+    # ------------------------------------------------------------------
+    INCOME_SOURCES = ("customer_invoices", "direct_other", "us_company", "needs_review")
+
+    @staticmethod
+    def _income_source(t, kind: Optional[str], label: Optional[str]) -> str:
+        """Which of the four sources a revenue row belongs to. Uses the D-068 rule for what counts."""
+        if label == books.INCOME_FROM_OVERSEAS:
+            return "us_company"
+        if t.linked_invoice_id:
+            return "customer_invoices"
+        if t.source in REVENUE_RECEIPT_SOURCES or kind == "revenue":
+            return "direct_other"
+        return "needs_review"
+
+    def get_income_by_source(
+        self,
+        date_from: str,
+        date_to: str,
+        currency: Optional[str] = "ALL",
+        limit: int = 200,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        """Every row the Local profit and loss counts as revenue, split into customer invoices, direct and other
+        receipts, money from the US company, and money that needs review. Reuses the P&L classification, so the
+        parts add up to the Local P&L revenue (checked against get_profit_and_loss and shown as a difference).
+        Currencies are never added together. Money moved between the entity's own accounts is reported apart as
+        not income. Read-only: nothing is written or reclassified here."""
+        for label, value in (("date_from", date_from), ("date_to", date_to)):
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD")
+        if date_from > date_to:
+            raise HTTPException(status_code=400, detail="date_from must not be after date_to")
+        limit = max(1, min(int(limit or 200), 1000))
+        offset = max(0, int(offset or 0))
+        scope = self._scope(books.LOCAL)
+        curr_norm = (currency or "ALL").upper()
+
+        q = (
+            self.db.query(LedgerTransactionDB, TransactionCategoryDB.kind)
+            .outerjoin(TransactionCategoryDB, LedgerTransactionDB.category_id == TransactionCategoryDB.id)
+            .filter(LedgerTransactionDB.date >= date_from, LedgerTransactionDB.date <= date_to)
+        )
+        q = scope.filter(q, LedgerTransactionDB.account_id)
+        if curr_norm != "ALL":
+            q = q.filter(LedgerTransactionDB.currency == curr_norm)
+        q = q.order_by(LedgerTransactionDB.date.desc(), LedgerTransactionDB.id.desc())
+
+        from finance.models import AccountTransferDB, CustomerDB, RevenueSourceDB
+        account_names = {a.id: a.account_name for a in self.db.query(FinanceBankAccountDB).all()}
+        customers = {c.id: c.name for c in self.db.query(CustomerDB).all()}
+        revenue_sources = {r.id: r.name for r in self.db.query(RevenueSourceDB).all()}
+
+        totals: Dict[str, Dict[str, float]] = {}
+        not_income: Dict[str, float] = {}
+        month_cells: Dict[Tuple[str, str, str], List[float]] = {}
+        items: List[Dict[str, Any]] = []
+        transfers: Dict[int, Dict[str, Any]] = {}
+
+        for t, kind in q.all():
+            cls = cash_basis.classify_view(t, kind, has_category=t.category_id is not None, scope=scope)
+            cur = (t.currency or "USD").upper()
+            if not cls:
+                if t.direction == "in" and cash_basis.is_own_account_movement(t, kind):
+                    not_income[cur] = round(not_income.get(cur, 0.0) + float(t.amount or 0.0), 2)
+                continue
+            side, amount, label = cls
+            if side != cash_basis.REVENUE:
+                continue
+            source = self._income_source(t, kind, label)
+            bucket = totals.setdefault(cur, {k: 0.0 for k in self.INCOME_SOURCES})
+            bucket[source] += amount
+            cell = month_cells.setdefault(((t.date or "")[:7], source, cur), [0.0, 0])
+            cell[0] += amount
+            cell[1] += 1
+
+            transfer = t.linked_transfer
+            invoice = t.linked_invoice
+            customer_id = t.customer_id or (invoice.customer_id if invoice is not None else None)
+            if source == "us_company":
+                who = (account_names.get(transfer.from_account_id) if transfer is not None else None) or "US company"
+            elif source == "customer_invoices":
+                who = customers.get(customer_id) or "Customer"
+            elif source == "direct_other":
+                who = (customers.get(customer_id) if customer_id else None) or revenue_sources.get(t.revenue_source_id) or "Direct receipt"
+            else:
+                who = (t.description or "").strip() or "Deposit with no note"
+            items.append({
+                "id": t.id, "date": t.date, "source": source, "from": who, "reference": t.reference or "",
+                "currency": cur, "amount": round(amount, 2), "account_name": account_names.get(t.account_id, ""),
+                "status": "needs_review" if source == "needs_review" else "settled",
+                "transfer_id": transfer.id if transfer is not None else None,
+            })
+            if source == "us_company" and transfer is not None:
+                transfers[transfer.id] = self._income_transfer_row(transfer, account_names, counted=True)
+
+        # Transfers into the Local book that have no ledger leg yet (in transit): listed apart, never counted
+        tq = self.db.query(AccountTransferDB).filter(
+            AccountTransferDB.date >= date_from, AccountTransferDB.date <= date_to, AccountTransferDB.voided_at.is_(None))
+        for tr in tq.all():
+            if tr.id in transfers:
+                continue
+            if scope.book_of(tr.to_account_id) != books.LOCAL or scope.book_of(tr.from_account_id) == books.LOCAL:
+                continue
+            if curr_norm != "ALL" and (tr.to_currency or "USD").upper() != curr_norm:
+                continue
+            transfers[tr.id] = self._income_transfer_row(tr, account_names, counted=False)
+        transfer_rows = sorted(transfers.values(), key=lambda r: (r["date"], r["id"]), reverse=True)
+        self._flag_possible_duplicates(transfer_rows)
+
+        rounded = {c: {k: round(v, 2) for k, v in b.items()} for c, b in totals.items()}
+        reconciliation = []
+        for cur in sorted(set(rounded) | set(not_income)):
+            b = rounded.get(cur, {k: 0.0 for k in self.INCOME_SOURCES})
+            total = round(sum(b.values()), 2)
+            pnl = self.get_profit_and_loss(entity="all", date_from=date_from, date_to=date_to, basis="cash", currency=cur, book=books.LOCAL)
+            pnl_revenue = round(float(pnl.get("total_revenue") or 0.0), 2)
+            b["total"] = total
+            b["counted"] = round(total - b["needs_review"], 2)
+            b["not_income"] = round(not_income.get(cur, 0.0), 2)
+            rounded[cur] = b
+            reconciliation.append({
+                "currency": cur, "counted": b["counted"], "needs_review": b["needs_review"], "total": total,
+                "profit_and_loss_revenue": pnl_revenue, "difference": round(total - pnl_revenue, 2),
+            })
+        months = [
+            {"month": k[0], "source": k[1], "currency": k[2], "amount": round(v[0], 2), "count": v[1]}
+            for k, v in sorted(month_cells.items())
+        ]
+        review_items = [i for i in items if i["source"] == "needs_review"]
+        return {
+            "book": books.LOCAL,
+            "date_from": date_from,
+            "date_to": date_to,
+            "currency": curr_norm,
+            "totals_by_currency": rounded,
+            "months": months,
+            "reconciliation": reconciliation,
+            "transfers": transfer_rows,
+            "items": items[offset:offset + limit],
+            "item_count": len(items),
+            "needs_review_count": len(review_items),
+            "conversion_policy": "One figure per currency. Currencies are never added together and no converted total is shown.",
+        }
+
+    @staticmethod
+    def _income_transfer_row(tr, account_names: Dict[int, str], counted: bool) -> Dict[str, Any]:
+        flags = []
+        if not (tr.exchange_reference or "").strip():
+            flags.append("no_reference")
+        if tr.settlement_status != "settled" or tr.confirmed_leg != "both":
+            flags.append("not_settled")
+        return {
+            "id": tr.id, "date": tr.date, "reference": (tr.exchange_reference or "").strip(),
+            "from_amount": round(float(tr.from_amount or 0.0), 2), "from_currency": (tr.from_currency or "USD").upper(),
+            "to_amount": round(float(tr.to_amount or 0.0), 2), "to_currency": (tr.to_currency or "USD").upper(),
+            "fx_rate": float(tr.fx_rate) if tr.fx_rate is not None else None, "fee": round(float(tr.fee or 0.0), 2),
+            "settlement_status": tr.settlement_status, "confirmed_leg": tr.confirmed_leg, "note": tr.note or "",
+            "from_account": account_names.get(tr.from_account_id, ""), "to_account": account_names.get(tr.to_account_id, ""),
+            "counted": counted, "flags": flags, "_key": (tr.from_account_id, tr.to_account_id, round(float(tr.from_amount or 0.0), 2)),
+        }
+
+    @staticmethod
+    def _flag_possible_duplicates(rows: List[Dict[str, Any]]) -> None:
+        """Same accounts and amount within three days of each other look like one transfer entered twice."""
+        for r in rows:
+            d = datetime.strptime(r["date"], "%Y-%m-%d").date()
+            for o in rows:
+                if o is r or o["_key"] != r["_key"]:
+                    continue
+                if abs((datetime.strptime(o["date"], "%Y-%m-%d").date() - d).days) <= 3 and "possible_duplicate" not in r["flags"]:
+                    r["flags"].append("possible_duplicate")
+        for r in rows:
+            r.pop("_key", None)
+
+    # ------------------------------------------------------------------
     # Subscription analytics (X6, D-031)
     # ------------------------------------------------------------------
     def get_subscription_spend(
