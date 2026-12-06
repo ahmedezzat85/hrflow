@@ -711,7 +711,7 @@ This document records durable product and architectural decisions approved by th
 - **Compatibility:** no schema change. `revenue-breakdown` rows gain `customer_id` and `counted`; its totals and exports keep their columns.
 - **Phase 3 (Commissions):** the Commissions tab lists periods per salesperson, with a statement that can be printed or downloaded as Excel (downloads are audited). Settling a period that has not ended is now refused by the server (400) for every client, including the older commission report.
 - **Phase 4 (Sales performance):** needs `finance.commission.read`. Every figure comes from accrued commission rows (`GET /api/finance/commissions/performance`); products are each commission split over its invoice's lines by line total, in cents, so the parts add up to the row.
-- **Open:** the Analytics hub (gallery, report list, Customize) is planned in `docs/finance-module/analytics-hub-plan.md` and the Egypt income report in `docs/finance-module/income-report-plan.md`; both await build and will be recorded as D-069 and D-070.
+- **Hub and income report:** see D-069 (hub) and D-070 (Egypt income report) below.
 - **Related References:** `fe/public/js/finance-analytics-page.js`, `be/tests/test_finance_analytics_page.py`, `fe/tests/ui/finance-analytics-page-revenue.spec.js`.
 
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
@@ -720,3 +720,14 @@ The following items are established architectural baseline rules or future roadm
 - **SQL Persistence & Google Sheets Export Role:** Verified operational facts documented in [01-repository-baseline.md](01-repository-baseline.md) and [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).
 - **Statutory Obligations Workflow Scope (VAT & Annual Income Tax):** Multi-tax obligation tracking is planned roadmap work, not an accepted implementation decision.
 - **Branch-Specific Test Status and UI Defects:** Ephemeral test suite results and branch-specific UI defect fixes are historical branch records, not durable product context.
+
+### D-069 — Analytics Hub: Gallery, Report List, Search and Customize
+- **Status:** Accepted by the owner, December 6, 2026. Built (PR 218). Plan: `docs/finance-module/analytics-hub-plan.md`.
+- **Decision:** (1) Analytics opens on a gallery of reports; each report is its own page with its own address and a report list beside it; tabs exist only inside one report. (2) Every report is one registry entry; new reports arrive switched off and the owner switches them on in Customize (switch, group, order, pin). (3) Preferences are kept in the browser for now. (4) A report is listed only for roles holding its permission; every endpoint keeps its own check. (5) Nothing is added to Reports & Export.
+- **Not yet:** card previews, folding the list to icons, a phone bottom sheet, server-side preferences.
+- **Related References:** `fe/public/js/finance-analytics-hub.js`, `fe/tests/ui/finance-analytics-hub.spec.js`.
+
+### D-070 — Egypt Income Report (All Money In, By Source)
+- **Status:** Accepted by the owner, December 6, 2026. Built (PRs 219, 220 and this one). Plan: `docs/finance-module/income-report-plan.md`.
+- **Decision:** (1) A report for the Egyptian entity (Local book) only, for the owner and the accountant, showing all money in by source: customer invoices, direct and other receipts, money from the US company, and money needing review. (2) It reuses the Local profit and loss classification and shows a reconciliation to it per currency, with the difference never hidden. (3) Money from the US company is recorded as a transfer; no invoice is used. A receipt on an intercompany invoice is grouped with it. (4) Figures follow the ledger, so a transfer with a money-in row counts and is flagged when not settled. (5) Currencies are never added; EGP is shown only as credited. (6) Read-only: Classify uses the existing transaction editor. (7) The Excel export is audited and formula-safe and carries the note that no written services agreement is on file. HRFlow never works out tax.
+- **Related References:** `be/finance/services/reports_service.py` (`get_income_by_source`), `be/finance/services/excel_exporter.py`, `be/tests/test_finance_income_by_source.py`, `fe/public/js/finance-analytics-income.js`, `fe/tests/ui/finance-analytics-income.spec.js`.

@@ -79,4 +79,12 @@ test.describe('Analytics, Egypt income (D-070)', () => {
     await expect(page.locator('#incomeCard-total')).toBeVisible();
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   });
+
+  test('Export Excel downloads the period as a file and is audited', async ({ page }) => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#incomeExportBtn').click()]);
+    expect(download.suggestedFilename()).toBe('egypt-income-2026-07-01_to_2026-09-30.xlsx');
+    const audit = await page.evaluate(() => FinanceMockState.reportExportAudits[0]);
+    expect(audit.report_key).toBe('income_by_source');
+    expect(audit.filters.date_from).toBe('2026-07-01');
+  });
 });

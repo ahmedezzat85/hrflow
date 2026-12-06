@@ -132,3 +132,54 @@ def test_an_intercompany_invoice_receipt_counts_as_money_from_the_us_company(app
     usd = data["totals_by_currency"]["USD"]
     assert usd["us_company"] == 900.0 and usd["customer_invoices"] == 0.0
     _tie(data)
+
+
+# ---- Excel export (H4) ---------------------------------------------------------------------------------------
+def _export(client, cookies, **extra):
+    params = {"date_from": TODAY, "date_to": TODAY, "currency": "ALL"}
+    params.update(extra)
+    return client.get("/api/finance/reports/income-by-source/export", params=params, cookies=cookies)
+
+
+def _workbook(resp):
+    import io
+    import openpyxl
+    return openpyxl.load_workbook(io.BytesIO(resp.content))
+
+
+def test_the_export_matches_the_screen_is_audited_and_formula_safe(app_client, admin_cookies, employee_cookies):
+    local = _account(app_client, admin_cookies, "INC Export", "USD", book="local", opening=0.0)
+    over = _account(app_client, admin_cookies, "INC Export Over", "USD", book="overseas", opening=90000.0)
+    src = _sources(app_client, admin_cookies)
+    assert _receipt(app_client, admin_cookies, local["id"], src["stripe_payout"]["id"], 250.0).status_code == 201
+    _tx(app_client, admin_cookies, local["id"], "in", 75.0, "USD", '=HYPERLINK("http://evil","click")')
+    _transfer(app_client, admin_cookies, over["id"], local["id"], 3000.0)
+    screen = _income(app_client, admin_cookies)
+
+    resp = _export(app_client, admin_cookies)
+    assert resp.status_code == 200 and "spreadsheetml" in resp.headers["content-type"]
+    assert resp.headers["cache-control"] == "no-store" and "egypt-income-" in resp.headers["content-disposition"]
+    wb = _workbook(resp)
+    assert wb.sheetnames == ["Summary", "Monthly", "Transactions", "US transfers"]
+
+    # Summary equals the screen's totals, per currency
+    summary = [r for r in wb["Summary"].iter_rows(values_only=True) if r and r[0] == "USD"][0]
+    usd = screen["totals_by_currency"]["USD"]
+    assert summary[1:10] == (usd["customer_invoices"], usd["direct_other"], usd["us_company"], usd["needs_review"], usd["total"], usd["counted"],
+                             screen["reconciliation"][0]["profit_and_loss_revenue"], 0.0, usd["not_income"])
+    # Every item is in the file, and the money in the Transactions sheet adds up to the screen
+    rows = [r for r in wb["Transactions"].iter_rows(min_row=5, values_only=True) if r[0]]
+    assert len(rows) == screen["item_count"] and round(sum(r[6] for r in rows), 2) == usd["total"]
+    texts = [c for r in wb["Transactions"].iter_rows(values_only=True) for c in r if isinstance(c, str)]
+    assert "'=HYPERLINK(\"http://evil\",\"click\")" in texts and not any(t.startswith("=") for t in texts)
+    transfers = [r for r in wb["US transfers"].iter_rows(min_row=5, values_only=True) if r[0]]
+    assert len(transfers) == 1 and transfers[0][4] == 3000.0
+    assert any("No written services agreement" in str(c) for r in wb["Summary"].iter_rows(values_only=True) for c in r)
+
+    audit = app_client.get("/api/finance/reports/export-audits", params={"report_key": "income_by_source"}, cookies=admin_cookies).json()
+    assert audit[0]["row_count"] == screen["item_count"] + 1 and audit[0]["file_name"].endswith(".xlsx")
+    import json
+    assert json.loads(audit[0]["filters_json"])["date_from"] == TODAY
+    assert _export(app_client, employee_cookies).status_code == 403
+    assert app_client.get("/api/finance/reports/income-by-source/export", cookies=admin_cookies).status_code == 422
+    assert _export(app_client, admin_cookies, date_from="2026-13-01").status_code == 400

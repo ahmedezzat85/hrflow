@@ -401,7 +401,7 @@ Decision D-061 (proposed), open question Q-028. Plan: `docs/finance-module/invoi
 
 Phases in `docs/finance-module/analytics-page-plan.md`. Phases 1 (page and Revenue), 2 (Compare), 3 (Commissions) and 4 (Sales performance) built. Phase 5 (a converted total) is not scheduled: it needs a new decision.
 
-Analytics hub and Egypt income report: designs approved by the owner on December 6, 2026. Plans: `docs/finance-module/analytics-hub-plan.md` (H1 shell with gallery, left list, search and Customize; the four existing reports move in unchanged) and `docs/finance-module/income-report-plan.md` (all money in to the Egyptian entity by source, tied to the Local profit and loss; H2 backend can run in parallel with H1).
+Analytics hub (D-069) and Egypt income report (D-070): built (H1 to H4, December 6, 2026). Plans: `docs/finance-module/analytics-hub-plan.md` and `docs/finance-module/income-report-plan.md`. Later: card previews on the gallery, server-side preferences, more reports switched on from the shelf.
 
 ## 4. Deferred Until Decision
 

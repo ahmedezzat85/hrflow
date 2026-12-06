@@ -942,6 +942,94 @@ def export_flat_xlsx(report_key: str, data: Dict[str, Any], metadata: Dict[str, 
 
 
 # ----------------------------------------------------------------------
+# 10c. Egypt income by source (D-070): summary, months, every transaction and the US transfers
+# ----------------------------------------------------------------------
+INCOME_SOURCE_LABELS = {
+    "customer_invoices": "Customer invoices",
+    "direct_other": "Direct and other receipts",
+    "us_company": "From the US company",
+    "needs_review": "Needs review",
+}
+INCOME_FLAG_LABELS = {"no_reference": "No reference", "not_settled": "Not settled", "possible_duplicate": "May be recorded twice"}
+INCOME_STANDING_NOTES = (
+    "No written services agreement is on file.",
+    "This file shows what was received. HRFlow does not work out tax.",
+    "Money moved between the entity's own accounts is not income and is shown apart.",
+    "Currencies are never added together.",
+)
+
+
+def export_income_by_source_xlsx(data: Dict[str, Any], metadata: Dict[str, Any]) -> bytes:
+    """One workbook that matches the Egypt income screen. Text cells are formula-safe; money cells are numbers."""
+    wb = openpyxl.Workbook()
+
+    def table(ws, start_row, headers, rows, money_cols=()):
+        for ci, h in enumerate(headers, start=1):
+            c = ws.cell(row=start_row, column=ci, value=h)
+            c.fill, c.font, c.alignment, c.border = HEADER_FILL, HEADER_FONT, HEADER_ALIGN, THIN_BORDER
+        r = start_row + 1
+        for row in rows:
+            for ci, val in enumerate(row, start=1):
+                numeric = (ci - 1) in money_cols and isinstance(val, (int, float))
+                c = ws.cell(row=r, column=ci, value=float(val) if numeric else sanitize_cell_value(val))
+                c.font = CELL_FONT
+                if numeric:
+                    c.number_format = NUM_FORMAT_CURRENCY
+            r += 1
+        return r
+
+    meta = {
+        "entity": "Egypt entity (Local book)",
+        "period": f"{data.get('date_from')} to {data.get('date_to')}",
+        "currency": data.get("currency"),
+        "generated_at": metadata.get("generated_at"),
+        "requesting_user": metadata.get("requesting_user"),
+    }
+    ws = wb.active
+    ws.title = "Summary"
+    nxt = write_standard_metadata_header(ws, "Egypt income by source", meta)
+    totals = data.get("totals_by_currency") or {}
+    recon = {r["currency"]: r for r in data.get("reconciliation", [])}
+    rows = []
+    for cur in sorted(totals):
+        t, r = totals[cur], recon.get(cur, {})
+        rows.append([cur, t.get("customer_invoices", 0.0), t.get("direct_other", 0.0), t.get("us_company", 0.0), t.get("needs_review", 0.0),
+                     t.get("total", 0.0), t.get("counted", 0.0), r.get("profit_and_loss_revenue", 0.0), r.get("difference", 0.0), t.get("not_income", 0.0)])
+    nxt = table(ws, nxt, ["Currency", "Customer invoices", "Direct and other receipts", "From the US company", "Needs review", "Total money in",
+                          "Counted", "Local profit and loss revenue", "Difference", "Not income (own-account moves)"], rows, money_cols=set(range(1, 10)))
+    nxt += 1
+    for note in INCOME_STANDING_NOTES:
+        ws.cell(row=nxt, column=1, value=note).font = SUBTITLE_FONT
+        nxt += 1
+    _auto_fit_columns(ws)
+
+    ws = wb.create_sheet("Monthly")
+    nxt = write_standard_metadata_header(ws, "Money in by month and source", meta)
+    table(ws, nxt, ["Month", "Source", "Currency", "Amount", "Items"],
+          [[m["month"], INCOME_SOURCE_LABELS.get(m["source"], m["source"]), m["currency"], m["amount"], m["count"]] for m in data.get("months", [])], money_cols={3})
+    ws.freeze_panes = ws.cell(row=nxt + 1, column=1)
+    _auto_fit_columns(ws)
+
+    ws = wb.create_sheet("Transactions")
+    nxt = write_standard_metadata_header(ws, "Every transaction counted in the period", meta)
+    table(ws, nxt, ["Date", "Source", "From", "Reference", "Account", "Currency", "Amount", "Status"],
+          [[i["date"], INCOME_SOURCE_LABELS.get(i["source"], i["source"]), i["from"], i["reference"], i["account_name"], i["currency"], i["amount"],
+            "Needs review" if i["status"] == "needs_review" else "Settled"] for i in data.get("items", [])], money_cols={6})
+    ws.freeze_panes = ws.cell(row=nxt + 1, column=1)
+    _auto_fit_columns(ws)
+
+    ws = wb.create_sheet("US transfers")
+    nxt = write_standard_metadata_header(ws, "Transfers from the US company", meta)
+    table(ws, nxt, ["Date", "Reference", "From account", "To account", "Sent", "Sent currency", "Received", "Received currency", "Rate", "Fee", "Status", "In the figures", "Flags"],
+          [[t["date"], t["reference"], t["from_account"], t["to_account"], t["from_amount"], t["from_currency"], t["to_amount"], t["to_currency"],
+            t["fx_rate"] if t["fx_rate"] is not None else "", t["fee"], t["settlement_status"], "Yes" if t["counted"] else "No",
+            ", ".join(INCOME_FLAG_LABELS.get(f, f) for f in t.get("flags", []))] for t in data.get("transfers", [])], money_cols={4, 6, 9})
+    ws.freeze_panes = ws.cell(row=nxt + 1, column=1)
+    _auto_fit_columns(ws)
+    return _save_workbook_to_bytes(wb)
+
+
+# ----------------------------------------------------------------------
 # 11. Generic Clean CSV Exporter with Metadata Header & Formula Defense
 # ----------------------------------------------------------------------
 def export_report_csv(report_data: Dict[str, Any], report_key: str, metadata: Dict[str, Any], can_view_sensitive: bool = True) -> bytes:

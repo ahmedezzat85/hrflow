@@ -6507,6 +6507,40 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     return save(await res.blob(), match ? match[1] : fallbackName);
   },
 
+  // The Egypt income report as an Excel file (D-070). The server audits every download.
+  async downloadIncomeBySource(params) {
+    const fileName = `egypt-income-${params.date_from}_to_${params.date_to}.xlsx`;
+    const save = (blob, name) => {
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      return { success: true, file_name: name };
+    };
+    if (_isMock()) {
+      if (!FinanceMockState.reportExportAudits) FinanceMockState.reportExportAudits = [];
+      FinanceMockState.reportExportAudits.unshift({ id: Date.now(), report_key: "income_by_source", export_format: "xlsx", user_email: "admin@hrflow.test", row_count: 0, file_name: fileName, filters: { ...params, currency: "ALL" }, created_at: new Date().toISOString() });
+      return save(new Blob(["HRFlow Mock Binary Export Content"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fileName);
+    }
+    const qs = new URLSearchParams({ date_from: params.date_from, date_to: params.date_to, currency: "ALL" }).toString();
+    const res = await fetch(`${API_BASE_URL}/api/finance/reports/income-by-source/export?${qs}`, { credentials: "include" });
+    if (res.status === 401) {
+      if (typeof forceSessionExpiredLogout === "function") forceSessionExpiredLogout();
+      throw new Error("Session expired. Please sign in again.");
+    }
+    if (!res.ok) {
+      let detail = `Export failed (${res.status})`;
+      try { const data = await res.json(); detail = data.detail || data.error || detail; } catch (_) {}
+      throw new Error(detail);
+    }
+    const match = (res.headers.get("Content-Disposition") || "").match(/filename="?([^"]+)"?/);
+    return save(await res.blob(), match ? match[1] : fileName);
+  },
+
   async getExportAudits(reportKey, limit = 50) {
     if (_isMock()) {
       let list = [...(FinanceMockState.reportExportAudits || [])];

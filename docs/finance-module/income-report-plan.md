@@ -1,6 +1,6 @@
 # Egypt Income Report (Money In, All Sources) — Plan
 
-- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). H2 (backend) and H3 (the page) built; H4 (Excel export) not started.
+- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). H2 (backend), H3 (the page) and H4 (Excel export) are built. The plan is complete; D-070 is recorded.
 - **Origin:** D-068 leaves money received from the US company out of Analytics revenue. The owner asked for an income report for the Egyptian entity that shows all money in, with the US transfers as one source, and that works with the Egyptian tax reports.
 - **Risk level:** High (finance figures that may support tax filings). Follow the high-risk workflow in `AGENTS.md`.
 - **Decision to record when accepted:** D-070. The Analytics shell is D-069 (`analytics-hub-plan.md`).
@@ -68,3 +68,7 @@ Backend: the four sources tie to Local profit and loss revenue for any period (i
 ## 11. What H3 delivered
 
 The Egypt income report in the Analytics hub (Money in group, "Egypt entity only" badge): period chips with a compare period, a USD and EGP switch, Overview (four cards, the needs-review strip, money by month, by source, month cards, the money-flow graph, the latest US transfers, the reconciliation strip and the standing agreement note), Transactions (source filters with counts, find box, Classify on needs-review rows through the existing transaction editor, the report reloads when it closes) and Transfers (sent, credited, rate, fee, accounts, flags). Money sent in USD but credited in EGP appears in the EGP figures, and the USD view says how much more was credited in EGP. Files: `fe/public/js/finance-analytics-income.js`, `getIncomeBySource` in `fe/api/finance/reports-api.js` (with mock data), spec `finance-analytics-income.spec.js`. Not in H3: the Export button (H4).
+
+## 12. What H4 delivered
+
+`GET /api/finance/reports/income-by-source/export` (same parameters, permission `finance.report.read`, `Cache-Control: no-store`) returns an `.xlsx` with four sheets: Summary (per currency: the four sources, total, counted, Local profit and loss revenue, difference, not income, plus the standing notes including "No written services agreement is on file"), Monthly, Transactions (every item, not one page) and US transfers. Money cells are numbers, text cells are formula-safe, and currencies are never added. Every download writes an export audit row (`report_key` `income_by_source`, period and currency). The Export Excel button sits in the report's toolbar. Tests: `test_the_export_matches_the_screen_is_audited_and_formula_safe` and the UI export test.

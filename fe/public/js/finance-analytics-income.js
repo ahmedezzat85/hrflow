@@ -282,6 +282,20 @@ window.AnalyticsIncome = (() => {
     $("incomePeriod").addEventListener("change", (e) => { state.period = e.target.value; state.compare = null; fillPeriods(); load(); });
     $("incomeCompare").addEventListener("change", (e) => { state.compare = e.target.value; render(); });
     $("incomeRetry").addEventListener("click", () => load());
+    $("incomeExportBtn").addEventListener("click", async () => {
+      const btn = $("incomeExportBtn");
+      const period = byKey(periods(), state.period);
+      if (!period) return;
+      btn.disabled = true;
+      try {
+        await FinanceApi.downloadIncomeBySource(range(period));
+        if (typeof showToast === "function") showToast("Egypt income exported", "success");
+      } catch (err) {
+        if (typeof showToast === "function") showToast(err.message || "Failed to export Egypt income", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
     $("incomeReviewBtn").addEventListener("click", () => setView("transactions", "needs_review"));
     $("incomeAllTransfers").addEventListener("click", () => setView("transfers"));
     $("incomeSourceFilter").addEventListener("click", (ev) => {
