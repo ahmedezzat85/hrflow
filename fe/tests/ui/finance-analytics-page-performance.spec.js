@@ -11,7 +11,7 @@ test.describe('Analytics page, Sales performance (D-068)', () => {
     await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAdminPage(page, 'a-finance-analytics');
-    await page.locator('#analyticsTabs [data-analytics-tab="performance"]').click();
+    await page.locator('[data-report=\"performance\"]:visible').first().click();
     await expect(page.locator('#salesBody tr').first()).toBeVisible({ timeout: 10000 });
   }
 
@@ -64,7 +64,7 @@ test.describe('Analytics page, Sales performance (D-068)', () => {
     await expect(page.locator('#commissionRep')).toHaveValue('2');
     await expect(page.locator('#commissionRows tr')).toHaveCount(1);
 
-    await page.locator('#analyticsTabs [data-analytics-tab="performance"]').click();
+    await page.locator('[data-report=\"performance\"]:visible').first().click();
     await page.locator('#salesTeam [data-rep=""]').click();
     await expect(page.locator('#salesCardTop')).toBeVisible();
     await expect(page.locator('#salesOpenCommissions')).toBeHidden();

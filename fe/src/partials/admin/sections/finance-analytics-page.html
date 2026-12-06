@@ -1,11 +1,28 @@
         <section class="page-section fv" id="a-finance-analytics">
-          <!-- Analytics (D-068): Revenue, Compare, Sales performance and Commissions. Revenue figures come from the cash-basis breakdown, consolidated view. -->
-          <div class="filter-tabs fv-subnav" id="analyticsTabs" role="tablist" aria-label="Analytics views">
-            <button type="button" class="filter-tab active" role="tab" aria-selected="true" data-analytics-tab="revenue">Revenue</button>
-            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="compare">Compare</button>
-            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="performance">Sales performance</button>
-            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-analytics-tab="commissions">Commissions</button>
+          <!-- Analytics hub (D-069): a gallery home, then one page per report with a report list beside it. Revenue figures come from the cash-basis breakdown, consolidated view. -->
+          <div class="fv-hub-home" id="analyticsHome">
+            <div class="fv-hub-head">
+              <div>
+                <h1 class="fv-hub-title">Analytics</h1>
+                <p class="fv-sub">Open a report, or pin the ones you check every day.</p>
+              </div>
+              <div class="fv-hub-head__actions">
+                <button type="button" class="btn btn-outline" id="analyticsSearchBtn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search <kbd class="fv-hub-kbd">Ctrl K</kbd></button>
+                <button type="button" class="btn btn-outline" id="analyticsCustomizeBtn"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Customize</button>
+              </div>
+            </div>
+            <div class="fv-hub-groups" id="analyticsHomeBody"></div>
           </div>
+
+          <div class="fv-hub-report" id="analyticsReport" style="display:none">
+            <nav class="fv-hub-rail" id="analyticsRail" aria-label="Reports"></nav>
+            <div class="fv-hub-main">
+              <div class="fv-hub-bar">
+                <button type="button" class="btn btn-outline btn-sm fv-hub-railtoggle" id="analyticsRailToggle" aria-expanded="false" aria-controls="analyticsRail"><i class="fa-solid fa-list" aria-hidden="true"></i> Reports</button>
+                <nav class="fv-hub-crumb" id="analyticsCrumb" aria-label="Breadcrumb"></nav>
+                <button type="button" class="btn btn-outline btn-sm" id="analyticsPinBtn" aria-pressed="false"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> <span>Pin</span></button>
+              </div>
+              <h1 class="fv-hub-title" id="analyticsReportTitle"></h1>
 
           <div class="fv-an-toolbar" id="analyticsFilters">
             <div class="fv-book-switch" id="analyticsCompany" role="group" aria-label="Company">
@@ -211,6 +228,8 @@
                 </div>
               </div>
               <div class="fv-sub">Commission is earned when an invoice is fully paid, on the amount before VAT. Unpaid earlier years stay listed. Marking a period as paid only records it: the money is paid elsewhere.</div>
+            </div>
+          </div>
             </div>
           </div>
         </section>

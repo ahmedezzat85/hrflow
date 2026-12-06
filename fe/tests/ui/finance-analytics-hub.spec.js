@@ -1,0 +1,96 @@
+import { test, expect } from '@playwright/test';
+import { openAdminPage } from './helpers/admin-nav.js';
+
+// The hub (D-069) runs on mock data. Mock mode does not prove the server's permission checks;
+// it proves what the gallery, the report list, search and Customize show and remember.
+test.describe('Analytics hub (D-069)', () => {
+  let errors;
+
+  async function open(page) {
+    await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await page.evaluate(() => localStorage.removeItem('hrflow.analytics.hub.v1'));
+    await openAdminPage(page, 'a-finance-analytics');
+    await expect(page.locator('#analyticsHome')).toBeVisible();
+  }
+
+  test.beforeEach(({ page }) => {
+    errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+  });
+
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('the gallery groups the reports and a card opens its report', async ({ page }) => {
+    await open(page);
+    const groups = page.locator('#analyticsHomeBody .fv-hub-group__head h2');
+    await expect(groups).toHaveText(['Money in', 'Sales team']);
+    await expect(page.locator('#analyticsHome [data-report]')).toHaveCount(4);
+    await page.locator('#analyticsHome [data-report="compare"]').click();
+    await expect(page).toHaveURL(/analytics\/compare/);
+    await expect(page.locator('#analyticsHome')).toBeHidden();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
+    await expect(page.locator('#analyticsCrumb')).toContainText('Money in');
+    await expect(page.locator('#analyticsRail [aria-current="page"]')).toHaveText('Compare');
+  });
+
+  test('the report list switches reports and returns to the gallery', async ({ page }) => {
+    await open(page);
+    await page.locator('#analyticsHome [data-report="revenue"]').click();
+    await expect(page.locator('#analyticsCards .fv-card').first()).toBeVisible({ timeout: 10000 });
+    await page.locator('#analyticsRail [data-report="commissions"]').click();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Commissions');
+    await expect(page.locator('#analyticsFilters')).toBeHidden();
+    await page.locator('#analyticsRailFind').fill('perform');
+    await expect(page.locator('#analyticsRail [data-report]')).toHaveText(['Sales performance']);
+    await page.locator('#analyticsRailFind').fill('');
+    await page.locator('#analyticsRailHome').click();
+    await expect(page.locator('#analyticsHome')).toBeVisible();
+    await expect(page).not.toHaveURL(/analytics\/\w+/);
+  });
+
+  test('a link to a report opens it directly', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => { location.hash = '#/finance/analytics/performance'; });
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Sales performance');
+  });
+
+  test('search opens a report from the keyboard', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#analyticsSearchInput')).toBeFocused();
+    await page.locator('#analyticsSearchInput').fill('commis');
+    await expect(page.locator('#analyticsSearchList [data-found]')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Commissions');
+  });
+
+  test('Customize: switch off, switch on from the shelf, pin, and it is remembered', async ({ page }) => {
+    await open(page);
+    await page.locator('#analyticsCustomizeBtn').click();
+    await page.locator('[data-enable="compare"]').uncheck({ force: true });
+    await page.locator('[data-pin="revenue"]').click();
+    await page.locator('#analyticsCustomizeModal .btn-fill').click();
+    await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(0);
+    await expect(page.locator('#analyticsHomeBody .fv-hub-group__head h2').first()).toHaveText('Pinned');
+    await expect(page.locator('#analyticsHomeBody .fv-hub-group:has(h2:text-is("Available to add")) .fv-hub-card')).toContainText('Compare');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await openAdminPage(page, 'a-finance-analytics');
+    await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(0);
+    await page.locator('[data-switch-on="compare"]').click();
+    await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(1);
+  });
+
+  test('on a phone the report list opens from the Reports button', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.locator('#analyticsHome [data-report="revenue"]').click();
+    await expect(page.locator('#analyticsRail')).toBeHidden();
+    await page.locator('#analyticsRailToggle').click();
+    await expect(page.locator('#analyticsRail')).toBeVisible();
+    await page.locator('#analyticsRail [data-report="compare"]').click();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
+    await expect(page.locator('#analyticsRail')).toBeHidden();
+  });
+});

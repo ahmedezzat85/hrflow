@@ -11,6 +11,7 @@ test.describe('Analytics page, Revenue (D-068)', () => {
     await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAdminPage(page, 'a-finance-analytics');
+    await page.locator('[data-report="revenue"]:visible').first().click();
     await expect(page.locator('#analyticsCards .fv-card').first()).toBeVisible({ timeout: 10000 });
     await page.locator('#analyticsGrain [data-grain="year"]').click();
     await page.locator('#analyticsPeriod').selectOption('2026');

@@ -1,0 +1,33 @@
+  <!-- Analytics hub (D-069): search across reports, and Customize -->
+  <div class="modal-overlay fv fv-dialog fv-area-violet" id="analyticsSearchModal">
+    <div class="modal modal-v2 fv-hub-palette" role="dialog" aria-modal="true" aria-label="Search reports">
+      <div class="fv-hub-palette__input">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input id="analyticsSearchInput" type="text" autocomplete="off" placeholder="Search reports" aria-label="Search reports" aria-controls="analyticsSearchList">
+        <button class="modal-close" onclick="closeModal('analyticsSearchModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="fv-hub-palette__list" id="analyticsSearchList" role="listbox" aria-label="Reports"></div>
+      <div class="fv-hub-palette__foot">Enter to open &middot; Esc to close</div>
+    </div>
+  </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-violet" id="analyticsCustomizeModal">
+    <div class="modal modal-v2 fv-hub-modal" role="dialog" aria-modal="true" aria-labelledby="analyticsCustomizeTitle">
+      <div class="modal-head">
+        <span class="modal-head-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
+        <div class="modal-head-text">
+          <h3 id="analyticsCustomizeTitle">Customize Analytics</h3>
+          <p>Choose what shows, where it sits, and what you pin. Nothing appears until you switch it on.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('analyticsCustomizeModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-hub-custom" id="analyticsCustomizeList"></div>
+        <p class="fv-sub">Saved in this browser. A report only appears for people whose role allows its data.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" id="analyticsCustomizeReset">Reset</button>
+        <button type="button" class="btn btn-fill" onclick="closeModal('analyticsCustomizeModal')">Done</button>
+      </div>
+    </div>
+  </div>
