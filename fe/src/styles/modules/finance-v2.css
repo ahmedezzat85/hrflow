@@ -2866,6 +2866,13 @@
 .fv .fv-hub-card__icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-sm); background: var(--brand-wash); color: var(--brand-text); }
 .fv .fv-hub-card__desc { font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
 .fv .fv-hub-card__foot { margin-top: auto; }
+.fv .fv-hub-preview { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--fv-line); color: var(--brand-text); }
+.fv .fv-hub-preview.is-empty { display: none; }
+.fv .fv-hub-preview__fig { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 18px; color: var(--ink-strong); }
+.fv .fv-hub-preview__chg { font-size: 12px; font-weight: 600; }
+.fv .fv-hub-preview__cap { font-size: 12px; color: var(--ink-muted); }
+.fv .fv-hub-spark { width: 100%; height: 32px; display: block; }
+.fv .fv-hub-preview__wait { height: 32px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ink-muted) 12%, transparent); }
 .fv .fv-hub-card__open { font-size: 13px; font-weight: 700; color: var(--brand-text); }
 .fv .fv-hub-report { display: flex; align-items: flex-start; gap: 22px; }
 .fv .fv-hub-rail { flex: none; width: 232px; display: flex; flex-direction: column; gap: 10px; padding: 14px 10px; border: 1px solid var(--fv-line); border-radius: var(--radius-lg); background: var(--fv-surface); position: sticky; top: 12px; }
@@ -2945,6 +2952,7 @@
 .fv .fv-inc-bar__seg { display: block; height: 100%; }
 .fv .fv-inc-source { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .fv .fv-inc-cardhead { padding: 16px 18px 8px; align-items: center; }
+.fv .fv-inc-pnl { display: flex; margin-top: 4px; }
 .fv .fv-hub-scope { vertical-align: middle; margin-left: 8px; font-size: 12px; }
 .fv .fv-inc-cards .fv-card__value { font-size: 24px; }
 .fv .fv-inc-table td:first-child { white-space: nowrap; }
