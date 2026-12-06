@@ -1,66 +1,62 @@
-# Income Report (Money Received from the US Company) — Plan
+# Egypt Income Report (Money In, All Sources) — Plan
 
-- **Status:** Owner answers received 6 December 2026; scope narrowed the same day. Nothing is built. Phase 1 can start.
-- **Origin:** D-068 leaves money received from the US company out of Analytics revenue. The owner asked for it to be covered in a separate income report that works with the Egyptian tax reports.
+- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). Nothing is built. H2 can start.
+- **Origin:** D-068 leaves money received from the US company out of Analytics revenue. The owner asked for an income report for the Egyptian entity that shows all money in, with the US transfers as one source, and that works with the Egyptian tax reports.
 - **Risk level:** High (finance figures that may support tax filings). Follow the high-risk workflow in `AGENTS.md`.
-- **Decision to record when accepted:** D-069.
+- **Decision to record when accepted:** D-070. The Analytics shell is D-069 (`analytics-hub-plan.md`).
 
 ## 1. Goal and scope
 
-A picture, for the owner and the accountant only, of what the **Egyptian entity** received from the US company: how much, when, in USD sent and EGP received, and how it adds up in the Local profit and loss. It matters only for the Egyptian entity (the Local view). It is not a company-wide report and it changes no company-wide figure.
-
-HRFlow does not decide tax or legal treatment (D-028). The report shows facts and never calculates tax.
+A picture, for the owner and the accountant only, of **all money received by the Egyptian entity**, by source, and how it adds up in the Local profit and loss. It lives in Analytics as a report in the Money in group (Egypt only). It is not on the Reports & Export page, not a company-wide report, and it changes no company-wide figure. HRFlow does not decide tax or legal treatment (D-028); the report shows facts and never calculates tax.
 
 ## 2. Owner decisions (6 December 2026)
 
 | Topic | Decision |
 |---|---|
-| What the money is | Payment for software development services. Everything else between the companies is internal. No classification field. |
-| How it is recorded | **A transfer** from the US account to the Egyptian account. That transfer is the only record. |
-| Invoices | **Not used.** Intercompany payments are not mixed with customer invoices. No invoice linking, no invoice figures. |
-| Written agreement | None yet (under development). The report carries a standing note. |
-| VAT | None (0%). No VAT field. |
-| Currency | Sent in USD. EGP is shown only when the Egyptian account received EGP (what the bank credited); never computed from a rate. |
-| Periods | Month, quarter, half, year. |
-| Audience | Only the owner and the accountant. Audited Excel export; no sign-off or lock. |
-| Costs paid by the US company | Out of scope. |
+| What the US money is | Payment for software development services, recorded as **a transfer** from the US account to the Egyptian account. No invoice, no classification field, no VAT (0%). |
+| Written agreement | None yet. The report carries a standing note: "No written services agreement is on file." |
+| Currency | The US transfer is in USD. EGP is shown only when the Egyptian account was credited in EGP (what the bank credited), never computed from a rate. USD and EGP are never added. |
+| Periods | Month, quarter, half, year, with a compare period. |
+| Audience | Only the owner and the accountant. |
+| Out of scope | Costs paid overseas. |
 
-## 3. What the system already does
+## 3. Sources and the one rule
 
-An inter-book transfer is one row: USD sent, EGP received, rate, bank reference, fee, status, note. The Local view counts it as "Income from overseas entity" (Local revenue); Overseas reads it as an outflow; Consolidated removes it (D-028). The new report adds no data entry and no schema change: it reads those rows.
+Money in to the Egyptian entity is split into four sources, using the same rules as D-068 so the numbers agree with Revenue:
 
-## 4. Plan
+1. **Customer invoices:** money linked to an invoice.
+2. **Direct and other receipts:** a revenue receipt or a revenue category, no invoice.
+3. **From the US company:** an inter-book transfer into a Local account (the Local view's "Income from overseas entity").
+4. **Needs review:** money in that is none of the above. The Local profit and loss still counts it.
 
-| Phase | Delivers | Done when |
-|---|---|---|
-| 1 | The Income report (read-only, existing data) | Its total equals the Local profit and loss line "Income from overseas entity" for the same period, to the cent; voided and in-transit transfers handled; USD never added to EGP |
-| 2 | Excel export for the accountant, audited, with the agreement note | Export equals the screen; formula-injection test |
+Money moved between the entity's own accounts is shown beside the report as "Not income", never counted.
 
-Backend: `GET /api/finance/reports/income-from-overseas?date_from=&date_to=` (transfers, totals per currency, review flags, reconciliation terms) and an `.xlsx` twin, in `reports_service.py` and `routers/reports.py`. Access `finance.report.read`. No migration.
+**Reconciliation (always on screen):** sources 1 to 3 + needing review = Local profit and loss revenue for the same period, with the difference shown, never hidden. Each part links to its report.
 
-## 5. The screen
+## 4. Backend (H2)
 
-Placed with the Egyptian entity's other reports (Reports & Export, Local view), not in Analytics, because it is local-only and sits beside the Local profit and loss.
+`GET /api/finance/reports/income-by-source?date_from=&date_to=&currency=` in `reports_service.py` and `routers/reports.py`: totals per source, per month, the reconciliation terms, the transfer list (date, reference, USD sent, EGP credited, rate, fee, status) and a paged transaction list for the ledger view. Reuse `revenue_breakdown` classification and `cash_basis.classify_view`; no second classifier. Access `finance.report.read`. No migration. Only settled transfers with both legs confirmed count; in-transit and one-legged transfers are listed apart. Bank account numbers never appear; accounts are shown by name.
 
-- **Header:** "Income from the US company" with a fixed "Egypt entity" label, period chips (Month, Quarter, Half, Year) and a period picker.
-- **Cards:** Received (USD sent), Received in EGP (only if converted), Number of transfers, Needs review.
-- **Chart:** monthly columns of USD received.
-- **Table:** date, bank reference, USD sent, EGP received, effective rate, fee, status (settled / in transit / awaiting match), note. Only settled transfers with both legs confirmed count toward totals; the others are listed apart.
-- **Reconciliation strip:** Local revenue (profit and loss) = receipts from customers + income from the US company. Each part links to its report; a difference is shown, never hidden.
-- **Review flags (never blocking):** a transfer with no reference; a transfer still in transit; a transfer that looks recorded twice.
-- **Standing note:** "No written services agreement is on file."
-- **Export Excel** (Phase 2).
+Review flags (never blocking): money with no source (needs review), a transfer with no reference, a transfer still in transit, a transfer that looks recorded twice.
 
-## 6. Tests
+## 5. The screen (H3, design board 2)
 
-Backend: ties to `cash_basis.classify_view` Local "Income from overseas entity" for any period; voided, in-transit and one-legged transfers; reconciliation terms; RBAC; export audit and formula injection. UI (`finance-income-report.spec.js`): mock mode, light and dark, no console errors, flags and reconciliation. Checks: build, `lint:finance-tokens`, `lint:token-drift`, style baseline, route-guard inventory.
+Page in the Money in group, "Egypt entity only" badge, period chips with a compare period, USD/EGP switch, Pin and Export Excel. Views inside the report: **Overview** (four cards, review strip, money by month, by source, month cards, flow graph, US transfers, reconciliation), **Transactions** (every item with source badges and a Classify action for needs-review rows), **Transfers**. Classify opens the existing categorize flow; it does not add a new write path.
 
-## 7. Risks
+## 6. Export (H4)
 
-- No written agreement yet: shown as a standing note; tell the accountant.
+An `.xlsx` twin of the screen, audited, with the agreement note; formula-injection safe.
+
+## 7. Tests
+
+Backend: the four sources tie to Local profit and loss revenue for any period (including one with voided, in-transit and one-legged transfers, and money between own accounts); USD never added to EGP; RBAC; export audit and formula injection. UI (`finance-income-report.spec.js`): mock mode, light and dark, no console errors, flags, reconciliation, Classify. Checks: build, `lint:finance-tokens`, `lint:token-drift`, style baseline, route-guard inventory.
+
+## 8. Risks
+
+- No written agreement: standing note; tell the accountant.
 - Reading a label as a tax opinion: the screen records what happened only.
-- Bank account numbers never appear in the report, export or logs; accounts are shown by name.
+- Revenue and this report disagreeing: prevented by sharing one classifier and showing the reconciliation.
 
-## 8. Records to update during the build
+## 9. Records to update during the build
 
-`docs/project-context/04-decision-log.md` (D-069, linked from D-028 and D-068) and `05-roadmap-and-next-slices.md`.
+`docs/project-context/04-decision-log.md` (D-070, linked from D-028, D-068 and D-069) and `05-roadmap-and-next-slices.md`.
