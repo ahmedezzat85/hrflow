@@ -73,14 +73,15 @@ const Router = (() => {
   }
 
   // Called by record openers (employee profile, account workspace, report, payroll run/step).
-  function setParams(params, onlyPages) {
+  function setParams(params, onlyPages, forcePush) {
     const cur = state.current;
     if (!cur.pageId) return;
     if (onlyPages && !onlyPages.includes(cur.pageId)) return;
     const hadParams = cur.params.length > 0;
     state.current = { ...cur, params: params || [] };
     if (state.applying) return;
-    write(build(cur.pageId, cur.portal, params), !hadParams && (params || []).length > 0 ? 'push' : 'replace');
+    const changed = (params || []).join('/') !== cur.params.join('/');
+    write(build(cur.pageId, cur.portal, params), (!hadParams && (params || []).length > 0) || (forcePush && changed) ? 'push' : 'replace');
   }
 
   // Navigation entry for user clicks and restores: showSection plus the domain loader, exactly once.

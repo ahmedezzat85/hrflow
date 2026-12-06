@@ -133,7 +133,7 @@
   }
 
   // ---------- views ----------
-  function setParams(list) { if (window.Router && typeof Router.setParams === "function") Router.setParams(list, ["a-finance-analytics"]); }
+  function setParams(list) { if (window.Router && typeof Router.setParams === "function") Router.setParams(list, ["a-finance-analytics"], true); }
   function show(report) {
     $("analyticsHome").style.display = report ? "none" : "";
     $("analyticsReport").style.display = report ? "" : "none";
