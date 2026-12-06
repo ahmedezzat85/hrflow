@@ -52,6 +52,7 @@ const APP_SCRIPT_ORDER = [
   'finance-analytics-compare.js',
   'finance-analytics-commissions.js',
   'finance-analytics-performance.js',
+  'finance-analytics-income.js',
   'finance-nav.js',
   'app.js',
 ];

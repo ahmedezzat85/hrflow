@@ -191,6 +191,97 @@
               <div class="fv-sub">Sales collected is the amount before VAT of invoices that were fully paid, counted on that date: the base the commission is worked out on. Partly paid invoices and customers without a commission rate are not included. Credit stays with the salesperson at that time.</div>
             </div>
           </div>
+          <div id="analyticsIncomePane" class="fv-an-body" style="display:none">
+            <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="incomeError" role="alert" style="display:none">
+              <span id="incomeErrorText"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="incomeRetry">Retry</button>
+            </div>
+            <div id="incomeContent" class="fv-an-body">
+              <div class="fv-an-toolbar">
+                <div class="fv-pills" id="incomeGrain" role="group" aria-label="Period length">
+                  <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+                  <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+                  <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+                  <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+                </div>
+                <div class="fv-an-toolbar__group">
+                  <label for="incomePeriod">Show</label>
+                  <select id="incomePeriod" class="fv-select" data-hv-dropdown="sm"></select>
+                  <label for="incomeCompare">compared with</label>
+                  <select id="incomeCompare" class="fv-select" data-hv-dropdown="sm"></select>
+                  <div class="fv-book-switch" id="incomeCurrency" role="group" aria-label="Currency">
+                    <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
+                    <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fv-pills" id="incomeViews" role="group" aria-label="View">
+                <button type="button" class="filter-tab fv-pill active" data-view="overview" aria-pressed="true">Overview</button>
+                <button type="button" class="filter-tab fv-pill" data-view="transactions" aria-pressed="false">Transactions</button>
+                <button type="button" class="filter-tab fv-pill" data-view="transfers" aria-pressed="false">Transfers</button>
+              </div>
+
+              <div id="incomeOverview" class="fv-an-body">
+                <div class="fv-cards fv-inc-cards" id="incomeCards"></div>
+                <div class="fv-callout fv-callout--warn fv-callout--row" id="incomeReview" style="display:none">
+                  <span id="incomeReviewText"></span>
+                  <button type="button" class="btn btn-outline btn-sm" id="incomeReviewBtn">Review them</button>
+                </div>
+                <div class="fv-an-split">
+                  <div class="fv-card">
+                    <div class="fv-an-head">
+                      <h2 class="fv-an-title">Money in by month</h2>
+                      <div class="fv-an-legend" id="incomeLegend"></div>
+                    </div>
+                    <div class="fv-an-months" id="incomeMonths" role="list"></div>
+                  </div>
+                  <div class="fv-card">
+                    <h2 class="fv-an-title">By source</h2>
+                    <div class="fv-an-products" id="incomeSources"></div>
+                  </div>
+                </div>
+                <div class="fv-cards fv-an-cards3" id="incomeMonthCards"></div>
+                <div class="fv-card">
+                  <h2 class="fv-an-title">Where the money comes from, and where it lands</h2>
+                  <div class="fv-inc-flow" id="incomeFlow"></div>
+                </div>
+                <div class="fv-table-card" id="incomeTransfersCard">
+                  <div class="fv-an-head fv-inc-cardhead">
+                    <h2 class="fv-an-title">From the US company</h2>
+                    <button type="button" class="btn btn-outline btn-sm" id="incomeAllTransfers">All transfers</button>
+                  </div>
+                  <div class="fv-table-scroll"><table class="fv-table fv-inc-table" id="incomeTransfersShort"><thead id="incomeTransfersShortHead"></thead><tbody id="incomeTransfersShortBody"></tbody></table></div>
+                </div>
+              </div>
+
+              <div id="incomeTransactions" class="fv-an-body" style="display:none">
+                <div class="fv-an-toolbar">
+                  <div class="fv-pills" id="incomeSourceFilter" role="group" aria-label="Source"></div>
+                  <div class="fv-an-toolbar__group">
+                    <div class="fv-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="incomeFind" type="search" placeholder="Find a transaction" aria-label="Find a transaction"></div>
+                  </div>
+                </div>
+                <div class="fv-table-card">
+                  <div class="fv-table-scroll">
+                    <table class="fv-table fv-inc-table" id="incomeTable">
+                      <thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col">From</th><th scope="col">Reference</th><th scope="col" class="fv-num">Amount</th><th scope="col">Status</th></tr></thead>
+                      <tbody id="incomeRows"></tbody>
+                      <tfoot id="incomeFoot"></tfoot>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div id="incomeTransfers" class="fv-an-body" style="display:none">
+                <div class="fv-table-card">
+                  <div class="fv-table-scroll"><table class="fv-table fv-inc-table" id="incomeTransfersTable"><thead id="incomeTransfersHead"></thead><tbody id="incomeTransfersBody"></tbody></table></div>
+                </div>
+              </div>
+
+              <div class="fv-callout fv-callout--ok fv-callout--row" id="incomeRecon" role="status"></div>
+              <div class="fv-sub">No written services agreement is on file. HRFlow shows what was received and never works out tax. Money moved between the entity's own accounts is not income.</div>
+            </div>
+          </div>
           <div id="analyticsCommissionsPane" class="fv-an-body" style="display:none">
             <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="commissionError" role="alert" style="display:none">
               <span id="commissionErrorText"></span>

@@ -1,6 +1,6 @@
 # Egypt Income Report (Money In, All Sources) — Plan
 
-- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). H2 (backend, `GET /api/finance/reports/income-by-source`) built; H3 and H4 not started.
+- **Status:** Owner answers received 6 December 2026; design approved the same day (design canvas boards 2 and 3 in `analytics-hub-plan.md`). H2 (backend) and H3 (the page) built; H4 (Excel export) not started.
 - **Origin:** D-068 leaves money received from the US company out of Analytics revenue. The owner asked for an income report for the Egyptian entity that shows all money in, with the US transfers as one source, and that works with the Egyptian tax reports.
 - **Risk level:** High (finance figures that may support tax filings). Follow the high-risk workflow in `AGENTS.md`.
 - **Decision to record when accepted:** D-070. The Analytics shell is D-069 (`analytics-hub-plan.md`).
@@ -64,3 +64,7 @@ Backend: the four sources tie to Local profit and loss revenue for any period (i
 ## 10. What H2 delivered
 
 `ReportsService.get_income_by_source` and `GET /api/finance/reports/income-by-source` (`date_from` and `date_to` required, optional `currency`, `limit`, `offset`; permission `finance.report.read`; read-only; no migration). The response has totals per currency and source, a monthly series, a reconciliation row per currency (counted, needing review, total, Local profit and loss revenue taken from `get_profit_and_loss`, difference), the US transfers with their flags (`no_reference`, `not_settled`, `possible_duplicate`), and a paged item list for the Transactions view. A receipt on an intercompany invoice is counted with the US company, because the Local view already labels it "Income from overseas entity". Tests: `be/tests/test_finance_income_by_source.py`.
+
+## 11. What H3 delivered
+
+The Egypt income report in the Analytics hub (Money in group, "Egypt entity only" badge): period chips with a compare period, a USD and EGP switch, Overview (four cards, the needs-review strip, money by month, by source, month cards, the money-flow graph, the latest US transfers, the reconciliation strip and the standing agreement note), Transactions (source filters with counts, find box, Classify on needs-review rows through the existing transaction editor, the report reloads when it closes) and Transfers (sent, credited, rate, fee, accounts, flags). Money sent in USD but credited in EGP appears in the EGP figures, and the USD view says how much more was credited in EGP. Files: `fe/public/js/finance-analytics-income.js`, `getIncomeBySource` in `fe/api/finance/reports-api.js` (with mock data), spec `finance-analytics-income.spec.js`. Not in H3: the Export button (H4).

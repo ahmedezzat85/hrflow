@@ -2921,3 +2921,30 @@
 .fv-hub-switch input:focus-visible + span { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .modal-overlay.fv .modal.fv-hub-modal { width: min(720px, 100%); max-width: 720px; }
 @media (max-width: 640px) { .fv-hub-custom__row { flex-wrap: wrap; } }
+
+/* ---------- Analytics, Egypt income (D-070) ---------- */
+.fv .fv-callout--ok { background: var(--success-soft); }
+.fv .fv-an-key--invoices, .fv .fv-an-seg--invoices, .fv .fv-inc-node--invoices { background: var(--id-blue); fill: var(--id-blue); }
+.fv .fv-an-key--direct, .fv .fv-an-seg--direct, .fv .fv-inc-node--direct { background: var(--id-teal); fill: var(--id-teal); }
+.fv .fv-an-key--us, .fv .fv-an-seg--us, .fv .fv-inc-node--us { background: var(--id-violet); fill: var(--id-violet); }
+.fv .fv-an-key--review, .fv .fv-an-seg--review, .fv .fv-inc-node--review { background: var(--id-ochre); fill: var(--id-ochre); }
+.fv .fv-inc-node--total { fill: var(--brand-text); }
+.fv .fv-inc-ribbon { opacity: .28; }
+.fv .fv-inc-ribbon--invoices { fill: var(--id-blue); }
+.fv .fv-inc-ribbon--direct { fill: var(--id-teal); }
+.fv .fv-inc-ribbon--us { fill: var(--id-violet); }
+.fv .fv-inc-ribbon--review { fill: var(--id-ochre); }
+.fv .fv-progress--invoices .fv-progress__fill { background: var(--id-blue); }
+.fv .fv-progress--direct .fv-progress__fill { background: var(--id-teal); }
+.fv .fv-progress--us .fv-progress__fill { background: var(--id-violet); }
+.fv .fv-progress--review .fv-progress__fill { background: var(--id-ochre); }
+.fv .fv-inc-flow__svg { width: 100%; height: auto; max-height: 300px; }
+.fv .fv-inc-text { font-size: 12.5px; fill: var(--ink-strong); font-family: var(--font-body, inherit); }
+.fv .fv-inc-text--muted { fill: var(--ink-muted); }
+.fv .fv-inc-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--radius-xs); overflow: hidden; background: var(--brand-wash); }
+.fv .fv-inc-bar__seg { display: block; height: 100%; }
+.fv .fv-inc-source { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.fv .fv-inc-cardhead { padding: 16px 18px 8px; align-items: center; }
+.fv .fv-hub-scope { vertical-align: middle; margin-left: 8px; font-size: 12px; }
+.fv .fv-inc-cards .fv-card__value { font-size: 24px; }
+.fv .fv-inc-table td:first-child { white-space: nowrap; }

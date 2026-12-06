@@ -298,7 +298,7 @@
   }
 
   // Revenue and Compare read the revenue report; the sales tabs need the commission permission (D-068).
-  const TAB_PERMISSIONS = { revenue: "finance.report.read", compare: "finance.report.read", commissions: "finance.commission.read", performance: "finance.commission.read" };
+  const TAB_PERMISSIONS = { income: "finance.report.read", revenue: "finance.report.read", compare: "finance.report.read", commissions: "finance.commission.read", performance: "finance.commission.read" };
   const allowed = (tab) => typeof SessionInfo === "undefined" || SessionInfo.hasPermission(TAB_PERMISSIONS[tab]);
 
   const usesRevenue = () => state.tab === "revenue" || state.tab === "compare";
@@ -310,6 +310,7 @@
     $("analyticsError").style.display = revenue && state.failed ? "" : "none";
     $("analyticsCommissionsPane").style.display = state.tab === "commissions" ? "" : "none";
     $("analyticsPerformancePane").style.display = state.tab === "performance" ? "" : "none";
+    $("analyticsIncomePane").style.display = state.tab === "income" ? "" : "none";
   }
 
   function selectTab(tab) {
@@ -318,6 +319,7 @@
     showPanes();
     if (state.tab === "commissions") return AnalyticsCommissions.load();
     if (state.tab === "performance") return AnalyticsPerformance.load();
+    if (state.tab === "income") return AnalyticsIncome.load();
     if (!state.ready) return load();
     render();
     return Promise.resolve();
@@ -350,6 +352,7 @@
     AnalyticsCompare.wire(segmented);
     AnalyticsCommissions.wire(segmented);
     AnalyticsPerformance.wire(segmented);
+    AnalyticsIncome.wire(segmented);
     AnalyticsHub.wire();
   }
 

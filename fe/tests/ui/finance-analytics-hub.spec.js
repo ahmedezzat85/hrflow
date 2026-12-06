@@ -25,7 +25,7 @@ test.describe('Analytics hub (D-069)', () => {
     await open(page);
     const groups = page.locator('#analyticsHomeBody .fv-hub-group__head h2');
     await expect(groups).toHaveText(['Money in', 'Sales team']);
-    await expect(page.locator('#analyticsHome [data-report]')).toHaveCount(4);
+    await expect(page.locator('#analyticsHome [data-report]')).toHaveCount(5);
     await page.locator('#analyticsHome [data-report="compare"]').click();
     await expect(page).toHaveURL(/analytics\/compare/);
     await expect(page.locator('#analyticsHome')).toBeHidden();

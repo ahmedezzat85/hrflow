@@ -7,6 +7,8 @@
 
   // To add a report: add an entry here, add its page section, and teach AnalyticsPage.selectTab to open it.
   const REPORTS = [
+    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-hand-holding-dollar", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only",
+      desc: "Every source of money into the Egypt entity, tied to the Local profit and loss." },
     { id: "revenue", title: "Revenue", group: "Money in", icon: "fa-chart-column", permission: "finance.report.read", defaultOn: true,
       desc: "Money received by period, product and customer." },
     { id: "compare", title: "Compare", group: "Money in", icon: "fa-scale-balanced", permission: "finance.report.read", defaultOn: true,
@@ -118,7 +120,7 @@
   function renderHeader() {
     const r = byId(state.active);
     if (!r) return;
-    $("analyticsReportTitle").textContent = r.title;
+    $("analyticsReportTitle").innerHTML = `${esc(r.title)}${r.scope ? ` <span class="badge-pill pill-info fv-hub-scope">${esc(r.scope)}</span>` : ""}`;
     $("analyticsCrumb").innerHTML = `<button type="button" class="fv-hub-crumb__link" id="analyticsCrumbHome">Analytics</button><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><span>${esc(groupOf(r))}</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><strong>${esc(r.title)}</strong>`;
     const pinned = isPinned(r);
     const pin = $("analyticsPinBtn");

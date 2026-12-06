@@ -6021,6 +6021,69 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     return apiRequest("GET", `/api/finance/reports/drilldown${qs ? "?" + qs : ""}`);
   },
 
+  // Income by source (D-070): all money into the Egyptian entity (Local book), four sources, tied to the Local P&L.
+  async getIncomeBySource(params = {}) {
+    if (!_isMock()) {
+      const qs = new URLSearchParams(Object.fromEntries(Object.entries({ currency: "ALL", limit: 1000, ...params }).filter(([, v]) => v !== undefined && v !== ""))).toString();
+      return apiRequest("GET", `/api/finance/reports/income-by-source?${qs}`);
+    }
+    // Sample data. Q3 2026 in USD: invoices 66,000, direct 9,300, US company 30,000 (TRF-0457), needs review 5,600.
+    // Two US transfers were credited in EGP, so they sit in the EGP figures and show what was sent in USD.
+    const all = FinanceMockState.incomeItems || (FinanceMockState.incomeItems = (() => {
+      const items = [];
+      let id = 7000;
+      const add = (date, source, from, reference, currency, amount, transfer_id = null) => items.push({ id: (id += 1), date, source, from, reference, currency, amount, account_name: "Egypt operating " + currency, status: source === "needs_review" ? "needs_review" : "settled", transfer_id });
+      ["2025-07", "2025-08", "2025-09"].forEach((m, i) => { add(`${m}-10`, "customer_invoices", "Apex Health Partners", `INV-2025-${100 + i}`, "USD", 15000 + i * 500); add(`${m}-18`, "direct_other", "Stripe payout", `RCT-25${i}`, "USD", 2500); });
+      ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"].forEach((m, i) => { add(`${m}-10`, "customer_invoices", "Apex Health Partners", `INV-2026-${120 + i}`, "USD", 17000 + i * 600); add(`${m}-18`, "direct_other", "Stripe payout", `RCT-26${i}`, "USD", 2800 + i * 20); });
+      add("2026-04-22", "needs_review", "Deposit with no note", "", "USD", 1200);
+      add("2026-06-20", "us_company", "Voyance US operating", "TRF-0390", "USD", 20000, 390);
+      add("2026-07-10", "customer_invoices", "Apex Health Partners", "INV-2026-181", "USD", 20000); add("2026-07-18", "direct_other", "Stripe payout", "RCT-0091", "USD", 3000); add("2026-07-24", "needs_review", "Deposit with no note", "", "USD", 1500);
+      add("2026-08-10", "customer_invoices", "Apex Health Partners", "INV-2026-188", "USD", 22000); add("2026-08-18", "direct_other", "Stripe payout", "RCT-0094", "USD", 3100); add("2026-08-29", "needs_review", "Deposit with no note", "", "USD", 1900);
+      add("2026-09-03", "customer_invoices", "Nile Diagnostics", "INV-2026-193", "USD", 24000); add("2026-09-05", "direct_other", "Stripe payout", "RCT-0097", "USD", 3200); add("2026-09-07", "needs_review", "Deposit with no note", "", "USD", 2200);
+      add("2026-09-09", "us_company", "Voyance US operating", "TRF-0457", "USD", 30000, 457);
+      add("2026-08-12", "customer_invoices", "Delta Medical", "INV-2026-190", "EGP", 60000);
+      add("2026-07-14", "us_company", "Voyance US operating", "TRF-0412", "EGP", 1243750, 412);
+      add("2026-08-27", "us_company", "Voyance US operating", "TRF-0431", "EGP", 1344330, 431);
+      return items.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    })());
+    const transfersAll = FinanceMockState.incomeTransfers || (FinanceMockState.incomeTransfers = [
+      { id: 457, date: "2026-09-09", reference: "TRF-0457", from_amount: 30000, from_currency: "USD", to_amount: 30000, to_currency: "USD", fx_rate: null, fee: 0, settlement_status: "settled", confirmed_leg: "both", note: "", from_account: "Voyance US operating", to_account: "Egypt operating USD", counted: true, flags: [] },
+      { id: 431, date: "2026-08-27", reference: "TRF-0431", from_amount: 27000, from_currency: "USD", to_amount: 1344330, to_currency: "EGP", fx_rate: 49.79, fee: 25, settlement_status: "settled", confirmed_leg: "both", note: "", from_account: "Voyance US operating", to_account: "Egypt operating EGP", counted: true, flags: [] },
+      { id: 412, date: "2026-07-14", reference: "TRF-0412", from_amount: 25000, from_currency: "USD", to_amount: 1243750, to_currency: "EGP", fx_rate: 49.75, fee: 25, settlement_status: "settled", confirmed_leg: "both", note: "", from_account: "Voyance US operating", to_account: "Egypt operating EGP", counted: true, flags: [] },
+      { id: 390, date: "2026-06-20", reference: "TRF-0390", from_amount: 20000, from_currency: "USD", to_amount: 20000, to_currency: "USD", fx_rate: null, fee: 0, settlement_status: "settled", confirmed_leg: "both", note: "", from_account: "Voyance US operating", to_account: "Egypt operating USD", counted: true, flags: [] },
+    ]);
+    const from = params.date_from || "0000-01-01";
+    const to = params.date_to || "9999-12-31";
+    const cur = String(params.currency || "ALL").toUpperCase();
+    const items = all.filter((i) => i.date >= from && i.date <= to && (cur === "ALL" || i.currency === cur));
+    const totals = {};
+    const cells = {};
+    items.forEach((i) => {
+      const t = (totals[i.currency] = totals[i.currency] || { customer_invoices: 0, direct_other: 0, us_company: 0, needs_review: 0 });
+      t[i.source] = Math.round((t[i.source] + i.amount) * 100) / 100;
+      const k = [i.date.slice(0, 7), i.source, i.currency].join("|");
+      cells[k] = cells[k] || { month: i.date.slice(0, 7), source: i.source, currency: i.currency, amount: 0, count: 0 };
+      cells[k].amount = Math.round((cells[k].amount + i.amount) * 100) / 100;
+      cells[k].count += 1;
+    });
+    const reconciliation = Object.keys(totals).sort().map((c) => {
+      const t = totals[c];
+      t.total = Math.round((t.customer_invoices + t.direct_other + t.us_company + t.needs_review) * 100) / 100;
+      t.counted = Math.round((t.total - t.needs_review) * 100) / 100;
+      t.not_income = c === "USD" ? 41000 : 0;
+      return { currency: c, counted: t.counted, needs_review: t.needs_review, total: t.total, profit_and_loss_revenue: t.total, difference: 0 };
+    });
+    const transfers = transfersAll.filter((t) => t.date >= from && t.date <= to);
+    const limit = Number(params.limit || 200);
+    return {
+      book: "local", date_from: from, date_to: to, currency: cur, totals_by_currency: totals,
+      months: Object.values(cells).sort((a, b) => a.month.localeCompare(b.month) || a.source.localeCompare(b.source)),
+      reconciliation, transfers, items: items.slice(Number(params.offset || 0), Number(params.offset || 0) + limit), item_count: items.length,
+      needs_review_count: items.filter((i) => i.source === "needs_review").length,
+      conversion_policy: "One figure per currency. Currencies are never added together and no converted total is shown.",
+    };
+  },
+
   async getSubscriptionSpendReport(params = {}) {
     params = _withBook(params, "reports");
     if (_isMock()) {
