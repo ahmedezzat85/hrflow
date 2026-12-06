@@ -93,4 +93,21 @@ test.describe('Analytics hub (D-069)', () => {
     await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
     await expect(page.locator('#analyticsRail')).toBeHidden();
   });
+  test('the browser Back button steps back through the reports and the gallery', async ({ page }) => {
+    await open(page);
+    await page.locator('#analyticsHome [data-report="revenue"]').click();
+    await page.locator('#analyticsRail [data-report="compare"]').click();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
+    await page.goBack();
+    await expect(page).toHaveURL(/analytics\/revenue/);
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Revenue');
+    await page.goBack();
+    await expect(page.locator('#analyticsHome')).toBeVisible();
+    await page.goForward();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Revenue');
+    await page.locator('#analyticsRailHome').click();
+    await expect(page.locator('#analyticsHome')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Revenue');
+  });
 });
