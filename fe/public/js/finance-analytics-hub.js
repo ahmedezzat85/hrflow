@@ -67,6 +67,7 @@
     return `<${tag} class="fv-card fv-hub-card${off ? " is-off" : ""}"${attrs}>
       <span class="fv-hub-card__top"><span class="fv-hub-card__icon"><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i></span><span class="fv-hub-card__name">${esc(r.title)}</span>${pin}</span>
       <span class="fv-hub-card__desc">${esc(r.desc)}</span>
+      ${off ? "" : `<span class="fv-hub-preview" data-preview="${esc(r.id)}" aria-hidden="true"><span class="fv-hub-preview__wait"></span></span>`}
       <span class="fv-hub-card__foot">${action}</span>
     </${tag}>`;
   }
@@ -90,6 +91,7 @@
     }
     if (off.length) html += section("Available to add", "Hidden until you switch them on", off.map((r) => card(r, { off: true })).join(""));
     $("analyticsHomeBody").innerHTML = html;
+    if (window.AnalyticsPreviews) window.AnalyticsPreviews.fill($("analyticsHomeBody"));
   }
 
   // ---------- report list ----------

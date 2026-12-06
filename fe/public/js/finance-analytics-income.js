@@ -275,6 +275,22 @@ window.AnalyticsIncome = (() => {
     }).observe(overlay, { attributes: true, attributeFilter: ["class"] });
   }
 
+  // Opens the Local profit and loss for the period and currency on screen, so the tie-out can be checked there.
+  async function openLocalPnl() {
+    const period = byKey(periods(), state.period);
+    if (!period || typeof openReportFromLibrary !== "function") return;
+    const r = range(period);
+    if (window.FinanceBookView) FinanceBookView.set("reports", "local");
+    await Router.navigate("a-finance-reports", "admin");
+    await openReportFromLibrary("profit-and-loss");
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set("reportShellPeriodPreset", "custom");
+    set("reportShellDateFrom", r.date_from);
+    set("reportShellDateTo", r.date_to);
+    set("reportShellCurrency", state.currency);
+    if (typeof onReportShellFilterChanged === "function") onReportShellFilterChanged();
+  }
+
   function wire(segmented) {
     segmented("incomeGrain", "grain", (v) => { state.grain = v; state.period = null; state.compare = null; fillPeriods(); load(); }, "active");
     segmented("incomeCurrency", "currency", (v) => { state.currency = v; state.filter = "all"; render(); }, "is-active");
@@ -296,6 +312,7 @@ window.AnalyticsIncome = (() => {
         btn.disabled = false;
       }
     });
+    $("incomePnlLink").addEventListener("click", openLocalPnl);
     $("incomeReviewBtn").addEventListener("click", () => setView("transactions", "needs_review"));
     $("incomeAllTransfers").addEventListener("click", () => setView("transfers"));
     $("incomeSourceFilter").addEventListener("click", (ev) => {
