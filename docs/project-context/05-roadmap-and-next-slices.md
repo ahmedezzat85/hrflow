@@ -401,7 +401,7 @@ Decision D-061 (proposed), open question Q-028. Plan: `docs/finance-module/invoi
 
 Phases in `docs/finance-module/analytics-page-plan.md`. Phases 1 (page and Revenue), 2 (Compare), 3 (Commissions) and 4 (Sales performance) built. Phase 5 (a converted total) is not scheduled: it needs a new decision.
 
-Income report (money received from the US company): plan proposed in `docs/finance-module/income-report-plan.md`, status Proposed. Phase 1 (read-only Income tab) can start once the owner answers Q3 to Q5; the later phases need Q1 and Q8.
+Income report (money received from the US company): plan in `docs/finance-module/income-report-plan.md`. Owner decided on December 6, 2026: Egyptian entity only, transfers only (no invoices), USD, owner and accountant as readers. Phase 1 (read-only report) can start.
 
 ## 4. Deferred Until Decision
 
