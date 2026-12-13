@@ -123,6 +123,12 @@ function readEmpIdFields() {
   return { id_type: type, id_number: type === 'passport' ? compact.toUpperCase() : compact };
 }
 
+// Optional: blank is fine; otherwise Arabic letters and no Latin letters or digits (same rule as the API).
+function isValidArabicName(v) {
+  const name = String(v || '').trim();
+  return !name || (/[\u0621-\u064A\u0671-\u06D3]/.test(name) && !/[A-Za-z0-9\u0660-\u0669\u06F0-\u06F9]/.test(name));
+}
+
 function isValidPhone(v) {
   const cleaned = String(v || '').replace(/[\s\-().]/g, '');
   return /^\+?\d{7,15}$/.test(cleaned);
@@ -133,6 +139,7 @@ async function loadEmployeePersonalIntoModal(id) {
     const p = await Api.getEmployeePersonal(id);
     if (String(currentEditId) !== String(id)) return;
     document.getElementById('fEmpLegalName').value = p.legal_name || '';
+    document.getElementById('fEmpLegalNameAr').value = p.legal_name_ar || '';
     document.getElementById('fEmpPhone').value = p.phone || '';
     document.getElementById('fEmpAddressLine1').value = p.address_line_1 || '';
     document.getElementById('fEmpAddressLine2').value = p.address_line_2 || '';
@@ -150,7 +157,7 @@ function openEmployeeModal(id = null) {
   currentEditId = (numId !== null && !isNaN(numId)) ? numId : id;
   document.getElementById('empModalTitle').textContent = id ? 'Edit employee' : 'Add employee';
   empPersonalLoaded = { has_id: false, id_type: '', masked: '' };
-  ['fEmpLegalName', 'fEmpPhone', 'fEmpAddressLine1', 'fEmpAddressLine2', 'fEmpIdNumber'].forEach(fid => { document.getElementById(fid).value = ''; });
+  ['fEmpLegalName', 'fEmpLegalNameAr', 'fEmpPhone', 'fEmpAddressLine1', 'fEmpAddressLine2', 'fEmpIdNumber'].forEach(fid => { document.getElementById(fid).value = ''; });
   document.getElementById('fEmpIdType').value = '';
   document.getElementById('fEmpPersonalSection').style.display = canWritePersonal() ? '' : 'none';
   updateEmpIdFields();
@@ -187,6 +194,7 @@ async function saveEmployee(evt) {
   if (withPersonal) {
     rules.push(
       { id: 'fEmpLegalName', message: 'Enter the legal full name.' },
+      { id: 'fEmpLegalNameAr', message: 'Enter the name in Arabic letters.', check: isValidArabicName },
       { id: 'fEmpPhone', message: 'Enter a valid phone number (7-15 digits, optional leading +).', check: isValidPhone },
       { id: 'fEmpAddressLine1', message: 'Enter address line 1.' },
     );
@@ -204,6 +212,7 @@ async function saveEmployee(evt) {
   const invoice_id = document.getElementById('fEmpInvoiceId').value.trim();
   const personal = withPersonal ? {
     legal_name: document.getElementById('fEmpLegalName').value.trim(),
+    legal_name_ar: document.getElementById('fEmpLegalNameAr').value.trim(),
     phone: document.getElementById('fEmpPhone').value.trim(),
     address_line_1: document.getElementById('fEmpAddressLine1').value.trim(),
     address_line_2: document.getElementById('fEmpAddressLine2').value.trim(),
@@ -426,6 +435,7 @@ async function loadPersonalRows(id, revealId = false) {
     }
     host.innerHTML = `
       ${escRow('fa-id-card', 'Legal name', p.legal_name ? escapeHtml(p.legal_name) : unset, { wrap: true })}
+      ${escRow('fa-id-card', 'Arabic name', p.legal_name_ar ? `<bdi dir="rtl" lang="ar">${escapeHtml(p.legal_name_ar)}</bdi>` : unset, { wrap: true })}
       ${escRow('fa-phone', 'Phone', p.phone ? escapeHtml(p.phone) : unset)}
       ${escRow('fa-location-dot', 'Address', address ? escapeHtml(address) : unset, { wrap: true, title: escapeHtml(address) })}
       ${escRow('fa-passport', 'ID', idHtml, { wrap: true })}`;

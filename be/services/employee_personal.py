@@ -14,6 +14,22 @@ _NATIONAL_ID = re.compile(r"^\d{14}$")
 _PASSPORT = re.compile(r"^[A-Z0-9]{6,12}$")
 
 
+_ARABIC_LETTER = re.compile("[\u0621-\u064A\u0671-\u06D3]")
+_NOT_ARABIC_NAME = re.compile(r"[A-Za-z0-9\u0660-\u0669\u06F0-\u06F9]")
+
+
+def normalize_arabic_name(value: Optional[str]) -> Optional[str]:
+    """Optional Arabic full name: single-spaced, Arabic letters, no Latin letters or digits."""
+    if value is None:
+        return None
+    name = " ".join(str(value).split())
+    if not name:
+        return None
+    if len(name) > 255 or not _ARABIC_LETTER.search(name) or _NOT_ARABIC_NAME.search(name):
+        raise ValueError("Enter the name in Arabic letters (up to 255 characters)")
+    return name
+
+
 def normalize_phone(value: Optional[str]) -> Optional[str]:
     """Strip spaces, dashes, dots and brackets; keep an optional leading '+' and 7-15 digits."""
     if value is None:

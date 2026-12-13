@@ -173,6 +173,7 @@ class EmployeeDB(Base):
     address_line_2 = Column(String(255), default="")
     # Personal details (D-036): HR-admin only, never returned by the list/detail endpoints.
     legal_name = Column(String(255), nullable=True)
+    legal_name_ar = Column(String(255), nullable=True)  # Arabic full name, optional (D-071)
     phone = Column(String(32), nullable=True)
     id_type = Column(String(20), nullable=True)      # national_id | passport
     id_number = Column(String(40), nullable=True)    # always text

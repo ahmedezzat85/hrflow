@@ -303,3 +303,36 @@ def test_payment_doc_preview_reads_personal_details_and_flags_a_missing_legal_na
     rows = {r["employee_id"]: r for r in resp.json()["results"]}
     assert rows[ready]["status"] == "eligible"
     assert rows[legacy]["status"] == "skipped" and "legal_name" in rows[legacy]["reason"]
+
+
+# ---------------------------------------------------------------- Arabic full name (D-071)
+
+ARABIC = "ليلى أحمد حسن علي"
+
+
+def test_arabic_name_is_optional_on_create_and_can_be_set_changed_and_cleared(app_client, admin_cookies):
+    emp_id = _create(app_client, admin_cookies)
+    url = f"/api/employees/{emp_id}/personal"
+    assert app_client.get(url, cookies=admin_cookies).json()["legal_name_ar"] == ""
+
+    resp = app_client.put(url, json={"legal_name_ar": f"  {ARABIC.replace(' ', '   ')} "}, cookies=admin_cookies)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["legal_name_ar"] == ARABIC
+
+    # Leaving it out keeps it; sending it empty clears it.
+    app_client.put(url, json={"phone": "+201009998888"}, cookies=admin_cookies)
+    assert app_client.get(url, cookies=admin_cookies).json()["legal_name_ar"] == ARABIC
+    app_client.put(url, json={"legal_name_ar": ""}, cookies=admin_cookies)
+    assert app_client.get(url, cookies=admin_cookies).json()["legal_name_ar"] == ""
+
+
+def test_arabic_name_is_stored_on_create_and_not_listed(app_client, admin_cookies):
+    emp_id = _create(app_client, admin_cookies, legal_name_ar=ARABIC)
+    assert app_client.get(f"/api/employees/{emp_id}/personal", cookies=admin_cookies).json()["legal_name_ar"] == ARABIC
+    detail = app_client.get(f"/api/employees/{emp_id}", cookies=admin_cookies)
+    assert "legal_name_ar" not in detail.json()
+
+
+@pytest.mark.parametrize("bad", ["Laila Ahmed", "ليلى Ahmed", "ليلى 2", "ليلى ٢", "---"])
+def test_arabic_name_must_be_arabic_letters(app_client, admin_cookies, bad):
+    assert app_client.post("/api/employees", json=_payload(legal_name_ar=bad), cookies=admin_cookies).status_code == 422

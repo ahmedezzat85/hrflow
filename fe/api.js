@@ -104,6 +104,7 @@ function _mockPersonalRecord(empId) {
     const e = (typeof employees !== "undefined" && Array.isArray(employees) && employees.find((x) => String(x.id) === key)) || {};
     window._mockPersonalStore[key] = {
       legal_name: e.legal_name || e.name || "",
+      legal_name_ar: e.legal_name_ar || "",
       phone: e.phone || "",
       address_line_1: e.address_line_1 || "1 Mock Street",
       address_line_2: e.address_line_2 || "Cairo",
@@ -118,7 +119,7 @@ function _mockPersonalView(empId, reveal) {
   const n = rec.id_number || "";
   const view = {
     employee_id: empId,
-    legal_name: rec.legal_name, phone: rec.phone,
+    legal_name: rec.legal_name, legal_name_ar: rec.legal_name_ar || "", phone: rec.phone,
     address_line_1: rec.address_line_1, address_line_2: rec.address_line_2,
     id_type: rec.id_type, has_id: !!n,
     id_number_masked: n.length > 4 ? "*".repeat(n.length - 4) + n.slice(-4) : "*".repeat(n.length),
