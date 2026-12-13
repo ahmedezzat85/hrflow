@@ -14,12 +14,13 @@ from services.employee_derived import next_raise_map, vacation_days_used_map
 
 
 ARCHIVED_STATUS = "Archived"
-PERSONAL_FIELDS = ("legal_name", "phone", "address_line_1", "address_line_2", "id_type", "id_number")
+PERSONAL_FIELDS = ("legal_name", "legal_name_ar", "phone", "address_line_1", "address_line_2", "id_type", "id_number")
 
 
 def _personal_to_dict(emp: EmployeeDB) -> dict:
     return {
         "legal_name": emp.legal_name or "",
+        "legal_name_ar": emp.legal_name_ar or "",
         "phone": emp.phone or "",
         "address_line_1": emp.address_line_1 or "",
         "address_line_2": emp.address_line_2 or "",
@@ -157,6 +158,7 @@ class SqlEmployeeRepository:
                 "address_line_1": data.get("address_line_1") or "",
                 "address_line_2": data.get("address_line_2") or "",
                 "legal_name": data.get("legal_name") or None,
+                "legal_name_ar": data.get("legal_name_ar") or None,
                 "phone": data.get("phone") or None,
                 "id_type": data.get("id_type") or None,
                 "id_number": data.get("id_number") or None,

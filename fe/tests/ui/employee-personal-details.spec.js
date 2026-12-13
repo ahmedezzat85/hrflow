@@ -171,4 +171,23 @@ test.describe('S2: employee personal details', () => {
     await page.evaluate(() => viewProfile('EMP001'));
     await expect(page.locator('#detailPersonalRows')).toBeEmpty();
   });
+
+  test('the Arabic name is optional, checked, saved and shown on the employee page', async ({ page }) => {
+    await openAdmin(page);
+    await page.route('**/api/employees/EMP001', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await openEmployeeDialog(page, 'EMP001');
+    const modal = page.locator('#employeeModal');
+    await expect(modal.locator('#fEmpLegalName')).not.toHaveValue('');
+    await modal.locator('#fEmpPhone').fill('+20 111 222 3333');    // the mock record has none
+    await modal.locator('#fEmpLegalNameAr').fill('Sarah');
+    await modal.locator('#empModalSaveBtn').click();
+    await expect(modal).toContainText('Enter the name in Arabic letters.');
+    await expect(modal).toBeVisible();
+
+    await modal.locator('#fEmpLegalNameAr').fill('سارة كونور');
+    await modal.locator('#empModalSaveBtn').click();
+    await expect(modal).not.toBeVisible();
+    await page.evaluate(() => viewProfile('EMP001'));
+    await expect(page.locator('#detailPersonalRows')).toContainText('سارة كونور');
+  });
 });

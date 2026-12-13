@@ -6,7 +6,7 @@ from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from typing import Optional, Literal, List, Union
 
-from services.employee_personal import normalize_id, normalize_phone
+from services.employee_personal import normalize_id, normalize_arabic_name, normalize_phone
 
 # Allowed values for an employee's employment state (single source of truth
 # shared by EmployeeCreate / EmployeeUpdate).
@@ -70,6 +70,7 @@ class EmployeeCreate(BaseModel):
     # Personal details (D-036). Legal name, phone and address line 1 are required for a new employee;
     # the ID is optional. They are stored through the personal-details path, not the profile one.
     legal_name: str
+    legal_name_ar: Optional[str] = None
     phone: str
     address_line_1: str
     address_line_2: Optional[str] = None
@@ -83,6 +84,11 @@ class EmployeeCreate(BaseModel):
         if not v:
             raise ValueError("This field is required")
         return v
+
+    @field_validator("legal_name_ar")
+    @classmethod
+    def _arabic_name_valid(cls, v):
+        return normalize_arabic_name(v)
 
     @field_validator("phone")
     @classmethod
@@ -128,6 +134,7 @@ class EmployeePersonalUpdate(BaseModel):
     address_line_1 cannot be blanked. Sending id_type/id_number both empty clears the ID.
     """
     legal_name: Optional[str] = None
+    legal_name_ar: Optional[str] = None  # sending it empty clears it
     phone: Optional[str] = None
     address_line_1: Optional[str] = None
     address_line_2: Optional[str] = None
@@ -143,6 +150,11 @@ class EmployeePersonalUpdate(BaseModel):
         if not v:
             raise ValueError("This field cannot be empty")
         return v
+
+    @field_validator("legal_name_ar")
+    @classmethod
+    def _arabic_name_valid(cls, v):
+        return normalize_arabic_name(v)
 
     @field_validator("address_line_2")
     @classmethod

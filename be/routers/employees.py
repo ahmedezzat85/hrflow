@@ -80,6 +80,7 @@ def create_employee(
         "address_line_1": payload.address_line_1,
         "address_line_2": payload.address_line_2 or "",
         "legal_name": payload.legal_name,
+        "legal_name_ar": payload.legal_name_ar,
         "phone": payload.phone,
         "id_type": payload.id_type,
         "id_number": payload.id_number,
@@ -115,6 +116,7 @@ def _personal_view(emp_id: int, details: dict, reveal: bool) -> dict:
     view = {
         "employee_id": emp_id,
         "legal_name": details["legal_name"],
+        "legal_name_ar": details["legal_name_ar"],
         "phone": details["phone"],
         "address_line_1": details["address_line_1"],
         "address_line_2": details["address_line_2"],
