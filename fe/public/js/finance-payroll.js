@@ -1575,8 +1575,8 @@
       // The latest paid month starts ticked, the one most often wanted
       const preset = runs.find(r => r.status === 'paid') || runs[0];
       list.innerHTML = runs.map(r => {
-        const note = r.status === 'paid' ? '' : ` · ${escapeHtml(String(r.status).replace('_', ' '))}`;
-        return `<label class="fv-check"><input type="checkbox" value="${Number(r.id)}" ${r === preset ? 'checked' : ''} onchange="PayrollApp.updateExportCount()" /> <span>${escapeHtml(this.formatMonthName(r.period_label))}${note}</span></label>`;
+        const note = r.status === 'paid' ? '' : ` · ${String(r.status).replace('_', ' ')}`;
+        return `<label class="fv-check"><input type="checkbox" value="${Number(r.id)}" ${r === preset ? 'checked' : ''} onchange="PayrollApp.updateExportCount()" /> <span>${escapeHtml(this.formatMonthName(r.period_label) + note)}</span></label>`;
       }).join('') || '<p>No saved payroll runs yet.</p>';
       this.updateExportCount();
     },
