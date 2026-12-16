@@ -7,29 +7,31 @@
 
   // To add a report: add an entry here, add its page section, and teach AnalyticsPage.selectTab to open it.
   const REPORTS = [
-    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-hand-holding-dollar", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only",
-      desc: "Every source of money into the Egypt entity, tied to the Local profit and loss." },
+    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-download", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only", badge: "Egypt", isNew: true,
+      desc: "Every source of money into the Egypt entity, tied to the Local profit and loss.", short: "Money in by source, Egypt entity" },
     { id: "revenue", title: "Revenue", group: "Money in", icon: "fa-chart-column", permission: "finance.report.read", defaultOn: true,
-      desc: "Money received by period, product and customer." },
-    { id: "compare", title: "Compare", group: "Money in", icon: "fa-scale-balanced", permission: "finance.report.read", defaultOn: true,
-      desc: "Any two periods side by side." },
-    { id: "performance", title: "Sales performance", group: "Sales team", icon: "fa-trophy", permission: "finance.commission.read", defaultOn: true,
-      desc: "Who collected what, and how it splits across the team." },
-    { id: "commissions", title: "Commissions", group: "Sales team", icon: "fa-file-invoice-dollar", permission: "finance.commission.read", defaultOn: true,
-      desc: "Monthly and quarterly statements, owed and paid." },
+      desc: "Counted revenue by period, product and customer.", short: "Counted revenue" },
+    { id: "compare", title: "Compare", group: "Money in", icon: "fa-arrows-up-down", permission: "finance.report.read", defaultOn: true,
+      desc: "Any two periods, side by side.", short: "Two periods side by side" },
+    { id: "performance", title: "Sales performance", group: "Sales team", icon: "fa-users", permission: "finance.commission.read", defaultOn: true, tint: "violet",
+      desc: "Who collected what, and how it splits across the team.", short: "Who collected what" },
+    { id: "commissions", title: "Commissions", group: "Sales team", icon: "fa-coins", permission: "finance.commission.read", defaultOn: true, tint: "violet",
+      desc: "Monthly and quarterly statements, owed and paid.", short: "Statements, owed and paid" },
   ];
   const GROUP_ORDER = ["Money in", "Sales team"];
   const STORE_KEY = "hrflow.analytics.hub.v1";
+  const DEFAULT_PINS = ["income", "revenue", "commissions"];
+  const RAIL_PINS_FROM = 7; // with a handful of reports a Pinned group in the list only repeats them
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => (window.AnalyticsPage ? window.AnalyticsPage.esc(v) : String(v ?? ""));
   const byId = (id) => REPORTS.find((r) => r.id === id);
   const canOpen = (r) => typeof SessionInfo === "undefined" || SessionInfo.hasPermission(r.permission);
 
-  const state = { prefs: null, active: null, wired: false, found: [], cursor: 0 };
+  const state = { prefs: null, active: null, customizing: false, dragged: null, wired: false, found: [], cursor: 0 };
 
   // ---------- preferences ----------
-  function blank() { return { enabled: {}, pinned: [], group: {}, order: [], folded: {} }; }
+  function blank() { return { enabled: {}, pinned: DEFAULT_PINS.slice(), group: {}, order: [], folded: {} }; }
   function loadPrefs() {
     if (state.prefs) return state.prefs;
     let p = null;
@@ -56,23 +58,25 @@
   }
 
   // ---------- gallery ----------
+  const tile = (r) => `<span class="fv-hub-card__icon${r.tint ? ` fv-hub-card__icon--${r.tint}` : ""}"><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i></span>`;
   function card(r, opts) {
     const off = opts && opts.off;
-    const action = off
+    const badge = !off && r.isNew ? '<span class="badge-pill pill-info fv-hub-card__new">New</span>' : "";
+    const pin = !off && isPinned(r) ? `<i class="fa-solid fa-thumbtack fv-hub-card__pin${badge ? "" : " fv-hub-card__pin--end"}" aria-label="Pinned"></i>` : "";
+    const foot = off
       ? `<button type="button" class="btn btn-outline btn-sm" data-switch-on="${esc(r.id)}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Switch on</button>`
-      : `<span class="fv-hub-card__open">Open <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>`;
-    const pin = !off && isPinned(r) ? `<i class="fa-solid fa-thumbtack fv-hub-card__pin" aria-label="Pinned"></i>` : "";
+      : `<span class="fv-hub-preview${r.tint ? ` fv-hub-preview--${esc(r.tint)}` : ""}" data-preview="${esc(r.id)}" aria-hidden="true"></span><span class="fv-hub-card__open">Open</span>`;
     const tag = off ? "div" : "button";
     const attrs = off ? "" : ` type="button" data-report="${esc(r.id)}"`;
     return `<${tag} class="fv-card fv-hub-card${off ? " is-off" : ""}"${attrs}>
-      <span class="fv-hub-card__top"><span class="fv-hub-card__icon"><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i></span><span class="fv-hub-card__name">${esc(r.title)}</span>${pin}</span>
+      <span class="fv-hub-card__top">${tile(r)}<span class="fv-hub-card__name">${esc(r.title)}</span>${badge}${pin}</span>
       <span class="fv-hub-card__desc">${esc(r.desc)}</span>
-      ${off ? "" : `<span class="fv-hub-preview" data-preview="${esc(r.id)}" aria-hidden="true"><span class="fv-hub-preview__wait"></span></span>`}
-      <span class="fv-hub-card__foot">${action}</span>
+      <span class="fv-hub-card__foot">${foot}</span>
     </${tag}>`;
   }
-  function section(title, hint, cards) {
-    return `<section class="fv-hub-group"><div class="fv-hub-group__head"><h2 class="fv-an-title">${esc(title)}</h2><span class="fv-sub">${esc(hint)}</span></div><div class="fv-hub-cards">${cards}</div></section>`;
+  const headline = (r, i) => `<button type="button" class="fv-card fv-hub-stat${i === 0 ? " fv-card--hero" : ""}" data-open="${esc(r.id)}" data-headline="${esc(r.id)}"><span class="fv-hub-stat__title">${esc(r.title)}</span></button>`;
+  function section(title, hint, cards, gridClass) {
+    return `<section class="fv-hub-group"><div class="fv-hub-group__head"><h2 class="fv-an-title">${esc(title)}</h2><span class="fv-sub">${esc(hint)}</span></div><div class="${gridClass || "fv-hub-cards"}">${cards}</div></section>`;
   }
   function renderHome() {
     const all = ordered();
@@ -80,10 +84,9 @@
     const off = all.filter((r) => !isOn(r));
     let html = "";
     const pinned = on.filter(isPinned);
-    if (pinned.length) html += section("Pinned", "Your daily reports", pinned.map((r) => card(r)).join(""));
-    const rest = on.filter((r) => !isPinned(r));
-    groupNames(rest).forEach((g) => {
-      const rows = rest.filter((r) => groupOf(r) === g);
+    if (pinned.length) html += section("Pinned", "Your daily numbers", pinned.map(headline).join(""), "fv-hub-stats");
+    groupNames(on).forEach((g) => {
+      const rows = on.filter((r) => groupOf(r) === g);
       html += section(g, `${rows.length} ${rows.length === 1 ? "report" : "reports"}`, rows.map((r) => card(r)).join(""));
     });
     if (!on.length) {
@@ -101,21 +104,21 @@
     const filter = (rail.querySelector("#analyticsRailFind") || {}).value || "";
     const q = filter.trim().toLowerCase();
     const shown = q ? on.filter((r) => (r.title + " " + r.desc + " " + groupOf(r)).toLowerCase().includes(q)) : on;
-    const item = (r) => `<button type="button" class="fv-hub-rail__item${r.id === state.active ? " is-active" : ""}" data-report="${esc(r.id)}"${r.id === state.active ? ' aria-current="page"' : ""}><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i><span>${esc(r.title)}</span></button>`;
+    const item = (r) => `<button type="button" class="fv-hub-rail__item${r.id === state.active ? " is-active" : ""}" data-report="${esc(r.id)}"${r.id === state.active ? ' aria-current="page"' : ""}><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i><span>${esc(r.title)}</span>${r.badge ? `<span class="badge-pill pill-info fv-hub-rail__badge">${esc(r.badge)}</span>` : ""}</button>`;
     let groups = "";
-    const pinned = shown.filter(isPinned);
+    const pinned = on.length >= RAIL_PINS_FROM ? shown.filter(isPinned) : [];
     const block = (name, rows, key) => {
       const folded = !q && !!loadPrefs().folded[key];
       return `<div class="fv-hub-rail__group"><button type="button" class="fv-hub-rail__label" data-fold="${esc(key)}" aria-expanded="${!folded}"><i class="fa-solid ${folded ? "fa-chevron-right" : "fa-chevron-down"}" aria-hidden="true"></i>${esc(name)}</button>${folded ? "" : rows.map(item).join("")}</div>`;
     };
     if (pinned.length) groups += block("Pinned", pinned, "~pinned");
-    const rest = shown.filter((r) => !isPinned(r));
+    const rest = shown.filter((r) => !pinned.includes(r));
     groupNames(rest).forEach((g) => { groups += block(g, rest.filter((r) => groupOf(r) === g), g); });
     if (!shown.length) groups = `<p class="fv-sub fv-hub-rail__none">No report matches.</p>`;
     rail.innerHTML = `<button type="button" class="fv-hub-rail__home" id="analyticsRailHome"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>All reports</button>
       <label class="fv-hub-rail__find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="analyticsRailFind" type="search" placeholder="Find a report" aria-label="Find a report" value="${esc(filter)}"></label>
       ${groups}
-      <button type="button" class="fv-hub-rail__custom" data-open-customize><i class="fa-solid fa-sliders" aria-hidden="true"></i>Customize</button>`;
+      <button type="button" class="fv-hub-rail__custom" data-open-customize><i class="fa-solid fa-plus" aria-hidden="true"></i>Add a report</button>`;
     if (filter) { const f = rail.querySelector("#analyticsRailFind"); f.focus(); f.setSelectionRange(filter.length, filter.length); }
   }
 
@@ -130,17 +133,27 @@
     pin.classList.toggle("btn-fill", pinned);
     pin.classList.toggle("btn-outline", !pinned);
     pin.querySelector("span").textContent = pinned ? "Pinned" : "Pin";
+    $("incomeExportBtn").style.display = r.id === "income" ? "" : "none";
   }
 
   // ---------- views ----------
   function setParams(list) { if (window.Router && typeof Router.setParams === "function") Router.setParams(list, ["a-finance-analytics"], true); }
-  function show(report) {
-    $("analyticsHome").style.display = report ? "none" : "";
-    $("analyticsReport").style.display = report ? "" : "none";
+  function show(view) {
+    state.customizing = view === "customize";
+    $("analyticsHome").style.display = view === "home" ? "" : "none";
+    $("analyticsReport").style.display = view === "report" ? "" : "none";
+    $("analyticsCustomize").style.display = view === "customize" ? "" : "none";
   }
+  function sheet(open) {
+    $("analyticsRail").classList.toggle("is-open", open);
+    $("analyticsSheetBackdrop").classList.toggle("is-open", open);
+    $("analyticsRailToggle").setAttribute("aria-expanded", String(open));
+  }
+  // setParams is declared above and records the address.
   function home() {
     state.active = null;
-    show(false);
+    sheet(false);
+    show("home");
     renderHome();
     setParams([]);
     return Promise.resolve();
@@ -149,16 +162,16 @@
     const r = byId(id);
     if (!r || !canOpen(r)) return home();
     state.active = r.id;
-    show(true);
-    $("analyticsRail").classList.remove("is-open");
-    $("analyticsRailToggle").setAttribute("aria-expanded", "false");
+    show("report");
+    sheet(false);
     renderRail();
     renderHeader();
     setParams([r.id]);
     return window.AnalyticsPage.selectTab(r.id);
   }
   function refresh() {
-    if (state.active) { renderRail(); renderHeader(); } else renderHome();
+    if (state.customizing) renderCustomize();
+    else if (state.active) { renderRail(); renderHeader(); } else renderHome();
   }
 
   // ---------- search (Ctrl K) ----------
@@ -183,35 +196,29 @@
   // ---------- Customize ----------
   function renderCustomize() {
     const all = ordered();
-    const groups = groupNames(all.concat([]));
-    $("analyticsCustomizeList").innerHTML = groupNames(all).map((g) => {
-      const rows = all.filter((r) => groupOf(r) === g);
-      return `<div class="fv-hub-custom__group"><div class="fv-hub-custom__label">${esc(g)}</div>${rows.map((r, i) => `
-        <div class="fv-hub-custom__row" data-row="${esc(r.id)}">
-          <span class="fv-hub-card__icon"><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i></span>
-          <span class="fv-hub-custom__text"><strong>${esc(r.title)}</strong><span class="fv-sub">${esc(r.desc)}</span></span>
-          <span class="fv-hub-custom__ctl"><select class="fv-select" data-group-of="${esc(r.id)}" aria-label="Group for ${esc(r.title)}">${groups.map((n) => `<option${n === g ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
-          <button type="button" class="btn btn-outline btn-sm" data-move="${esc(r.id)}" data-dir="-1" aria-label="Move ${esc(r.title)} up"${i === 0 ? " disabled" : ""}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
-          <button type="button" class="btn btn-outline btn-sm" data-move="${esc(r.id)}" data-dir="1" aria-label="Move ${esc(r.title)} down"${i === rows.length - 1 ? " disabled" : ""}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
-          <button type="button" class="btn btn-outline btn-sm${isPinned(r) ? " is-pinned" : ""}" data-pin="${esc(r.id)}" aria-pressed="${isPinned(r)}" aria-label="Pin ${esc(r.title)}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>
-          <label class="fv-hub-switch"><input type="checkbox" role="switch" data-enable="${esc(r.id)}"${isOn(r) ? " checked" : ""} aria-label="Show ${esc(r.title)}"><span aria-hidden="true"></span></label></span>
-        </div>`).join("")}</div>`;
-    }).join("");
+    const groups = groupNames(all);
+    $("analyticsCustomizeList").innerHTML = all.map((r) => `
+      <div class="fv-hub-custom__row" data-row="${esc(r.id)}">
+        <button type="button" class="fv-hub-custom__grip" data-grip="${esc(r.id)}" draggable="true" aria-label="Move ${esc(r.title)}: drag, or use the up and down arrow keys"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></button>
+        ${tile(r)}
+        <span class="fv-hub-custom__text"><strong>${esc(r.title)}</strong><span class="fv-sub">${esc(r.short)}</span></span>
+        <span class="fv-hub-custom__ctl"><select class="fv-select" data-group-of="${esc(r.id)}" aria-label="Group for ${esc(r.title)}">${groups.map((n) => `<option${n === groupOf(r) ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+        <button type="button" class="fv-hub-custom__pin${isPinned(r) ? " is-pinned" : ""}" data-pin="${esc(r.id)}" aria-pressed="${isPinned(r)}" aria-label="Pin ${esc(r.title)}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>
+        <label class="fv-hub-switch"><input type="checkbox" role="switch" data-enable="${esc(r.id)}"${isOn(r) ? " checked" : ""} aria-label="Show ${esc(r.title)}"><span aria-hidden="true"></span></label></span>
+      </div>`).join("");
   }
-  function openCustomize() { renderCustomize(); openModal("analyticsCustomizeModal"); }
+  function openCustomize() { sheet(false); show("customize"); renderCustomize(); }
+  function closeCustomize() { return state.active ? open(state.active) : home(); }
 
-  function setOrder(id, dir) {
-    const p = loadPrefs();
-    const all = ordered();
-    const r = byId(id);
-    const peers = all.filter((x) => groupOf(x) === groupOf(r));
-    const i = peers.indexOf(r);
-    const other = peers[i + dir];
-    if (!other) return;
-    const ids = all.map((x) => x.id);
-    const a = ids.indexOf(r.id), b = ids.indexOf(other.id);
-    ids[a] = other.id; ids[b] = r.id;
-    p.order = ids;
+  // Puts `id` where `target` is; the rest keep their order.
+  function moveTo(id, target) {
+    const ids = ordered().map((x) => x.id);
+    const from = ids.indexOf(id), to = ids.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    loadPrefs().order = ids;
+    savePrefs();
+    renderCustomize();
   }
 
   // ---------- wiring ----------
@@ -223,26 +230,23 @@
       const t = ev.target;
       const on = t.closest("[data-switch-on]");
       if (on) { loadPrefs().enabled[on.dataset.switchOn] = true; savePrefs(); renderHome(); return; }
-      const rep = t.closest("[data-report]");
-      if (rep) { open(rep.dataset.report); return; }
+      const rep = t.closest("[data-report], [data-open]");
+      if (rep) { open(rep.dataset.report || rep.dataset.open); return; }
       const fold = t.closest("[data-fold]");
       if (fold) { const p = loadPrefs(); p.folded[fold.dataset.fold] = !p.folded[fold.dataset.fold]; savePrefs(); renderRail(); return; }
       if (t.closest("#analyticsRailHome") || t.closest("#analyticsCrumbHome")) { home(); return; }
       if (t.closest("[data-open-customize]") || t.closest("#analyticsCustomizeBtn")) { openCustomize(); return; }
+      if (t.closest("#analyticsCustomizeDone")) { closeCustomize(); return; }
       if (t.closest("#analyticsSearchBtn")) { openSearch(); return; }
-      if (t.closest("#analyticsRailToggle")) {
-        const rail = $("analyticsRail");
-        const next = !rail.classList.contains("is-open");
-        rail.classList.toggle("is-open", next);
-        $("analyticsRailToggle").setAttribute("aria-expanded", String(next));
-        return;
-      }
+      if (t.closest("#analyticsRailToggle")) { sheet(!$("analyticsRail").classList.contains("is-open")); return; }
+      if (t.closest("#analyticsSheetBackdrop")) { sheet(false); return; }
       if (t.closest("#analyticsPinBtn") && state.active) {
         const p = loadPrefs();
         p.pinned = isPinned(byId(state.active)) ? p.pinned.filter((x) => x !== state.active) : p.pinned.concat(state.active);
         savePrefs(); renderHeader(); renderRail();
       }
     });
+    root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("analyticsRail").classList.contains("is-open")) sheet(false); });
     root.addEventListener("input", (ev) => { if (ev.target.id === "analyticsRailFind") renderRail(); });
 
     $("analyticsSearchInput").addEventListener("input", () => { state.cursor = 0; renderFound(); });
@@ -262,18 +266,42 @@
       if (ev.target.dataset.enable) p.enabled[ev.target.dataset.enable] = ev.target.checked;
       else if (ev.target.dataset.groupOf) p.group[ev.target.dataset.groupOf] = ev.target.value;
       else return;
-      savePrefs(); renderCustomize(); refresh();
+      savePrefs(); renderCustomize();
     });
     list.addEventListener("click", (ev) => {
-      const p = loadPrefs();
-      const mv = ev.target.closest("[data-move]");
       const pin = ev.target.closest("[data-pin]");
-      if (mv) setOrder(mv.dataset.move, Number(mv.dataset.dir));
-      else if (pin) p.pinned = p.pinned.includes(pin.dataset.pin) ? p.pinned.filter((x) => x !== pin.dataset.pin) : p.pinned.concat(pin.dataset.pin);
-      else return;
-      savePrefs(); renderCustomize(); refresh();
+      if (!pin) return;
+      const p = loadPrefs();
+      p.pinned = p.pinned.includes(pin.dataset.pin) ? p.pinned.filter((x) => x !== pin.dataset.pin) : p.pinned.concat(pin.dataset.pin);
+      savePrefs(); renderCustomize();
     });
-    $("analyticsCustomizeReset").addEventListener("click", () => { state.prefs = blank(); savePrefs(); renderCustomize(); refresh(); });
+    list.addEventListener("keydown", (ev) => {
+      const grip = ev.target.closest("[data-grip]");
+      if (!grip || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+      ev.preventDefault();
+      const id = grip.dataset.grip;
+      const ids = ordered().map((x) => x.id);
+      const other = ids[ids.indexOf(id) + (ev.key === "ArrowUp" ? -1 : 1)];
+      if (!other) return;
+      moveTo(id, other);
+      list.querySelector(`[data-grip="${id}"]`).focus();
+    });
+    list.addEventListener("dragstart", (ev) => {
+      const grip = ev.target.closest("[data-grip]");
+      if (!grip) return;
+      state.dragged = grip.dataset.grip;
+      ev.dataTransfer.effectAllowed = "move";
+      ev.dataTransfer.setData("text/plain", state.dragged);
+    });
+    list.addEventListener("dragover", (ev) => { if (state.dragged && ev.target.closest("[data-row]")) ev.preventDefault(); });
+    list.addEventListener("drop", (ev) => {
+      const row = ev.target.closest("[data-row]");
+      if (!state.dragged || !row) return;
+      ev.preventDefault();
+      moveTo(state.dragged, row.dataset.row);
+      state.dragged = null;
+    });
+    $("analyticsCustomizeReset").addEventListener("click", () => { state.prefs = blank(); savePrefs(); renderCustomize(); });
 
     // On this page Ctrl K searches reports. Capture and stop, or the app's general search opens on top of it.
     window.addEventListener("keydown", (ev) => {

@@ -24,7 +24,7 @@ test.describe('Analytics hub (D-069)', () => {
   test('the gallery groups the reports and a card opens its report', async ({ page }) => {
     await open(page);
     const groups = page.locator('#analyticsHomeBody .fv-hub-group__head h2');
-    await expect(groups).toHaveText(['Money in', 'Sales team']);
+    await expect(groups).toHaveText(['Pinned', 'Money in', 'Sales team']);
     await expect(page.locator('#analyticsHome [data-report]')).toHaveCount(5);
     await page.locator('#analyticsHome [data-report="compare"]').click();
     await expect(page).toHaveURL(/analytics\/compare/);
@@ -69,8 +69,9 @@ test.describe('Analytics hub (D-069)', () => {
     await open(page);
     await page.locator('#analyticsCustomizeBtn').click();
     await page.locator('[data-enable="compare"]').uncheck({ force: true });
-    await page.locator('[data-pin="revenue"]').click();
-    await page.locator('#analyticsCustomizeModal .btn-fill').click();
+    await page.locator('[data-pin="compare"]').click();
+    await expect(page.locator('[data-pin="compare"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#analyticsCustomizeDone').click();
     await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(0);
     await expect(page.locator('#analyticsHomeBody .fv-hub-group__head h2').first()).toHaveText('Pinned');
     await expect(page.locator('#analyticsHomeBody .fv-hub-group:has(h2:text-is("Available to add")) .fv-hub-card')).toContainText('Compare');

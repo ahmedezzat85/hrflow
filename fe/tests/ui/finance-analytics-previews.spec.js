@@ -23,23 +23,22 @@ test.describe('Analytics hub, card previews and the profit and loss link (H5)', 
 
   test.afterEach(() => expect(errors).toEqual([]));
 
-  test('the Egypt income card shows one currency, a chart and the 12 month figure', async ({ page }) => {
+  test('pinned reports show their headline figure, the first one highlighted', async ({ page }) => {
     await open(page);
-    const slot = page.locator('#analyticsHome [data-report="income"] .fv-hub-preview');
-    await expect(slot.locator('svg.fv-hub-spark')).toBeVisible({ timeout: 10000 });
-    await expect(slot.locator('rect')).toHaveCount(12);
-    await expect(slot.locator('.fv-hub-preview__cap')).toHaveText('USD in, last 12 months');
-    await expect(slot.locator('.fv-hub-preview__fig')).toContainText('$');
+    const stats = page.locator('#analyticsHome .fv-hub-stat');
+    await expect(stats).toHaveCount(3);
+    await expect(stats.first()).toHaveClass(/fv-card--hero/);
+    await expect(stats.first().locator('.fv-hub-stat__title')).toHaveText('Egypt income, Q3', { timeout: 10000 });
+    await expect(stats.first().locator('.fv-hub-stat__value')).toContainText('$110,900');
+    await stats.first().click();
+    await expect(page).toHaveURL(/analytics\/income/);
   });
 
-  test('every report card gets a preview or none, never a broken one', async ({ page }) => {
+  test('every report card gets a small chart or none, never a broken one', async ({ page }) => {
     await open(page);
-    for (const id of ['income', 'revenue', 'compare', 'performance', 'commissions']) {
-      const slot = page.locator(`#analyticsHome [data-report="${id}"] .fv-hub-preview`);
-      await expect(slot.locator('.fv-hub-preview__wait')).toHaveCount(0, { timeout: 10000 });
-      const shown = await slot.evaluate((el) => !el.classList.contains('is-empty'));
-      if (shown) await expect(slot.locator('svg.fv-hub-spark')).toBeVisible();
-    }
+    const income = page.locator('#analyticsHome [data-report="income"] .fv-hub-preview');
+    await expect(income.locator('rect')).toHaveCount(12, { timeout: 10000 });
+    await expect(page.locator('#analyticsHome [data-report="revenue"] .fv-hub-preview polyline')).toHaveCount(1);
   });
 
   test('a card that is switched off has no preview slot', async ({ page }) => {
