@@ -32,12 +32,17 @@ function aggregateCompanyConsumption(){
     return {...c, pct_used: pct, status};
   });
 }
+// Category limits are per calendar year, so "this year" figures ignore claims dated in other years.
+function claimsThisYear(){
+  const year = String(new Date().getFullYear());
+  return (Array.isArray(insuranceClaims) ? insuranceClaims : []).filter(c => String(c.date || '').startsWith(year));
+}
 function renderDashboardInsuranceHighlights(){
   const container = document.getElementById('dashInsuranceCategoryChips');
   const subEl = document.getElementById('dashInsuranceSub');
   if(!container) return;
   const agg = aggregateCompanyConsumption();
-  const claimsList = Array.isArray(insuranceClaims) ? insuranceClaims : [];
+  const claimsList = claimsThisYear();
   const totalClaims = claimsList.length;
   const claimedAmt = claimsList.reduce((s, c) => s + (Number(c.amount) || 0), 0);
   const approvedAmt = claimsList.filter(c => c.status === 'Approved').reduce((s, c) => s + (Number(c.amount) || 0), 0);
@@ -305,15 +310,19 @@ function renderInsuranceTable(){
     </tr>`;
   }).join('') || renderEmptyTableRow(7, 'No insurance claims recorded yet.', 'fa-solid fa-briefcase-medical');
 
-  const totalClaimed = insuranceClaims.reduce((s, c) => s + Number(c.amount || 0), 0);
-  const approvedClaims = insuranceClaims.filter(c => c.status === 'Approved');
+  const yearClaims = claimsThisYear();
+  const totalClaimed = yearClaims.reduce((s, c) => s + Number(c.amount || 0), 0);
+  const approvedClaims = yearClaims.filter(c => c.status === 'Approved');
   const approvedTotal = approvedClaims.reduce((s, c) => s + Number(c.amount || 0), 0);
   const pendingClaims = insuranceClaims.filter(c => c.status === 'Pending');
   const pendingTotal = pendingClaims.reduce((s, c) => s + Number(c.amount || 0), 0);
   const firstPending = pendingClaims[0];
 
   const elYtd = document.getElementById('statClaimsYtd');
-  if (elYtd) elYtd.textContent = insuranceClaims.length;
+  if (elYtd) {
+    elYtd.textContent = yearClaims.length;
+    elYtd.previousElementSibling.textContent = `Claims in ${new Date().getFullYear()}`;
+  }
   const subYtd = document.getElementById('statClaimsYtdSub');
   if (subYtd) subYtd.textContent = `${fmtMoney(totalClaimed)} claimed`;
 

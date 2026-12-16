@@ -716,7 +716,7 @@ for (const theme of ['light', 'dark']) {
       // 4 stat tiles
       const statTiles = page.locator('#a-insurance .hv-stat-tile');
       await expect(statTiles).toHaveCount(4);
-      await expect(statTiles.nth(0).locator('.hv-stat-label')).toHaveText('Claims in 2026');
+      await expect(statTiles.nth(0).locator('.hv-stat-label')).toHaveText(`Claims in ${new Date().getFullYear()}`);
       await expect(statTiles.nth(1).locator('.hv-stat-label')).toHaveText('Approved');
       await expect(statTiles.nth(2).locator('.hv-stat-label')).toHaveText('Waiting for a decision');
       await expect(statTiles.nth(3).locator('.hv-stat-label')).toHaveText('Reimbursed');

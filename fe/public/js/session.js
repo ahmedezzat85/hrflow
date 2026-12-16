@@ -133,10 +133,13 @@ function initMockAdminData(){
     r.endDate = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
   });
 
+  // Mock consumption is per calendar year, so early in a year the relative dates must not fall into the previous one.
+  const claimDate = (monthsAgo, day) => [getPastDate(monthsAgo, day), `${today.getFullYear()}-01-01`].sort()[1];
+
   insuranceClaims = [
-    { id: 'CLM-201', employee_id: 'EMP001', employee_name: 'Sarah Connor', service: 'Dental Routine Checkup', category: 'Dental', amount: 180, status: 'Pending', date: getPastDate(0, 7) },
-    { id: 'CLM-202', employee_id: 'EMP004', employee_name: 'Elena Rostova', service: 'Optical Exam & Glasses', category: 'Optical', amount: 350, status: 'Approved', date: getPastDate(1, 15) },
-    { id: 'CLM-203', employee_id: 'EMP002', employee_name: 'John Doe', service: 'Physiotherapy', category: 'Physical therapy', amount: 240, status: 'Approved', date: getPastDate(3, 10) }
+    { id: 'CLM-201', employee_id: 'EMP001', employee_name: 'Sarah Connor', service: 'Dental Routine Checkup', category: 'Dental', amount: 180, status: 'Pending', date: claimDate(0, 7) },
+    { id: 'CLM-202', employee_id: 'EMP004', employee_name: 'Elena Rostova', service: 'Optical Exam & Glasses', category: 'Optical', amount: 350, status: 'Approved', date: claimDate(1, 15) },
+    { id: 'CLM-203', employee_id: 'EMP002', employee_name: 'John Doe', service: 'Physiotherapy', category: 'Physical therapy', amount: 240, status: 'Approved', date: claimDate(3, 10) }
   ];
 
   insuranceCategories = [
