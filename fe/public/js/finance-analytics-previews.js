@@ -45,9 +45,10 @@
     };
   }
 
-  const figure = (s) => FinanceUI.moneyHtml(s.total, s.currency);
   const page = () => window.AnalyticsPage;
-  const changeText = (s) => page().changeHtml(page().change(s.total, s.before));
+  const changeText = (now, before) => page().changeHtml(page().change(now, before));
+  // Whole amounts lose the ".00"; anything with cents keeps it.
+  const whole = (value, currency) => FinanceUI.moneyHtml(value, currency).replace(/\.00(?!\d)/, "");
 
   // One request per source, shared by the cards that need it.
   function once(key, fetcher) {
@@ -57,21 +58,58 @@
     cache.set(key, { at: Date.now(), promise });
     return promise;
   }
+  // From two years back to the end of this month: enough for the 12-month shapes and the pinned headline figures.
   const range = () => {
-    const w = windows();
-    const [y, m] = w.to.split("-").map(Number);
-    return { date_from: `${w.from}-01`, date_to: `${w.to}-${pad(new Date(y, m, 0).getDate())}` };
+    const [y, m] = thisMonth().split("-").map(Number);
+    return { date_from: `${y - 2}-01-01`, date_to: `${thisMonth()}-${pad(new Date(y, m, 0).getDate())}` };
   };
   const revenueRows = () => once("revenue", () => FinanceApi.getAnalyticsRevenue(range()).then((d) => (d.rows || []).filter((r) => r.counted).map((r) => ({ month: r.month, currency: r.currency, value: r.amount }))));
   const incomeRows = () => once("income", () => FinanceApi.getIncomeBySource({ ...range(), currency: "ALL", limit: 1 }).then((d) => (d.months || []).map((r) => ({ month: r.month, currency: r.currency, value: r.amount }))));
   const salesRows = () => once("sales", () => FinanceApi.getCommissionPerformance().then((d) => d.rows || []));
+  const collected = () => salesRows().then((rows) => rows.map((r) => ({ month: r.month, currency: r.currency, value: r.base_amount })));
+  const earned = () => salesRows().then((rows) => rows.map((r) => ({ month: r.month, currency: r.currency, value: r.amount })));
 
+  const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // The latest finished quarter, the one before it, the latest finished month, and this year to date.
+  function periods() {
+    const last = shift(thisMonth(), -1);
+    const [y, m] = last.split("-").map(Number);
+    const q = Math.floor(m / 3); // quarters finished in that year
+    const end = q ? `${y}-${pad(q * 3)}` : `${y - 1}-12`;
+    const months = [shift(end, -2), shift(end, -1), end];
+    const now = thisMonth();
+    const ytd = Array.from({ length: Number(now.slice(5)) }, (_, i) => `${now.slice(0, 4)}-${pad(i + 1)}`);
+    const qn = Number(end.slice(5)) / 3;
+    return { quarter: months, before: months.map((x) => shift(x, -3)), name: `Q${qn}`, prevName: `Q${qn === 1 ? 4 : qn - 1}`, month: last, monthName: SHORT[m - 1], prevMonthName: SHORT[(m + 10) % 12], ytd, lastYtd: ytd.map((x) => shift(x, -12)) };
+  }
+
+  // One currency (USD when it moved), the figure for `months`, for `before`, and the nine months up to them.
+  function headlineSums(rows, months, before) {
+    const inScope = new Set(months.concat(before));
+    const currency = [...new Set(rows.filter((r) => inScope.has(r.month) && Number(r.value)).map((r) => r.currency))].sort((a, b) => (a === "USD" ? -1 : b === "USD" ? 1 : a.localeCompare(b)))[0];
+    if (!currency) return null;
+    const mine = rows.filter((r) => r.currency === currency);
+    const total = (list) => mine.filter((r) => list.includes(r.month)).reduce((s, r) => s + Math.round(Number(r.value || 0) * 100), 0) / 100;
+    const end = months[months.length - 1];
+    return { currency, total: total(months), before: total(before), series: Array.from({ length: 9 }, (_, i) => total([shift(end, i - 8)])) };
+  }
+  const figure = async (rows, months, before, make) => { const s = headlineSums(await rows(), months, before); return s && { series: s.series, ...make(s) }; };
+
+  const HEADLINES = {
+    income: () => { const p = periods(); return figure(incomeRows, p.quarter, p.before, (s) => ({ title: `Egypt income, ${p.name}`, value: whole(s.total, s.currency), foot: `${changeText(s.total, s.before)} vs ${p.prevName}` })); },
+    revenue: () => { const p = periods(); return figure(revenueRows, p.ytd, p.lastYtd, (s) => ({ title: "Revenue, year to date", value: whole(s.total, s.currency), foot: `${changeText(s.total, s.before)} vs last year` })); },
+    compare: () => { const p = periods(); return figure(revenueRows, p.ytd, p.lastYtd, (s) => ({ title: "Revenue vs last year", value: changeText(s.total, s.before), foot: `${FinanceUI.esc(s.currency)}, year to date` })); },
+    performance: () => { const p = periods(); return figure(collected, p.quarter, p.before, (s) => ({ title: `Sales collected, ${p.name}`, value: whole(s.total, s.currency), foot: `${changeText(s.total, s.before)} vs ${p.prevName}` })); },
+    commissions: () => { const p = periods(); return figure(earned, [p.month], [shift(p.month, -1)], (s) => ({ title: `Commissions, ${p.monthName}`, value: whole(s.total, s.currency), foot: `${changeText(s.total, s.before)} vs ${p.prevMonthName}` })); },
+  };
+
+  const shape = async (source, kind) => { const s = summarise(await source()); return s && { kind, series: s.series }; };
   const PREVIEWS = {
-    income: async () => { const s = summarise(await incomeRows()); return s && { kind: "bars", series: s.series, figure: figure(s), caption: `${s.currency} in, last 12 months`, change: changeText(s) }; },
-    revenue: async () => { const s = summarise(await revenueRows()); return s && { kind: "bars", series: s.series, figure: figure(s), caption: `${s.currency} received, last 12 months`, change: changeText(s) }; },
-    compare: async () => { const s = summarise(await revenueRows()); return s && { kind: "line", series: s.series, figure: changeText(s), caption: `${s.currency} revenue, last 12 months vs the 12 before` }; },
-    performance: async () => { const s = summarise((await salesRows()).map((r) => ({ month: r.month, currency: r.currency, value: r.base_amount }))); return s && { kind: "bars", series: s.series, figure: figure(s), caption: `${s.currency} collected, last 12 months`, change: changeText(s) }; },
-    commissions: async () => { const s = summarise((await salesRows()).map((r) => ({ month: r.month, currency: r.currency, value: r.amount }))); return s && { kind: "bars", series: s.series, figure: figure(s), caption: `${s.currency} earned, last 12 months`, change: changeText(s) }; },
+    income: () => shape(incomeRows, "bars"),
+    revenue: () => shape(revenueRows, "line"),
+    compare: () => shape(revenueRows, "bars"),
+    performance: () => shape(collected, "line"),
+    commissions: () => shape(earned, "bars"),
   };
 
   // Tiny chart. It has no axis because it is a shape, not a reading; the report has the numbers.
@@ -87,20 +125,21 @@
     return `<svg class="fv-hub-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>`;
   }
 
-  function paint(slot, p) {
-    if (!p) { slot.innerHTML = ""; slot.classList.add("is-empty"); return; }
-    slot.classList.remove("is-empty");
-    slot.innerHTML = `<span class="fv-hub-preview__fig">${p.figure}${p.change ? `<span class="fv-hub-preview__chg">${p.change}</span>` : ""}</span>${chart(p.kind, p.series)}<span class="fv-hub-preview__cap">${FinanceUI.esc(p.caption)}</span>`;
+  function paintHeadline(slot, p) {
+    if (!p) return; // the card keeps its report name and still opens it
+    slot.innerHTML = `<span class="fv-hub-stat__title">${FinanceUI.esc(p.title)}</span><span class="fv-hub-stat__value">${p.value}</span><span class="fv-hub-stat__foot"><span>${p.foot}</span>${chart("line", p.series)}</span>`;
   }
+  const paintShape = (slot, p) => { slot.innerHTML = p ? chart(p.kind, p.series) : ""; };
 
   // Fills every slot on the gallery. A slot whose card was redrawn meanwhile is skipped.
   function fill(root) {
-    root.querySelectorAll("[data-preview]").forEach((slot) => {
-      const run = PREVIEWS[slot.dataset.preview];
-      if (!run) { slot.remove(); return; }
-      run().then((p) => { if (slot.isConnected) paint(slot, p); })
-        .catch((err) => { console.warn("Analytics preview unavailable:", slot.dataset.preview, err); if (slot.isConnected) paint(slot, null); });
-    });
+    const run = (slot, source, paint) => {
+      if (!source) return;
+      source().then((p) => { if (slot.isConnected) paint(slot, p); })
+        .catch((err) => { console.warn("Analytics preview unavailable:", err); });
+    };
+    root.querySelectorAll("[data-preview]").forEach((slot) => run(slot, PREVIEWS[slot.dataset.preview], paintShape));
+    root.querySelectorAll("[data-headline]").forEach((slot) => run(slot, HEADLINES[slot.dataset.headline], paintHeadline));
   }
 
   window.AnalyticsPreviews = { fill, summarise, windows, clear: () => cache.clear() };

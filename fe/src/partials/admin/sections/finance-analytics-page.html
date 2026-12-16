@@ -7,22 +7,56 @@
                 <p class="fv-sub">Open a report, or pin the ones you check every day.</p>
               </div>
               <div class="fv-hub-head__actions">
-                <button type="button" class="btn btn-outline" id="analyticsSearchBtn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search <kbd class="fv-hub-kbd">Ctrl K</kbd></button>
                 <button type="button" class="btn btn-outline" id="analyticsCustomizeBtn"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Customize</button>
               </div>
             </div>
+            <button type="button" class="fv-hub-searchbar" id="analyticsSearchBtn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Search reports</span><kbd class="fv-hub-kbd">Ctrl K</kbd></button>
             <div class="fv-hub-groups" id="analyticsHomeBody"></div>
           </div>
 
+          <div class="fv-hub-custom" id="analyticsCustomize" style="display:none">
+            <div class="fv-hub-head">
+              <div>
+                <h1 class="fv-hub-title">Customize Analytics</h1>
+                <p class="fv-sub">Choose what shows, where it sits, and what you pin. Saved in this browser.</p>
+              </div>
+              <div class="fv-hub-head__actions">
+                <button type="button" class="btn btn-outline" id="analyticsCustomizeReset">Reset</button>
+                <button type="button" class="btn btn-fill" id="analyticsCustomizeDone">Done</button>
+              </div>
+            </div>
+            <div class="fv-card fv-hub-custom__list" id="analyticsCustomizeList"></div>
+            <div class="fv-hub-custom__notes">
+              <div class="fv-card">
+                <h2 class="fv-an-title">Who sees a report</h2>
+                <p class="fv-sub">A report only appears for people whose role allows its data, in the gallery, the list and search. The Egypt income report needs finance report access.</p>
+              </div>
+              <div class="fv-card">
+                <h2 class="fv-an-title">Adding a new report later</h2>
+                <ol class="fv-sub fv-hub-custom__steps">
+                  <li>It is built once and registered with a name, group and icon.</li>
+                  <li>It appears under Available to add, switched off, so nothing changes for you.</li>
+                  <li>You switch it on. It shows in the gallery, the list and search, and you can pin it.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <div class="fv-hub-backdrop" id="analyticsSheetBackdrop"></div>
           <div class="fv-hub-report" id="analyticsReport" style="display:none">
             <nav class="fv-hub-rail" id="analyticsRail" aria-label="Reports"></nav>
             <div class="fv-hub-main">
               <div class="fv-hub-bar">
-                <button type="button" class="btn btn-outline btn-sm fv-hub-railtoggle" id="analyticsRailToggle" aria-expanded="false" aria-controls="analyticsRail"><i class="fa-solid fa-list" aria-hidden="true"></i> Reports</button>
+                <button type="button" class="btn btn-outline btn-sm fv-hub-railtoggle" id="analyticsRailToggle" aria-expanded="false" aria-controls="analyticsRail">Reports <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
                 <nav class="fv-hub-crumb" id="analyticsCrumb" aria-label="Breadcrumb"></nav>
-                <button type="button" class="btn btn-outline btn-sm" id="analyticsPinBtn" aria-pressed="false"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> <span>Pin</span></button>
               </div>
-              <h1 class="fv-hub-title" id="analyticsReportTitle"></h1>
+              <div class="fv-hub-titlerow">
+                <h1 class="fv-hub-title" id="analyticsReportTitle"></h1>
+                <div class="fv-hub-titlerow__actions">
+                  <button type="button" class="btn btn-outline btn-sm" id="analyticsPinBtn" aria-pressed="false"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> <span>Pin</span></button>
+                  <button type="button" class="btn btn-outline btn-sm" id="incomeExportBtn" style="display:none"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Export Excel</button>
+                </div>
+              </div>
 
           <div class="fv-an-toolbar" id="analyticsFilters">
             <div class="fv-book-switch" id="analyticsCompany" role="group" aria-label="Company">
@@ -197,59 +231,58 @@
               <button type="button" class="btn btn-outline btn-sm" id="incomeRetry">Retry</button>
             </div>
             <div id="incomeContent" class="fv-an-body">
-              <div class="fv-an-toolbar">
+              <div class="fv-inc-toolbar">
                 <div class="fv-pills" id="incomeGrain" role="group" aria-label="Period length">
                   <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
                   <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
                   <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
                   <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
                 </div>
-                <div class="fv-an-toolbar__group">
-                  <label for="incomePeriod">Show</label>
-                  <select id="incomePeriod" class="fv-select" data-hv-dropdown="sm"></select>
-                  <label for="incomeCompare">compared with</label>
-                  <select id="incomeCompare" class="fv-select" data-hv-dropdown="sm"></select>
-                  <button type="button" class="btn btn-outline btn-sm" id="incomeExportBtn"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Export Excel</button>
-                  <div class="fv-book-switch" id="incomeCurrency" role="group" aria-label="Currency">
-                    <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
-                    <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
-                  </div>
+                <select id="incomePeriod" class="fv-select" data-hv-dropdown="sm" aria-label="Period"></select>
+                <select id="incomeCompare" class="fv-select" data-hv-dropdown="sm" aria-label="Compared with"></select>
+                <div class="fv-book-switch fv-inc-toolbar__end" id="incomeCurrency" role="group" aria-label="Currency">
+                  <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
+                  <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
                 </div>
               </div>
-              <div class="fv-pills" id="incomeViews" role="group" aria-label="View">
-                <button type="button" class="filter-tab fv-pill active" data-view="overview" aria-pressed="true">Overview</button>
-                <button type="button" class="filter-tab fv-pill" data-view="transactions" aria-pressed="false">Transactions</button>
-                <button type="button" class="filter-tab fv-pill" data-view="transfers" aria-pressed="false">Transfers</button>
+              <div class="fv-book-switch fv-inc-views" id="incomeViews" role="group" aria-label="View">
+                <button type="button" class="fv-book-switch__btn is-active" data-view="overview" aria-pressed="true">Overview</button>
+                <button type="button" class="fv-book-switch__btn" data-view="transactions" aria-pressed="false">Transactions</button>
+                <button type="button" class="fv-book-switch__btn" data-view="transfers" aria-pressed="false">Transfers</button>
               </div>
 
               <div id="incomeOverview" class="fv-an-body">
                 <div class="fv-cards fv-inc-cards" id="incomeCards"></div>
-                <div class="fv-callout fv-callout--warn fv-callout--row" id="incomeReview" style="display:none">
+                <div class="fv-callout fv-callout--warn fv-callout--row fv-inc-review" id="incomeReview" style="display:none">
+                  <i class="fa-regular fa-clock" aria-hidden="true"></i>
                   <span id="incomeReviewText"></span>
                   <button type="button" class="btn btn-outline btn-sm" id="incomeReviewBtn">Review them</button>
                 </div>
-                <div class="fv-an-split">
-                  <div class="fv-card">
+                <div class="fv-inc-split">
+                  <div class="fv-card fv-inc-split__chart">
                     <div class="fv-an-head">
                       <h2 class="fv-an-title">Money in by month</h2>
                       <div class="fv-an-legend" id="incomeLegend"></div>
                     </div>
                     <div class="fv-an-months" id="incomeMonths" role="list"></div>
                   </div>
-                  <div class="fv-card">
+                  <div class="fv-card fv-inc-split__sources">
                     <h2 class="fv-an-title">By source</h2>
                     <div class="fv-an-products" id="incomeSources"></div>
                   </div>
                 </div>
                 <div class="fv-cards fv-an-cards3" id="incomeMonthCards"></div>
                 <div class="fv-card">
-                  <h2 class="fv-an-title">Where the money comes from, and where it lands</h2>
+                  <div class="fv-an-head">
+                    <h2 class="fv-an-title">Where the money comes from, and where it lands</h2>
+                    <span class="fv-sub" id="incomeFlowPeriod"></span>
+                  </div>
                   <div class="fv-inc-flow" id="incomeFlow"></div>
                 </div>
                 <div class="fv-table-card" id="incomeTransfersCard">
                   <div class="fv-an-head fv-inc-cardhead">
-                    <h2 class="fv-an-title">From the US company</h2>
-                    <button type="button" class="btn btn-outline btn-sm" id="incomeAllTransfers">All transfers</button>
+                    <h2 class="fv-an-title">From the US company <span class="badge-pill pill-info" id="incomeTransfersCount"></span></h2>
+                    <button type="button" class="btn btn-outline btn-sm" id="incomeAllTransactions">All transactions <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
                   </div>
                   <div class="fv-table-scroll"><table class="fv-table fv-inc-table" id="incomeTransfersShort"><thead id="incomeTransfersShortHead"></thead><tbody id="incomeTransfersShortBody"></tbody></table></div>
                 </div>
@@ -279,8 +312,10 @@
                 </div>
               </div>
 
-              <div class="fv-callout fv-callout--ok fv-callout--row" id="incomeRecon" role="status"></div>
-              <div class="fv-inc-pnl"><button type="button" class="btn btn-outline btn-sm" id="incomePnlLink"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Open the Local profit and loss for this period</button></div>
+              <div class="fv-card fv-inc-recon">
+                <div class="fv-inc-recon__body" id="incomeRecon" role="status"></div>
+                <button type="button" class="btn btn-outline btn-sm" id="incomePnlLink"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Open the Local profit and loss</button>
+              </div>
               <div class="fv-sub">No written services agreement is on file. HRFlow shows what was received and never works out tax. Money moved between the entity's own accounts is not income.</div>
             </div>
           </div>

@@ -78,3 +78,15 @@ Left for later: folding the list to icons, a bottom sheet for the phone list (H1
 - **Card previews.** Each gallery card shows a 12-month chart, a headline figure and its change against the 12 months before (`finance-analytics-previews.js`). Previews read the data the report already uses: Egypt income from the income endpoint, Revenue and Compare from the revenue breakdown, Sales performance and Commissions from the commission performance rows. The running month is left out. A card shows one currency: USD when it moved in the window, else the first other currency that did (amounts in different currencies cannot be ranked, and nothing is added across currencies). The caption names the currency. A preview that fails to load is left out and the card still opens its report. Results are cached for five minutes; switched-off cards make no request.
 - **Link strip.** Egypt income has a button that opens the Local profit and loss for the period and currency on screen (book view set to Local, custom dates), so the tie-out can be checked there.
 - Back button (follow-up): switching reports, or returning to the gallery, adds a history step, so Back steps through them. Still left: folding the list to icons, the phone bottom sheet, server-stored preferences.
+
+## 12. Matching the agreed boards (16 December 2026)
+
+The owner found the built screens unlike the approved boards. Rebuilt to match them:
+
+- **Home:** wide search bar; pinned reports as headline cards (first one highlighted; Egypt income, Revenue and Commissions are pinned by default); compact cards with a small chart, "New" on Egypt income, violet for the sales team. Pinned reports also stay in their groups.
+- **Report pages:** full-height report list; Pin and Export Excel beside the title.
+- **Egypt income:** one-line toolbar; compares with the period before by default; segmented views; source colours on the cards; whole amounts without ".00" in headline figures (tables and the tie-out keep cents); flow ribbons beside a profit and loss panel; "USD sent / EGP credited" transfers; reconciliation card.
+- **Customize:** its own page with drag (or arrow keys on the handle) to reorder.
+- **Phone:** the report list is a bottom sheet.
+
+Left out on purpose: the "Whole company" selector (only Egypt income is tied to one entity, and it says so), the "statements to pay" line on the Commissions card (it shows the change against the month before), folding the list to icons, and the future reports the boards used as examples.

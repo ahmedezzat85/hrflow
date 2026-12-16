@@ -27,7 +27,11 @@ window.AnalyticsIncome = (() => {
   const byKey = (list, key) => list.find((p) => p.key === key);
   const lastDay = (month) => { const [y, m] = month.split("-").map(Number); return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
   const range = (p) => ({ date_from: `${p.months[0]}-01`, date_to: lastDay(p.months[p.months.length - 1]) });
-  const defaultCompare = (list, p) => list.find((x) => x.year === p.year - 1 && x.index === p.index) || list[list.indexOf(p) + 1] || p;
+  // The period just before this one (the list is newest first).
+  const defaultCompare = (list, p) => list[list.indexOf(p) + 1] || p;
+  // Headline figures drop a ".00"; anything with cents keeps it. Tables and the tie-out always show cents.
+  const whole = (v, cur) => money(v, cur).replace(/\.00(?!\d)/, "");
+  const wholeText = (v, cur) => plain(v, cur).replace(/\.00(?!\d)/, "");
 
   // Money of one source (or all) over some months, in the chosen currency, from the monthly series.
   function sum(months, source) {
@@ -40,7 +44,7 @@ window.AnalyticsIncome = (() => {
     const period = byKey(list, state.period);
     if (!state.compare || !byKey(list, state.compare)) state.compare = defaultCompare(list, period).key;
     $("incomePeriod").innerHTML = list.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("");
-    $("incomeCompare").innerHTML = list.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("");
+    $("incomeCompare").innerHTML = list.map((p) => `<option value="${esc(p.key)}">Compare: ${esc(p.label)}</option>`).join("");
     $("incomePeriod").value = state.period;
     $("incomeCompare").value = state.compare;
   }
@@ -73,8 +77,9 @@ window.AnalyticsIncome = (() => {
   }
 
   // ---- rendering -------------------------------------------------------------------------------------------
-  function card(id, title, icon, value, foot, extra) {
-    return `<div class="fv-card${extra ? ` ${extra}` : ""}" id="${id}"><div class="fv-card__top"><span>${esc(title)}</span><span class="fv-tile" aria-hidden="true"><i class="fa-solid ${icon}"></i></span></div><div class="fv-card__value">${value}</div><div class="fv-card__foot"><span>${foot}</span></div></div>`;
+  function card(id, title, key, value, foot, extra) {
+    const mark = key ? `<span class="fv-an-key fv-an-key--${esc(key)}" aria-hidden="true"></span>` : "";
+    return `<div class="fv-card${extra ? ` ${extra}` : ""}" id="${id}"><div class="fv-card__top"><span class="fv-inc-source">${mark}${esc(title)}</span></div><div class="fv-card__value">${value}</div><div class="fv-card__foot"><span>${foot}</span></div></div>`;
   }
   const vs = (now, before, compare) => `${page().changeHtml(page().change(now, before))} vs ${esc(compare.label)}`;
 
@@ -90,18 +95,19 @@ window.AnalyticsIncome = (() => {
     const usTransfers = (detail.transfers || []).filter((t) => t.counted && t.to_currency === state.currency).length;
     const sentElsewhere = state.currency === "USD" ? convertedSent(detail) : 0;
     const usFoot = state.currency === "EGP"
-      ? `${esc(String(usTransfers))} ${usTransfers === 1 ? "transfer" : "transfers"} credited, ${esc(plain(cents((detail.transfers || []).filter((t) => t.counted && t.to_currency === "EGP").map((t) => t.from_amount)), "USD"))} sent`
-      : `${esc(String(usTransfers))} ${usTransfers === 1 ? "transfer" : "transfers"} received in USD${sentElsewhere ? `. ${esc(plain(sentElsewhere, "USD"))} more was credited in EGP` : ""}`;
+      ? `${esc(String(usTransfers))} ${usTransfers === 1 ? "transfer" : "transfers"} credited, ${esc(wholeText(cents((detail.transfers || []).filter((t) => t.counted && t.to_currency === "EGP").map((t) => t.from_amount)), "USD"))} sent`
+      : `${esc(String(usTransfers))} ${usTransfers === 1 ? "transfer" : "transfers"} received in USD${sentElsewhere ? `. ${esc(wholeText(sentElsewhere, "USD"))} more was credited in EGP` : ""}`;
     const pct = (v) => (now > 0 ? `${((v / now) * 100).toFixed(1)}% of money in` : "No money in");
-    $("incomeCards").innerHTML = card("incomeCard-total", "Money in", "fa-arrow-down", money(now), vs(now, before, compare), "fv-card--hero")
-      + card("incomeCard-invoices", "Customer invoices", "fa-file-invoice", money(sum(period.months, "customer_invoices")), esc(pct(sum(period.months, "customer_invoices"))))
-      + card("incomeCard-direct", "Direct and other receipts", "fa-hand-holding-dollar", money(sum(period.months, "direct_other")), esc(pct(sum(period.months, "direct_other"))))
-      + card("incomeCard-us", "From the US company", "fa-building-columns", money(us), usFoot);
+    const share = (key) => esc(pct(sum(period.months, key)));
+    $("incomeCards").innerHTML = card("incomeCard-total", "Money in", "", whole(now), vs(now, before, compare), "fv-card--hero")
+      + card("incomeCard-invoices", "Customer invoices", "invoices", whole(sum(period.months, "customer_invoices")), share("customer_invoices"))
+      + card("incomeCard-direct", "Direct and other receipts", "direct", whole(sum(period.months, "direct_other")), share("direct_other"))
+      + card("incomeCard-us", "From the US company", "us", whole(us), usFoot);
     const review = (detail.items || []).filter((i) => i.source === "needs_review" && i.currency === state.currency);
     const box = $("incomeReview");
     box.style.display = review.length ? "" : "none";
     $("incomeReviewText").textContent = review.length
-      ? `${plain(cents(review.map((i) => i.amount)))} needs review. ${review.length} ${review.length === 1 ? "deposit has" : "deposits have"} no invoice, receipt or category. ${review.length === 1 ? "It is" : "They are"} still counted in the profit and loss.`
+      ? `${wholeText(cents(review.map((i) => i.amount)))} needs review. ${review.length} ${review.length === 1 ? "deposit has" : "deposits have"} no invoice, receipt or category. ${review.length === 1 ? "It is" : "They are"} still counted in the profit and loss.`
       : "";
   }
 
@@ -111,10 +117,11 @@ window.AnalyticsIncome = (() => {
 
   function renderMonths(period) {
     const year = period.year;
+    const started = page().thisMonth();
     const months = MONTH_NAMES.map((name, i) => {
       const key = `${year}-${String(i + 1).padStart(2, "0")}`;
       return { key, short: name.slice(0, 3), parts: SOURCES.map((s) => sum([key], s.key)) };
-    });
+    }).filter((m) => m.key <= started);
     const max = Math.max(0, ...months.map((m) => cents(m.parts)));
     const h = (v) => (max > 0 ? Math.max(0, (v / max) * 100).toFixed(2) : 0);
     $("incomeMonths").innerHTML = months.map((m) => {
@@ -129,7 +136,7 @@ window.AnalyticsIncome = (() => {
     $("incomeSources").innerHTML = SOURCES.map((s) => {
       const v = sum(period.months, s.key);
       const pctNum = total > 0 ? (v / total) * 100 : 0;
-      return `<div class="fv-an-product" data-source="${s.key}"><div class="fv-an-product__line"><span class="fv-an-product__name"><span class="fv-an-key fv-an-key--${s.cls}" aria-hidden="true"></span>${esc(s.label)}</span><span class="fv-num">${money(v)}</span></div><div class="fv-an-product__line"><span class="fv-progress fv-progress--${s.cls}" role="presentation"><span class="fv-progress__fill" style="width:${pctNum.toFixed(2)}%"></span></span><span class="fv-sub">${pctNum.toFixed(1)}%</span></div></div>`;
+      return `<div class="fv-an-product" data-source="${s.key}"><div class="fv-an-product__line"><span class="fv-inc-source"><span class="fv-an-key fv-an-key--${s.cls}" aria-hidden="true"></span>${esc(s.label)}</span><span class="fv-num">${whole(v)}</span></div><span class="fv-progress fv-progress--${s.cls}" role="presentation"><span class="fv-progress__fill" style="width:${pctNum.toFixed(2)}%"></span></span></div>`;
     }).join("");
   }
 
@@ -143,31 +150,39 @@ window.AnalyticsIncome = (() => {
       const totalNow = cents(parts);
       const before = sum([prev]);
       const bar = totalNow > 0 ? parts.map((v, i) => (v > 0 ? `<span class="fv-inc-bar__seg fv-an-seg--${SOURCES[i].cls}" style="width:${((v / totalNow) * 100).toFixed(2)}%"></span>` : "")).join("") : "";
-      return `<div class="fv-card fv-inc-month" data-month-card="${m}"><div class="fv-card__top"><span>${esc(MONTH_NAMES[mm - 1])}</span>${page().changeHtml(page().change(totalNow, before))}</div><div class="fv-card__value">${money(totalNow)}</div><div class="fv-inc-bar" aria-hidden="true">${bar}</div></div>`;
+      return `<div class="fv-card fv-inc-month" data-month-card="${m}"><div class="fv-card__top"><span>${esc(MONTH_NAMES[mm - 1])}</span>${page().changeHtml(page().change(totalNow, before))}</div><div class="fv-card__value">${whole(totalNow)}</div><div class="fv-inc-bar" aria-hidden="true">${bar}</div></div>`;
     }).join("");
   }
 
-  // Sources flow into the profit and loss revenue: ribbons sized by amount.
+  // Sources flow into the profit and loss revenue: ribbons sized by amount, with the figure they land in beside them.
   function renderFlow(period, detail) {
+    $("incomeFlowPeriod").textContent = period.label;
     const parts = SOURCES.map((s) => ({ ...s, v: Math.max(0, sum(period.months, s.key)) })).filter((s) => s.v > 0);
     const total = cents(parts.map((p) => p.v));
     const rec = (detail.reconciliation || []).find((r) => r.currency === state.currency);
     if (!total) { $("incomeFlow").innerHTML = '<div class="fv-sub">No money came in during this period.</div>'; return; }
-    const H = 200, top = 10, gap = 8;
+    const H = 200, gap = 8;
     const usable = H - gap * (parts.length - 1);
-    let y = top, ry = top;
-    let rib = "", bars = "", text = "";
+    let y = 0, ry = gap;
+    let rib = "", bars = "";
     parts.forEach((p) => {
       const h = Math.max(3, (p.v / total) * usable);
-      const rh = (p.v / total) * H;
-      rib += `<path class="fv-inc-ribbon fv-inc-ribbon--${p.cls}" d="M12,${y} C300,${y} 300,${ry} 560,${ry} L560,${ry + rh} C300,${ry + rh} 300,${y + h} 12,${y + h} Z"/>`;
-      bars += `<rect class="fv-inc-node fv-inc-node--${p.cls}" x="0" y="${y}" width="12" height="${h}" rx="3"/>`;
-      text += `<text class="fv-inc-text" x="-8" y="${y + h / 2 - 2}" text-anchor="end">${esc(p.label)}</text><text class="fv-inc-text fv-inc-text--muted" x="-8" y="${y + h / 2 + 13}" text-anchor="end">${esc(plain(p.v))}</text>`;
+      const rh = (p.v / total) * (H - 2 * gap);
+      rib += `<path class="fv-inc-ribbon fv-inc-ribbon--${p.cls}" d="M8,${y} C164,${y} 164,${ry} 320,${ry} L320,${ry + rh} C164,${ry + rh} 164,${y + h} 8,${y + h} Z"/>`;
+      bars += `<rect class="fv-inc-node fv-inc-node--${p.cls}" x="0" y="${y}" width="8" height="${h}" rx="2"/>`;
       y += h + gap;
       ry += rh;
     });
-    const tied = rec ? `${plain(rec.profit_and_loss_revenue)}` : plain(total);
-    $("incomeFlow").innerHTML = `<svg class="fv-inc-flow__svg" viewBox="-190 0 960 220" role="img" aria-label="Money in by source flows into the Local profit and loss revenue of ${esc(tied)}"><g transform="translate(0,0)">${rib}${bars}${text}<rect class="fv-inc-node fv-inc-node--total" x="560" y="${top}" width="14" height="${H}" rx="3"/><text class="fv-inc-text" x="584" y="${top + H / 2 - 4}">Local profit and loss</text><text class="fv-inc-text" x="584" y="${top + H / 2 + 12}">revenue</text><text class="fv-inc-text fv-inc-text--muted" x="584" y="${top + H / 2 + 30}">${esc(tied)}</text></g></svg>`;
+    const revenue = rec ? rec.profit_and_loss_revenue : total;
+    const tied = !rec || Math.abs(rec.difference) < 0.005;
+    const notIncome = ((detail.totals_by_currency || {})[state.currency] || {}).not_income || 0;
+    const spoken = parts.map((p) => `${p.label} ${plain(p.v)}`).join(", ");
+    $("incomeFlow").innerHTML = `<svg class="fv-inc-flow__svg" viewBox="0 0 320 ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(`${spoken}, into Local profit and loss revenue of ${plain(revenue)}`)}">${rib}${bars}</svg>
+      <div class="fv-inc-flow__land">
+        <div class="fv-card fv-card--hero"><div class="fv-card__top"><span>Local profit and loss, revenue</span></div><div class="fv-card__value">${whole(revenue)}</div></div>
+        <div class="fv-inc-match${tied ? "" : " is-off"}"><i class="fa-solid ${tied ? "fa-check" : "fa-triangle-exclamation"}" aria-hidden="true"></i><span>${tied ? "Matches" : "Does not match"}. Difference ${esc(plain(rec ? rec.difference : 0))}</span></div>
+        ${notIncome ? `<div class="fv-inc-note">Not income: ${esc(wholeText(notIncome))} moved between own accounts</div>` : ""}
+      </div>`;
   }
 
   // ---- transfers -------------------------------------------------------------------------------------------
@@ -176,12 +191,14 @@ window.AnalyticsIncome = (() => {
   const flagPills = (t) => (t.flags || []).filter((f) => f !== "not_settled").map((f) => FinanceUI.statusPill("waiting", FLAG_TEXT[f] || f)).join(" ");
   const received = (t) => (t.to_currency === t.from_currency ? `${money(t.to_amount, t.to_currency)} <span class="fv-sub">received</span>` : `${money(t.to_amount, t.to_currency)} <span class="fv-sub">credited</span>`);
 
+  const shortDate = (iso) => { const [, m, d] = String(iso).split("-").map(Number); return `${d} ${MONTH_NAMES[m - 1].slice(0, 3)}`; };
+
   function renderTransfers(detail) {
     const list = detail.transfers || [];
     const empty = (cols) => `<tr><td colspan="${cols}" class="fv-an-empty">No transfers from the US company in this period.</td></tr>`;
-    $("incomeTransfersShortHead").innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Reference</th><th scope=\"col\" class=\"fv-num\">Sent</th><th scope=\"col\" class=\"fv-num\">Received</th><th scope=\"col\">Status</th></tr>";
-    $("incomeTransfersShortBody").innerHTML = list.length ? list.slice(0, 5).map((t) => `<tr data-transfer="${t.id}"><td>${esc(t.date)}</td><td>${esc(t.reference || "No reference")}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${received(t)}</td><td>${FinanceUI.statusPill(...statusPillArgs(t))} ${flagPills(t)}</td></tr>`).join("") : empty(5);
-    $("incomeAllTransfers").style.display = list.length > 5 ? "" : "none";
+    $("incomeTransfersCount").textContent = `${list.length} ${list.length === 1 ? "transfer" : "transfers"}`;
+    $("incomeTransfersShortHead").innerHTML = '<tr><th scope="col">Date</th><th scope="col">Reference</th><th scope="col">Received as</th><th scope="col" class="fv-num">USD sent</th><th scope="col" class="fv-num">EGP credited</th><th scope="col">Status</th></tr>';
+    $("incomeTransfersShortBody").innerHTML = list.length ? list.slice(0, 5).map((t) => `<tr data-transfer="${t.id}"><td>${esc(shortDate(t.date))}</td><td><strong>${esc(t.reference || "No reference")}</strong></td><td>${esc(t.to_currency)} ${t.to_currency === t.from_currency ? "received" : "credited"}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${t.to_currency === t.from_currency ? `<span class="fv-sub">${esc(t.to_currency)} only</span>` : money(t.to_amount, t.to_currency)}</td><td>${FinanceUI.statusPill(...statusPillArgs(t))} ${flagPills(t)}</td></tr>`).join("") : empty(6);
     $("incomeTransfersHead").innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Reference</th><th scope=\"col\" class=\"fv-num\">Sent</th><th scope=\"col\" class=\"fv-num\">Received</th><th scope=\"col\" class=\"fv-num\">Rate</th><th scope=\"col\" class=\"fv-num\">Fee</th><th scope=\"col\">From</th><th scope=\"col\">To</th><th scope=\"col\">Status</th></tr>";
     $("incomeTransfersBody").innerHTML = list.length ? list.map((t) => `<tr data-transfer="${t.id}"><td>${esc(t.date)}</td><td>${esc(t.reference || "No reference")}</td><td class="fv-num">${money(t.from_amount, t.from_currency)}</td><td class="fv-num">${received(t)}</td><td class="fv-num">${t.fx_rate ? esc(String(t.fx_rate)) : "&mdash;"}</td><td class="fv-num">${t.fee ? money(t.fee, t.from_currency) : "&mdash;"}</td><td>${esc(t.from_account)}</td><td>${esc(t.to_account)}</td><td>${FinanceUI.statusPill(...statusPillArgs(t))} ${flagPills(t)}</td></tr>`).join("") : empty(9);
   }
@@ -214,15 +231,14 @@ window.AnalyticsIncome = (() => {
   function renderRecon(detail) {
     const rec = (detail.reconciliation || []).find((r) => r.currency === state.currency);
     const box = $("incomeRecon");
+    const mark = (ok) => `<span class="fv-inc-recon__mark${ok ? "" : " is-off"}" aria-hidden="true"><i class="fa-solid ${ok ? "fa-check" : "fa-triangle-exclamation"}"></i></span>`;
     if (!rec) {
-      box.className = "fv-callout fv-callout--ok fv-callout--row";
-      box.innerHTML = `<span>Nothing came in for ${esc(state.currency)} in this period, and the Local profit and loss shows ${esc(plain(0))} revenue.</span>`;
+      box.innerHTML = `${mark(true)}<span class="fv-inc-recon__text">Nothing came in for ${esc(state.currency)} in this period, and the Local profit and loss shows ${esc(plain(0))} revenue.</span>`;
       return;
     }
     const tied = Math.abs(rec.difference) < 0.005;
     const notIncome = ((detail.totals_by_currency || {})[state.currency] || {}).not_income || 0;
-    box.className = `fv-callout ${tied ? "fv-callout--ok" : "fv-callout--warn"} fv-callout--row`;
-    box.innerHTML = `<span><strong>${tied ? "Ties to the Local profit and loss." : "Does not tie to the Local profit and loss."}</strong> ${esc(plain(rec.counted))} counted + ${esc(plain(rec.needs_review))} needing review = ${esc(plain(rec.total))}; profit and loss revenue ${esc(plain(rec.profit_and_loss_revenue))}. Difference ${esc(plain(rec.difference))}.</span>${notIncome ? `<span class="fv-sub">Not income: ${esc(plain(notIncome))} moved between own accounts</span>` : ""}`;
+    box.innerHTML = `${mark(tied)}<span class="fv-inc-recon__text"><strong>${tied ? "Ties to the Local profit and loss." : "Does not tie to the Local profit and loss."}</strong><span class="fv-sub">${esc(plain(rec.counted))} counted + ${esc(plain(rec.needs_review))} needing review = ${esc(plain(rec.total))}; profit and loss revenue ${esc(plain(rec.profit_and_loss_revenue))}. Difference ${esc(plain(rec.difference))}.</span></span>${notIncome ? `<span class="fv-inc-note">Not income: ${esc(plain(notIncome))} moved between own accounts</span>` : ""}`;
   }
 
   function render() {
@@ -250,7 +266,7 @@ window.AnalyticsIncome = (() => {
     $("incomeTransfers").style.display = state.view === "transfers" ? "" : "none";
     $("incomeViews").querySelectorAll("[data-view]").forEach((b) => {
       const on = b.dataset.view === state.view;
-      b.classList.toggle("active", on);
+      b.classList.toggle("is-active", on);
       b.setAttribute("aria-pressed", String(on));
     });
   }
@@ -294,7 +310,7 @@ window.AnalyticsIncome = (() => {
   function wire(segmented) {
     segmented("incomeGrain", "grain", (v) => { state.grain = v; state.period = null; state.compare = null; fillPeriods(); load(); }, "active");
     segmented("incomeCurrency", "currency", (v) => { state.currency = v; state.filter = "all"; render(); }, "is-active");
-    segmented("incomeViews", "view", (v) => setView(v), "active");
+    segmented("incomeViews", "view", (v) => setView(v), "is-active");
     $("incomePeriod").addEventListener("change", (e) => { state.period = e.target.value; state.compare = null; fillPeriods(); load(); });
     $("incomeCompare").addEventListener("change", (e) => { state.compare = e.target.value; render(); });
     $("incomeRetry").addEventListener("click", () => load());
@@ -314,7 +330,7 @@ window.AnalyticsIncome = (() => {
     });
     $("incomePnlLink").addEventListener("click", openLocalPnl);
     $("incomeReviewBtn").addEventListener("click", () => setView("transactions", "needs_review"));
-    $("incomeAllTransfers").addEventListener("click", () => setView("transfers"));
+    $("incomeAllTransactions").addEventListener("click", () => setView("transactions", "all"));
     $("incomeSourceFilter").addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-source-filter]");
       if (b) { state.filter = b.dataset.sourceFilter; renderTransactions(state.detail); }
