@@ -505,11 +505,7 @@
         let action = sKey === 'draft' ? 'Continue' : 'Open';
         let primary = sKey === 'draft';
         if (sKey === 'paid' || sKey === 'partially_paid') {
-          const obls = (this.allObligations || []).filter(o =>
-            (r.id !== undefined && r.id !== null && (o.source_id === r.id || String(o.source_id) === String(r.id))) ||
-            (o.notes && o.notes.includes('payroll_run_id:' + r.id)) ||
-            (r.period_label && o.period === r.period_label)
-          );
+          const obls = this.runObligations(this.allObligations, r, r.period_label);
           const resolved = this.resolvePayrollRunState(r, obls);
           if (resolved && resolved.badge) {
             const partial = /partial/i.test(resolved.badge);
@@ -617,6 +613,19 @@
       await this.openHistoryRun(id);
     },
 
+    // The Statutory tracker also holds sales tax (VAT), withholding tax and other dues of the same month. Only salary
+    // income tax and social insurance belong to a payroll run.
+    runObligations(list, run, period) {
+      const runId = run && run.id !== undefined && run.id !== null ? String(run.id) : null;
+      const runTag = runId === null ? null : new RegExp(`payroll_run_id:${runId}(?!\\d)`);
+      return (list || []).filter(o => {
+        const type = o.obligation_type || '';
+        if (type !== 'income_tax' && !type.startsWith('social_insurance')) return false;
+        return (period && o.period === period)
+          || (runTag !== null && ((o.source_type === 'payroll_run' && String(o.source_id) === runId) || runTag.test(o.notes || '')));
+      });
+    },
+
     resolvePayrollRunState(run, linkedObligations = []) {
       if (!run || typeof run !== 'object') {
         return { stepIndex: 1, screen: 2, badge: null, badgeClass: null };
@@ -663,13 +672,7 @@
         if (typeof FinanceApi !== 'undefined' && typeof FinanceApi.listStatutoryObligations === 'function') {
           const period = run.period_label || this.month;
           const list = await FinanceApi.listStatutoryObligations({ period });
-          const runId = run.id;
-          const runTag = `payroll_run_id:${runId}`;
-          return (list || []).filter(o =>
-            (runId !== undefined && runId !== null && (o.source_id === runId || String(o.source_id) === String(runId))) ||
-            (o.notes && o.notes.includes(runTag)) ||
-            (period && o.period === period)
-          );
+          return this.runObligations(list, run, period);
         }
       } catch (err) {
         console.warn('[PayrollApp] Could not load linked statutory obligations for run:', err);
@@ -2379,7 +2382,7 @@
       const typeLabel = (t) => {
         if (!t) return '—';
         if (t.includes('social_insurance')) return 'Social insurance';
-        if (t.includes('tax')) return 'Salary income tax';
+        if (t === 'income_tax') return 'Salary income tax';
         return t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
       };
 
@@ -2394,7 +2397,7 @@
         if (typeof FinanceApi !== 'undefined' && typeof FinanceApi.listStatutoryObligations === 'function') {
           const list = await FinanceApi.listStatutoryObligations({ period: this.month });
           const runTag = `payroll_run_id:${this.currentRun ? this.currentRun.id : ''}`;
-          const linked = (list || []).filter(o => (o.notes && o.notes.includes(runTag)) || o.period === this.month);
+          const linked = this.runObligations(list, this.currentRun, this.month);
 
           if (linked.length > 0) {
             tbody.innerHTML = linked.map(o => `
