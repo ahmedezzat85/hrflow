@@ -610,9 +610,9 @@ test.describe('HRFlow Six-Screen Payroll Journey & Lifecycle Cycle', () => {
       window.FinanceApi.listStatutoryObligations = async () => [
         // 301 has no obligations -> Not Recorded
         // 302 has accrued obligations -> Recorded — Unpaid
-        { id: 1, source_type: 'payroll_run', source_id: 302, period: '2026-04', status: 'accrued' },
+        { id: 1, obligation_type: 'income_tax', source_type: 'payroll_run', source_id: 302, period: '2026-04', status: 'accrued' },
         // 303 has remitted obligations -> Reconciled
-        { id: 2, source_type: 'payroll_run', source_id: 303, period: '2026-03', status: 'remitted' },
+        { id: 2, obligation_type: 'income_tax', source_type: 'payroll_run', source_id: 303, period: '2026-03', status: 'remitted' },
       ];
 
       await window.PayrollApp.loadRunsFromDb();

@@ -24,6 +24,23 @@ test.describe('Payroll step 6: pay the actual statutory amount', () => {
     await expect(page.locator('#p6SiPaidAmount')).toHaveValue('2200.00');   // starts at what is still owed
   });
 
+  test('VAT and withholding tax of the same month stay out of payroll', async ({ page }) => {
+    await page.evaluate(async () => {
+      const others = [
+        { id: 97, obligation_type: 'sales_tax', period: PayrollApp.month, amount_accrued: 500, amount_remitted: 0, status: 'estimated', currency: 'EGP', source_type: 'invoice_tax_line', notes: 'VAT from 2 EGP invoice(s)' },
+        { id: 96, obligation_type: 'withholding_tax', period: PayrollApp.month, amount_accrued: 300, amount_remitted: 0, status: 'accrued', currency: 'EGP', source_type: 'bill', source_id: 1, notes: null },
+      ];
+      const own = (await FinanceApi.listStatutoryObligations()).map(o => ({ ...o, status: 'remitted' }));
+      FinanceApi.listStatutoryObligations = async () => [...own, ...others];
+      PayrollApp.currentRun = { id: 1, period_label: PayrollApp.month, status: 'paid' };
+      await PayrollApp.loadLinkedStatutoryObligations();
+    });
+    const rows = page.locator('#payrollStatutoryRecordsTableBody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: 'Salary income tax' })).toHaveCount(1);
+    await expect(page.locator('#p6StatutoryBadge')).toHaveText('Reconciled');   // unpaid VAT does not hold the run open
+  });
+
   test('paying more than the recorded figure is sent as typed, with no cap', async ({ page }) => {
     await page.fill('#p6SiPaymentDate', '2026-10-20');
     await page.fill('#p6SiPaidAmount', '2310.50');

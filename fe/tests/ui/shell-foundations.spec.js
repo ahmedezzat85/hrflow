@@ -217,8 +217,9 @@ test.describe('R3 one button set', () => {
     for (const id of ['a-invoices', 'a-finance-dashboard']) {
       expect(res[id], id).toHaveLength(1);
     }
-    // Payroll runs: the per-run next-step actions (Continue, Reconcile) are solid buttons, as in the Pay-Runs mock
-    expect(res['a-finance-payroll-runs'], 'a-finance-payroll-runs').toEqual(['Continue', 'Reconcile']);
+    // Payroll runs: the next-step action (Continue, or Reconcile on a partly paid run) is a solid button, as in the
+    // Pay-Runs mock. The demo August run has no salary tax or insurance paid yet (its paid VAT is not payroll's).
+    expect(res['a-finance-payroll-runs'], 'a-finance-payroll-runs').toEqual(['Continue']);
     // The v3 mock (HR-Salary) shows "Apply raise" as the page's single solid primary button
     expect(res['a-salary'], 'a-salary').toEqual(['Apply raise']);
   });
