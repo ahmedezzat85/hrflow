@@ -2,7 +2,12 @@
 be/services/insurance_consumption.py
 Insurance limit consumption per employee and category (pure functions, no storage access).
 Moved here from the removed Sheets repository (CLEAN-1); the SQL repository and the insurance router call it.
+A category's annual_limit is per calendar year: only claims dated in the current year are consumed.
 """
+from datetime import date
+from typing import Optional
+
+from finance.payroll_eligibility import parse_date
 
 APPROACHING_THRESHOLD_PCT = 80
 
@@ -68,10 +73,15 @@ def _normalize_category_record(cat: dict) -> dict:
     }
 
 
-def compute_consumption(employees, categories, claims):
+def compute_consumption(employees, categories, claims, today: Optional[date] = None):
+    year = (today or date.today()).year
     categories = [_normalize_category_record(c) for c in categories]
     claims = [_normalize_claim_record(c) for c in claims]
-    approved_claims = [c for c in claims if str(c.get("status", "")).strip().lower() == "approved"]
+    approved_claims = [
+        c for c in claims
+        if str(c.get("status", "")).strip().lower() == "approved"
+        and (claim_date := parse_date(c.get("date"))) is not None and claim_date.year == year
+    ]
     results = []
     for emp in employees:
         emp_id = emp["id"]
