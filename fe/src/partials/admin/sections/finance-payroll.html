@@ -9,7 +9,10 @@
               </a>
               <div class="pv-filterrow">
                 <div class="pv-fpgroup" id="payrollRunsFilter" role="group" aria-label="Filter by status"></div>
-                <button type="button" class="btn btn-outline" id="btnStartNewRun" onclick="PayrollApp.startNewRun()">New payroll run</button>
+                <div class="pv-listactions">
+                  <button type="button" class="btn btn-outline" id="btnExportWorkbook" onclick="PayrollApp.openExportModal()">Export to Excel</button>
+                  <button type="button" class="btn btn-outline" id="btnStartNewRun" onclick="PayrollApp.startNewRun()">New payroll run</button>
+                </div>
               </div>
               <div class="payroll-table-wrap">
                 <table class="runs-table responsive-card-table" id="payrollRunsTable">
@@ -777,6 +780,39 @@
                   <button type="button" class="btn btn-ghost" onclick="PayrollApp.showPage('list')">Cancel</button>
                   <button type="button" class="btn btn-fill" id="payrollSettingsSaveBtn" onclick="PayrollApp.saveSettings()">Save settings</button>
                 </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Excel workbook export (D-072): one or several runs, simple or full -->
+          <div class="modal-overlay fv fv-dialog fv-dialog--w500 fv-area-violet" id="payrollExportModal" role="dialog" aria-modal="true" aria-labelledby="payrollExportTitle">
+            <div class="modal modal-v2">
+              <div class="modal-head">
+                <span class="modal-head-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"></path></svg></span>
+                <div class="modal-head-text">
+                  <h3 id="payrollExportTitle">Export payroll to Excel</h3>
+                  <p>Arabic sheet of internal salaries, one tab per month</p>
+                </div>
+                <button type="button" class="modal-close" onclick="PayrollApp.closeExportModal()" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <div class="modal-body pv-export-body">
+                <div class="fv-choice" id="payrollExportVariant" role="group" aria-label="Version">
+                  <button type="button" class="fv-choice__btn" data-variant="simple" aria-pressed="true" onclick="PayrollApp.setExportVariant('simple')">Simple (مختصر)</button>
+                  <button type="button" class="fv-choice__btn" data-variant="full" aria-pressed="false" onclick="PayrollApp.setExportVariant('full')">Full (كامل)</button>
+                </div>
+                <div class="pv-export-tools">
+                  <span id="payrollExportCount" aria-live="polite"></span>
+                  <span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnExportAll" onclick="PayrollApp.selectExportRuns(true)">Select all</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnExportNone" onclick="PayrollApp.selectExportRuns(false)">Clear</button>
+                  </span>
+                </div>
+                <div class="pv-export-list" id="payrollExportRuns"></div>
+                <div class="alert alert-danger" id="payrollExportError" role="alert" hidden></div>
+              </div>
+              <div class="modal-foot pv-export-foot">
+                <button type="button" class="btn btn-ghost" onclick="PayrollApp.closeExportModal()">Cancel</button>
+                <button type="button" class="btn btn-fill" id="btnDownloadWorkbook" onclick="PayrollApp.downloadWorkbook()">Download</button>
               </div>
             </div>
           </div>

@@ -589,6 +589,13 @@
 }
 #a-finance-payroll .pv-filterrow { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; }
 #a-finance-payroll .pv-fpgroup { display: flex; gap: 6px; }
+#a-finance-payroll .pv-listactions { display: flex; gap: 8px; }
+#payrollExportModal .pv-export-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 22px; }
+#payrollExportModal .pv-export-tools { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink-muted); }
+#payrollExportModal .pv-export-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-height: 280px; overflow-y: auto; padding: 12px; border: 1px solid var(--fv-line); border-radius: 9px; }
+#payrollExportModal .pv-export-list label.fv-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; margin: 0; }
+#payrollExportModal .pv-export-list label.fv-check input { width: 16px; height: 16px; min-height: 0; flex: none; margin: 0; }
+#payrollExportModal .pv-export-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--fv-line); background: var(--fv-surface-soft); }
 #a-finance-payroll .pv-fp {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
   background: var(--fv-surface); color: var(--ink-label); border: 1px dashed var(--ink-faint); cursor: pointer; box-shadow: none;

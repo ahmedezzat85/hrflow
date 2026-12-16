@@ -31,6 +31,8 @@ from finance.schemas import (
     PayrollTaxSettingsResponse,
 )
 from finance.services.payroll_service import PayrollService
+from finance.services.payroll_workbook import build_payroll_workbook
+from finance.services.reports_service import ReportsService
 
 from finance.deps import get_idempotency_key, get_idempotency_service
 from finance.services.idempotency import IdempotencyService
@@ -310,6 +312,30 @@ def revert_payroll_run_to_draft(
     """Undoes submission, approval and finalization so the run can be edited again. Refused once any payment has been made."""
     user_email = current_user.get("email") if isinstance(current_user, dict) else None
     return service.revert_run_to_draft(run_id=run_id, reason=req.reason, user_email=user_email)
+
+
+@router.get("/export-workbook")
+def export_payroll_workbook(
+    run_ids: List[int] = Query(..., description="Payroll runs to include, one tab each"),
+    variant: str = Query("simple", description="simple or full"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("finance.payroll.read")),
+):
+    """The Arabic payroll workbook (D-072): internal salaries of one or several runs, with formulas."""
+    content, file_name, row_count = build_payroll_workbook(db, run_ids, variant)
+    ReportsService(db).record_export_audit(
+        report_key="payroll_workbook",
+        export_format="xlsx",
+        user_email=current_user.get("email"),
+        row_count=row_count,
+        file_name=file_name,
+        filters={"run_ids": sorted(set(run_ids)), "variant": variant},
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"', "Cache-Control": "no-store"},
+    )
 
 
 @router.get("/runs/{run_id}/export")
