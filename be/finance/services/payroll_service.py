@@ -67,6 +67,14 @@ _REFRESH_LINE_FIELDS = (
 logger = get_logger("finance.payroll")
 
 
+def _bank_snapshot(emp) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """(bank name, IBAN, masked account) from the employee's bank record as it is now."""
+    rec = emp.bank_account if emp else None
+    iban = rec.iban if rec else None
+    masked = f"••••{iban[-4:]}" if iban and len(iban) >= 4 else None
+    return (rec.bank_name if rec else None), iban, masked
+
+
 class PayrollService:
     def __init__(self, db: Session):
         self.db = db
@@ -594,10 +602,7 @@ class PayrollService:
         tot_si_egp = 0.0
 
         for emp in employees:
-            bank_rec = emp.bank_account
-            bank_name = bank_rec.bank_name if bank_rec else None
-            iban = bank_rec.iban if bank_rec else None
-            masked_acc = f"••••{iban[-4:]}" if iban and len(iban) >= 4 else None
+            bank_name, iban, masked_acc = _bank_snapshot(emp)
 
             comps = comp_repo.get_components_for_period(emp.id, period_start, period_end)
             if not comps:
@@ -616,7 +621,7 @@ class PayrollService:
                 continue
 
             has_external_route = any(c.component_type == "external_usd" for c in comps)
-            if has_external_route and (not bank_rec or not iban):
+            if has_external_route and not iban:
                 exceptions.append({
                     "id": f"exc-bank-{emp.id}",
                     "employee_id": emp.id,
@@ -1737,10 +1742,7 @@ class PayrollService:
                 detail=f"Employee #{employee_id} not found.",
             )
 
-        bank_rec = emp.bank_account
-        bank_name = bank_rec.bank_name if bank_rec else None
-        iban = bank_rec.iban if bank_rec else None
-        masked_acc = f"••••{iban[-4:]}" if iban and len(iban) >= 4 else None
+        bank_name, _, masked_acc = _bank_snapshot(emp)
 
         line_notes = notes or f"{compensation_type.replace('_', ' ').title()} - {run.period_label}"
 
@@ -2357,10 +2359,12 @@ class PayrollService:
                 line.payment_status = "failed"
                 line.failure_reason = "Payment Gateway Reject: Account Routing Failure"
             else:
+                self._stamp_bank_details(line)
                 line.payment_status = "paid"
                 line.paid_at = now
                 line.failure_reason = None
 
+        run.exceptions_json = json.dumps(self._open_exceptions(run))
         self.db.flush()
 
         # Check aggregate state
@@ -2685,6 +2689,24 @@ class PayrollService:
             "tax_settings_version_id": run.tax_settings_version_id,
         }
 
+    # A line's bank details follow the employee record until that line is paid: HR often adds them after the
+    # run was prepared, and an approved or finalized run cannot be re-checked.
+    @staticmethod
+    def _stamp_bank_details(line: PayrollLineDB) -> None:
+        bank_name, iban, masked = _bank_snapshot(line.employee)
+        if iban:
+            line.bank_name = bank_name or "Unassigned"
+            line.bank_account_masked = masked or "Not Provided"
+
+    def _open_exceptions(self, run: PayrollRunDB) -> List[Dict[str, Any]]:
+        """The run's stored issues, minus missing-bank warnings HR has since resolved (a paid run keeps its record)."""
+        exceptions = json.loads(run.exceptions_json or "[]")
+        if run.status == "paid":
+            return exceptions
+        on_file = {l.employee_id for l in run.lines if _bank_snapshot(l.employee)[1]}
+        return [e for e in exceptions
+                if not (e.get("code") == "MISSING_BANK_DETAILS" and e.get("employee_id") in on_file)]
+
     def _format_line_dict(self, l: PayrollLineDB) -> Dict[str, Any]:
         return {
             "id": l.id,
@@ -2736,7 +2758,7 @@ class PayrollService:
 
     def _format_run_detail(self, run: PayrollRunDB) -> Dict[str, Any]:
         summary = self._format_run_summary(run)
-        summary["exceptions"] = json.loads(run.exceptions_json or "[]")
+        summary["exceptions"] = self._open_exceptions(run)
         try:
             var = json.loads(run.variance_summary_json or "{}")
         except Exception:
@@ -2745,6 +2767,11 @@ class PayrollService:
         summary["skipped_employees"] = var.pop("skipped_employees", [])
         summary["variance_summary"] = var
         summary["lines"] = [self._format_line_dict(l) for l in run.lines]
+        for line, row in zip(run.lines, summary["lines"]):
+            bank_name, iban, masked = _bank_snapshot(line.employee)
+            if iban and line.payment_status != "paid":
+                row["bank_name"] = bank_name or "Unassigned"
+                row["bank_account_masked"] = masked or "Not Provided"
         summary["payment_line_count"] = len(run.lines)
 
         adjs = [

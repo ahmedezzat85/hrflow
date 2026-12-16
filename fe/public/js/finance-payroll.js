@@ -67,6 +67,7 @@
       await this.loadBankAccountsFromDb();
       await this.loadSettingsFromDb();
       await this.loadRunsFromDb();
+      await this.reloadCurrentRun();
       await this.fetchPreview();
 
       // 2. Set current user name
@@ -100,6 +101,16 @@
         } else {
           this.showPage('list');
         }
+      }
+    },
+
+    // Coming back to Payroll (e.g. after adding bank details in HR) reads the open run again.
+    async reloadCurrentRun() {
+      if (!this.currentRun || !this.currentRun.id || typeof FinanceApi === 'undefined' || typeof FinanceApi.getPayrollRun !== 'function') return;
+      try {
+        this.currentRun = await FinanceApi.getPayrollRun(this.currentRun.id);
+      } catch (e) {
+        console.warn('[PayrollApp] Could not reload the open run:', e);
       }
     },
 
@@ -1855,6 +1866,20 @@
       return { ext, int, net: ext + int };
     },
 
+    // The employee's account as the server reports it on the run's (or preview's) lines. The roster rows are built
+    // from employee records, which carry no bank fields.
+    bankDetails(employeeId) {
+      const run = this.currentRun;
+      const lines = (run && run.lines && run.lines.length) ? run.lines : ((this.currentPreview && this.currentPreview.lines) || []);
+      const mine = lines.filter(l => Number(l.employee_id) === Number(employeeId));
+      const line = mine.find(l => l.bank_account_masked && l.bank_account_masked !== 'Not Provided');
+      return {
+        name: line ? line.bank_name : '',
+        masked: line ? line.bank_account_masked : '',
+        absent: !line && mine.some(l => l.bank_account_masked === 'Not Provided'),
+      };
+    },
+
     drawScreen4() {
       const tbody = document.getElementById('payrollPaymentPreviewTableBody');
       if (!tbody) return;
@@ -1887,11 +1912,8 @@
         const { ext: extVal, int: intVal, net: netVal } = pay.get(Number(r.id));
 
         const hasExternal = extVal > 0 || r.baseExt > 0;
-        const isMissingBank = hasExternal && (
-          missingBankEmpIds.has(Number(r.id)) ||
-          r.has_missing_bank ||
-          (!r.bank_name && !r.bank_account_masked && !r.bank_account_id)
-        );
+        const bank = this.bankDetails(r.id);
+        const isMissingBank = hasExternal && (missingBankEmpIds.has(Number(r.id)) || r.has_missing_bank || bank.absent);
 
         if (isMissingBank) {
           missingBankCount++;
@@ -1907,12 +1929,8 @@
             <div class="pv-emp-sub" style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Pay outside HRFlow and record it here</div>
           `;
         } else if (hasExternal) {
-          const bankName = r.bank_name || 'Bank';
-          const maskedIban = r.bank_account_masked || (r.bank_account_id ? '•••• ' + String(r.bank_account_id).slice(-4) : '•••• on file');
-          const swift = r.swift || r.swift_code || '';
           bankBadgeHtml = `
-            <span style="color:var(--ink-strong); font-weight:500;">${escapeHtml(bankName)} · ${escapeHtml(maskedIban)}</span>
-            ${swift ? `<div class="pv-emp-sub" style="font-size:12px; color:var(--ink-muted); margin-top:2px;">SWIFT ${escapeHtml(swift)}</div>` : ''}
+            <span style="color:var(--ink-strong); font-weight:500;">${escapeHtml(bank.name || 'Bank')} · ${escapeHtml(bank.masked || '•••• on file')}</span>
           `;
         } else {
           bankBadgeHtml = `<span style="color:var(--ink-muted); font-size:12.5px;">None (Internal only)</span>`;
@@ -2198,13 +2216,13 @@
         totExt += v.ext; totInt += v.int; totNet += v.net;
 
         const hasExternal = v.ext > 0 || r.baseExt > 0;
-        const missingBank = hasExternal && (missingIds.has(Number(r.id)) || r.has_missing_bank
-          || (!r.bank_name && !r.bank_account_masked && !r.bank_account_id));
+        const bank = this.bankDetails(r.id);
+        const missingBank = hasExternal && (missingIds.has(Number(r.id)) || r.has_missing_bank || bank.absent);
         let bankHtml;
         if (missingBank) {
           bankHtml = '<span class="payroll-bank-missing">Missing</span>';
         } else if (hasExternal) {
-          bankHtml = r.bank_name ? `${escapeHtml(r.bank_name)} ${escapeHtml(r.bank_account_masked || '')}` : 'On file';
+          bankHtml = bank.name ? `${escapeHtml(bank.name)} ${escapeHtml(bank.masked)}` : 'On file';
         } else {
           bankHtml = '<span class="muted">Not needed (internal only)</span>';
         }

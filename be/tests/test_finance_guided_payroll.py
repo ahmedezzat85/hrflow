@@ -711,6 +711,34 @@ def test_payroll_approval_and_finalization_succeeds_with_missing_bank_warning(ap
 
 
 
+def test_bank_details_added_after_the_run_was_prepared_show_on_it(app_client, admin_cookies, db_session, seed_payroll_env):
+    """HR adds the account after finalize: the run shows it, drops the warning, and payment records it."""
+    emp_id = seed_payroll_env["emp2_id"]
+    db_session.add(EmployeeCompensationPlanDB(
+        employee_id=seed_payroll_env["emp3_id"], component_type="internal_usd_cash", amount=3000.0,
+        currency="USD", effective_start_date="2026-01-01",
+    ))
+    db_session.commit()
+    run_id = app_client.post("/api/finance/payroll/runs", json={
+        "period_label": "2026-12", "period_start": "2026-12-01", "period_end": "2026-12-31",
+        "bank_account_id": seed_payroll_env["bank_id"],
+    }, cookies=admin_cookies).json()["id"]
+    app_client.post(f"/api/finance/payroll/runs/{run_id}/approve?allow_self_approval=true", cookies=admin_cookies)
+    app_client.post(f"/api/finance/payroll/runs/{run_id}/finalize", cookies=admin_cookies)
+
+    def state():
+        data = app_client.get(f"/api/finance/payroll/runs/{run_id}", cookies=admin_cookies).json()
+        warned = {e["employee_id"] for e in data["exceptions"] if e["code"] == "MISSING_BANK_DETAILS"}
+        accounts = {(l["bank_name"], l["bank_account_masked"]) for l in data["lines"] if l["employee_id"] == emp_id}
+        return emp_id in warned, accounts
+
+    assert state() == (True, {("Unassigned", "Not Provided")})
+
+    db_session.add(EmployeeBankAccountDB(employee_id=emp_id, bank_name="CIB", iban="EG0000000000000000009911"))
+    db_session.commit()
+    assert state() == (False, {("CIB", "••••9911")})
+
+
 def _create_blocked_draft(app_client, admin_cookies, bank_id, period="2026-09"):
     res = app_client.post(
         "/api/finance/payroll/runs",
