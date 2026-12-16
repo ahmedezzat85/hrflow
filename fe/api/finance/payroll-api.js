@@ -869,6 +869,17 @@
       return _downloadDocumentViaFetch(`/api/finance/payroll/runs/${runId}/export`, `payroll_run_${runId}.csv`);
     },
 
+    // The Arabic payroll workbook (D-072). Mock mode records the request; the file itself is built by the server.
+    async exportPayrollWorkbook(runIds, variant) {
+      const runs = runIds.map(Number);
+      if (_isMock()) {
+        FinanceMockState.lastWorkbookExport = { runIds: runs, variant };
+        return null;
+      }
+      const query = runs.map((id) => `run_ids=${id}`).join("&");
+      return _downloadDocumentViaFetch(`/api/finance/payroll/export-workbook?${query}&variant=${variant}`, `payroll-${variant}.xlsx`);
+    },
+
     async finalizePayrollRun(runId) {
       if (_isMock()) {
         const run = (FinanceMockState.payrollRuns || []).find((r) => r.id === parseInt(runId, 10));

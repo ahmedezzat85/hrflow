@@ -1555,6 +1555,83 @@
       }
     },
 
+    /* ---------------- Excel workbook export (D-072) ---------------- */
+    async openExportModal() {
+      const list = document.getElementById('payrollExportRuns');
+      if (!list) return;
+      this.exportVariant = this.exportVariant || 'simple';
+      this.setExportVariant(this.exportVariant);
+      this.showExportError('');
+      list.innerHTML = '';
+      openModal('payrollExportModal');
+      let runs = [];
+      try {
+        runs = await FinanceApi.getPayrollRuns();
+      } catch (err) {
+        this.showExportError(err.message || 'Failed to load payroll runs.');
+      }
+      runs = (runs || []).filter(r => r.id && r.status !== 'cancelled')
+        .sort((a, b) => String(b.period_label).localeCompare(String(a.period_label)));
+      // The latest paid month starts ticked, the one most often wanted
+      const preset = runs.find(r => r.status === 'paid') || runs[0];
+      list.innerHTML = runs.map(r => {
+        const note = r.status === 'paid' ? '' : ` · ${escapeHtml(String(r.status).replace('_', ' '))}`;
+        return `<label class="fv-check"><input type="checkbox" value="${Number(r.id)}" ${r === preset ? 'checked' : ''} onchange="PayrollApp.updateExportCount()" /> <span>${escapeHtml(this.formatMonthName(r.period_label))}${note}</span></label>`;
+      }).join('') || '<p>No saved payroll runs yet.</p>';
+      this.updateExportCount();
+    },
+
+    closeExportModal() {
+      closeModal('payrollExportModal');
+    },
+
+    setExportVariant(variant) {
+      this.exportVariant = variant;
+      document.querySelectorAll('#payrollExportVariant [data-variant]').forEach(b => {
+        b.setAttribute('aria-pressed', String(b.dataset.variant === variant));
+      });
+    },
+
+    selectExportRuns(checked) {
+      document.querySelectorAll('#payrollExportRuns input[type="checkbox"]').forEach(c => { c.checked = checked; });
+      this.updateExportCount();
+    },
+
+    selectedExportRuns() {
+      return Array.from(document.querySelectorAll('#payrollExportRuns input[type="checkbox"]:checked')).map(c => Number(c.value));
+    },
+
+    updateExportCount() {
+      const n = this.selectedExportRuns().length;
+      const count = document.getElementById('payrollExportCount');
+      if (count) count.textContent = n === 1 ? '1 month selected' : `${n} months selected`;
+      const button = document.getElementById('btnDownloadWorkbook');
+      if (button) button.disabled = n === 0;
+    },
+
+    showExportError(message) {
+      const box = document.getElementById('payrollExportError');
+      if (!box) return;
+      box.textContent = message;
+      box.hidden = !message;
+    },
+
+    async downloadWorkbook() {
+      const ids = this.selectedExportRuns();
+      if (!ids.length) return;
+      const button = document.getElementById('btnDownloadWorkbook');
+      this.showExportError('');
+      if (button) button.disabled = true;
+      try {
+        await FinanceApi.exportPayrollWorkbook(ids, this.exportVariant);
+        this.closeExportModal();
+      } catch (err) {
+        this.showExportError(err.message || 'Export failed.');
+      } finally {
+        if (button) button.disabled = false;
+      }
+    },
+
     /* ==================== SCREEN 3: STATUTORY SNAPSHOTS ==================== */
     drawScreen3() {
       const tbody = document.getElementById('payrollProcessingTableBody');

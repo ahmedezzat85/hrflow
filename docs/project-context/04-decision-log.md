@@ -736,3 +736,8 @@ The following items are established architectural baseline rules or future roadm
 - **Status:** Requested by the owner, December 13, 2026.
 - **Decision:** Employees get an optional Arabic full name (`employees.legal_name_ar`), for new and existing records. It is one of the personal details (D-036): same `hr.employee_personal.*` permissions, never in the list or detail responses. It accepts Arabic letters only. Intended uses are the Arabic payroll export and, on request, documents such as an Arabic HR letter.
 - **Related References:** `be/migrations/versions/0089_employee_legal_name_ar.py`, `be/tests/test_employee_personal.py`.
+
+### D-072 — Payroll Excel Workbook
+- **Status:** Requested by the owner, December 16, 2026; layout approved from samples.
+- **Decision:** One or several payroll runs export to an Arabic workbook, simple or full, with one tab per run, a settings tab holding each month's exchange rate and tax parameters, and a summary tab. It covers internal salaries only: external salaries and external-source bonuses or commissions are left out. A cell holds a formula only where the formula reproduces the figure the run stored; otherwise it holds the stored figure. Names use the Arabic name (D-071), then the legal name. As in the company's earlier sheet, the journal entry covers the salary-tax table only, and the national ID column is left blank. Permission is `finance.payroll.read`, and each download is recorded in the export audit.
+- **Related References:** `be/finance/services/payroll_workbook.py`, `be/tests/test_payroll_workbook.py`, `fe/tests/ui/payroll-workbook-export.spec.js`.
