@@ -5,7 +5,7 @@ no events that were never recorded. Invoices were fixed in #170; this covers bil
 transactions, customers and vendors.
 """
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 ME = "admin@hrflow.test"
 FIXED_TIMES = re.compile(r" (09:00:00|09:30:00|10:00:00|10:05:00|12:00:00|14:00:00|16:00:00)$")
@@ -29,10 +29,24 @@ def _timeline(client, cookies, kind, entity_id):
     return res.json()
 
 
+def _is_invented_time(stamp):
+    """An invented clock time sits on the record's own date. A real event can land on one of those seconds too
+    (CI once ran at exactly 12:00:00), so a stamp from the last few minutes is a real one."""
+    if not FIXED_TIMES.search(stamp):
+        return False
+    return abs(datetime.utcnow() - datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")) > timedelta(minutes=10)
+
+
+def test_invented_times_are_still_caught():
+    assert _is_invented_time("2020-09-06 12:00:00")
+    assert not _is_invented_time("2020-09-06 12:00:01")
+    assert not _is_invented_time(datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"))
+
+
 def _assert_only_real_actors(timeline):
     for e in timeline:
         assert e["actor"] in (ME, ""), e
-        assert not FIXED_TIMES.search(e["timestamp"] or ""), e
+        assert not _is_invented_time(e["timestamp"] or ""), e
 
 
 def test_transfer_timeline_has_the_real_creator_and_void(app_client, admin_cookies):
