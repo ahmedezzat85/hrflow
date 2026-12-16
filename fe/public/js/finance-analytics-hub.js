@@ -275,12 +275,14 @@
     });
     $("analyticsCustomizeReset").addEventListener("click", () => { state.prefs = blank(); savePrefs(); renderCustomize(); refresh(); });
 
-    document.addEventListener("keydown", (ev) => {
+    // On this page Ctrl K searches reports. Capture and stop, or the app's general search opens on top of it.
+    window.addEventListener("keydown", (ev) => {
       if (!(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== "k") return;
       if (!root.classList.contains("active")) return;
       ev.preventDefault();
+      ev.stopImmediatePropagation();
       openSearch();
-    });
+    }, true);
   }
 
   window.AnalyticsHub = { REPORTS, open, home, wire, refresh, isOn };

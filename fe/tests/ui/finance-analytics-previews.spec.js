@@ -61,3 +61,33 @@ test.describe('Analytics hub, card previews and the profit and loss link (H5)', 
     await expect(page.locator('#reportShellCurrency')).toHaveValue('USD');
   });
 });
+
+test.describe('Analytics, search keys and phone width', () => {
+  async function open(page) {
+    await page.clock.setFixedTime(new Date('2026-10-05T12:00:00'));
+    await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await page.evaluate(() => localStorage.removeItem('hrflow.analytics.hub.v1'));
+    await openAdminPage(page, 'a-finance-analytics');
+    await expect(page.locator('#analyticsHome')).toBeVisible();
+  }
+
+  test('Ctrl K opens only the report search and Escape closes it', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#analyticsSearchModal')).toHaveClass(/active/);
+    await expect(page.locator('#commandPaletteInput')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#analyticsSearchModal')).not.toHaveClass(/active/);
+  });
+
+  test('on a phone the Egypt income page is no wider than the screen', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#analyticsHome [data-report="income"]').click();
+    await expect(page.locator('#incomeCards .fv-card').first()).toBeVisible({ timeout: 10000 });
+    const over = await page.evaluate(() => [...document.querySelectorAll('#analyticsReport, #analyticsReport .fv-card, #analyticsReport .fv-an-toolbar')]
+      .filter((el) => el.offsetParent && el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.id || el.className));
+    expect(over).toEqual([]);
+  });
+});
