@@ -64,15 +64,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Dropzones behave like buttons for the keyboard: Enter or Space opens the file picker.
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const zone = e.target.closest && e.target.closest('.doc-drop-zone[role="button"]');
-  if (!zone || e.target !== zone) return;
-  e.preventDefault();
-  zone.click();
-});
-
 document.addEventListener('input', (e) => {
   if (e.target.classList && e.target.classList.contains('is-invalid') && window.FinanceForm) FinanceForm.clearFieldError(e.target);
 });

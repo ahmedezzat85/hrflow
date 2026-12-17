@@ -102,7 +102,7 @@ test.describe('U5 forms and feedback', () => {
 
   test('dropzones are keyboard-operable buttons', async ({ page }) => {
     await openAdmin(page);
-    const zones = await page.evaluate(() => [...document.querySelectorAll('.doc-drop-zone')].map((z) => [z.getAttribute('role'), z.getAttribute('tabindex')]));
+    const zones = await page.evaluate(() => [...document.querySelectorAll('.hv-file__zone')].map((z) => [z.getAttribute('role'), z.getAttribute('tabindex')]));
     expect(zones.length).toBeGreaterThan(0);
     for (const [role, tab] of zones) { expect(role).toBe('button'); expect(tab).toBe('0'); }
   });

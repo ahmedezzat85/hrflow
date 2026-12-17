@@ -103,8 +103,8 @@ test.describe('Finance Import screen (I2)', () => {
 
     await page.setInputFiles('#financeImportManifest', { name: 'm.csv', mimeType: 'text/csv', buffer: csv(GOOD) });
     await page.setInputFiles('#financeImportArchive', { name: 'package.rar', mimeType: 'application/x-rar', buffer: Buffer.from('Rar!') });
-    await page.click('#financeImportDryRunBtn');
-    await expect(page.locator('#financeImportFileErrors')).toContainText('not a ZIP');
+    // The shared upload control refuses a non-ZIP archive before the page sees it
+    await expect(page.locator('.hv-file:has(#financeImportArchive)')).toHaveClass(/is-empty/);
   });
 
   test('choosing other files discards the report so a stale dry run cannot be committed', async ({ page }) => {

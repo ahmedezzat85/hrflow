@@ -570,25 +570,6 @@ async function previewChequeScan(chequeId, attId, encodedName) {
   }
 }
 
-// Drag and drop onto any .fv-dropzone: hand the files to its file input as if chosen
-(function initFvDropzones() {
-  if (window._fvDropzonesReady) return;
-  window._fvDropzonesReady = true;
-  const zoneOf = (e) => (e.target && e.target.closest ? e.target.closest(".fv-dropzone") : null);
-  document.addEventListener("dragover", (e) => { const z = zoneOf(e); if (z) { e.preventDefault(); z.classList.add("is-dragover"); } });
-  document.addEventListener("dragleave", (e) => { const z = zoneOf(e); if (z) z.classList.remove("is-dragover"); });
-  document.addEventListener("drop", (e) => {
-    const z = zoneOf(e);
-    if (!z) return;
-    e.preventDefault();
-    z.classList.remove("is-dragover");
-    const input = z.querySelector('input[type="file"]');
-    if (!input || !e.dataTransfer || !e.dataTransfer.files.length) return;
-    input.files = e.dataTransfer.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-})();
-
 async function downloadChequeScan(chequeId, attId, encodedName) {
   try {
     const url = await FinanceApi.getChequeAttachmentBlobUrl(chequeId, attId);

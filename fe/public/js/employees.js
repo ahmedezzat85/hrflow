@@ -813,106 +813,30 @@ function openEmployeeDocumentModal() {
 }
 
 function clearDocFileSelection() {
-  docSelectedFile = null;
   const fileInput = document.getElementById('docFileInput');
   if (fileInput) fileInput.value = '';
-  document.getElementById('docDropZoneEmpty').style.display = '';
-  document.getElementById('docDropZoneFile').style.display = 'none';
 }
 
 function clearBcDocFileSelection() {
-  bcDocSelectedFile = null;
   const fileInput = document.getElementById('bcDocument');
   if (fileInput) fileInput.value = '';
-  const emptyEl = document.getElementById('bcDocDropZoneEmpty');
-  const fileEl = document.getElementById('bcDocDropZoneFile');
-  if (emptyEl) emptyEl.style.display = '';
-  if (fileEl) fileEl.style.display = 'none';
 }
 
-function handleDocFileSelected(file) {
-  if (!file) return;
-  if (file.size > 4 * 1024 * 1024) { toast('File must be under 4MB.', 'fa-solid fa-triangle-exclamation'); return; }
-  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png)$/i.test(file.name);
-  if (!isPdf && !isImage) { toast('Only PDF and image files (JPG, PNG) are supported.', 'fa-solid fa-triangle-exclamation'); return; }
-  docSelectedFile = file;
-  const fileType = detectDocFileType(file);
-  document.getElementById('docDropZoneEmpty').style.display = 'none';
-  document.getElementById('docDropZoneFile').style.display = 'flex';
-  document.getElementById('docFileName').textContent = file.name;
-  document.getElementById('docFileSize').textContent = formatFileSize(file.size);
-  const iconWrap = document.getElementById('docFileIconWrap');
-  iconWrap.className = 'doc-file-icon ' + (fileType === 'image' ? 'image' : 'pdf');
-  iconWrap.innerHTML = fileType === 'image' ? '<i class="fa-solid fa-image"></i>' : '<i class="fa-solid fa-file-pdf"></i>';
-  if (!document.getElementById('docName').value.trim()) {
-    document.getElementById('docName').value = file.name.replace(/\.[^.]+$/, '');
-  }
-}
-
-function handleBcDocFileSelected(file) {
-  if (!file) return;
-  if (file.size > 2 * 1024 * 1024) {
-    toast('Supporting document must be under 2MB.', 'fa-solid fa-triangle-exclamation');
-    return;
-  }
-  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png)$/i.test(file.name);
-  if (!isPdf && !isImage) {
-    toast('Only PDF and image files (JPG, PNG) are supported.', 'fa-solid fa-triangle-exclamation');
-    return;
-  }
-  bcDocSelectedFile = file;
-  const fileType = detectDocFileType(file);
-  const emptyEl = document.getElementById('bcDocDropZoneEmpty');
-  const fileEl = document.getElementById('bcDocDropZoneFile');
-  const nameEl = document.getElementById('bcDocFileName');
-  const sizeEl = document.getElementById('bcDocFileSize');
-  const iconWrap = document.getElementById('bcDocFileIconWrap');
-  if (emptyEl) emptyEl.style.display = 'none';
-  if (fileEl) fileEl.style.display = 'flex';
-  if (nameEl) nameEl.textContent = file.name;
-  if (sizeEl) sizeEl.textContent = formatFileSize(file.size);
-  if (iconWrap) {
-    iconWrap.className = 'doc-file-icon ' + (fileType === 'image' ? 'image' : 'pdf');
-    iconWrap.innerHTML = fileType === 'image' ? '<i class="fa-solid fa-image"></i>' : '<i class="fa-solid fa-file-pdf"></i>';
-  }
-}
-
-function initDocDropZoneListeners() {
-  const zone = document.getElementById('docDropZone');
+// The upload control (file-input.js) checks type and size; the page only fills the name from the file.
+function initDocFileListeners() {
   const input = document.getElementById('docFileInput');
-  if (!zone || zone.dataset.bound) return;
-  zone.dataset.bound = '1';
-  input.addEventListener('change', () => { if (input.files[0]) handleDocFileSelected(input.files[0]); });
-  ['dragenter', 'dragover'].forEach(evt => zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.add('drag-over'); }));
-  ['dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.remove('drag-over'); }));
-  zone.addEventListener('drop', e => {
-    const f = e.dataTransfer.files[0];
-    if (f) handleDocFileSelected(f);
-  });
-}
-
-function initBcDocDropZoneListeners() {
-  const zone = document.getElementById('bcDocDropZone');
-  const input = document.getElementById('bcDocument');
-  if (!zone || !input || zone.dataset.bound) return;
-  zone.dataset.bound = '1';
-  input.addEventListener('change', () => { if (input.files[0]) handleBcDocFileSelected(input.files[0]); });
-  ['dragenter', 'dragover'].forEach(evt => zone.addEventListener(evt, (e) => { e.preventDefault(); zone.classList.add('drag-over'); }));
-  ['dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, (e) => { e.preventDefault(); zone.classList.remove('drag-over'); }));
-  zone.addEventListener('drop', (e) => {
-    const f = e.dataTransfer.files[0];
-    if (f) {
-      input.files = e.dataTransfer.files;
-      handleBcDocFileSelected(f);
-    }
+  if (!input || input.dataset.bound) return;
+  input.dataset.bound = '1';
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    const nameEl = document.getElementById('docName');
+    if (f && nameEl && !nameEl.value.trim()) nameEl.value = f.name.replace(/\.[^.]+$/, '');
   });
 }
 
 async function submitEmployeeDocument() {
   const name = document.getElementById('docName').value.trim();
-  const file = docSelectedFile;
+  const file = document.getElementById('docFileInput').files[0];
   if (!name) { toast('Please enter a document name.', 'fa-solid fa-triangle-exclamation'); return; }
   if (!file) { toast('Please choose a file to upload.', 'fa-solid fa-triangle-exclamation'); return; }
   if (file.size > 4 * 1024 * 1024) { toast('File must be under 4MB.', 'fa-solid fa-triangle-exclamation'); return; }
@@ -951,10 +875,8 @@ async function submitEmployeeDocument() {
     setButtonLoading(uploadBtn, false);
   }
 }
-document.addEventListener('DOMContentLoaded', initDocDropZoneListeners);
-if (document.readyState !== 'loading') initDocDropZoneListeners();
-document.addEventListener('DOMContentLoaded', initBcDocDropZoneListeners);
-if (document.readyState !== 'loading') initBcDocDropZoneListeners();
+document.addEventListener('DOMContentLoaded', initDocFileListeners);
+if (document.readyState !== 'loading') initDocFileListeners();
 
 async function deleteEmployeeDocument(docId) {
   const ok = await FinanceCommand.confirmAction({

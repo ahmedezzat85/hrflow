@@ -2363,17 +2363,6 @@
 }
 .fv input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
 
-/* ---------- File inputs: the native button follows the app (same as the employee insurance upload) ---------- */
-.fv input[type="file"]::file-selector-button,
-.fv-dialog input[type="file"]::file-selector-button {
-  height: 30px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--fv-outline); border-radius: 8px;
-  background: var(--fv-surface); color: var(--brand-ink); font-family: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer;
-}
-.fv input[type="file"].fv-input {
-  width: 100%; max-width: 100%; box-sizing: border-box; padding: 12px; border: 1px dashed var(--fv-outline); border-radius: 10px;
-  background: var(--fv-surface-soft); color: var(--ink-muted); font-family: inherit; font-size: 13px;
-}
-
 /* ---------- Alert strip (class "alert"): tinted surface, border and radius by tone; text colour stays with the content ---------- */
 .fv .alert {
   --alert-tone: var(--info);
@@ -2617,28 +2606,6 @@
 .fv .fv-scan-item__open:hover .fv-scan-item__name { color: var(--brand-text); text-decoration: underline; }
 .fv .fv-scan-item__open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 
-/* Upload dropzone (click or drop); the real file input stays in the DOM, visually hidden */
-.fv .fv-dropzone {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 16px 12px;
-  border: 1.5px dashed var(--border2);
-  border-radius: 10px;
-  background: var(--surface2);
-  color: var(--ink-body);
-  text-align: center;
-  cursor: pointer;
-  transition: border-color .15s, background .15s;
-}
-.fv .fv-dropzone:hover,
-.fv .fv-dropzone.is-dragover,
-.fv .fv-dropzone:focus-within { border-color: var(--brand); background: var(--brand-wash); }
-.fv .fv-dropzone__icon { font-size: 22px; color: var(--brand-text); }
-.fv .fv-dropzone__title { font-weight: 600; font-size: 13.5px; color: var(--ink-strong); }
-.fv .fv-dropzone__hint { font-size: 12px; color: var(--ink-muted); }
-.fv .fv-dropzone input.fv-scan-input {
-  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer;
-}
 .fv .fv-lines__prod { width: 20%; }
 
 /* Book view switcher (X2, D-028) */

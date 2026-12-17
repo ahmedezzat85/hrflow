@@ -77,7 +77,7 @@ test.describe('X1: Cheque scans and entry shortcuts (D-032)', () => {
       d.items.add(new File(['%PDF-1.4 dropped'], 'dropped.pdf', { type: 'application/pdf' }));
       return d;
     });
-    await page.dispatchEvent('#financeChequeScansModal .fv-dropzone', 'drop', { dataTransfer: dt });
+    await page.dispatchEvent('#financeChequeScansModal .hv-file__zone', 'drop', { dataTransfer: dt });
     await expect(page.locator('#chequeScansList li')).toHaveCount(before + 1);
     await expect(page.locator('#chequeScansList')).toContainText('dropped.pdf');
 

@@ -17,23 +17,7 @@
             </div>
             <div class="form-field full">
               <label for="docFileInput">File</label>
-              <div id="docDropZone" class="doc-drop-zone" role="button" tabindex="0" aria-label="Choose a file to upload" onclick="document.getElementById('docFileInput').click()">
-                <input type="file" id="docFileInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none;">
-                <div id="docDropZoneEmpty" class="doc-drop-empty">
-                  <i class="fa-solid fa-cloud-arrow-up"></i>
-                  <p><strong>Click to browse</strong> or drag a file here</p>
-                  <span>PDF, JPG or PNG - up to 4MB</span>
-                </div>
-                <div id="docDropZoneFile" class="doc-drop-file" style="display:none;">
-                  <div class="doc-file-icon" id="docFileIconWrap"><i class="fa-solid fa-file"></i></div>
-                  <div class="doc-file-meta">
-                    <p id="docFileName" class="doc-file-name">-</p>
-                    <span id="docFileSize" class="doc-file-size">-</span>
-                  </div>
-                  <button type="button" class="icon-action" title="Remove"
-                    onclick="event.stopPropagation(); clearDocFileSelection();"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-              </div>
+              <input type="file" id="docFileInput" data-hv-file accept=".pdf,.jpg,.jpeg,.png" data-hv-max-mb="4">
             </div>
             <div class="form-field full" id="docUploadProgressWrap" style="display:none;">
               <div class="doc-progress-track">

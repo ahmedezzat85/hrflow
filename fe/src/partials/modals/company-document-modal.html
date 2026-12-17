@@ -27,21 +27,7 @@
             </div>
             <div class="form-field full">
               <label for="dochubFileInput">File</label>
-              <div id="dochubDocDropZone" class="doc-drop-zone compact" role="button" tabindex="0" aria-label="Choose a file to upload" onclick="document.getElementById('dochubFileInput').click()">
-                <input type="file" id="dochubFileInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none;">
-                <div id="dochubDocDropZoneEmpty" class="doc-drop-empty">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"></path></svg>
-                  <span>Choose a file or drop it here</span>
-                </div>
-                <div id="dochubDocDropZoneFile" class="doc-drop-file" style="display:none;">
-                  <div class="doc-file-icon" id="dochubDocFileIconWrap"><i class="fa-solid fa-file"></i></div>
-                  <div class="doc-file-meta">
-                    <p id="dochubDocFileName" class="doc-file-name">-</p>
-                    <span id="dochubDocFileSize" class="doc-file-size">-</span>
-                  </div>
-                  <button type="button" class="icon-action" title="Remove" onclick="event.stopPropagation(); clearDochubDocFileSelection();"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-              </div>
+              <input type="file" id="dochubFileInput" data-hv-file accept=".pdf,.jpg,.jpeg,.png" data-hv-max-mb="4" data-hv-size="compact">
             </div>
             <div class="form-field full" id="dochubUploadProgressWrap" style="display:none;">
               <div class="doc-progress-track">

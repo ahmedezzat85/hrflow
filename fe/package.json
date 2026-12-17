@@ -15,6 +15,7 @@
     "lint:finance-tokens": "node scripts/lint-finance-tokens.mjs",
     "lint:token-drift": "node scripts/lint-token-drift.mjs",
     "lint:html-escape": "node scripts/lint-html-escape.mjs",
+    "lint:file-uploads": "node scripts/lint-file-uploads.mjs",
     "check:finance-api-bundle": "node scripts/check-finance-api-bundle.js"
   },
   "devDependencies": {

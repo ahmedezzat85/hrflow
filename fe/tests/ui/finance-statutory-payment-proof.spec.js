@@ -56,8 +56,10 @@ test.describe('Statutory payment proof: Spend page', () => {
   test('a rejected file type shows the error in the dialog', async ({ page }) => {
     await page.locator('#financeStatutoryTableBody tr:has-text("Sales Tax") .btn-proof-attach').click();
     await page.setInputFiles('#statProofFile', { name: 'run.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') });
+    // The shared upload control refuses the file, so saving finds nothing chosen
+    await expect(page.locator('.hv-file:has(#statProofFile)')).toHaveClass(/is-empty/);
     await page.click('#statProofSaveBtn');
-    await expect(page.locator('#statProofError')).toContainText('PDF or an image');
+    await expect(page.locator('#statProofError')).toContainText('Choose a file first');
     await page.click('#statutoryProofModal .modal-close');
   });
 });

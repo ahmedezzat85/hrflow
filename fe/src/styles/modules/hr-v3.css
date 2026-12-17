@@ -970,14 +970,6 @@
 
 #e-insurance .form-field label { font-size: 12.5px; font-weight: 600; color: var(--ink-label); }
 #e-insurance .form-field input:not([type="file"]), #e-insurance .form-field select { height: 36px; border-radius: 9px; border: 1px solid var(--fv-input-border); font-size: 14px; }
-#e-insurance input[type="file"] {
-  width: 100%; box-sizing: border-box; padding: 14px; border: 1px dashed var(--fv-outline); border-radius: 10px; background: var(--fv-surface-soft);
-  color: var(--ink-muted); font-size: 13px;
-}
-#e-insurance input[type="file"]::file-selector-button {
-  height: 30px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--fv-outline); border-radius: 8px; background: var(--fv-surface);
-  color: var(--brand-ink); font-weight: 600; font-size: 12.5px; cursor: pointer;
-}
 
 /* dashboard tiles */
 #e-dashboard .hero-card:not(.hero-card-accent) .hero-card-label { color: var(--ink-label); }

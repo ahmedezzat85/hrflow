@@ -2517,6 +2517,7 @@
     pickScreen6Proof(paymentId) {
       const input = document.createElement('input');
       input.type = 'file';
+      input.dataset.hvFileTrigger = '1'; // picker opened by a button, not a visible upload zone
       input.accept = 'application/pdf,image/*';
       input.onchange = async () => {
         const file = input.files && input.files[0];

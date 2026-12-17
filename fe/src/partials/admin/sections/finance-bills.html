@@ -15,7 +15,7 @@
               </div>
               <button class="btn btn-fill" id="financeAddVendorBtn" onclick="openAddVendorModal()" style="display: none;">Add Vendor</button>
               <button class="btn btn-outline" id="financeUploadDraftsBtn" onclick="document.getElementById('financeBillsUploadInput').click()" title="Upload several PDFs or photos; each becomes its own draft">Upload bills</button>
-              <input type="file" id="financeBillsUploadInput" multiple accept=".pdf,image/*" style="display:none" onchange="onBillDraftFilesChosen(this)">
+              <input type="file" id="financeBillsUploadInput" data-hv-file-trigger multiple accept=".pdf,image/*" style="display:none" onchange="onBillDraftFilesChosen(this)">
               <button class="btn btn-fill" id="financeRecordBillBtn" onclick="openAddBillModal()">Record Bill</button>
             </div>
           </div>

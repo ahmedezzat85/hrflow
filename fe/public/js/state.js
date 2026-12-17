@@ -23,8 +23,5 @@ let currentEditCategoryId = null;
 let currentEditId = null, currentDeleteId = null, currentPortal = 'admin';
 let employeeDocuments = [];
 let currentDetailEmployeeId = null;
-let docSelectedFile = null;
-let bcDocSelectedFile = null;
-let dochubSelectedFile = null;
 let companyDocuments = [];
 window._charts = {};
