@@ -38,6 +38,10 @@ jobs:
         working-directory: fe
         run: npm run lint:html-escape
 
+      - name: Uploads use the one shared control
+        working-directory: fe
+        run: npm run lint:file-uploads
+
       - name: Build
         working-directory: fe
         run: npm run build

@@ -27,14 +27,10 @@
                     </span>
                   </label>
                 </div>
-                <label for="claimDocument" style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-label); cursor: pointer;">
-                  Receipt, optional
-                  <span style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 56px; border: 1px dashed var(--fv-outline); border-radius: 11px; background: var(--fv-surface-soft); color: var(--brand-ink); font-weight: 600; font-size: 13px;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"></path></svg>
-                    <span id="claimDocumentLabel">Choose a file or drop it here</span>
-                  </span>
-                  <input type="file" id="claimDocument" accept=".pdf,.jpg,.jpeg,.png" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);" onchange="const l = document.getElementById('claimDocumentLabel'); if (l && this.files && this.files[0]) l.textContent = this.files[0].name;">
-                </label>
+                <div class="form-field">
+                  <label for="claimDocument">Receipt, optional</label>
+                  <input type="file" id="claimDocument" data-hv-file accept=".pdf,.jpg,.jpeg,.png" data-hv-max-mb="2" data-hv-size="compact">
+                </div>
                 <button type="button" class="btn btn-fill" onclick="submitClaim(event)" style="align-self: flex-end; display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 9px; font-weight: 600; font-size: 13px;">Submit claim</button>
               </div>
             </section>

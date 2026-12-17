@@ -1050,24 +1050,10 @@
 #billModal .form-field select { height: 36px; padding-top: 0; padding-bottom: 0; border-width: 1px; border-color: var(--fv-input-border); border-radius: 9px; color: var(--ink-strong); }
 .bill-hint { margin-top: 6px; font-size: 12px; color: var(--ink-muted); }
 
-/* slim attach row (same dropzone, same IDs and handlers) */
-#billCaptureSection { margin: 0 !important; }
-#billModal #billDropzone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 10px 14px !important;
-  text-align: left !important;
-  border: 1px dashed var(--fv-outline) !important;
-  border-radius: 11px !important;
-  background: var(--brand-wash) !important;
-}
-#billModal #billDropzone > div:nth-of-type(1),
-#billModal #billDropzone > div:nth-of-type(3) { display: none !important; }
-#billModal #billDropzone > div:nth-of-type(2) { font-size: 13px !important; font-weight: 600 !important; margin: 0; color: var(--ink-strong); }
-#billModal #billDropzone .mobile-camera-capture-wrap { margin: 0 0 0 auto !important; }
-#billModal #billFileAttachedInfo { flex-basis: 100%; margin-top: 4px !important; }
+/* bill capture row: the shared upload zone (.hv-file), camera button and attached-file info stack under it */
+#billCaptureSection { margin: 0 !important; display: flex; flex-direction: column; gap: 8px; }
+#billModal .mobile-camera-capture-wrap { display: flex; }
+#billModal #billFileAttachedInfo { margin-top: 0 !important; }
 
 /* amount with its currency */
 .bill-amount-group { display: flex; }

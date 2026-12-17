@@ -18,65 +18,23 @@ function openCompanyDocumentModal(){
 }
 
 function clearDochubDocFileSelection(){
-  dochubSelectedFile = null;
   const fileInput = document.getElementById('dochubFileInput');
   if(fileInput) fileInput.value = '';
-  const emptyEl = document.getElementById('dochubDocDropZoneEmpty');
-  const fileEl = document.getElementById('dochubDocDropZoneFile');
-  if(emptyEl) emptyEl.style.display = '';
-  if(fileEl) fileEl.style.display = 'none';
 }
 
-function handleDochubDocFileSelected(file){
-  if(!file) return;
-  if(file.size > 4 * 1024 * 1024){
-    toast('File must be under 4MB.', 'fa-solid fa-triangle-exclamation');
-    return;
-  }
-  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png)$/i.test(file.name);
-  if(!isPdf && !isImage){
-    toast('Only PDF and image files (JPG, PNG) are supported.', 'fa-solid fa-triangle-exclamation');
-    return;
-  }
-  dochubSelectedFile = file;
-  const fileType = detectDochubFileType(file);
-  const emptyEl = document.getElementById('dochubDocDropZoneEmpty');
-  const fileEl = document.getElementById('dochubDocDropZoneFile');
-  const nameEl = document.getElementById('dochubDocFileName');
-  const sizeEl = document.getElementById('dochubDocFileSize');
-  const iconWrap = document.getElementById('dochubDocFileIconWrap');
-  if(emptyEl) emptyEl.style.display = 'none';
-  if(fileEl) fileEl.style.display = 'flex';
-  if(nameEl) nameEl.textContent = file.name;
-  if(sizeEl) sizeEl.textContent = typeof formatFileSize === 'function' ? formatFileSize(file.size) : (file.size < 1024*1024 ? (file.size/1024).toFixed(1) + ' KB' : (file.size/(1024*1024)).toFixed(1) + ' MB');
-  if(iconWrap){
-    iconWrap.className = 'doc-file-icon ' + (fileType === 'image' ? 'image' : 'pdf');
-    iconWrap.innerHTML = fileType === 'image' ? '<i class="fa-solid fa-image"></i>' : '<i class="fa-solid fa-file-pdf"></i>';
-  }
-  if(!document.getElementById('dochubDocName').value.trim()){
-    document.getElementById('dochubDocName').value = file.name.replace(/\.[^.]+$/, '');
-  }
-}
-
-function initDochubDocDropZoneListeners(){
-  const zone = document.getElementById('dochubDocDropZone');
+// The upload control (file-input.js) checks type and size; the page only fills the name from the file.
+function initDochubDocFileListeners(){
   const input = document.getElementById('dochubFileInput');
-  if(!zone || !input || zone.dataset.bound) return;
-  zone.dataset.bound = '1';
-  input.addEventListener('change', () => { if(input.files[0]) handleDochubDocFileSelected(input.files[0]); });
-  ['dragenter', 'dragover'].forEach(evt => zone.addEventListener(evt, (e) => { e.preventDefault(); zone.classList.add('drag-over'); }));
-  ['dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, (e) => { e.preventDefault(); zone.classList.remove('drag-over'); }));
-  zone.addEventListener('drop', (e) => {
-    const f = e.dataTransfer.files[0];
-    if(f){
-      input.files = e.dataTransfer.files;
-      handleDochubDocFileSelected(f);
-    }
+  if(!input || input.dataset.bound) return;
+  input.dataset.bound = '1';
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    const nameEl = document.getElementById('dochubDocName');
+    if(f && nameEl && !nameEl.value.trim()) nameEl.value = f.name.replace(/\.[^.]+$/, '');
   });
 }
-document.addEventListener('DOMContentLoaded', initDochubDocDropZoneListeners);
-if (document.readyState !== 'loading') initDochubDocDropZoneListeners();
+document.addEventListener('DOMContentLoaded', initDochubDocFileListeners);
+if (document.readyState !== 'loading') initDochubDocFileListeners();
 
 async function loadCompanyDocuments(){
   try{
@@ -235,7 +193,7 @@ if(empDochubSearchEl) empDochubSearchEl.addEventListener('input', e=>renderCompa
 async function submitCompanyDocument(evt){
   const name = document.getElementById('dochubDocName').value.trim();
   const category = document.getElementById('dochubDocCategory').value;
-  const file = dochubSelectedFile || (document.getElementById('dochubFileInput') && document.getElementById('dochubFileInput').files[0]);
+  const file = document.getElementById('dochubFileInput') && document.getElementById('dochubFileInput').files[0];
   if(!name){ toast('Please enter a document name.','fa-solid fa-triangle-exclamation'); return; }
   if(!file){ toast('Please choose a file to upload.','fa-solid fa-triangle-exclamation'); return; }
   if(file.size > 4*1024*1024){ toast('File must be under 4MB.','fa-solid fa-triangle-exclamation'); return; }

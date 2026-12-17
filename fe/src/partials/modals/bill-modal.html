@@ -17,20 +17,16 @@
       <input type="hidden" id="billCaptureSource" value="manual">
       <input type="hidden" id="billFileFingerprint">
 
-      <!-- 1. Document Upload & Extraction Dropzone -->
+      <!-- 1. Document Upload & Extraction -->
       <div class="form-section" id="billCaptureSection" style="margin-bottom: 14px;">
-        <div id="billDropzone" style="border: 2px dashed var(--border); border-radius: 8px; padding: 18px; text-align: center; background: var(--surface2); cursor: pointer; transition: all 0.2s ease;" onclick="document.getElementById('billFileInput').click()">
-          <input type="file" id="billFileInput" aria-label="Upload vendor invoice PDF" accept="application/pdf,image/*" style="display: none;" onclick="event.stopPropagation()" onchange="handleBillFileSelected(event)">
-          <div style="font-size: 1.8rem; color: var(--accent-text); margin-bottom: 6px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-          <div style="font-weight: 600; font-size: 0.92rem;">Drop vendor invoice PDF or click to browse</div>
-          <div style="font-size: 0.78rem; color: var(--text3); margin-top: 3px;">Supports multi-page PDFs, scans, and images (Max 15MB)</div>
-          <div class="mobile-camera-capture-wrap" style="margin-top: 10px;">
-            <button type="button" class="btn btn-outline btn-sm" id="btnMobileCameraCapture" onclick="event.stopPropagation(); document.getElementById('billCameraInput').click();" style="display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 14px;">
-              <i class="fa-solid fa-camera"></i> Take Photo / Scan Receipt
-            </button>
-            <input type="file" id="billCameraInput" aria-label="Capture bill with camera" accept="image/*" capture="environment" style="display: none;" onclick="event.stopPropagation()" onchange="handleBillFileSelected(event)">
-          </div>
-          <div id="billFileAttachedInfo" style="display:none; margin-top:10px; font-size:0.85rem; font-weight:600; color:var(--success);">
+        <input type="file" id="billFileInput" data-hv-file aria-label="Upload vendor invoice PDF" accept="application/pdf,image/*" data-hv-max-mb="15" data-hv-size="compact" data-hv-card="off" data-hv-title="Drop vendor invoice PDF or click to browse" data-hv-hint="Multi-page PDFs, scans and images, up to 15 MB" onchange="handleBillFileSelected(event)">
+        <div class="mobile-camera-capture-wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="btnMobileCameraCapture" onclick="document.getElementById('billCameraInput').click();">
+            <i class="fa-solid fa-camera"></i> Take Photo / Scan Receipt
+          </button>
+          <input type="file" id="billCameraInput" data-hv-file-trigger aria-label="Capture bill with camera" accept="image/*" capture="environment" style="display: none;" onchange="handleBillFileSelected(event)">
+        </div>
+        <div id="billFileAttachedInfo" style="display:none; margin-top:10px; font-size:0.85rem; font-weight:600; color:var(--success);">
             <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <i class="fa-solid fa-circle-check"></i> <span id="billAttachedFileName">document.pdf</span>
               <span id="billExtractionConfidenceBadge" class="badge badge-info" style="margin-left: 8px;">Confidence: 94%</span>
@@ -45,7 +41,6 @@
               </button>
             </div>
           </div>
-        </div>
       </div>
 
       <!-- 2. Duplicate Detection Warning Banner -->

@@ -29,7 +29,7 @@ const SELECTORS = [
   '.alert-box.alert-warning', '.alert-box.alert-danger', '.alert.alert-warning', '.alert.alert-info',
   // form controls
   '.form-field label', '.form-field input:not([type=checkbox]):not([type=radio]):not([type=file])', '.form-field select',
-  '.form-field textarea', 'input[type=date]', '.fv-select', '.hv-dd__btn', '.hv-file', '.hv-file__btn',
+  '.form-field textarea', 'input[type=date]', '.fv-select', '.hv-dd__btn', '.hv-file__zone', '.hv-file__card', '.hv-file__title',
   // dialogs
   '.modal-v2 .modal-head h3', '.modal-v2 .modal-foot', '.modal-v2 .modal-close',
   // navigation and filters
