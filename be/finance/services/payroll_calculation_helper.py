@@ -473,3 +473,84 @@ def validate_and_calculate_internal_statutory(
     }
 
     return result, exceptions
+
+
+def apply_taxable_variable_pay(
+    base: Dict[str, Any],
+    variable_net_usd: float,
+    tax_settings: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Taxes a month's internal bonuses and commissions together with the recurring salary (D-074).
+
+    The bonus amounts are NET amounts paid to the employee, like the salary. The salary and the bonuses are
+    grossed up as one net, and the tax is computed on that combined gross, so the tax on the month is what
+    the company's accountant sheet computes: net salary + net bonuses -> gross -> annualised brackets.
+    A flat-tax employee pays the flat rate on the bonus's gross (net / (1 - rate)).
+
+    `base` holds the recurring-only snapshot of the employee's internal line: salary_basis,
+    configured_internal_salary_usd, fx_rate, base_gross_egp, employee_social_insurance_egp,
+    employer_social_insurance_egp, tax_method and flat_rate. Everything is derived from it, so the call is
+    repeatable: the same bonuses always give the same figures, and a bonus of 0 gives the recurring-only tax.
+
+    The salary line keeps paying only the salary: final_internal_net_egp is the combined net minus the bonuses.
+    Returns the fields to write on the line, or None when the line cannot be taxed (no FX rate or tax settings).
+    """
+    fx = Decimal(str(base.get("fx_rate") or 0))
+    if fx <= 0:
+        return None
+    gross0 = Decimal(str(base.get("base_gross_egp") or 0))
+    emp_si = Decimal(str(base.get("employee_social_insurance_egp") or 0))
+    org_si = Decimal(str(base.get("employer_social_insurance_egp") or 0))
+    basis = (base.get("salary_basis") or "NET").upper()
+    variable_net = quantize_money(Decimal(str(round(float(variable_net_usd or 0.0), 2))) * fx)
+    is_flat = (base.get("tax_method") or "progressive") == "flat"
+
+    if is_flat:
+        rate = Decimal(str(base.get("flat_rate") or 0))
+        if not (Decimal("0") < rate < Decimal("1")):
+            return None
+        variable_gross = quantize_money(variable_net / (Decimal("1") - rate)) if variable_net > 0 else Decimal("0.00")
+        taxable = quantize_money(gross0 + variable_gross)
+        tax = quantize_money(taxable * rate)
+        annual_taxed = taxable * Decimal("12")
+        annual_tax = tax * Decimal("12")
+    else:
+        brackets = (tax_settings or {}).get("brackets") or []
+        if not brackets:
+            return None
+        limit = Decimal(str((tax_settings or {}).get("tax_limit_p_egp", DEFAULT_TAX_LIMIT_P)))
+        if variable_net > 0:
+            if basis == "NET":
+                recurring_net = quantize_money(Decimal(str(base.get("configured_internal_salary_usd") or 0)) * fx)
+            else:
+                recurring_net = gross0 - emp_si - quantize_money(calculate_annual_income_tax((gross0 - emp_si) * 12 - limit, brackets) / 12)
+            total_gross = solve_recurring_gross_for_net(recurring_net + variable_net, emp_si, limit, brackets)
+            variable_gross = max(total_gross - gross0, Decimal("0.00"))
+        else:
+            variable_gross = Decimal("0.00")
+        taxable = quantize_money(gross0 + variable_gross)
+        annual_taxed = (taxable - emp_si) * Decimal("12") - limit
+        annual_tax = calculate_annual_income_tax(annual_taxed, brackets)
+        tax = quantize_money(annual_tax / Decimal("12"))
+
+    final_net_egp = quantize_money(taxable - emp_si - tax - variable_net)
+    emp_si_usd = quantize_money(emp_si / fx)
+    org_si_usd = quantize_money(org_si / fx)
+    tax_usd = quantize_money(tax / fx)
+    if basis == "GROSS":
+        deductions_usd, employer_extra_usd = quantize_money(emp_si_usd + tax_usd), org_si_usd
+    else:
+        deductions_usd, employer_extra_usd = Decimal("0.00"), quantize_money(org_si_usd + emp_si_usd + tax_usd)
+    return {
+        "variable_gross_egp": float(variable_gross),
+        "taxable_gross_egp": float(taxable),
+        "annual_taxed_salary_egp": float(quantize_money(annual_taxed)),
+        "annual_tax_egp": float(quantize_money(annual_tax)),
+        "employee_tax_egp": float(tax),
+        "employee_tax_usd_equivalent": float(tax_usd),
+        "final_internal_net_egp": float(final_net_egp),
+        "final_internal_payment_usd": float(quantize_integer_currency(final_net_egp / fx)),
+        "deductions_total": float(deductions_usd),
+        "employer_cost_extra": float(employer_extra_usd),
+    }

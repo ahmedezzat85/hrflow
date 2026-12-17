@@ -56,7 +56,7 @@ class Row:
     si: float
     co: float
     tax: float
-    commission: float  # internal additions in USD: paid on top, not taxed (as the payroll run does)
+    commission: float  # internal bonuses and commissions in USD, paid on top of the salary
     salary_usd: float  # what the run pays for the salary itself, in USD
     configured_usd: float
     basis: str
@@ -65,6 +65,7 @@ class Row:
     er: float
     cr: float
     version: Optional[int]
+    taxed: bool = False  # True when the run taxed them with the salary (D-074): they are inside gross, tax and net already
 
 
 @dataclass
@@ -162,6 +163,7 @@ def _month(db: Session, run: PayrollRunDB, names: Dict[int, str], title: str) ->
             co=_f(base.employer_social_insurance_egp),
             tax=_f(base.employee_tax_egp),
             commission=commission,
+            taxed=_f(base.variable_gross_egp) > 0,
             salary_usd=_f(salary),
             configured_usd=_f(base.configured_internal_salary_usd_snapshot) or _f(base.net_pay),
             basis=(base.salary_basis_snapshot or "NET").upper(),
@@ -334,8 +336,13 @@ class _Line:
             self.tax_ok = _same(quantize_money(_d(row.gross) * _d(row.flat_rate)), row.tax)
 
 
+def _untaxed_extra(row: Row) -> float:
+    """Commission in EGP that is added to the net on top of gross: only for runs from before bonuses were taxed."""
+    return 0.0 if row.taxed else row.commission * row.fx
+
+
 def _net_egp(row: Row) -> float:
-    return round(row.gross - row.si - row.tax + row.commission * row.fx, 2)
+    return round(row.gross - row.si - row.tax + _untaxed_extra(row), 2)
 
 
 # --------------------------------------------------------------------------- month tabs
@@ -354,7 +361,7 @@ def _flat_block(ws, r, month: Month, ref, tables, spans, width):
     if not month.flat:
         _band(ws, r, 11, f"لا يوجد موظفون على ضريبة {percent} فى هذا الشهر", bg=ZEBRA, size=11, height=20, color="595959")
         return r, None
-    _header(ws, r, ["م", "الاسم", "الرقم القومي", "USD Salary", "عمولة USD", "الاساسى الشهرى", f"ضريبة {percent}", "الصافى", "الأجر التأمينى", "تأمينات العامل", "حصة الشركة"])
+    _header(ws, r, ["م", "الاسم", "الرقم القومي", "USD Salary", "مكافآت وعمولات USD", "الاساسى الشهرى", f"ضريبة {percent}", "الصافى", "الأجر التأمينى", "تأمينات العامل", "حصة الشركة"])
     r += 1
     first = r
     whole = (8,) if _whole([_net_egp(x) for x in month.flat]) else ()
@@ -365,7 +372,7 @@ def _flat_block(ws, r, month: Month, ref, tables, spans, width):
             n, row.name, "—", row.configured_usd, row.commission,
             f"={salary}" if x.gross_ok else row.gross,
             f"=ROUND(F{r}*{x.flat},2)" if x.tax_ok else row.tax,
-            f"=ROUND(F{r}-G{r}-J{r}+E{r}*{x.rate},2)",
+            f"=ROUND(F{r}-G{r}-J{r}" + ("" if row.taxed else f"+E{r}*{x.rate}") + ",2)",
             row.insured,
             f"=ROUND(I{r}*{x.er},2)" if x.si_ok else row.si,
             f"=ROUND(I{r}*{x.cr},2)" if x.co_ok else row.co,
@@ -380,7 +387,7 @@ def _simple_month(wb, month: Month, ref, tables, spans):
     _page(ws, "5:5")
     _top(ws, month, ref, 10)
     _band(ws, 4, 10, "كسب العمل", bg=PALE, size=12, height=22, color=NAVY)
-    _header(ws, 5, ["م", "الاسم", "إجمالى الأجر", "الأجر التأمينى", "عمولة USD", "تأمينات العامل", "ضريبة كسب العمل", "حصة الشركة", "الصافى EGP", "NET USD"])
+    _header(ws, 5, ["م", "الاسم", "إجمالى الأجر", "الأجر التأمينى", "مكافآت وعمولات USD", "تأمينات العامل", "ضريبة كسب العمل", "حصة الشركة", "الصافى EGP", "NET USD"])
     r = 6
     whole = (9, 10) if _whole([_net_egp(x) for x in month.progressive]) else (10,)
     for n, row in enumerate(month.progressive, 1):
@@ -391,8 +398,8 @@ def _simple_month(wb, month: Month, ref, tables, spans):
             f"=ROUND(D{r}*{x.er},2)" if x.si_ok else row.si,
             f"=ROUND(({_tax_formula(taxable, x.span)})/12,2)" if x.tax_ok else row.tax,
             f"=ROUND(D{r}*{x.cr},2)" if x.co_ok else row.co,
-            f"=ROUND(C{r}-F{r}-G{r}+E{r}*{x.rate},2)",
-            f"=ROUND((C{r}-F{r}-G{r})/{x.rate},0)+E{r}",
+            f"=ROUND(C{r}-F{r}-G{r}" + ("" if row.taxed else f"+E{r}*{x.rate}") + ",2)",
+            (f"=ROUND((C{r}-F{r}-G{r}-E{r}*{x.rate})/{x.rate},0)+E{r}" if row.taxed else f"=ROUND((C{r}-F{r}-G{r})/{x.rate},0)+E{r}"),
         ], n, inputs=(3, 4, 5), whole=whole)
         r += 1
     total = r
@@ -416,7 +423,7 @@ def _full_month(wb, month: Month, ref, tables, spans):
     ws.row_dimensions[4].height = 22
     employer = f"{month.cr * 100:g}%"
     employee = f"{month.er * 100:g}%"
-    _header(ws, 5, ["م", "الاسم", "USD Salary", "Rate", "عمولة USD (غير خاضعة)", "الاساسى الشهرى", "البدلات", "الاجر التاميني", "اجمالى الدخل", f"{employee} نصيب العامل", "اجمالى الاستقطاعات", "صافى الاجر الشهرى", "الراتب السنوى", "إعفاء شخصى", "التامينات السنوية", "الخاضع السنوى", "الضريبة السنوية", "الضريبة الشهرية", "صافى بعد الضريبة", f"{employer} حصة الشركة", "اجمالى حصة الشركة", "الصافي", "NET USD", "TARGET SALARY", "فرق (يجب = 0)"], height=46)
+    _header(ws, 5, ["م", "الاسم", "USD Salary", "Rate", "مكافآت وعمولات USD", "الاساسى الشهرى", "البدلات", "الاجر التاميني", "اجمالى الدخل", f"{employee} نصيب العامل", "اجمالى الاستقطاعات", "صافى الاجر الشهرى", "الراتب السنوى", "إعفاء شخصى", "التامينات السنوية", "الخاضع السنوى", "الضريبة السنوية", "الضريبة الشهرية", "صافى بعد الضريبة", f"{employer} حصة الشركة", "اجمالى حصة الشركة", "الصافي", "NET USD", "TARGET SALARY", "فرق (يجب = 0)"], height=46)
     r = 6
     whole = (23, 24, 25) + ((22,) if _whole([_net_egp(x) for x in month.progressive]) else ())
     for n, row in enumerate(month.progressive, 1):
@@ -430,8 +437,8 @@ def _full_month(wb, month: Month, ref, tables, spans):
             f"=L{r}-R{r}",
             f"=ROUND(H{r}*{x.cr},2)" if x.co_ok else row.co,
             f"=T{r}",
-            f"=ROUND(S{r}+E{r}*{x.rate},2)",
-            f"=ROUND(S{r}/{x.rate},0)+E{r}",
+            f"=ROUND(S{r}" + ("" if row.taxed else f"+E{r}*{x.rate}") + ",2)",
+            (f"=ROUND((S{r}-E{r}*{x.rate})/{x.rate},0)+E{r}" if row.taxed else f"=ROUND(S{r}/{x.rate},0)+E{r}"),
             row.salary_usd + row.commission,
             f"=ROUND(W{r}-X{r},2)",
         ], n, inputs=(3, 5, 6, 24), whole=whole)
@@ -440,6 +447,7 @@ def _full_month(wb, month: Month, ref, tables, spans):
     _total_row(ws, total, 25, 6, total - 1, [c for c in range(3, 26) if c != 14], whole=whole)
     after, flat_total = _flat_block(ws, total + 3, month, ref, tables, spans, 25)
     rate = ref["fx"]
+    untaxed = "+".join(f"E{6 + i}" for i, row in enumerate(month.progressive) if not row.taxed)  # commissions outside gross
 
     r = after + 3
     _band(ws, r, 3, "ملخص السداد", bg=BLUE, size=12, height=22, first=2)
@@ -468,7 +476,7 @@ def _full_month(wb, month: Month, ref, tables, spans):
     head = r
     r += 1
     for label, debit, credit in [
-        ("ح / اجور و مرتبات", f"=I{total}+E{total}*{rate}", None),
+        ("ح / اجور و مرتبات", f"=I{total}" + (f"+({untaxed})*{rate}" if untaxed else ""), None),
         (f"ح / التأمينات الاجتماعية {employer}", f"=U{total}", None),
         (f"الى ح / التأمينات الاجتماعية {employee}+{employer}", None, f"=K{total}+U{total}"),
         ("الى ح / ضريبة كسب العمل", None, f"=R{total}"),
