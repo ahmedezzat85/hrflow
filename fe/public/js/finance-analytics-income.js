@@ -29,6 +29,7 @@ window.AnalyticsIncome = (() => {
   const range = (p) => ({ date_from: `${p.months[0]}-01`, date_to: lastDay(p.months[p.months.length - 1]) });
   // The period just before this one (the list is newest first).
   const defaultCompare = (list, p) => list[list.indexOf(p) + 1] || p;
+  const NONE = "none"; // the Compare choice for a plain figure with no change shown
   // Headline figures drop a ".00"; anything with cents keeps it. Tables and the tie-out always show cents.
   const whole = (v, cur) => money(v, cur).replace(/\.00(?!\d)/, "");
   const wholeText = (v, cur) => plain(v, cur).replace(/\.00(?!\d)/, "");
@@ -40,11 +41,11 @@ window.AnalyticsIncome = (() => {
 
   function fillPeriods() {
     const list = periods();
-    if (!state.period || !byKey(list, state.period)) { state.period = (list.find((p) => !page().isRunning(p)) || list[0]).key; state.compare = null; }
+    if (!state.period || !byKey(list, state.period)) { state.period = (list.find((p) => !page().isRunning(p)) || list[0]).key; if (state.compare !== NONE) state.compare = null; }
     const period = byKey(list, state.period);
-    if (!state.compare || !byKey(list, state.compare)) state.compare = defaultCompare(list, period).key;
+    if (state.compare !== NONE && (!state.compare || !byKey(list, state.compare))) state.compare = defaultCompare(list, period).key;
     $("incomePeriod").innerHTML = list.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("");
-    $("incomeCompare").innerHTML = list.map((p) => `<option value="${esc(p.key)}">Compare: ${esc(p.label)}</option>`).join("");
+    $("incomeCompare").innerHTML = `<option value="${NONE}">No comparison</option>` + list.map((p) => `<option value="${esc(p.key)}">Compare: ${esc(p.label)}</option>`).join("");
     $("incomePeriod").value = state.period;
     $("incomeCompare").value = state.compare;
   }
@@ -81,7 +82,7 @@ window.AnalyticsIncome = (() => {
     const mark = key ? `<span class="fv-an-key fv-an-key--${esc(key)}" aria-hidden="true"></span>` : "";
     return `<div class="fv-card${extra ? ` ${extra}` : ""}" id="${id}"><div class="fv-card__top"><span class="fv-inc-source">${mark}${esc(title)}</span></div><div class="fv-card__value">${value}</div><div class="fv-card__foot"><span>${foot}</span></div></div>`;
   }
-  const vs = (now, before, compare) => `${page().changeHtml(page().change(now, before))} vs ${esc(compare.label)}`;
+  const vs = (now, before, compare, period) => (compare ? `${page().changeHtml(page().change(now, before))} vs ${esc(compare.label)}` : esc(period.label));
 
   // US-company money sent in USD but credited in another currency sits in that currency's figures.
   function convertedSent(detail) {
@@ -90,7 +91,7 @@ window.AnalyticsIncome = (() => {
 
   function renderCards(period, compare, detail) {
     const now = sum(period.months);
-    const before = sum(compare.months);
+    const before = compare ? sum(compare.months) : 0;
     const us = sum(period.months, "us_company");
     const usTransfers = (detail.transfers || []).filter((t) => t.counted && t.to_currency === state.currency).length;
     const sentElsewhere = state.currency === "USD" ? convertedSent(detail) : 0;
@@ -99,7 +100,7 @@ window.AnalyticsIncome = (() => {
       : `${esc(String(usTransfers))} ${usTransfers === 1 ? "transfer" : "transfers"} received in USD${sentElsewhere ? `. ${esc(wholeText(sentElsewhere, "USD"))} more was credited in EGP` : ""}`;
     const pct = (v) => (now > 0 ? `${((v / now) * 100).toFixed(1)}% of money in` : "No money in");
     const share = (key) => esc(pct(sum(period.months, key)));
-    $("incomeCards").innerHTML = card("incomeCard-total", "Money in", "", whole(now), vs(now, before, compare), "fv-card--hero")
+    $("incomeCards").innerHTML = card("incomeCard-total", "Money in", "", whole(now), vs(now, before, compare, period), "fv-card--hero")
       + card("incomeCard-invoices", "Customer invoices", "invoices", whole(sum(period.months, "customer_invoices")), share("customer_invoices"))
       + card("incomeCard-direct", "Direct and other receipts", "direct", whole(sum(period.months, "direct_other")), share("direct_other"))
       + card("incomeCard-us", "From the US company", "us", whole(us), usFoot);
@@ -140,7 +141,7 @@ window.AnalyticsIncome = (() => {
     }).join("");
   }
 
-  function renderMonthCards(period) {
+  function renderMonthCards(period, compared) {
     const now = page().thisMonth();
     const shown = period.months.filter((m) => m <= now);
     $("incomeMonthCards").innerHTML = shown.map((m) => {
@@ -150,7 +151,7 @@ window.AnalyticsIncome = (() => {
       const totalNow = cents(parts);
       const before = sum([prev]);
       const bar = totalNow > 0 ? parts.map((v, i) => (v > 0 ? `<span class="fv-inc-bar__seg fv-an-seg--${SOURCES[i].cls}" style="width:${((v / totalNow) * 100).toFixed(2)}%"></span>` : "")).join("") : "";
-      return `<div class="fv-card fv-inc-month" data-month-card="${m}"><div class="fv-card__top"><span>${esc(MONTH_NAMES[mm - 1])}</span>${page().changeHtml(page().change(totalNow, before))}</div><div class="fv-card__value">${whole(totalNow)}</div><div class="fv-inc-bar" aria-hidden="true">${bar}</div></div>`;
+      return `<div class="fv-card fv-inc-month" data-month-card="${m}"><div class="fv-card__top"><span>${esc(MONTH_NAMES[mm - 1])}</span>${compared ? page().changeHtml(page().change(totalNow, before)) : ""}</div><div class="fv-card__value">${whole(totalNow)}</div><div class="fv-inc-bar" aria-hidden="true">${bar}</div></div>`;
     }).join("");
   }
 
@@ -245,14 +246,14 @@ window.AnalyticsIncome = (() => {
     if (!state.ready) return;
     const list = periods();
     const period = byKey(list, state.period) || list[0];
-    const compare = byKey(list, state.compare) || defaultCompare(list, period);
+    const compare = state.compare === NONE ? null : (byKey(list, state.compare) || defaultCompare(list, period));
     const detail = state.detail;
     $("incomeContent").style.display = "";
     renderCards(period, compare, detail);
     renderLegend();
     renderMonths(period);
     renderSources(period);
-    renderMonthCards(period);
+    renderMonthCards(period, Boolean(compare));
     renderFlow(period, detail);
     renderTransfers(detail);
     renderTransactions(detail);
@@ -308,10 +309,10 @@ window.AnalyticsIncome = (() => {
   }
 
   function wire(segmented) {
-    segmented("incomeGrain", "grain", (v) => { state.grain = v; state.period = null; state.compare = null; fillPeriods(); load(); }, "active");
+    segmented("incomeGrain", "grain", (v) => { state.grain = v; state.period = null; if (state.compare !== NONE) state.compare = null; fillPeriods(); load(); }, "active");
     segmented("incomeCurrency", "currency", (v) => { state.currency = v; state.filter = "all"; render(); }, "is-active");
     segmented("incomeViews", "view", (v) => setView(v), "is-active");
-    $("incomePeriod").addEventListener("change", (e) => { state.period = e.target.value; state.compare = null; fillPeriods(); load(); });
+    $("incomePeriod").addEventListener("change", (e) => { state.period = e.target.value; if (state.compare !== NONE) state.compare = null; fillPeriods(); load(); });
     $("incomeCompare").addEventListener("change", (e) => { state.compare = e.target.value; render(); });
     $("incomeRetry").addEventListener("click", () => load());
     $("incomeExportBtn").addEventListener("click", async () => {

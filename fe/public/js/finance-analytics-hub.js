@@ -17,8 +17,16 @@
       desc: "Who collected what, and how it splits across the team.", short: "Who collected what" },
     { id: "commissions", title: "Commissions", group: "Sales team", icon: "fa-coins", permission: "finance.commission.read", defaultOn: true, tint: "violet",
       desc: "Monthly and quarterly statements, owed and paid.", short: "Statements, owed and paid" },
+    { id: "cash", title: "Cash position", group: "Cash and profit", icon: "fa-wallet", permission: "finance.report.read", defaultOn: false, scope: "All accounts",
+      desc: "Cash on hand by account, and the money in and out.", short: "Cash on hand, in and out" },
+    { id: "pnl", title: "Profit and loss summary", group: "Cash and profit", icon: "fa-scale-balanced", permission: "finance.report.read", defaultOn: false, scope: "Egypt entity only",
+      desc: "Revenue, expenses and profit for the Egypt entity.", short: "Revenue, expenses, profit" },
+    { id: "spend", title: "Spend by category", group: "Spend and tax", icon: "fa-chart-pie", permission: "finance.report.read", defaultOn: false, scope: "Egypt entity only",
+      desc: "Where the money went, by category, against another period.", short: "Where the money went" },
+    { id: "tax", title: "Tax and statutory", group: "Spend and tax", icon: "fa-landmark", permission: "finance.report.read", defaultOn: false, scope: "Egypt entity only",
+      desc: "Income tax and social insurance remitted, and what is still open.", short: "Remitted and still to pay" },
   ];
-  const GROUP_ORDER = ["Money in", "Sales team"];
+  const GROUP_ORDER = ["Money in", "Cash and profit", "Spend and tax", "Sales team"];
   const STORE_KEY = "hrflow.analytics.hub.v1";
   const DEFAULT_PINS = ["income", "revenue", "commissions"];
   const RAIL_PINS_FROM = 7; // with a handful of reports a Pinned group in the list only repeats them
@@ -74,7 +82,7 @@
       <span class="fv-hub-card__foot">${foot}</span>
     </${tag}>`;
   }
-  const headline = (r, i) => `<button type="button" class="fv-card fv-hub-stat${i === 0 ? " fv-card--hero" : ""}" data-open="${esc(r.id)}" data-headline="${esc(r.id)}"><span class="fv-hub-stat__title">${esc(r.title)}</span></button>`;
+  const headline = (r, i) => `<button type="button" class="fv-card fv-hub-stat${i === 0 ? " fv-card--hero" : ""}" data-open="${esc(r.id)}" data-headline="${esc(r.id)}"><span class="fv-hub-stat__title">${esc(r.title)}</span><span class="fv-hub-stat__foot"><span>Open the report</span></span></button>`;
   function section(title, hint, cards, gridClass) {
     return `<section class="fv-hub-group"><div class="fv-hub-group__head"><h2 class="fv-an-title">${esc(title)}</h2><span class="fv-sub">${esc(hint)}</span></div><div class="${gridClass || "fv-hub-cards"}">${cards}</div></section>`;
   }

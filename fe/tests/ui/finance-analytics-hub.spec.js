@@ -24,7 +24,7 @@ test.describe('Analytics hub (D-069)', () => {
   test('the gallery groups the reports and a card opens its report', async ({ page }) => {
     await open(page);
     const groups = page.locator('#analyticsHomeBody .fv-hub-group__head h2');
-    await expect(groups).toHaveText(['Pinned', 'Money in', 'Sales team']);
+    await expect(groups).toHaveText(['Pinned', 'Money in', 'Sales team', 'Available to add']);
     await expect(page.locator('#analyticsHome [data-report]')).toHaveCount(5);
     await page.locator('#analyticsHome [data-report="compare"]').click();
     await expect(page).toHaveURL(/analytics\/compare/);
@@ -74,7 +74,7 @@ test.describe('Analytics hub (D-069)', () => {
     await page.locator('#analyticsCustomizeDone').click();
     await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(0);
     await expect(page.locator('#analyticsHomeBody .fv-hub-group__head h2').first()).toHaveText('Pinned');
-    await expect(page.locator('#analyticsHomeBody .fv-hub-group:has(h2:text-is("Available to add")) .fv-hub-card')).toContainText('Compare');
+    await expect(page.locator('#analyticsHomeBody .fv-hub-group:has(h2:text-is("Available to add")) .fv-hub-card:has-text("Any two periods")')).toContainText('Compare');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAdminPage(page, 'a-finance-analytics');
