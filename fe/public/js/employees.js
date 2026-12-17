@@ -1450,7 +1450,7 @@ function renderLeaveHistory(history, totalDays) {
       .map(v => {
         const k = LEAVE_ICONS[leaveKind(v.type)];
         const days = Number(v.days) || 0;
-        return `<div class="lh-row"><span class="lh-ico ${k.cls}"><i class="fa-solid ${k.icon}"></i></span><div class="lh-mid"><div class="ed-title">${escapeHtml(leaveYear(v) === String(v.end_date || '').slice(0, 4) ? fmtDateRange(v.start_date, v.end_date).replace(/ \d{4}$/, '') : fmtDateRange(v.start_date, v.end_date))}</div><div class="ed-sub">${k.label} · ${days} ${days === 1 ? 'day' : 'days'}</div></div>${statusPill(v.status)}</div>`;
+        return `<div class="lh-row"><span class="lh-ico ${k.cls}"><i class="fa-solid ${k.icon}"></i></span><div class="lh-mid"><div class="ed-title">${escapeHtml(leaveYear(v) === String(v.end_date || '').slice(0, 4) ? fmtDateRange(v.start_date, v.end_date).replace(/ \d{4}$/, '') : fmtDateRange(v.start_date, v.end_date))}</div><div class="ed-sub">${escapeHtml(k.label)} · ${days} ${days === 1 ? 'day' : 'days'}</div></div>${statusPill(v.status)}</div>`;
       }).join('');
     return `<details class="lh-year"${i === 0 ? ' open' : ''}><summary class="lh-sum"><span class="lh-yr">${escapeHtml(y)}</span><span class="lh-used">${used} of ${totalDays} days used</span><i class="fa-solid fa-chevron-right lh-chev"></i><span class="lh-bar${pct >= 80 ? ' lh-bar--high' : ''}"><i style="width:${pct}%"></i></span></summary>${rows}</details>`;
   }).join('');
