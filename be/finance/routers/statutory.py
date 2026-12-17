@@ -10,7 +10,8 @@ Supports:
   - Update metadata (notes, due_date) with FUX-408 status integrity guard
 """
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi.responses import FileResponse
 
 from core.permissions import require_permission
 from finance.schemas import (
@@ -50,6 +51,28 @@ def list_statutory_obligations(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post("/payments/{payment_id}/proof", response_model=StatutoryObligationResponse)
+async def upload_statutory_payment_proof(
+    payment_id: int,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_permission("finance.statutory.write")),
+    service: StatutoryObligationsService = Depends(get_statutory_service),
+):
+    """Attach (or replace) the proof of payment (bank advice or portal receipt) of one remittance."""
+    return await service.upload_payment_proof(payment_id, file, uploaded_by=current_user.get("email") or current_user.get("sub"))
+
+
+@router.get("/payments/{payment_id}/proof")
+def get_statutory_payment_proof(
+    payment_id: int,
+    current_user: dict = Depends(require_permission("finance.statutory.read")),
+    service: StatutoryObligationsService = Depends(get_statutory_service),
+):
+    """Stream the stored proof of payment after the permission check."""
+    path, filename, media_type = service.get_payment_proof_file(payment_id)
+    return FileResponse(path=path, filename=filename, media_type=media_type, content_disposition_type="inline")
 
 
 @router.get("/{obligation_id}", response_model=StatutoryObligationResponse)

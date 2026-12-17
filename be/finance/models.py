@@ -924,6 +924,7 @@ class FinanceAttachmentDB(Base):
     checkpoint_id = Column(Integer, ForeignKey("finance_account_balance_checkpoints.id", ondelete="CASCADE"), nullable=True, index=True)
     sales_invoice_id = Column(Integer, ForeignKey("finance_sales_invoices.id", ondelete="CASCADE"), nullable=True, index=True)  # I4 (D-033): invoice scans
     bill_id = Column(Integer, ForeignKey("finance_bills.id", ondelete="CASCADE"), nullable=True, index=True)  # the bill's scanned document (one per bill)
+    payment_id = Column(Integer, ForeignKey("finance_payments.id", ondelete="CASCADE"), nullable=True, index=True)  # proof of a statutory remittance (one per payment)
     file_name = Column(String(255), nullable=False)
     file_size = Column(Integer, default=0, nullable=False)
     mime_type = Column(String(100), default="application/octet-stream", nullable=False)
@@ -936,10 +937,11 @@ class FinanceAttachmentDB(Base):
             "(CASE WHEN subscription_charge_id IS NULL THEN 0 ELSE 1 END + CASE WHEN statement_import_id IS NULL THEN 0 ELSE 1 END"
             " + CASE WHEN ledger_transaction_id IS NULL THEN 0 ELSE 1 END + CASE WHEN cheque_id IS NULL THEN 0 ELSE 1 END"
             " + CASE WHEN checkpoint_id IS NULL THEN 0 ELSE 1 END + CASE WHEN sales_invoice_id IS NULL THEN 0 ELSE 1 END"
-            " + CASE WHEN bill_id IS NULL THEN 0 ELSE 1 END) = 1",
+            " + CASE WHEN bill_id IS NULL THEN 0 ELSE 1 END + CASE WHEN payment_id IS NULL THEN 0 ELSE 1 END) = 1",
             name="ck_finance_attachments_one_parent",
         ),
         Index("uq_finance_attachments_bill_id", "bill_id", unique=True),
+        Index("uq_finance_attachments_payment_id", "payment_id", unique=True),
     )
 
     subscription_charge = relationship("SubscriptionChargeDB", back_populates="attachments")
@@ -948,6 +950,7 @@ class FinanceAttachmentDB(Base):
     cheque = relationship("FinanceChequeDB", back_populates="attachments")
     sales_invoice = relationship("SalesInvoiceDB", back_populates="attachments")
     bill = relationship("BillDB", back_populates="scan")
+    payment = relationship("PaymentDB", foreign_keys=[payment_id])
 
 
 class PayrollRunDB(Base):

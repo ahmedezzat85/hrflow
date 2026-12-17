@@ -43,6 +43,7 @@
               <button type="button" class="filter-tab fv-pill fv-pill--waiting" data-filter="estimated" aria-pressed="false" onclick="filterFinanceStatutoryStatus('estimated', this)"><span class="fv-pill__dot" aria-hidden="true"></span>Estimated <span class="fv-pill__count" id="statPillCountEstimated">0</span></button>
               <button type="button" class="filter-tab fv-pill fv-pill--open" data-filter="accrued" aria-pressed="false" onclick="filterFinanceStatutoryStatus('accrued', this)"><span class="fv-pill__dot" aria-hidden="true"></span>Accrued <span class="fv-pill__count" id="statPillCountAccrued">0</span></button>
               <button type="button" class="filter-tab fv-pill fv-pill--settled" data-filter="remitted" aria-pressed="false" onclick="filterFinanceStatutoryStatus('remitted', this)"><span class="fv-pill__dot" aria-hidden="true"></span>Remitted <span class="fv-pill__count" id="statPillCountRemitted">0</span></button>
+              <button type="button" class="filter-tab fv-pill fv-pill--waiting" id="statPillNoProof" data-filter="noproof" aria-pressed="false" onclick="filterFinanceStatutoryStatus('noproof', this)" title="Remitted obligations with no proof of payment attached"><span class="fv-pill__dot" aria-hidden="true"></span>No proof <span class="fv-pill__count" id="statPillCountNoProof">0</span></button>
             </div>
             <div class="fv-pills-selects">
               <select id="financeStatutoryTypeFilter" class="fv-select" aria-label="Obligation type" onchange="filterFinanceStatutoryType(this.value)">
@@ -75,6 +76,7 @@
                     <th class="cell-money fv-num">Remitted</th>
                     <th class="cell-money fv-num">Remaining</th>
                     <th>Status</th>
+                    <th>Proof</th>
                     <th class="col-actions"><span class="fv-sr-only">Actions</span></th>
                   </tr>
                 </thead>
@@ -169,6 +171,11 @@
                     <label for="statSettleReference">Government / Payment Ref</label>
                     <input type="text" id="statSettleReference" placeholder="e.g. TAX-RECEIPT-9921">
                   </div>
+                  <div class="form-field fv-span-all">
+                    <label for="statSettleProof">Payment proof</label>
+                    <input type="file" id="statSettleProof" data-hv-file accept="application/pdf,image/*">
+                    <span class="help-text">Bank advice or portal receipt. Optional now; you can attach it later from the table.</span>
+                  </div>
                   <div class="form-field" style="grid-column: 1 / -1;">
                     <label for="statSettleFinal" style="display:flex; align-items:center; gap:8px; font-weight:400;">
                       <input type="checkbox" id="statSettleFinal">
@@ -181,6 +188,34 @@
               <div class="modal-foot">
                 <button type="button" class="btn" onclick="closeModal('statutorySettleModal')">Cancel</button>
                 <button type="button" class="btn btn-fill" id="statSettleSaveBtn" onclick="submitStatutorySettlement()">Record Remittance</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Attach proof of payment (remitted rows with no file) -->
+          <div id="statutoryProofModal" class="modal-overlay fv fv-dialog fv-area-orange">
+            <div class="modal modal-v2 fv-modal-narrow" role="dialog" aria-modal="true" aria-labelledby="statProofModalTitle">
+              <div class="modal-head">
+                <div class="modal-head-icon"><i class="fa-solid fa-paperclip"></i></div>
+                <div class="modal-head-text">
+                  <h3 id="statProofModalTitle">Attach proof of payment</h3>
+                  <p id="statProofInfo">Bank advice or portal receipt for this remittance.</p>
+                </div>
+                <button class="modal-close" onclick="closeModal('statutoryProofModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="modal-body">
+                <input type="hidden" id="statProofPaymentId">
+                <input type="hidden" id="statProofObligationId">
+                <div class="form-field">
+                  <label for="statProofFile">Proof file *</label>
+                  <input type="file" id="statProofFile" data-hv-file accept="application/pdf,image/*">
+                  <span class="help-text">PDF or image, up to 15 MB. A new file replaces the current one.</span>
+                  <span class="help-text field-error-message" id="statProofError" role="alert"></span>
+                </div>
+              </div>
+              <div class="modal-foot">
+                <button type="button" class="btn" onclick="closeModal('statutoryProofModal')">Cancel</button>
+                <button type="button" class="btn btn-fill" id="statProofSaveBtn" onclick="StatutoryProof.submitAttach()">Attach proof</button>
               </div>
             </div>
           </div>

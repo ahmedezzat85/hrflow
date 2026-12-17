@@ -9430,6 +9430,7 @@ async getEntityActivity(entityType, entityId) {
       status: "remitted",
       due_date: "2026-09-10",
       paid_date: "2026-09-08",
+      payments: [{ payment_id: 101, payment_date: "2026-09-08", amount: 4500.0, voucher_number: null, proof: null }],
       source_type: "invoice_tax_line",
       source_id: null,
       notes: "August sales tax / VAT remittance",
@@ -9600,6 +9601,9 @@ async getEntityActivity(entityType, entityId) {
       }
 
       obl.amount_remitted = round((obl.amount_remitted || 0) + settleAmt);
+      const allPayments = (FinanceMockState.statutoryObligations || []).flatMap((o) => o.payments || []);
+      obl.payments = obl.payments || [];
+      obl.payments.push({ payment_id: Math.max(100, ...allPayments.map((p) => p.payment_id)) + 1, payment_date: data.payment_date || new Date().toISOString().slice(0, 10), amount: settleAmt, voucher_number: null, proof: null });
       obl.paid_date = data.payment_date || new Date().toISOString().slice(0, 10);
       if (obl.amount_remitted >= obl.amount_accrued - 0.001 || data.final_payment) {
         obl.status = "remitted";
@@ -9612,6 +9616,37 @@ async getEntityActivity(entityType, entityId) {
       return obl;
     }
     return apiRequest("POST", `/api/finance/statutory-obligations/${id}/settle`, data, true, (root._intentHeaders ? root._intentHeaders(`/api/finance/statutory-obligations/${id}/settle`, data) : {}));
+  },
+
+  // Proof of payment (bank advice or portal receipt) of one remittance; one file per payment, a new upload replaces it
+  async uploadStatutoryPaymentProof(paymentId, file) {
+    if (_isMock()) {
+      for (const obl of FinanceMockState.statutoryObligations || []) {
+        const pay = (obl.payments || []).find((p) => p.payment_id === Number(paymentId));
+        if (!pay) continue;
+        const ext = String((file && file.name) || "").split(".").pop().toLowerCase();
+        if (!["pdf", "png", "jpg", "jpeg", "webp", "heic"].includes(ext)) throw new Error("Attach a PDF or an image (PNG, JPG, WEBP, HEIC).");
+        pay.proof = { id: Date.now(), file_name: file.name, file_size: file.size || 0, mime_type: file.type || "application/pdf", uploaded_at: new Date().toISOString(), uploaded_by: "mock.admin@hrflow.test" };
+        return { ...obl };
+      }
+      throw new Error("Statutory remittance not found");
+    }
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiRequest("POST", `/api/finance/statutory-obligations/payments/${paymentId}/proof`, formData);
+  },
+
+  async getStatutoryPaymentProofBlobUrl(paymentId) {
+    if (_isMock()) {
+      const blob = new Blob([`%PDF-1.4\n% Mock proof of payment ${paymentId}\n%%EOF`], { type: "application/pdf" });
+      return URL.createObjectURL(blob);
+    }
+    const token = typeof TokenStore !== "undefined" ? TokenStore.get() : null;
+    const headers = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`/api/finance/statutory-obligations/payments/${paymentId}/proof`, { headers, credentials: "include" });
+    if (!res.ok) throw new Error(`Failed to load proof: ${res.statusText}`);
+    return URL.createObjectURL(await res.blob());
   },
 
   async updateStatutoryObligation(id, data) {

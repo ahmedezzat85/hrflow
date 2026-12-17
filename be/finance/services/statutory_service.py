@@ -4,17 +4,22 @@ Service layer for Statutory Obligations (FUX-410).
 Enforces controlled types, estimate-then-confirm workflows, FUX-408 status integrity guards,
 and coordinates with SettlementService for atomic remittance and ledger entries.
 """
-from typing import List, Dict, Any, Optional
-from fastapi import HTTPException, status
+import os
+from typing import List, Dict, Any, Optional, Tuple
+from fastapi import HTTPException, status, UploadFile
 from sqlalchemy.orm import Session
 
 from sqlalchemy import func
 
-from finance.models import PaymentDB, StatutoryObligationDB
+import file_layout
+from finance.models import FinanceAttachmentDB, PaymentDB, StatutoryObligationDB
 from finance.repositories.statutory_repository import StatutoryObligationsRepository
 from finance.services.payroll_statutory_sync import backfill_finalized_runs
 from finance.services.vat_statutory_sync import VAT_SOURCE_TYPE, find_vat_obligation, month_vat_total, quarter_end_date
 from finance.services.settlement_service import SettlementService, StatutoryPaymentError
+
+MAX_PROOF_FILE_BYTES = 15 * 1024 * 1024
+PROOF_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "webp", "heic"}
 
 VALID_OBLIGATION_TYPES = {
     "sales_tax",
@@ -48,8 +53,29 @@ class StatutoryObligationsService:
                     PaymentDB.voucher_number.isnot(None))
             .order_by(PaymentDB.id).all()
         ]
+        # Each remittance still in force with its proof of payment (null until one is attached)
+        pay_rows = (
+            self.db.query(PaymentDB, FinanceAttachmentDB)
+            .outerjoin(FinanceAttachmentDB, FinanceAttachmentDB.payment_id == PaymentDB.id)
+            .filter(PaymentDB.related_statutory_obligation_id == obl.id, PaymentDB.is_reversed == False)  # noqa: E712
+            .order_by(PaymentDB.id).all()
+        )
+        payments = [
+            {
+                "payment_id": pay.id,
+                "payment_date": pay.payment_date,
+                "amount": pay.amount,
+                "voucher_number": pay.voucher_number,
+                "proof": None if att is None else {
+                    "id": att.id, "file_name": att.file_name, "file_size": att.file_size or 0,
+                    "mime_type": att.mime_type, "uploaded_at": att.uploaded_at, "uploaded_by": att.uploaded_by,
+                },
+            }
+            for pay, att in pay_rows
+        ]
         return {
             "id": obl.id,
+            "payments": payments,
             "voucher_numbers": voucher_numbers,  # one paper number per remittance still in force (D-063)
             "obligation_type": obl.obligation_type,
             "period": obl.period,
@@ -261,3 +287,64 @@ class StatutoryObligationsService:
             notes=data.get("notes"),
         )
         return self._to_response(obl)
+
+    # ── Proof of payment ──────────────────────────────────────────────────────────
+
+    def _live_payment(self, payment_id: int) -> PaymentDB:
+        pay = self.db.query(PaymentDB).filter(PaymentDB.id == payment_id).first()
+        if not pay or pay.related_statutory_obligation_id is None:
+            raise HTTPException(status_code=404, detail="Statutory remittance not found")
+        return pay
+
+    async def upload_payment_proof(self, payment_id: int, file: UploadFile, uploaded_by: Optional[str] = None) -> Dict[str, Any]:
+        """Attach (or replace) the proof of payment of one remittance. Reversed remittances take none."""
+        pay = self._live_payment(payment_id)
+        if pay.is_reversed:
+            raise HTTPException(status_code=400, detail="This remittance was reversed; proof cannot be attached to it.")
+        if not file or not file.filename:
+            raise HTTPException(status_code=400, detail="A valid file is required.")
+        name = os.path.basename(file.filename)
+        ext = os.path.splitext(name)[1].lstrip(".").lower()
+        if ext not in PROOF_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="Attach a PDF or an image (PNG, JPG, WEBP, HEIC).")
+        content = await file.read()
+        if not content:
+            raise HTTPException(status_code=400, detail="Uploaded file cannot be empty.")
+        if len(content) > MAX_PROOF_FILE_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds the 15 MB limit.")
+        obl = self.repo.get_by_id(pay.related_statutory_obligation_id)
+        ref = file_layout.build_ref(
+            "statutory_proof", date=pay.payment_date, payment_id=pay.id, obligation_type=obl.obligation_type,
+            obligation_period=obl.period, ext=ext,
+        )
+        file_layout.save_file(content, ref)
+        att = self.db.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.payment_id == pay.id).first()
+        old_ref = None
+        if att:
+            old_ref = att.storage_ref if att.storage_ref != ref else None
+            att.file_name, att.file_size, att.storage_ref = name, len(content), ref
+            att.mime_type = file.content_type or "application/octet-stream"
+            att.uploaded_by = uploaded_by
+        else:
+            self.db.add(FinanceAttachmentDB(
+                payment_id=pay.id, file_name=name, file_size=len(content), storage_ref=ref,
+                mime_type=file.content_type or "application/octet-stream", uploaded_by=uploaded_by,
+            ))
+        self.db.commit()
+        if old_ref:
+            try:
+                file_layout.delete_file(old_ref)
+            except Exception:  # an orphaned old file must not fail the upload
+                pass
+        return self._to_response(obl)
+
+    def get_payment_proof_file(self, payment_id: int) -> Tuple[str, str, str]:
+        self._live_payment(payment_id)
+        att = self.db.query(FinanceAttachmentDB).filter(FinanceAttachmentDB.payment_id == payment_id).first()
+        if not att:
+            raise HTTPException(status_code=404, detail="No proof of payment attached")
+        try:
+            path = file_layout.resolve_path(att.storage_ref, must_exist=True)
+        except (FileNotFoundError, ValueError):
+            raise HTTPException(status_code=404, detail="No proof of payment attached")
+        return path, att.file_name, att.mime_type or "application/octet-stream"

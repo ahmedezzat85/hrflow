@@ -519,6 +519,11 @@
                         </label>
                         <small id="p6SiPaidHint" style="color: var(--ink-muted);"></small>
                       </div>
+                      <div class="pv-s6-proof" id="p6SiProofWrap">
+                        <label for="p6SiProofFile">Payment proof <span class="ui-note-12">(bank advice or portal receipt, optional)</span></label>
+                        <input type="file" id="p6SiProofFile" data-hv-file accept="application/pdf,image/*">
+                        <div class="pv-s6-proof__saved" id="p6SiProofSaved" style="display:none;"></div>
+                      </div>
                       <div class="stat-obl-actions" style="display: flex; justify-content: flex-end; gap: 10px;">
                         <button type="button" class="btn btn-outline" id="btnP6RecordSocialIns" onclick="PayrollApp.recordStatutoryObligation('si')" style="height: 34px; padding: 0 14px; border-radius: 9px; font-weight: 600; font-size: 13px;">
                           Record obligation
@@ -578,6 +583,11 @@
                           <span>Final payment: close it even if the amount differs from the recorded figure</span>
                         </label>
                         <small id="p6TaxPaidHint" style="color: var(--ink-muted);"></small>
+                      </div>
+                      <div class="pv-s6-proof" id="p6TaxProofWrap">
+                        <label for="p6TaxProofFile">Payment proof <span class="ui-note-12">(bank advice or portal receipt, optional)</span></label>
+                        <input type="file" id="p6TaxProofFile" data-hv-file accept="application/pdf,image/*">
+                        <div class="pv-s6-proof__saved" id="p6TaxProofSaved" style="display:none;"></div>
                       </div>
                       <div class="stat-obl-actions" style="display: flex; justify-content: flex-end; gap: 10px;">
                         <button type="button" class="btn btn-outline" id="btnP6RecordTax" onclick="PayrollApp.recordStatutoryObligation('tax')" style="height: 34px; padding: 0 14px; border-radius: 9px; font-weight: 600; font-size: 13px;">

@@ -1476,13 +1476,14 @@
 }
 
 .fv .fv-table--statutory { table-layout: fixed; }
-.fv .fv-table--statutory th:nth-child(1) { width: 25%; }
-.fv .fv-table--statutory th:nth-child(2) { width: 9%; }
-.fv .fv-table--statutory th:nth-child(3) { width: 9%; }
-.fv .fv-table--statutory th:nth-child(4) { width: 9%; }
-.fv .fv-table--statutory th:nth-child(5) { width: 9%; }
-.fv .fv-table--statutory th:nth-child(6) { width: 10%; }
-.fv .fv-table--statutory th:nth-child(7) { width: 11%; }
+.fv .fv-table--statutory th:nth-child(1) { width: 22%; }
+.fv .fv-table--statutory th:nth-child(2) { width: 8%; }
+.fv .fv-table--statutory th:nth-child(3) { width: 8%; }
+.fv .fv-table--statutory th:nth-child(4) { width: 8%; }
+.fv .fv-table--statutory th:nth-child(5) { width: 8%; }
+.fv .fv-table--statutory th:nth-child(6) { width: 9%; }
+.fv .fv-table--statutory th:nth-child(7) { width: 10%; }
+.fv .fv-table--statutory th:nth-child(8) { width: 9%; }
 
 .fv .fv-table--subs td:last-child,
 .fv .fv-table--statutory td:last-child {
@@ -3005,3 +3006,6 @@
 .fv .fv-inc-cards .fv-an-key { flex: none; margin-top: 3px; }
 .fv .fv-inc-cards .fv-card__value { font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
 .fv .fv-inc-table td:first-child { white-space: nowrap; }
+
+.fv .fv-span-all { grid-column: 1 / -1; }
+.fv .fv-modal-narrow { max-width: 480px; }
