@@ -2750,8 +2750,26 @@ class StatutoryObligationUpdate(BaseModel):
     amount_accrued: Optional[float] = None
 
 
+class StatutoryProofResponse(BaseModel):
+    id: int
+    file_name: str
+    file_size: int = 0
+    mime_type: str = "application/octet-stream"
+    uploaded_at: Optional[datetime] = None
+    uploaded_by: Optional[str] = None
+
+
+class StatutoryPaymentResponse(BaseModel):
+    payment_id: int
+    payment_date: str
+    amount: float
+    voucher_number: Optional[str] = None
+    proof: Optional[StatutoryProofResponse] = None   # proof of payment; null until attached
+
+
 class StatutoryObligationResponse(BaseModel):
     id: int
+    payments: List[StatutoryPaymentResponse] = []   # remittances still in force, each with its proof
     voucher_numbers: List[str] = []  # YYNNNN paper numbers of the remittances still in force (D-063)
     obligation_type: str
     period: str

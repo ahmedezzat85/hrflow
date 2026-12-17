@@ -3005,3 +3005,6 @@
 .fv .fv-inc-cards .fv-an-key { flex: none; margin-top: 3px; }
 .fv .fv-inc-cards .fv-card__value { font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
 .fv .fv-inc-table td:first-child { white-space: nowrap; }
+
+.fv .fv-span-all { grid-column: 1 / -1; }
+.fv .fv-modal-narrow { max-width: 480px; }

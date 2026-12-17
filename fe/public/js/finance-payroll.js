@@ -2488,6 +2488,48 @@
         btnSettle.style.display = '';
       }
       if (btnRecord) btnRecord.style.display = 'none';
+      this.renderScreen6Proof(type, obl);
+    },
+
+    // Proof of payment on a statutory card: a file field while paying, then a saved-file row (view / replace / attach later)
+    renderScreen6Proof(type, obl) {
+      const idp = type === 'si' ? 'p6Si' : 'p6Tax';
+      const field = document.getElementById(`${idp}ProofFile`);
+      const saved = document.getElementById(`${idp}ProofSaved`);
+      if (!field || !saved || typeof StatutoryProof === 'undefined') return;
+      const wrapField = field.closest('.hv-file') || field;
+      const pays = StatutoryProof.payments(obl);
+      const label = field.closest('.pv-s6-proof').querySelector('label');
+      const remitted = obl.status === 'remitted';
+      wrapField.style.display = remitted ? 'none' : '';
+      if (label) label.style.display = remitted ? 'none' : '';
+      saved.style.display = pays.length ? '' : 'none';
+      if (!pays.length) { saved.innerHTML = ''; return; }
+      const canWrite = StatutoryProof.canWrite();
+      saved.innerHTML = pays.map((p) => {
+        return p.proof
+          ? `<div class="pv-s6-proof__row"><span class="pv-s6-proof__ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Proof attached</span><span class="ui-note-12 pv-s6-proof__name" title="${escapeHtml(p.proof.file_name)}">${escapeHtml(FinanceUI.formatDate(p.payment_date))} &middot; ${escapeHtml(p.proof.file_name)}</span><button type="button" class="btn btn-outline btn-sm" onclick="StatutoryProof.view(${p.payment_id})">View</button>${canWrite ? `<button type="button" class="btn btn-outline btn-sm" onclick="PayrollApp.pickScreen6Proof(${p.payment_id})">Replace</button>` : ''}</div>`
+          : `<div class="pv-s6-proof__row"><span class="pv-s6-proof__missing"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> No proof yet</span><span class="ui-note-12 pv-s6-proof__name">Paid ${escapeHtml(FinanceUI.formatDate(p.payment_date))}</span>${canWrite ? `<button type="button" class="btn btn-outline btn-sm" onclick="PayrollApp.pickScreen6Proof(${p.payment_id})">Attach proof</button>` : ''}</div>`;
+      }).join('');
+    },
+
+    // Attach or replace the proof of an already recorded payment: pick a file, upload at once, then redraw the card
+    pickScreen6Proof(paymentId) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/pdf,image/*';
+      input.onchange = async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        try {
+          await FinanceApi.uploadStatutoryPaymentProof(paymentId, file);
+          this.showBanner('Proof of payment attached.', 'green');
+          await this.loadLinkedStatutoryObligations();
+        } catch (err) {
+          this.showBanner(err.message || 'Could not attach the proof. Try again.', 'red');
+        }
+      };
+      input.click();
     },
 
     async recordStatutoryObligation(type) {
@@ -2615,13 +2657,18 @@
 
       try {
         if (typeof FinanceApi !== 'undefined' && typeof FinanceApi.settleStatutoryObligation === 'function') {
-          await FinanceApi.settleStatutoryObligation(oblId, {
+          const proofInput = document.getElementById(isSi ? 'p6SiProofFile' : 'p6TaxProofFile');
+          const proofFile = proofInput && proofInput.files && proofInput.files[0];
+          const settled = await FinanceApi.settleStatutoryObligation(oblId, {
             amount: paidAmount,
             payment_date: paymentDate,
             bank_account_id: bankAccountId,
             final_payment: !!(finalBox && finalBox.checked)
           });
-          this.showBanner(`Statutory obligation #${oblId} settled and remitted.`, 'green');
+          const proof = await StatutoryProof.attachAfterSettle(settled, proofFile);
+          if (proofInput) proofInput.value = '';
+          if (proof.ok) this.showBanner(proofFile ? `Statutory obligation #${oblId} settled with proof attached.` : `Statutory obligation #${oblId} settled and remitted.`, 'green');
+          else this.showBanner('Payment recorded, but the proof was not attached. Use Attach proof on the card.', 'red');
           this.addAudit(`Settled statutory obligation #${oblId}.`);
           await this.loadLinkedStatutoryObligations();
         }

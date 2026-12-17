@@ -336,6 +336,7 @@ def build_ref(kind: str, **ctx: Any) -> str:
     - "subscription_proof": finance/<yyyy>/subscriptions/<id>-<slug>/SUB-<NAME>-<MM>-<MON>-<YYYY>.<ext>
     - "ledger_attachment": finance/<yyyy>/ledger-attachments/<yyyy-mm>/txn-<id>__<att_id>.<ext>
     - "balance_checkpoint": finance/<yyyy>/balance-checkpoints/<account-folder>/chkpt-<checkpoint_id>__<att_id>.<ext>
+    - "statutory_proof": finance/<yyyy>/statutory-proofs/<yyyy-mm>/<type>-<period>__pay-<payment_id>.<ext>
     - "import_batch": finance/imports/<batch-id>/<clean-filename>
     - "employee_document": hr/employees/<employee_id>-<name-slug>/documents/<safe_name>
     - "employee_bank_proof": hr/employees/<employee_id>-<name-slug>/bank-account-proofs/<safe_name>
@@ -432,6 +433,12 @@ def build_ref(kind: str, **ctx: Any) -> str:
         chkpt_id = str(ctx.get("checkpoint_id", ctx.get("id", "0"))).strip()
         att_id = str(ctx.get("att_id", "0")).strip()
         ref = f"finance/{yyyy}/balance-checkpoints/{account_folder}/chkpt-{chkpt_id}__{att_id}{ext_suffix}"
+
+    elif kind == "statutory_proof":
+        pay_id = str(ctx.get("payment_id", ctx.get("id", "0"))).strip()
+        type_slug = slugify(ctx.get("obligation_type", "statutory"), max_length=30)
+        period = slugify(str(ctx.get("obligation_period") or yyyy_mm), max_length=10)
+        ref = f"finance/{yyyy}/statutory-proofs/{yyyy_mm}/{type_slug}-{period}__pay-{pay_id}{ext_suffix}"
 
     elif kind == "import_batch":
         batch_id = str(ctx.get("batch_id", "0")).strip()

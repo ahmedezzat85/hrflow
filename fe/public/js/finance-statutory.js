@@ -32,7 +32,7 @@ async function loadFinanceStatutory() {
 
   try {
     const params = {};
-    if (_statutoryFilterStatus !== "all") params.status = _statutoryFilterStatus;
+    if (_statutoryFilterStatus !== "all" && _statutoryFilterStatus !== "noproof") params.status = _statutoryFilterStatus;
     if (_statutoryFilterType !== "all") params.obligation_type = _statutoryFilterType;
     if (_statutorySearchQuery) params.search = _statutorySearchQuery;
 
@@ -100,6 +100,7 @@ function updateFinanceStatutoryMetrics() {
   setText("statPillCountEstimated", count("estimated"));
   setText("statPillCountAccrued", count("accrued"));
   setText("statPillCountRemitted", count("remitted"));
+  setText("statPillCountNoProof", _statutoryObligations.filter((o) => StatutoryProof.isMissing(o)).length);
   document.querySelectorAll("#financeStatutoryFilterTabs .fv-pill").forEach((p) => {
     const n = Number((p.querySelector(".fv-pill__count") || {}).textContent || 0);
     p.classList.toggle("fv-pill--zero", !n);
@@ -162,7 +163,9 @@ function renderFinanceStatutoryTable() {
   tbody.innerHTML = "";
 
   let list = [..._statutoryObligations];
-  if (_statutoryFilterStatus !== "all") {
+  if (_statutoryFilterStatus === "noproof") {
+    list = list.filter((o) => StatutoryProof.isMissing(o));
+  } else if (_statutoryFilterStatus !== "all") {
     list = list.filter((o) => o.status === _statutoryFilterStatus);
   }
   if (_statutoryFilterType !== "all") {
@@ -238,6 +241,7 @@ function renderFinanceStatutoryTable() {
       <td class="cell-money fv-num">${cell(obl.amount_remitted || 0, cur)}</td>
       <td class="cell-money fv-num"><div class="fv-amount"><span class="fv-amount__value">${cell(remaining, cur)}</span>${varianceNote}</div></td>
       <td>${status}</td>
+      <td>${StatutoryProof.cellHtml(obl)}</td>
       <td>${actions}</td>
     `;
     tbody.appendChild(tr);
@@ -375,6 +379,8 @@ async function openStatutorySettleModal(id) {
   const dateEl = document.getElementById("statSettleDate");
   const bankEl = document.getElementById("statSettleBankAccount");
   const refEl = document.getElementById("statSettleReference");
+  const proofEl = document.getElementById("statSettleProof");
+  if (proofEl) proofEl.value = "";
 
   if (idEl) idEl.value = obl.id;
 
@@ -483,7 +489,8 @@ async function submitStatutorySettlement() {
 
   if (btn) btn.disabled = true;
   try {
-    await FinanceApi.settleStatutoryObligation(id, {
+    const proofFile = ((document.getElementById("statSettleProof") || {}).files || [])[0];
+    const settled = await FinanceApi.settleStatutoryObligation(id, {
       amount: amount,
       payment_date: payment_date,
       bank_account_id: bank_account_id,
@@ -492,7 +499,12 @@ async function submitStatutorySettlement() {
       payment_type_id: payment_type_id,
       final_payment: !!(document.getElementById("statSettleFinal") || {}).checked,
     });
-    if (typeof showToast === "function") showToast("Statutory remittance recorded successfully", "success");
+    const proof = await StatutoryProof.attachAfterSettle(settled, proofFile);
+    if (proof.ok) {
+      if (typeof showToast === "function") showToast(proofFile ? "Remittance recorded with proof" : "Statutory remittance recorded successfully", "success");
+    } else if (typeof showToast === "function") {
+      showToast("Remittance recorded, but the proof was not attached. Attach it from the table.", "warning");
+    }
     if (typeof closeModal === "function") closeModal("statutorySettleModal");
     await loadFinanceStatutory();
   } catch (err) {

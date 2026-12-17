@@ -37,6 +37,7 @@ const APP_SCRIPT_ORDER = [
   'finance-salespeople.js',
   'finance-revenue.js',
   'finance-bills.js',
+  'statutory-proof.js',
   'payroll-cycle.js',
   'payroll-table.js',
   'finance-payroll.js',
