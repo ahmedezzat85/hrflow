@@ -168,7 +168,7 @@ function openEmployeeModal(id = null) {
     fEmpName.value = e.name || ''; fEmpEmail.value = e.email || ''; fEmpDept.value = e.dept || e.department || ''; fEmpRole.value = e.role || '';
     document.getElementById('fEmpInvoiceId').value = e.invoice_id || '';
     if (canWritePersonal()) loadEmployeePersonalIntoModal(id);
-    fEmpJoin.value = e.join || ''; fEmpStatus.value = e.archived ? '' : (e.status || 'Active'); fEmpStatus.disabled = !!e.archived; fEmpVac.value = (e.vacTotal || 21) - (e.vacUsed || 0);
+    fEmpJoin.value = e.join || ''; fEmpStatus.value = e.archived ? '' : (e.status || 'Active'); fEmpStatus.disabled = !!e.archived; fEmpVac.value = e.vacTotal || 21;
     document.getElementById('fEmpEmploymentState').value = e.employment_state || 'Full-Time';
   } else {
     empNameTouched = false;
@@ -503,7 +503,7 @@ async function viewProfile(id, section) {
     <div class="esc-body ed-kpis">
       <div class="ed-kpi ed-kpi--total" id="detailCompZone">${compZoneInnerHtml(e)}</div>
       ${canReadSalary() ? kpi('Internal USD cash', fmtUSD(Number(e.internalSalaryUsd || 0)), 'paid locally') + kpi('External USD', fmtUSD(Number(e.externalSalaryUsd || 0)), 'US transfer') + kpi('Next raise', escapeHtml(fmtDateShort(e.nextRaise)), nextRaiseDays) : ''}
-      ${kpi('Vacation left', `<span id="detailVacRemaining">${vacRemaining} / ${e.vacTotal || 21}</span>`, `<span id="detailVacUsedSub">days, ${e.vacUsed || 0} used in ${new Date().getFullYear()}</span>`)}
+      ${kpi('Vacation left', `<span id="detailVacRemaining">${vacRemaining} of ${e.vacTotal || 21}</span>`, `<span id="detailVacUsedSub">days left, ${e.vacUsed || 0} used in ${new Date().getFullYear()}</span>`)}
     </div>`;
   document.getElementById('detailMetaBody').innerHTML = `
     ${escRow('fa-envelope', 'Email', e.email, { title: e.email })}
@@ -544,10 +544,10 @@ async function viewProfile(id, section) {
       if (leaveMetaEl) leaveMetaEl.textContent = `${remainingVacDays} of ${totalVacDays} days left`;
       const vacRemainingEl = document.getElementById('detailVacRemaining');
       if (vacRemainingEl) {
-        vacRemainingEl.textContent = `${remainingVacDays} / ${totalVacDays}`;
+        vacRemainingEl.textContent = `${remainingVacDays} of ${totalVacDays}`;
       }
       const vacUsedSubEl = document.getElementById('detailVacUsedSub');
-      if (vacUsedSubEl) vacUsedSubEl.textContent = `days, ${totalVacDays - remainingVacDays} used in ${new Date().getFullYear()}`;
+      if (vacUsedSubEl) vacUsedSubEl.textContent = `days left, ${totalVacDays - remainingVacDays} used in ${new Date().getFullYear()}`;
 
       if (freshConsumption) {
         if (Array.isArray(freshConsumption)) {
