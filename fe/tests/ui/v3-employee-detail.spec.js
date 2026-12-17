@@ -19,6 +19,29 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(head).not.toContainText('Full-Time');
   });
 
+  test('leave history groups by year, keeps work from home out of the list and shows its total', async ({ page }) => {
+    await openProfile(page);
+    const body = page.locator('#detailVacationBody');
+    const year = new Date().getFullYear();
+    // WFH appears only as a count chip, never as a row
+    await expect(page.locator('#detailLeaveMeta .lh-wfh')).toHaveText(new RegExp(`WFH 5 days in ${year}`));
+    await expect(body).not.toContainText('Work From Home');
+    // One block per year, newest first and open, older collapsed
+    const blocks = body.locator('details.lh-year');
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0)).toHaveAttribute('open', '');
+    await expect(blocks.nth(0).locator('.lh-yr')).toHaveText(String(year));
+    await expect(blocks.nth(1)).not.toHaveAttribute('open', '');
+    // Only approved annual leave counts: 2 days (3 pending and 1 sick are excluded)
+    await expect(blocks.nth(0).locator('.lh-used')).toHaveText(/^2 of \d+ days used$/);
+    await expect(blocks.nth(0)).toContainText('Sick leave');
+    await expect(blocks.nth(0).locator('.badge-pill.pill-warning')).toHaveCount(1);
+    // Older year expands on click
+    await blocks.nth(1).locator('summary').click();
+    await expect(blocks.nth(1).locator('.lh-row')).toHaveCount(2);
+    await expect(blocks.nth(1)).toContainText('Unpaid leave');
+  });
+
   test('KPI strip has the mock labels and sub lines', async ({ page }) => {
     await openProfile(page);
     const kpis = page.locator('#detailInfoGrid .ed-kpi');
