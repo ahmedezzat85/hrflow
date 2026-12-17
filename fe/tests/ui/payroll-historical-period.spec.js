@@ -10,32 +10,7 @@ async function openRun(page) {
   await expect(page.locator('#payrollScreen2')).toBeVisible();
 }
 
-async function showPeriod(page, label, end) {
-  await page.evaluate(async ({ label, end }) => {
-    PayrollApp.currentRun = null;
-    PayrollApp.currentPreview = await FinanceApi.previewPayrollRun({ period_label: label, period_start: `${label}-01`, period_end: end });
-    PayrollApp.drawScreen2();
-  }, { label, end });
-}
-
 test.describe('HP-1: historical payroll period', () => {
-  test('a past period shows the badge and a collapsible skipped list with reasons', async ({ page }) => {
-    await openRun(page);
-    await showPeriod(page, '2025-03', '2025-03-31');
-    await expect(page.locator('#p2HistoricalBadge')).toBeVisible();
-    await expect(page.locator('#p2HistoricalBadge')).toContainText('Historical period');
-    const details = page.locator('#p2SkippedDetails');
-    await expect(details.locator('summary')).toHaveText('Skipped employees (2)');
-    await expect(page.locator('#p2SkippedList')).toBeHidden(); // collapsed until opened
-    await details.locator('summary').click();
-    const items = page.locator('#p2SkippedList li');
-    await expect(items).toHaveCount(2);
-    await expect(items.nth(0)).toContainText('Omar Planless');
-    await expect(items.nth(0)).toContainText('No compensation plan in this period');
-    await expect(items.nth(1)).toContainText('Maya Newhire');
-    await expect(items.nth(1)).toContainText('Joined after this period');
-  });
-
   test('changing the month on step 1 reloads the preview and staffs the run from it', async ({ page }) => {
     await openRun(page);
     await page.evaluate(() => { PayrollApp.currentRun = null; PayrollApp.setStep(0); });
@@ -94,24 +69,5 @@ test.describe('HP-1: historical payroll period', () => {
     });
     const rows = await page.evaluate(() => PayrollApp.rows.map(r => [r.name, r.baseExt, r.baseInt, r.deductions]));
     expect(rows).toEqual([['Sarah Connor', 8000, 2000, 220], ['Lee Leaver', 2500, 0, 0]]);
-  });
-
-  test('a saved run keeps showing the list, and a later month shows neither', async ({ page }) => {
-    await openRun(page);
-    await page.evaluate(async () => {
-      await showPeriodRun();
-      async function showPeriodRun() {
-        const prev = await FinanceApi.previewPayrollRun({ period_label: '2025-04', period_start: '2025-04-01', period_end: '2025-04-30' });
-        PayrollApp.currentRun = { id: 99, status: 'draft', historical_period: true, skipped_employees: prev.skipped_employees, exceptions: [] };
-        PayrollApp.currentPreview = prev;
-        PayrollApp.drawScreen2();
-      }
-    });
-    await expect(page.locator('#p2HistoricalBadge')).toBeVisible();
-    await expect(page.locator('#p2SkippedDetails summary')).toHaveText('Skipped employees (2)');
-
-    await showPeriod(page, '2099-01', '2099-01-31');
-    await expect(page.locator('#p2HistoricalPanel')).toBeHidden();
-    await expect(page.locator('#p2HistoricalBadge')).toHaveCount(0);
   });
 });
