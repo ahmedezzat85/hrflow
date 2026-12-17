@@ -191,3 +191,10 @@ def test_run_adjustments_are_refused_off_draft_unknown_employee_and_duplicates(e
 def test_run_adjustment_routes_need_the_prepare_permission(app_client, employee_cookies):
     assert app_client.post("/api/finance/payroll/runs/1/adjustments", json={"employee_id": 1, "type": "BONUS", "amount": 5, "payment_source": "INT"}, cookies=employee_cookies).status_code == 403
     assert app_client.delete("/api/finance/payroll/runs/1/adjustments/adj_x", cookies=employee_cookies).status_code == 403
+
+
+def test_support_and_sales_commission_types_from_the_form_are_accepted():
+    """The payroll screen sends SUPPORT_COMMISSION / COMMISSION; both must validate as a commission."""
+    for raw in ("SUPPORT_COMMISSION", "support_commission", "SALES_COMMISSION", "COMMISSION"):
+        adj = PayrollAdjustmentCreate(employee_id=1, type=raw, amount=50.0, payment_source="INT", description="Support Commission")
+        assert adj.type == "COMMISSION"
