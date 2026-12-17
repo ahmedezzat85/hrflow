@@ -319,6 +319,37 @@
               <div class="fv-sub">No written services agreement is on file. HRFlow shows what was received and never works out tax. Money moved between the entity's own accounts is not income.</div>
             </div>
           </div>
+          <div id="analyticsMorePane" class="fv-an-body" style="display:none">
+            <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="moreError" role="alert" style="display:none">
+              <span id="moreErrorText"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="moreRetry">Retry</button>
+            </div>
+            <div class="fv-inc-toolbar">
+              <div class="fv-pills" id="moreGrain" role="group" aria-label="Period length">
+                <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+                <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+                <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+                <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+              </div>
+              <select id="morePeriod" class="fv-select" data-hv-dropdown="sm" aria-label="Period"></select>
+              <select id="moreCompare" class="fv-select" data-hv-dropdown="sm" aria-label="Compared with"></select>
+              <div class="fv-book-switch fv-inc-toolbar__end" id="moreCurrency" role="group" aria-label="Currency">
+                <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
+                <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
+              </div>
+            </div>
+            <div class="fv-cards fv-inc-cards" id="moreCards"></div>
+            <div class="fv-inc-split" id="moreSplit"></div>
+            <div class="fv-table-card" id="moreTableCard" style="display:none">
+              <div class="fv-an-head fv-inc-cardhead"><h2 class="fv-an-title" id="moreTableTitle"></h2></div>
+              <div class="fv-table-scroll"><table class="fv-table fv-inc-table"><thead id="moreTableHead"></thead><tbody id="moreTableBody"></tbody></table></div>
+            </div>
+            <div class="fv-card fv-inc-recon">
+              <div class="fv-inc-recon__body"><span class="fv-sub" id="moreFoot"></span></div>
+              <button type="button" class="btn btn-outline btn-sm" id="moreLink"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> <span></span></button>
+            </div>
+          </div>
+
           <div id="analyticsCommissionsPane" class="fv-an-body" style="display:none">
             <div class="fv-callout fv-callout--danger fv-callout--row finance-inline-error" id="commissionError" role="alert" style="display:none">
               <span id="commissionErrorText"></span>

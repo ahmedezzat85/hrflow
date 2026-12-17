@@ -22,6 +22,17 @@ test.describe('Analytics, Egypt income (D-070)', () => {
 
   test.afterEach(() => expect(errors).toEqual([]));
 
+  test('No comparison shows plain figures with no change badges', async ({ page }) => {
+    await expect(page.locator('#incomeCard-total')).toContainText('vs Q2 2026');
+    await page.locator('#incomeCompare').selectOption('none');
+    await expect(page.locator('#incomeCard-total')).toContainText('$110,900');
+    await expect(page.locator('#incomeCard-total')).not.toContainText('vs');
+    await expect(page.locator('#incomeCard-total')).toContainText('Q3 2026');
+    await expect(page.locator('#incomeMonthCards .fv-an-change')).toHaveCount(0);
+    await page.locator('#incomeGrain [data-grain="year"]').click();
+    await expect(page.locator('#incomeCompare')).toHaveValue('none');
+  });
+
   test('the four sources, the card figures and the tie to the profit and loss', async ({ page }) => {
     await expect(page).toHaveURL(/analytics\/income/);
     await expect(page.locator('#analyticsReportTitle')).toContainText('Egypt income');

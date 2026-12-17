@@ -1,0 +1,86 @@
+import { test, expect } from '@playwright/test';
+import { openAdminPage } from './helpers/admin-nav.js';
+
+// Analytics: Cash position, Profit and loss summary, Spend by category, Tax and statutory, on mock data with "today"
+// fixed at 5 October 2026 (Q3 2026 is the latest finished quarter). The reports arrive switched off. Mock mode does not
+// prove the server's figures or permissions; the backend report tests do that.
+test.describe('Analytics, the four added reports', () => {
+  let errors;
+
+  test.beforeEach(async ({ page }) => {
+    errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.clock.setFixedTime(new Date('2026-10-05T12:00:00'));
+    await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await page.evaluate(() => localStorage.removeItem('hrflow.analytics.hub.v1'));
+    await openAdminPage(page, 'a-finance-analytics');
+  });
+
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  async function openReport(page, id) {
+    await page.locator(`#analyticsHome [data-switch-on="${id}"]`).click();
+    await page.locator(`#analyticsHome [data-report="${id}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`analytics/${id}`));
+    await expect(page.locator('#moreCards .fv-card').first()).toBeVisible({ timeout: 10000 });
+  }
+
+  test('they start switched off and arrive one at a time', async ({ page }) => {
+    for (const id of ['cash', 'pnl', 'spend', 'tax']) {
+      await expect(page.locator(`#analyticsHome [data-switch-on="${id}"]`)).toBeVisible();
+      await expect(page.locator(`#analyticsHome [data-report="${id}"]`)).toHaveCount(0);
+    }
+    await page.locator('#analyticsHome [data-switch-on="pnl"]').click();
+    await expect(page.locator('#analyticsHome [data-report="pnl"]')).toHaveCount(1);
+    await expect(page.locator('#analyticsHome [data-report="cash"]')).toHaveCount(0);
+  });
+
+  test('Cash position shows cash on hand, money in and out, and the accounts', async ({ page }) => {
+    await openReport(page, 'cash');
+    await expect(page.locator('#analyticsReportTitle')).toContainText('Cash position');
+    await expect(page.locator('#moreCards')).toContainText('$650,000');
+    await expect(page.locator('#moreCards')).toContainText('$95,000');
+    await expect(page.locator('#moreCards')).toContainText('$55,000');
+    await expect(page.locator('#moreCards')).toContainText('$40,000');
+    await expect(page.locator('#moreSplit')).toContainText('Cash by account');
+  });
+
+  test('Profit and loss summary shows revenue, expenses, profit and margin', async ({ page }) => {
+    await openReport(page, 'pnl');
+    await expect(page.locator('#analyticsReportTitle')).toContainText('Egypt entity only');
+    await expect(page.locator('#moreCards')).toContainText('$125,000');
+    await expect(page.locator('#moreCards')).toContainText('$68,000');
+    await expect(page.locator('#moreCards')).toContainText('$57,000');
+    await expect(page.locator('#moreCards')).toContainText('45.6%');
+    await expect(page.locator('#moreSplit')).toContainText('Diagnostic Imaging');
+    await expect(page.locator('#moreSplit')).toContainText('Cloud Hosting');
+  });
+
+  test('Spend by category lists categories and drops the comparison column when asked', async ({ page }) => {
+    await openReport(page, 'spend');
+    await expect(page.locator('#moreCards')).toContainText('$42,500');
+    await expect(page.locator('#moreCards')).toContainText('$28,000');
+    await expect(page.locator('#moreTableBody tr')).toHaveCount(5);
+    await expect(page.locator('#moreTableHead th')).toHaveCount(5);
+    await page.locator('#moreCompare').selectOption('none');
+    await expect(page.locator('#moreTableHead th')).toHaveCount(4);
+    await expect(page.locator('#moreCards .fv-an-change')).toHaveCount(0);
+  });
+
+  test('Tax and statutory shows what was remitted and what is open, and never works out tax', async ({ page }) => {
+    await openReport(page, 'tax');
+    await expect(page.locator('#moreCards')).toContainText('$3,450');
+    await expect(page.locator('#moreCards')).toContainText('$1,500');
+    await expect(page.locator('#moreCards')).toContainText('$1,950');
+    await expect(page.locator('#moreCards')).toContainText('Withheld by customers');
+    await expect(page.locator('#moreTableBody tr')).toHaveCount(3);
+    await expect(page.locator('#moreFoot')).toContainText('never works out tax');
+  });
+
+  test('the link opens the full report in the Reports page', async ({ page }) => {
+    await openReport(page, 'pnl');
+    await page.locator('#moreLink').click();
+    await expect(page).toHaveURL(/finance-reports|reports/);
+  });
+});

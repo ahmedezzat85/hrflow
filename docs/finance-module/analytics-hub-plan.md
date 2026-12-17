@@ -90,3 +90,11 @@ The owner found the built screens unlike the approved boards. Rebuilt to match t
 - **Phone:** the report list is a bottom sheet.
 
 Left out on purpose: the "Whole company" selector (only Egypt income is tied to one entity, and it says so), the "statements to pay" line on the Commissions card (it shows the change against the month before), folding the list to icons, and the future reports the boards used as examples.
+
+## 13. No comparison, and four more reports (17 December 2026)
+
+- **No comparison:** the Compare list on Egypt income (and on each new report) starts with "No comparison". It hides the change badges and the "vs" text, and stays chosen when the period or length changes.
+- **Added, switched off by default, no new endpoints:** Cash position (balances and cash flow, all accounts), Profit and loss summary, Spend by category, Tax and statutory (remitted report and withholding credits). The last three are the Local book only, like Egypt income. They share one page shell in `finance-analytics-more.js`. Each links to its full report in Reports & Export.
+- **Not done:** proof of payment on the tax page (the remitted report does not carry it), a month-by-month trend chart on these pages, card previews and pinned headlines for the new reports (a pinned one shows its name and "Open the report").
+- **Chosen to stay in Reports & Export:** trial balance, balance sheet, general ledger.
+- **Later:** Who owes us (receivables aging) was the next one suggested.
