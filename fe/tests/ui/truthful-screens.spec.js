@@ -145,7 +145,6 @@ test.describe('U3 truthful screens', () => {
 
     // 5. Employee detail table theads have 2 columns each (matching rendered rows)
     await page.evaluate(() => showSection('a-employee-detail', 'admin'));
-    expect(await page.locator('#a-employee-detail table:has(#detailVacationBody) thead th').count()).toBe(2);
     expect(await page.locator('#a-employee-detail table:has(#detailClaimsBody) thead th').count()).toBe(2);
     expect(await page.locator('#a-employee-detail table:has(#detailDocumentsBody) thead th').count()).toBe(2);
   });

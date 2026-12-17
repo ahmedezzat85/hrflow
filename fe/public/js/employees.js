@@ -514,11 +514,22 @@ async function viewProfile(id, section) {
     const consumption = insuranceConsumption.find(c => String(c.employee_id) === String(id));
     document.getElementById('detailInsuranceGrid').innerHTML = consumption && consumption.categories.length ? consumption.categories.map(renderCategoryChip).join('') : '<p class="ed-empty-note">No insurance consumption data available.</p>';
     document.getElementById('detailInsuranceTotal').innerHTML = consumption ? `${fmtMoney(consumption.total_consumed)} <span class="ed-total-of">of ${fmtMoney(consumption.total_limit)}</span>` : '—';
-    showTableSkeleton('detailVacationBody', 2, 3);
+    renderLoadingState('detailVacationBody');
     showTableSkeleton('detailClaimsBody', 2, 3);
     showTableSkeleton('detailDocumentsBody', 2, 2);
     if (window.location && window.location.search && window.location.search.includes('mock=')) {
-      document.getElementById('detailVacationBody').innerHTML = renderEmptyTableRow(2, 'No vacation records in mock view.');
+      const mockYear = new Date().getFullYear();
+      const mockLeave = [
+        { type: 'Annual Leave', start_date: `${mockYear}-12-22`, end_date: `${mockYear}-12-24`, days: 3, status: 'Pending' },
+        { type: 'Sick Leave', start_date: `${mockYear}-10-06`, end_date: `${mockYear}-10-06`, days: 1, status: 'Approved' },
+        { type: 'Annual Leave', start_date: `${mockYear}-03-03`, end_date: `${mockYear}-03-04`, days: 2, status: 'Approved' },
+        { type: 'Work From Home', start_date: `${mockYear}-05-10`, end_date: `${mockYear}-05-14`, days: 5, status: 'Approved' },
+        { type: 'Annual Leave', start_date: `${mockYear - 1}-07-01`, end_date: `${mockYear - 1}-07-12`, days: 10, status: 'Approved' },
+        { type: 'Unpaid Leave', start_date: `${mockYear - 1}-04-14`, end_date: `${mockYear - 1}-04-16`, days: 3, status: 'Approved' },
+      ];
+      const mockView = renderLeaveHistory(mockLeave, e.vacTotal || 21);
+      document.getElementById('detailVacationBody').innerHTML = mockView.html;
+      document.getElementById('detailLeaveMeta').innerHTML = mockView.wfhChip;
       document.getElementById('detailClaimsBody').innerHTML = renderEmptyTableRow(2, 'No insurance claims in mock view.');
       // Documents and bank status have mock data, so the mock view shows their real states (Preview buttons, Missing bank card)
       await loadEmployeeDocuments(id);
@@ -535,13 +546,13 @@ async function viewProfile(id, section) {
       ]);
       // Sequence guard: a slower earlier profile load must not overwrite a later one
       if (String(currentDetailEmployeeId) !== String(id)) return;
-      const usedVacDays = vacHistory
-        .filter(v => v.status === 'Approved' && (v.type === 'Annual Leave' || !v.type))
-        .reduce((sum, v) => sum + (Number(v.days) || 0), 0);
       const totalVacDays = e.vacTotal || 21;
+      // This year only, like the server's vac_used; older years used to inflate the count
+      const usedVacDays = sumLeaveDays(vacHistory.filter(isAnnualRecord), new Date().getFullYear());
       const remainingVacDays = Math.max(0, totalVacDays - usedVacDays);
+      const leaveView = renderLeaveHistory(vacHistory, totalVacDays);
       const leaveMetaEl = document.getElementById('detailLeaveMeta');
-      if (leaveMetaEl) leaveMetaEl.textContent = `${remainingVacDays} of ${totalVacDays} days left`;
+      if (leaveMetaEl) leaveMetaEl.innerHTML = leaveView.wfhChip;
       const vacRemainingEl = document.getElementById('detailVacRemaining');
       if (vacRemainingEl) {
         vacRemainingEl.textContent = `${remainingVacDays} of ${totalVacDays}`;
@@ -560,7 +571,7 @@ async function viewProfile(id, section) {
         }
       }
 
-      document.getElementById('detailVacationBody').innerHTML = vacHistory.map(v => `<tr><td data-label="Type"><div class="ed-title">${escapeHtml(v.type)} \u00b7 ${v.days}</div><div class="ed-sub">${v.start_date} to ${v.end_date}</div></td><td data-label="Status" class="ed-status">${statusPill(v.status)}</td></tr>`).join('') || renderEmptyTableRow(2, 'No vacation records yet.', 'fa-solid fa-umbrella-beach');
+      document.getElementById('detailVacationBody').innerHTML = leaveView.html;
       const empClaims = claims.filter(c => String(c.employee_id || c.Employee_Id || c.employeeId) === String(id) || (e.name && (c.employee_name || c.Employee_Name || '').toLowerCase() === e.name.toLowerCase()));
       document.getElementById('detailClaimsBody').innerHTML = empClaims.map(c => {
         const cat = c.category || c.Category || c.claim_category || c.type || '—';
@@ -1401,3 +1412,47 @@ async function saveTaxMethod(evt) {
   }
 }
 
+
+// Leave history card: one collapsible block per year (newest open), work from home reduced to this year's day count.
+// Only annual leave counts toward the entitlement, matching employees.vac_used on the server (approved, by start year).
+const LEAVE_ICONS = {
+  annual: { cls: 'lh-ico--annual', icon: 'fa-umbrella-beach', label: 'Annual leave' },
+  sick: { cls: 'lh-ico--sick', icon: 'fa-heart-pulse', label: 'Sick leave' },
+  unpaid: { cls: 'lh-ico--unpaid', icon: 'fa-calendar-xmark', label: 'Unpaid leave' },
+};
+function leaveKind(type) {
+  if (type === 'Sick Leave') return 'sick';
+  if (type === 'Unpaid Leave') return 'unpaid';
+  return 'annual';
+}
+function isWfhRecord(v) { return v.type === 'Work From Home'; }
+function isAnnualRecord(v) { return !isWfhRecord(v) && leaveKind(v.type) === 'annual'; }
+function leaveYear(v) { return String(v.start_date || '').slice(0, 4); }
+function sumLeaveDays(list, year, onlyApproved = true) {
+  return list.filter(v => leaveYear(v) === String(year) && (!onlyApproved || v.status === 'Approved'))
+    .reduce((s, v) => s + (Number(v.days) || 0), 0);
+}
+function renderLeaveHistory(history, totalDays) {
+  const thisYear = new Date().getFullYear();
+  const wfhDays = sumLeaveDays(history.filter(isWfhRecord), thisYear);
+  const leave = history.filter(v => !isWfhRecord(v));
+  const usedByYear = y => sumLeaveDays(leave.filter(isAnnualRecord), y);
+  const years = [...new Set(leave.map(leaveYear).filter(Boolean))].sort().reverse();
+  const wfhChip = `<span class="lh-wfh"><i class="fa-solid fa-house-laptop"></i>WFH ${wfhDays} ${wfhDays === 1 ? 'day' : 'days'} in ${thisYear}</span>`;
+  if (!years.length) {
+    return { wfhChip, html: '<p class="lh-empty">No leave records yet.</p>' };
+  }
+  const blocks = years.map((y, i) => {
+    const used = usedByYear(y);
+    const pct = totalDays ? Math.min(100, Math.round((used / totalDays) * 100)) : 0;
+    const rows = leave.filter(v => leaveYear(v) === y)
+      .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))
+      .map(v => {
+        const k = LEAVE_ICONS[leaveKind(v.type)];
+        const days = Number(v.days) || 0;
+        return `<div class="lh-row"><span class="lh-ico ${k.cls}"><i class="fa-solid ${k.icon}"></i></span><div class="lh-mid"><div class="ed-title">${escapeHtml(leaveYear(v) === String(v.end_date || '').slice(0, 4) ? fmtDateRange(v.start_date, v.end_date).replace(/ \d{4}$/, '') : fmtDateRange(v.start_date, v.end_date))}</div><div class="ed-sub">${escapeHtml(k.label)} · ${days} ${days === 1 ? 'day' : 'days'}</div></div>${statusPill(v.status)}</div>`;
+      }).join('');
+    return `<details class="lh-year"${i === 0 ? ' open' : ''}><summary class="lh-sum"><span class="lh-yr">${escapeHtml(y)}</span><span class="lh-used">${used} of ${totalDays} days used</span><i class="fa-solid fa-chevron-right lh-chev"></i><span class="lh-bar${pct >= 80 ? ' lh-bar--high' : ''}"><i style="width:${pct}%"></i></span></summary>${rows}</details>`;
+  }).join('');
+  return { wfhChip, html: `${blocks}<p class="lh-note">Only annual leave counts toward the ${totalDays} days.</p>` };
+}
