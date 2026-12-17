@@ -2414,7 +2414,7 @@ class PayrollAdjustmentBase(BaseModel):
     def validate_type(cls, v: str) -> str:
         v_upper = v.upper()
         if v_upper not in ["COMMISSION", "BONUS"]:
-            if v.lower() in ["commission_sales", "commission_support", "commission"]:
+            if v.lower() in ["commission_sales", "commission_support", "commission", "sales_commission", "support_commission"]:
                 return "COMMISSION"
             if v.lower() in ["bonus"]:
                 return "BONUS"
