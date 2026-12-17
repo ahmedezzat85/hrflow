@@ -38,7 +38,11 @@ from finance.repositories.compensation_plan_repository import CompensationPlanRe
 from finance import payroll_eligibility
 from repositories.social_insurance_repository import SocialInsuranceRepository
 from repositories.tax_method_repository import TaxMethodRepository
-from finance.services.payroll_calculation_helper import validate_and_calculate_internal_statutory
+from finance.services.payroll_calculation_helper import (
+    PayrollCalculationException,
+    apply_taxable_variable_pay,
+    validate_and_calculate_internal_statutory,
+)
 from finance.services.payroll_statutory_sync import ensure_run_obligations
 
 # In-memory store for active previews and draft adjustments during runner execution
@@ -1225,6 +1229,19 @@ class PayrollService:
         preview["total_net"] = total_net
         preview["total_payment_amount"] = total_net
 
+        # Bonuses and commissions are taxed with the salary (D-074)
+        int_adjustments = {r["employee_id"]: r["int_adjustments_total"] for r in recipients}
+        tax_cache: Dict[Any, Any] = {}
+        for line in preview.get("lines", []):
+            if line.get("is_adjustment") or (line.get("compensation_type") or "internal_usd_cash") != "internal_usd_cash":
+                continue
+            self._tax_variable_pay_on_line(line, int_adjustments.get(line.get("employee_id"), 0.0), tax_cache)
+        taxed_lines = [l for l in preview.get("lines", []) if not l.get("is_adjustment")]
+        preview["total_employee_tax_egp"] = round(sum(float(l.get("employee_tax_egp") or 0.0) for l in taxed_lines), 2)
+        preview["total_flat_tax_egp"] = self._sum_flat_tax(taxed_lines)
+        preview["total_deductions"] = round(sum(float(l.get("deductions_total") or 0.0) for l in taxed_lines), 2)
+        preview["total_employer_cost"] = round(total_net + sum(float(l.get("employer_cost_extra") or 0.0) for l in taxed_lines), 2)
+
         # Re-sync lines
         base_lines = [l for l in preview.get("lines", []) if not l.get("is_adjustment")]
         adj_lines = []
@@ -1661,9 +1678,80 @@ class PayrollService:
                 total += float(get("employee_tax_egp") or 0.0)
         return round(total, 2)
 
+    # ------------------------------------------------------------------
+    # Bonuses and commissions are taxable (D-074)
+    # ------------------------------------------------------------------
+    _VARIABLE_LINE_TYPES = ("bonus", "commission_sales", "commission_support")
+    _TAX_LOCKED_STATUSES = ("paid", "partially_paid", "processing")
+
+    def _tax_settings_for(self, version_id: Optional[int], cache: Dict[Any, Any]) -> Optional[Dict[str, Any]]:
+        if version_id is None:
+            return None
+        if version_id not in cache:
+            row = self.db.query(PayrollTaxSettingsDB).filter(PayrollTaxSettingsDB.id == version_id).first()
+            cache[version_id] = (
+                {"id": row.id, "tax_limit_p_egp": row.tax_limit_p_egp, "brackets": json.loads(row.brackets_json or "[]")} if row else None
+            )
+        return cache[version_id]
+
+    def _tax_variable_pay_on_line(self, line, variable_net_usd: float, cache: Dict[Any, Any]) -> None:
+        """Re-computes the tax fields of one internal salary line (a PayrollLineDB or a preview line dict) so the
+        employee's internal bonuses and commissions are taxed with the salary. Derived from the line's recurring
+        snapshot, so it is repeatable: the bonuses can change and the tax follows. A line without the snapshot
+        (older runs) is left as it is."""
+        get = line.get if isinstance(line, dict) else (lambda k, _l=line: getattr(_l, k, None))
+        if get("base_gross_egp") is None or not get("fx_rate_snapshot"):
+            return
+        base = {
+            "fx_rate": float(get("fx_rate_snapshot") or 0.0),
+            "salary_basis": get("salary_basis_snapshot"),
+            "configured_internal_salary_usd": float(get("configured_internal_salary_usd_snapshot") or 0.0),
+            "base_gross_egp": float(get("base_gross_egp") or 0.0),
+            "employee_social_insurance_egp": float(get("employee_social_insurance_egp") or 0.0),
+            "employer_social_insurance_egp": float(get("employer_social_insurance_egp") or 0.0),
+            "tax_method": get("tax_method_snapshot") or "progressive",
+            "flat_rate": float(get("tax_rate_snapshot") or 0.0),
+        }
+        try:
+            result = apply_taxable_variable_pay(base, variable_net_usd, self._tax_settings_for(get("tax_settings_version_id"), cache))
+        except PayrollCalculationException as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Could not tax the bonus for employee #{get('employee_id')}: {exc.description}")
+        if result is None:
+            return
+        for key, value in result.items():
+            if isinstance(line, dict):
+                line[key] = value
+            else:
+                setattr(line, key, value)
+
+    def _tax_variable_pay_on_run(self, run: PayrollRunDB, lines: List[PayrollLineDB]) -> None:
+        """Taxes each employee's internal bonuses and commissions with the salary line. External-source ones are not
+        taxed here. Paid runs are never touched. An employee with a bonus but no internal salary line has nothing to
+        tax it on and is left as before."""
+        if run.status in self._TAX_LOCKED_STATUSES:
+            return
+        external: Dict[int, float] = {}
+        for a in self.db.query(PayrollAdjustmentDB).filter(
+            PayrollAdjustmentDB.payroll_run_id == run.id,
+            PayrollAdjustmentDB.status != "REMOVED",
+            PayrollAdjustmentDB.payment_source == "EXT",
+        ):
+            external[a.employee_id] = external.get(a.employee_id, 0.0) + float(a.amount or 0.0)
+        extra: Dict[int, float] = {}
+        for l in lines:
+            if (l.compensation_type or "") in self._VARIABLE_LINE_TYPES:
+                extra[l.employee_id] = extra.get(l.employee_id, 0.0) + float(l.net_pay or 0.0)
+        cache: Dict[Any, Any] = {}
+        for l in lines:
+            if (l.compensation_type or "internal_usd_cash") != "internal_usd_cash":
+                continue
+            taxable = max(extra.get(l.employee_id, 0.0) - external.get(l.employee_id, 0.0), 0.0)
+            self._tax_variable_pay_on_line(l, round(taxable, 2), cache)
+
     def _recalculate_run_aggregates(self, run: PayrollRunDB) -> None:
         """Recalculates net payment totals and headcount for a payroll run from its lines."""
         lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).all()
+        self._tax_variable_pay_on_run(run, lines)
         tot_net = round(sum(float(l.net_pay or 0.0) for l in lines), 2)
         tot_gross = round(sum(float(l.base_salary or 0.0) for l in lines), 2)
         tot_deductions = round(sum(float(l.deductions_total or 0.0) for l in lines), 2)

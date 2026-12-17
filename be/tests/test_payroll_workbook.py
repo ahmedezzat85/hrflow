@@ -195,3 +195,18 @@ def test_refuses_what_it_cannot_export(app_client, admin_cookies, runs):
 def test_needs_payroll_permission(app_client, employee_cookies, runs):
     assert _get(app_client, None, runs["ids"]).status_code == 401
     assert _get(app_client, employee_cookies, runs["ids"]).status_code == 403
+
+
+def test_a_taxed_bonus_is_inside_gross_and_not_added_to_the_net_again(app_client, admin_cookies, runs):
+    """From D-074 the run taxes bonuses with the salary: the line carries the variable gross, so the sheet must not add the commission on top."""
+    with get_db_context() as db:
+        line = db.query(PayrollLineDB).filter_by(payroll_run_id=runs["ids"][0], employee_id=runs["arabic"], compensation_type="internal_usd_cash").one()
+        line.variable_gross_egp = Decimal("1000")
+        db.commit()
+
+    wb = _book(_get(app_client, admin_cookies, runs["ids"][:1]))
+    ws = wb["يناير 2026"]
+    row = _rows(ws)[ARABIC]
+
+    assert ws[f"I{row}"].value == f"=ROUND(C{row}-F{row}-G{row},2)"
+    assert "E" not in ws[f"I{row}"].value.replace("ROUND", "")
