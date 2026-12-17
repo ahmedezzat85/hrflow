@@ -29,7 +29,7 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(kpis.nth(2)).toContainText('US transfer');
     await expect(kpis.nth(3)).toContainText('Next raise');
     await expect(kpis.nth(4)).toContainText('Vacation left');
-    await expect(kpis.nth(4)).toContainText(/days, \d+ used in \d{4}/);
+    await expect(kpis.nth(4)).toContainText(/days left, \d+ used in \d{4}/);
   });
 
   test('bank card: missing details show a flag, the alert text and an Add action; on file shows the details', async ({ page }) => {
