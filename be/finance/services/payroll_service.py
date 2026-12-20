@@ -339,7 +339,7 @@ class PayrollService:
 
     def _require_funding_accounts(self, run: PayrollRunDB) -> None:
         """Stops payment and journal posting until each funding leg that carries net pay has an active account."""
-        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).all()
+        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
         ext_net = sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type == "external_usd")
         int_net = sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type != "external_usd")
         needed = []
@@ -553,7 +553,7 @@ class PayrollService:
         candidates = self.db.query(EmployeeDB)
         if not historical:
             candidates = candidates.filter(EmployeeDB.status.ilike("active"), EmployeeDB.archived_at.is_(None))
-        employees = candidates.order_by(EmployeeDB.name.asc()).all()
+        employees = candidates.order_by(EmployeeDB.id.asc()).all()
 
         comp_repo = CompensationPlanRepository(self.db)
         skipped_employees: List[Dict[str, Any]] = []
@@ -1750,7 +1750,7 @@ class PayrollService:
 
     def _recalculate_run_aggregates(self, run: PayrollRunDB) -> None:
         """Recalculates net payment totals and headcount for a payroll run from its lines."""
-        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).all()
+        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
         self._tax_variable_pay_on_run(run, lines)
         tot_net = round(sum(float(l.net_pay or 0.0) for l in lines), 2)
         tot_gross = round(sum(float(l.base_salary or 0.0) for l in lines), 2)
@@ -2061,7 +2061,7 @@ class PayrollService:
         )
 
         plan_types = {"external_usd", "internal_usd_cash"}
-        old_lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).all()
+        old_lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
         replaced = 0
         for old in old_lines:
             if old.compensation_type in plan_types and old.fx_rate_snapshot is not None:
@@ -2431,7 +2431,7 @@ class PayrollService:
             )
         self._require_funding_accounts(run)
 
-        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run_id).all()
+        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run_id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
         now = datetime.utcnow()
 
         for line in lines:
@@ -2493,7 +2493,7 @@ class PayrollService:
         from finance.repositories.ledger_repository import LedgerRepository
 
         run_currency = (run.currency or "USD").upper()
-        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).all()
+        lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
         ext_net = round(sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type == "external_usd"), 2)
         int_net = round(sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type != "external_usd"), 2)
 
