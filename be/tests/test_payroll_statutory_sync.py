@@ -7,7 +7,7 @@ from db import get_db_context
 from finance.models import PayrollRunDB, StatutoryObligationDB
 from finance.services.payroll_statutory_sync import backfill_finalized_runs, ensure_run_obligations
 from invoice_test_helpers import account_balance
-from test_finance_payroll_posting import _account
+from test_finance_payroll_posting import RUNS, _account
 
 URL = "/api/finance/statutory-obligations"
 
@@ -94,3 +94,61 @@ def test_statutory_payment_from_a_usd_account_is_refused(app_client, admin_cooki
         f"{URL}/{obl}/settle", json={"amount": 500.0, "payment_date": "2031-07-10", "bank_account_id": usd}, cookies=admin_cookies
     )
     assert resp.status_code == 400 and resp.json()["detail"]["code"] == "currency_mismatch"
+
+
+def _revert(app_client, admin_cookies, run_id):
+    return app_client.post(f"{RUNS}/{run_id}/revert-to-draft", json={"reason": "Wrong bonus entered"}, cookies=admin_cookies)
+
+
+def test_revert_removes_untouched_estimates_so_finalize_reopens_them_from_new_totals(app_client, admin_cookies):
+    run_id = _run("2031-05", tax=900.0, si=1400.0)
+    with get_db_context() as db:
+        run = db.query(PayrollRunDB).filter(PayrollRunDB.id == run_id).first()
+        ensure_run_obligations(db, run)
+        db.commit()
+    assert len(_for_run(run_id)) == 2
+
+    resp = _revert(app_client, admin_cookies, run_id)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "draft"
+    assert _for_run(run_id) == []
+
+    with get_db_context() as db:  # edited totals, finalized again
+        run = db.query(PayrollRunDB).filter(PayrollRunDB.id == run_id).first()
+        run.total_employee_tax_egp, run.total_social_insurance_egp = 1000.0, 1500.0
+        ensure_run_obligations(db, run)
+        db.commit()
+    rows = {o["obligation_type"]: o for o in _for_run(run_id)}
+    assert rows["income_tax"]["amount_estimated"] == 1000.0
+    assert rows["social_insurance_employee"]["amount_estimated"] == 1500.0
+
+
+def test_revert_keeps_an_obligation_the_user_already_confirmed(app_client, admin_cookies):
+    run_id = _run("2031-06", tax=900.0, si=1400.0)
+    with get_db_context() as db:
+        run = db.query(PayrollRunDB).filter(PayrollRunDB.id == run_id).first()
+        ensure_run_obligations(db, run)
+        tax = db.query(StatutoryObligationDB).filter(
+            StatutoryObligationDB.source_id == run_id, StatutoryObligationDB.obligation_type == "income_tax"
+        ).first()
+        tax.status = "accrued"
+        db.commit()
+    assert _revert(app_client, admin_cookies, run_id).status_code == 200
+    assert [o["obligation_type"] for o in _for_run(run_id)] == ["income_tax"]
+
+
+def test_revert_is_refused_once_a_statutory_payment_was_recorded(app_client, admin_cookies):
+    run_id = _run("2031-07", tax=900.0, si=1400.0)
+    with get_db_context() as db:
+        run = db.query(PayrollRunDB).filter(PayrollRunDB.id == run_id).first()
+        ensure_run_obligations(db, run)
+        si = db.query(StatutoryObligationDB).filter(
+            StatutoryObligationDB.source_id == run_id, StatutoryObligationDB.obligation_type == "social_insurance_employee"
+        ).first()
+        si.amount_remitted = 1400.0
+        db.commit()
+    resp = _revert(app_client, admin_cookies, run_id)
+    assert resp.status_code == 400 and "statutory payment" in resp.json()["detail"]
+    with get_db_context() as db:
+        assert db.query(PayrollRunDB).filter(PayrollRunDB.id == run_id).first().status == "finalized"
+    assert len(_for_run(run_id)) == 2  # the rolled-back revert deleted nothing
