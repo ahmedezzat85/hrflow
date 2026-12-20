@@ -1003,7 +1003,7 @@ class PayrollRunDB(Base):
               sqlite_where=text("voucher_number IS NOT NULL"), postgresql_where=text("voucher_number IS NOT NULL")),
     )
 
-    lines = relationship("PayrollLineDB", back_populates="payroll_run", cascade="all, delete-orphan")
+    lines = relationship("PayrollLineDB", back_populates="payroll_run", cascade="all, delete-orphan", order_by="(PayrollLineDB.employee_id, PayrollLineDB.id)")
     adjustments = relationship("PayrollAdjustmentDB", back_populates="payroll_run", cascade="all, delete-orphan")
     external_funding_account = relationship("FinanceBankAccountDB", foreign_keys=[external_funding_account_id])
     internal_funding_account = relationship("FinanceBankAccountDB", foreign_keys=[internal_funding_account_id])

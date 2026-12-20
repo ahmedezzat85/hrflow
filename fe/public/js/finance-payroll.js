@@ -120,7 +120,8 @@
       (this.rows || []).forEach(r => {
         if (r.bonuses && r.bonuses.length) existingBonusesMap[r.id] = r.bonuses;
       });
-      return emps.map(e => {
+      // always in employee ID order, so every screen lists the people the same way
+      return [...emps].sort((a, b) => Number(a.id) - Number(b.id)).map(e => {
         const baseExt = Number(e.externalSalaryUsd !== undefined ? e.externalSalaryUsd : (e.external_salary_usd || 0));
         let baseInt = Number(e.internalSalaryUsd !== undefined ? e.internalSalaryUsd : (e.internal_salary_usd || 0));
         if (baseExt === 0 && baseInt === 0 && e.salary) {
@@ -1153,7 +1154,7 @@
       const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
       const bFilter = bonusFilter ? bonusFilter.value : 'all';
 
-      let filtered = [...this.rows];
+      let filtered = [...this.rows].sort((a, b) => Number(a.id) - Number(b.id));
       if (q) {
         filtered = filtered.filter(r => r.name.toLowerCase().includes(q) || String(r.id).includes(q));
       }
@@ -1673,7 +1674,7 @@
             }
           }
         });
-        const employeeEntries = Array.from(empMap.values());
+        const employeeEntries = Array.from(empMap.values()).sort((a, b) => Number(a.employee_id) - Number(b.employee_id));
 
         employeeEntries.forEach(l => {
           const insBase = Number(l.insured_base_egp_snapshot || 0);
