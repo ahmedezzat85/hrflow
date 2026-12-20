@@ -1469,21 +1469,26 @@
   .fv .fv-table--invoices,
   .fv .fv-table--ledger,
   .fv .fv-table--cheques,
-  .fv .fv-table--statutory,
   .fv .fv-table--statements { min-width: 1150px; }
   /* Bills fits its card at 1440 px (1082 px wide) */
   .fv .fv-table--bills { min-width: 1080px; }
 }
 
-.fv .fv-table--statutory { table-layout: fixed; }
-.fv .fv-table--statutory th:nth-child(1) { width: 22%; }
-.fv .fv-table--statutory th:nth-child(2) { width: 8%; }
-.fv .fv-table--statutory th:nth-child(3) { width: 8%; }
-.fv .fv-table--statutory th:nth-child(4) { width: 8%; }
-.fv .fv-table--statutory th:nth-child(5) { width: 8%; }
-.fv .fv-table--statutory th:nth-child(6) { width: 9%; }
-.fv .fv-table--statutory th:nth-child(7) { width: 10%; }
-.fv .fv-table--statutory th:nth-child(8) { width: 9%; }
+/* Columns size to their content (cells below do not wrap), so no value can run into its neighbour;
+   the obligation name and notes take the wrapping. */
+.fv .fv-table--statutory th:nth-child(1) { min-width: 170px; }
+.fv .fv-table--statutory th,
+.fv .fv-table--statutory td { padding-left: 6px; padding-right: 6px; }
+.fv .fv-table--statutory .fv-cell-main__name,
+.fv .fv-table--statutory .fv-sub { white-space: normal; }
+.fv .fv-table--statutory td span.fv-muted { font-size: 12px; }
+.fv .fv-table--statutory tbody td:last-child { padding-right: 6px; padding-left: 0; }
+/* The row action stays in view when a narrow window makes the table scroll sideways */
+@media (min-width: 769px) {
+  .fv .fv-table--statutory th:last-child,
+  .fv .fv-table--statutory td:last-child { position: sticky; right: 0; background: var(--surface); }
+  .fv .fv-table--statutory th:last-child { background: var(--fv-surface); }
+}
 
 .fv .fv-table--subs td:last-child,
 .fv .fv-table--statutory td:last-child {
