@@ -33,8 +33,8 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(blocks.nth(0).locator('.lh-yr')).toHaveText(String(year));
     await expect(blocks.nth(1)).not.toHaveAttribute('open', '');
     // Approved totals per type; the 3 pending days are excluded
-    await expect(blocks.nth(0).locator('.lh-used')).toHaveText(/^Annual: 2 of \d+ days used · Sick: 1 day$/);
-    await expect(blocks.nth(1).locator('.lh-used')).toHaveText('Annual: 10 days · Unpaid: 3 days');
+    await expect(blocks.nth(0).locator('.lh-used')).toHaveText(/^Annual: \d+ of \d+ days left · Sick: 1 day$/);
+    await expect(blocks.nth(1).locator('.lh-used')).toHaveText('Annual: 10 days used · Unpaid: 3 days');
     // Every row states its length; only a row that is not approved names its status
     await expect(blocks.nth(0).locator('.lh-days')).toHaveText(['3 days', '1 day', '2 days']);
     await expect(blocks.nth(0)).not.toContainText('Approved');
@@ -56,7 +56,7 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(kpis.nth(2)).toContainText('US transfer');
     await expect(kpis.nth(3)).toContainText('Next raise');
     await expect(kpis.nth(4)).toContainText('Vacation left');
-    await expect(kpis.nth(4)).toContainText(/\d+ days?.*\d+ of \d+ used in \d{4}/s);
+    await expect(kpis.nth(4)).toContainText(/\d+ of \d+.*days left in \d{4}/s);
   });
 
   test('bank card: missing details show a flag, the alert text and an Add action; on file shows the details', async ({ page }) => {
