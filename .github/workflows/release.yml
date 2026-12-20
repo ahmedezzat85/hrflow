@@ -3,7 +3,8 @@ name: Release
 # One click: tag the latest main with the next version and deploy it to production.
 #   gh workflow run release.yml -f bump=patch          (or GitHub > Actions > Release > Run workflow)
 # It waits for the required checks on the latest main, creates the next vX.Y.Z tag, then starts "Deploy production" for
-# that tag. The deploy itself (backup, build, migrations, health check, automatic rollback) is unchanged.
+# that tag. If GitHub never started CI for that commit (a dropped push event), it starts CI itself and keeps waiting.
+# The deploy itself (backup, build, migrations, health check, automatic rollback) is unchanged.
 # A dry run only prints the version it would create and the state of the checks; it creates no tag and deploys nothing.
 on:
   workflow_dispatch:
@@ -79,11 +80,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.v.outputs.sha }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           # The same three checks "Deploy production" requires. Checks run on every push to main, so right after a
           # merge they may still be running: wait for them (up to 35 minutes) instead of failing.
           REQUIRED=("Backend tests (Python 3.12)" "Frontend build and tests (Node 22)" "Finance UX quality gate")
           DEADLINE=$((SECONDS + 2100))
+          CI_GRACE=$((SECONDS + 120))
+          CI_STARTED=0
           while true; do
             gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv' > checks.tsv
             PENDING=0
@@ -95,6 +99,16 @@ jobs:
               else echo "ok: $name"; fi
             done
             [ "$PENDING" = 0 ] && break
+            # No CI run at all for this commit means nothing will ever report: start it. Only when there is none,
+            # because a second run would cancel one in progress (concurrency in finance-ux-ci.yml).
+            if [ "$DRY_RUN" != "true" ] && [ "$CI_STARTED" = 0 ] && [ $SECONDS -ge $CI_GRACE ]; then
+              RUNS=$(gh run list --repo "${{ github.repository }}" --workflow finance-ux-ci.yml --commit "$SHA" --json databaseId --jq length)
+              if [ "$RUNS" = 0 ]; then
+                echo "No CI run exists for $SHA: starting Finance UX CI on main."
+                gh workflow run finance-ux-ci.yml --repo "${{ github.repository }}" --ref main
+                CI_STARTED=1
+              fi
+            fi
             [ $SECONDS -ge $DEADLINE ] && { echo "Timed out waiting for the required checks on $SHA."; exit 1; }
             sleep 30
           done
