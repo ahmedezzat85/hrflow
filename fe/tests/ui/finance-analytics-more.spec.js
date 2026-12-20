@@ -47,8 +47,22 @@ test.describe('Analytics, the four added reports', () => {
     await expect(page.locator('#moreCards')).toContainText('$650,000');
     await expect(page.locator('#moreCards')).toContainText('$95,000');
     await expect(page.locator('#moreCards')).toContainText('$55,000');
-    await expect(page.locator('#moreCards')).toContainText('$40,000');
+    await expect(page.locator('#moreAnswer')).toContainText('Cash rose $40,000');
     await expect(page.locator('#moreSplit')).toContainText('Cash by account');
+  });
+
+  test('Cash position says how long the money lasts and draws each month end', async ({ page }) => {
+    await openReport(page, 'cash');
+    await expect(page.locator('#moreAnswer')).toContainText(/\$650,000 on hand, about \d+ months? of spending\./);
+    await expect(page.locator('#moreTrend .fv-home-axis span')).toHaveCount(9);
+    await expect(page.locator('#moreTrend .fv-home-line__now')).toHaveCount(1);
+    await expect(page.locator('#moreCards')).toContainText('Months of cover');
+    await page.locator('#analyticsRail [data-report="cash"]').click();
+    await page.locator('#analyticsPinBtn').click();
+    await page.locator('#analyticsRailHome').click();
+    const home = page.locator('#analyticsHomeCards [data-card="cash"]');
+    await expect(home.locator('.fv-home-card__headline')).toContainText('on hand');
+    await expect(home.locator('.fv-home-line__now')).toHaveCount(1);
   });
 
   test('Profit and loss summary shows revenue, expenses, profit and margin', async ({ page }) => {

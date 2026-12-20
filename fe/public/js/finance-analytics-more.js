@@ -45,6 +45,40 @@ window.AnalyticsMore = (() => {
   }
   const td = (v, num) => `<td${num ? ' class="fv-num"' : ""}>${v}</td>`;
 
+  // ---- cash: month ends and how long the money lasts ----------------------------------------------------------
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const outflows = (f) => -cents([].concat(f.operating_activities || [], f.investing_activities || [], f.financing_activities || []).map((a) => Number(a.amount || 0)).filter((v) => v < 0));
+  // Cash on hand at each month end of the period's year, up to the end of the period (today for a running month).
+  async function monthEnds(period, currency) {
+    const last = period.months[period.months.length - 1];
+    const months = MON.map((label, i) => ({ label, key: `${period.year}-${String(i + 1).padStart(2, "0")}` })).filter((m) => m.key <= last && m.key <= page().thisMonth());
+    return Promise.all(months.map(async (m) => {
+      const end = lastDay(m.key);
+      const b = await FinanceApi.getBalancesReport({ as_of_date: end < today() ? end : today(), book: "consolidated" });
+      return { ...m, value: Number((b.currency_totals || {})[currency] || 0) };
+    }));
+  }
+  // Cash on hand divided by the average money paid out per month of the period. Null when nothing was paid out.
+  function monthsOfCover(onHand, spent, period) {
+    const count = period.months.filter((m) => m <= page().thisMonth()).length;
+    const average = count ? spent / count : 0;
+    return average > 0 && onHand > 0 ? { months: Math.floor(onHand / average), average: Math.round(average) } : null;
+  }
+  const coverWords = (cover) => (cover ? `about ${cover.months} ${cover.months === 1 ? "month" : "months"} of spending` : "");
+  const moneyIn = (v, currency) => FinanceUI.moneyHtml(v, currency).replace(/\.00(?!\d)/, "");
+  function cashLine(points, currency) {
+    if (points.length < 2) return '<div class="fv-sub">The line needs at least two month ends.</div>';
+    const W = 560, H = 170, max = Math.max(1, ...points.map((p) => p.value)), min = Math.min(0, ...points.map((p) => p.value));
+    const x = (i) => 6 + (i * (W - 12)) / (points.length - 1);
+    const y = (v) => H - 6 - ((v - min) / (max - min)) * (H - 18);
+    const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+    const spoken = points.map((p) => `${p.label} ${FinanceFormat.formatMoney(p.value, currency)}`).join(", ");
+    const end = points[points.length - 1];
+    return `<svg class="fv-home-line" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(`Cash at each month end: ${spoken}`)}"><polygon class="fv-home-line__area" points="${x(0)},${H - 6} ${line} ${x(points.length - 1)},${H - 6}"/><polyline class="fv-home-line__now" points="${line}"/><path class="fv-home-line__dot" d="M${x(points.length - 1).toFixed(1)},${y(end.value).toFixed(1)}h0"/></svg>
+      <div class="fv-home-axis" aria-hidden="true">${points.map((p) => `<span>${esc(p.label)}</span>`).join("")}</div>
+      <div class="fv-home-ends"><span>${esc(points[0].label)}: ${moneyIn(points[0].value, currency)}</span><span>${esc(end.label)}: ${moneyIn(end.value, currency)}</span></div>`;
+  }
+
   // ---- the four reports ------------------------------------------------------------------------------------
   const REPORTS = {
     cash: {
@@ -55,8 +89,8 @@ window.AnalyticsMore = (() => {
         const asOf = (p) => { const end = range(p).date_to; return end < today() ? end : today(); };
         const flow = (p) => FinanceApi.getCashFlowReport({ ...range(p), currency: state.currency, book: "consolidated" });
         const bal = (p) => FinanceApi.getBalancesReport({ as_of_date: asOf(p), book: "consolidated" });
-        const [balances, flows, balancesBefore, flowsBefore] = await Promise.all([bal(period), flow(period), compare ? bal(compare) : null, compare ? flow(compare) : null]);
-        return { balances, flows, balancesBefore, flowsBefore };
+        const [balances, flows, balancesBefore, flowsBefore, ends] = await Promise.all([bal(period), flow(period), compare ? bal(compare) : null, compare ? flow(compare) : null, monthEnds(period, state.currency)]);
+        return { balances, flows, balancesBefore, flowsBefore, ends };
       },
       render(d, period, compare) {
         const onHand = (b) => Number(((b && b.currency_totals) || {})[state.currency] || 0);
@@ -64,10 +98,16 @@ window.AnalyticsMore = (() => {
         const inn = (f) => cents(parts(f).filter((v) => v > 0));
         const out = (f) => -cents(parts(f).filter((v) => v < 0));
         const net = (f) => (f ? Number(f.net_change_in_cash || 0) : 0);
+        const cover = monthsOfCover(onHand(d.balances), out(d.flows), period);
+        const against = (now, before) => (compare ? `${change(now, before)} vs ${esc(compare.label)}` : esc(period.label));
+        $("moreAnswer").innerHTML = `<p class="fv-inc-answer__headline">${money(onHand(d.balances))} on hand${cover ? `, ${coverWords(cover)}` : ""}.</p><p class="fv-sub">Cash ${net(d.flows) < 0 ? "fell" : "rose"} ${money(Math.abs(net(d.flows)))} in ${esc(period.label)}.${cover ? " Months of cover is cash divided by the average money paid out each month of the period. It is a guide, not a forecast." : ""}</p>`;
+        $("moreAnswer").style.display = "";
         $("moreCards").innerHTML = card("Cash on hand", money(onHand(d.balances)), vs(onHand(d.balances), onHand(d.balancesBefore), compare, period), "fv-card--hero")
-          + card("Money in", money(inn(d.flows)), compare ? `${change(inn(d.flows), inn(d.flowsBefore))} vs ${esc(compare.label)}` : esc(period.label), "", "invoices")
-          + card("Money out", money(out(d.flows)), compare ? `${change(out(d.flows), out(d.flowsBefore))} vs ${esc(compare.label)}` : esc(period.label), "", "review")
-          + card("Net change", money(net(d.flows)), compare ? `${change(net(d.flows), net(d.flowsBefore))} vs ${esc(compare.label)}` : esc(period.label), "", "direct");
+          + card("Money in", money(inn(d.flows)), against(inn(d.flows), inn(d.flowsBefore)), "", "invoices")
+          + card("Money out", money(out(d.flows)), against(out(d.flows), out(d.flowsBefore)), "", "review")
+          + card("Months of cover", cover ? esc(String(cover.months)) : "—", cover ? `at ${money(cover.average)} a month` : "Nothing was paid out", "", "direct");
+        $("moreTrend").innerHTML = `<div class="fv-an-head"><h2 class="fv-an-title">Cash at each month end</h2><span class="fv-sub">${esc(period.year)}</span></div>${cashLine(d.ends, state.currency)}`;
+        $("moreTrend").style.display = "";
         const accounts = (d.balances.accounts || []).filter((a) => a.currency === state.currency).map((a) => ({ label: `${a.account_name}${a.bank_name && a.bank_name !== "—" ? `, ${a.bank_name}` : ""}`, value: Math.max(0, Number(a.balance_as_of_date || 0)) })).sort((x, y) => y.value - x.value);
         const countries = Object.entries(d.balances.country_totals || {}).map(([label, by]) => ({ label, value: Math.max(0, Number((by || {})[state.currency] || 0)) })).filter((r) => r.value > 0).sort((x, y) => y.value - x.value);
         $("moreSplit").innerHTML = panel("Cash by account", bars(accounts, "invoices"), "fv-inc-split__chart") + panel("Where it sits", bars(countries, "us"));
@@ -185,6 +225,8 @@ window.AnalyticsMore = (() => {
     const period = byKey(list, state.period);
     const compare = state.compare === NONE ? null : (byKey(list, state.compare) || defaultCompare(list, period));
     $("moreError").style.display = "none";
+    $("moreAnswer").style.display = "none";
+    $("moreTrend").style.display = "none";
     try {
       const data = await def.load(period, compare);
       if (ticket !== state.ticket) return; // a newer choice is already loading
@@ -232,5 +274,5 @@ window.AnalyticsMore = (() => {
     $("moreLink").addEventListener("click", openLink);
   }
 
-  return { wire, open, ids: Object.keys(REPORTS), titles: Object.fromEntries(Object.entries(REPORTS).map(([k, v]) => [k, v.title])), state };
+  return { wire, open, monthEnds, monthsOfCover, coverWords, cashLine, outflows, ids: Object.keys(REPORTS), titles: Object.fromEntries(Object.entries(REPORTS).map(([k, v]) => [k, v.title])), state };
 })();

@@ -268,32 +268,26 @@
               </div>
 
               <div id="incomeOverview" class="fv-an-body">
+                <div class="fv-card fv-inc-answer" id="incomeCard-total"></div>
                 <div class="fv-cards fv-inc-cards" id="incomeCards"></div>
-                <div class="fv-callout fv-callout--warn fv-callout--row fv-inc-review" id="incomeReview" style="display:none">
-                  <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                  <span id="incomeReviewText"></span>
-                  <button type="button" class="btn btn-outline btn-sm" id="incomeReviewBtn">Review them</button>
-                </div>
-                <div class="fv-inc-split">
-                  <div class="fv-card fv-inc-split__chart">
+                <div class="fv-inc-charts" id="incomeCharts">
+                  <div class="fv-card">
                     <div class="fv-an-head">
                       <h2 class="fv-an-title">Money in by month</h2>
-                      <div class="fv-an-legend" id="incomeLegend"></div>
+                      <div class="fv-book-switch" id="incomeChart" role="group" aria-label="Chart">
+                        <button type="button" class="fv-book-switch__btn is-active" data-chart="stacked" aria-pressed="true">Stacked</button>
+                        <button type="button" class="fv-book-switch__btn" data-chart="source" aria-pressed="false">One per source</button>
+                      </div>
                     </div>
+                    <div class="fv-an-legend" id="incomeLegend"></div>
                     <div class="fv-an-months" id="incomeMonths" role="list"></div>
+                    <div class="fv-inc-multis" id="incomeBySource" style="display:none"></div>
                   </div>
-                  <div class="fv-card fv-inc-split__sources">
-                    <h2 class="fv-an-title">By source</h2>
-                    <div class="fv-an-products" id="incomeSources"></div>
+                  <div class="fv-card" id="incomeChangeCard">
+                    <h2 class="fv-an-title" id="incomeChangeTitle">What changed</h2>
+                    <p class="fv-sub">Each step is how much one source added or took away.</p>
+                    <div class="fv-inc-waterfall" id="incomeWaterfall" role="list"></div>
                   </div>
-                </div>
-                <div class="fv-cards fv-an-cards3" id="incomeMonthCards"></div>
-                <div class="fv-card">
-                  <div class="fv-an-head">
-                    <h2 class="fv-an-title">Where the money comes from, and where it lands</h2>
-                    <span class="fv-sub" id="incomeFlowPeriod"></span>
-                  </div>
-                  <div class="fv-inc-flow" id="incomeFlow"></div>
                 </div>
                 <div class="fv-table-card" id="incomeTransfersCard">
                   <div class="fv-an-head fv-inc-cardhead">
@@ -330,7 +324,15 @@
 
               <div class="fv-card fv-inc-recon">
                 <div class="fv-inc-recon__body" id="incomeRecon" role="status"></div>
+                <button type="button" class="btn btn-outline btn-sm" id="incomeLandingBtn" aria-expanded="false" aria-controls="incomeLanding"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i> <span>Show where the money lands</span></button>
                 <button type="button" class="btn btn-outline btn-sm" id="incomePnlLink"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Open the Local profit and loss</button>
+              </div>
+              <div class="fv-card" id="incomeLanding" style="display:none">
+                <div class="fv-an-head">
+                  <h2 class="fv-an-title">Where the money comes from, and where it lands</h2>
+                  <span class="fv-sub" id="incomeFlowPeriod"></span>
+                </div>
+                <div class="fv-inc-flow" id="incomeFlow"></div>
               </div>
               <div class="fv-sub">No written services agreement is on file. HRFlow shows what was received and never works out tax. Money moved between the entity's own accounts is not income.</div>
             </div>
@@ -354,7 +356,9 @@
                 <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
               </div>
             </div>
+            <div class="fv-card fv-inc-answer" id="moreAnswer" style="display:none"></div>
             <div class="fv-cards fv-inc-cards" id="moreCards"></div>
+            <div class="fv-card" id="moreTrend" style="display:none"></div>
             <div class="fv-inc-split" id="moreSplit"></div>
             <div class="fv-table-card" id="moreTableCard" style="display:none">
               <div class="fv-an-head fv-inc-cardhead"><h2 class="fv-an-title" id="moreTableTitle"></h2></div>

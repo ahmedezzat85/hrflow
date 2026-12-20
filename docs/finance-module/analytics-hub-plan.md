@@ -106,4 +106,5 @@ Agreed from the "Analytics: new home, shorter income, chart ideas" mockups. Repl
 - Analytics is a rail item, shown to people with `finance.report.read` or `finance.commission.read`. The report list is in the navigation panel (and so in the phone menu). The address stays `#/finance/analytics/...`, so saved links work.
 - Home: "Needs your attention" (deposits to review, overdue invoices, the next statutory obligation), then one chart card per pinned report with a one-line answer. Egypt income also shows the running total against last year.
 - One period, comparison and currency for home and the reports. Compare and Commissions keep their own controls. Revenue and Sales performance cannot show "No comparison".
-- Next: shorter Egypt income page (waterfall, one chart per source), then the Cash position page with the month-end line and months of cover.
+- Egypt income: a one-sentence answer, four source figures, the monthly chart (stacked, or one per source on its own scale), a waterfall from the comparison period (hidden with No comparison), and the flow picture behind "Show where the money lands".
+- Cash position: month-end line and months of cover (cash on hand divided by the average money paid out per month of the period; a guide, not a forecast). Month ends come from one balances request each.
