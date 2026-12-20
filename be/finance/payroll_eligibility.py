@@ -28,6 +28,17 @@ def parse_date(value) -> Optional[date]:
         return None
 
 
+def paid_on(payment_date, paid_at) -> Optional[str]:
+    """The date to show for a paid payroll line: the run's payment date.
+
+    paid_at is when "record as paid" was clicked, which for a back-entered month is long after the money moved, so it
+    is used only when the run has no readable payment date. None when the line was never marked paid.
+    """
+    if paid_at is None:
+        return None
+    return (parse_date(payment_date) or paid_at.date()).isoformat()
+
+
 def is_historical_period(period_end: str, today: Optional[date] = None) -> bool:
     end = parse_date(period_end)
     if end is None:

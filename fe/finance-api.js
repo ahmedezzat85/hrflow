@@ -8994,7 +8994,7 @@ async getEntityActivity(entityType, entityId) {
               bank_name: l.bank_name,
               bank_account_masked: l.bank_account_masked,
               compensation_type: l.compensation_type,
-              paid_date: l.paid_at ? l.paid_at.slice(0, 10) : r.period_end,
+              paid_date: l.paid_at ? (r.payment_date || l.paid_at.slice(0, 10)) : r.period_end,
             });
           });
         });
@@ -9024,7 +9024,7 @@ async getEntityActivity(entityType, entityId) {
           net_pay: netPay,
           amount: netPay,
           status: line.payment_status || "paid",
-          paid_date: line.paid_at ? line.paid_at.slice(0, 10) : run.period_end,
+          paid_date: line.paid_at ? (run.payment_date || line.paid_at.slice(0, 10)) : run.period_end,
           bank_name: line.bank_name,
           bank_account_masked: line.bank_account_masked,
           compensation_type: line.compensation_type,

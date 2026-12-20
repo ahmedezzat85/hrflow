@@ -17,6 +17,7 @@ from finance.bill_status import OPEN_STATUSES, SPEND_STATUSES
 from finance import invoice_status as inv_status
 from finance import cash_basis
 from finance import books
+from finance.payroll_eligibility import paid_on
 from finance import year_openings
 from finance.models import (
     FinanceAccountYearOpeningDB,
@@ -3009,7 +3010,7 @@ class ReportsService:
                 "net_pay": round(float(line.net_pay or 0.0), 2),
                 "employer_cost_extra": round(float(line.employer_cost_extra or 0.0), 2),
                 "payment_status": line.payment_status or "pending",
-                "paid_at": line.paid_at.isoformat() if line.paid_at else None,
+                "paid_at": paid_on(run.payment_date, line.paid_at),
                 "linked_payment_id": line.linked_payment_id,
             })
 

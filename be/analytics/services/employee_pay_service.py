@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional, Tuple, Set
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from finance.payroll_eligibility import paid_on
 from repositories.interfaces import EmployeeRepository
 from finance.services.payroll_read_service import PayrollReadService
 from finance.services.compensation_plan_service import CompensationPlanService
@@ -143,7 +144,7 @@ class EmployeePayService:
                     line_status = (line.payment_status or "pending").lower()
                 b["line_statuses"].append(line_status)
 
-                paid_val = line.paid_at or run.paid_at
+                paid_val = paid_on(run.payment_date, line.paid_at or run.paid_at)
                 if paid_val:
                     b["paid_dates"].append(paid_val)
 
@@ -162,8 +163,7 @@ class EmployeePayService:
 
                 paid_at_str = None
                 if b["paid_dates"]:
-                    max_dt = max(b["paid_dates"])
-                    paid_at_str = max_dt.isoformat() if hasattr(max_dt, "isoformat") else str(max_dt)
+                    paid_at_str = max(b["paid_dates"])
 
                 b_ext = round(b["base_external"], 2)
                 b_int = round(b["base_internal"], 2)
