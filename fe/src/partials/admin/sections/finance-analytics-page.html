@@ -1,17 +1,36 @@
         <section class="page-section fv" id="a-finance-analytics">
-          <!-- Analytics hub (D-069): a gallery home, then one page per report with a report list beside it. Revenue figures come from the cash-basis breakdown, consolidated view. -->
+          <!-- Analytics hub (D-069): a home page of pinned charts, then one page per report; the report list is in the navigation panel. Revenue figures come from the cash-basis breakdown, consolidated view. -->
           <div class="fv-hub-home" id="analyticsHome">
             <div class="fv-hub-head">
               <div>
                 <h1 class="fv-hub-title">Analytics</h1>
-                <p class="fv-sub">Open a report, or pin the ones you check every day.</p>
               </div>
               <div class="fv-hub-head__actions">
                 <button type="button" class="btn btn-outline" id="analyticsCustomizeBtn"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Customize</button>
               </div>
             </div>
-            <button type="button" class="fv-hub-searchbar" id="analyticsSearchBtn"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Search reports</span><kbd class="fv-hub-kbd">Ctrl K</kbd></button>
-            <div class="fv-hub-groups" id="analyticsHomeBody"></div>
+            <div class="fv-inc-toolbar">
+              <div class="fv-pills" id="homeGrain" role="group" aria-label="Period length">
+                <button type="button" class="filter-tab fv-pill" data-grain="month" aria-pressed="false">Month</button>
+                <button type="button" class="filter-tab fv-pill active" data-grain="quarter" aria-pressed="true">Quarter</button>
+                <button type="button" class="filter-tab fv-pill" data-grain="half" aria-pressed="false">Half</button>
+                <button type="button" class="filter-tab fv-pill" data-grain="year" aria-pressed="false">Year</button>
+              </div>
+              <select id="homePeriod" class="fv-select" data-hv-dropdown="sm" aria-label="Period"></select>
+              <select id="homeCompare" class="fv-select" data-hv-dropdown="sm" aria-label="Compared with"></select>
+              <span class="fv-sub">One choice for every report</span>
+              <div class="fv-book-switch fv-inc-toolbar__end" id="homeCurrency" role="group" aria-label="Currency">
+                <button type="button" class="fv-book-switch__btn is-active" data-currency="USD" aria-pressed="true">USD</button>
+                <button type="button" class="fv-book-switch__btn" data-currency="EGP" aria-pressed="false">EGP</button>
+              </div>
+            </div>
+            <div class="fv-home-attention" id="analyticsAttention" style="display:none">
+              <h2 class="fv-an-title">Needs your attention</h2>
+              <div class="fv-home-attention__list" id="analyticsAttentionList"></div>
+            </div>
+            <div class="fv-callout fv-callout--info" id="analyticsHomeEmpty" style="display:none"><span>Nothing is switched on yet. Open Customize to choose your reports.</span></div>
+            <div class="fv-home-cards" id="analyticsHomeCards"></div>
+            <button type="button" class="fv-home-pin" data-open-customize><i class="fa-solid fa-plus" aria-hidden="true"></i> Pin another report here</button>
           </div>
 
           <div class="fv-hub-custom" id="analyticsCustomize" style="display:none">
@@ -29,25 +48,22 @@
             <div class="fv-hub-custom__notes">
               <div class="fv-card">
                 <h2 class="fv-an-title">Who sees a report</h2>
-                <p class="fv-sub">A report only appears for people whose role allows its data, in the gallery, the list and search. The Egypt income report needs finance report access.</p>
+                <p class="fv-sub">A report only appears for people whose role allows its data, on the home page, the list and search. The Egypt income report needs finance report access.</p>
               </div>
               <div class="fv-card">
                 <h2 class="fv-an-title">Adding a new report later</h2>
                 <ol class="fv-sub fv-hub-custom__steps">
                   <li>It is built once and registered with a name, group and icon.</li>
                   <li>It appears under Available to add, switched off, so nothing changes for you.</li>
-                  <li>You switch it on. It shows in the gallery, the list and search, and you can pin it.</li>
+                  <li>You switch it on. It shows in the list and search, and you can pin it to the home page.</li>
                 </ol>
               </div>
             </div>
           </div>
 
-          <div class="fv-hub-backdrop" id="analyticsSheetBackdrop"></div>
           <div class="fv-hub-report" id="analyticsReport" style="display:none">
-            <nav class="fv-hub-rail" id="analyticsRail" aria-label="Reports"></nav>
             <div class="fv-hub-main">
               <div class="fv-hub-bar">
-                <button type="button" class="btn btn-outline btn-sm fv-hub-railtoggle" id="analyticsRailToggle" aria-expanded="false" aria-controls="analyticsRail">Reports <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
                 <nav class="fv-hub-crumb" id="analyticsCrumb" aria-label="Breadcrumb"></nav>
               </div>
               <div class="fv-hub-titlerow">

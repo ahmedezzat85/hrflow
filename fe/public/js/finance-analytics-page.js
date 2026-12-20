@@ -317,6 +317,8 @@
   function selectTab(tab) {
     const wanted = TAB_PERMISSIONS[tab] ? tab : "revenue";
     state.tab = allowed(wanted) ? wanted : Object.keys(TAB_PERMISSIONS).find(allowed) || "revenue";
+    AnalyticsHome.push(state.tab);
+    if (state.tab === "revenue") fillPeriods();
     showPanes();
     if (state.tab === "commissions") return AnalyticsCommissions.load();
     if (state.tab === "performance") return AnalyticsPerformance.load();

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // The hub (D-069) runs on mock data. Mock mode does not prove the server's permission checks;
-// it proves what the gallery, the report list, search and Customize show and remember.
+// it proves what the home page, the report list, search and Customize show and remember.
 test.describe('Analytics hub (D-069)', () => {
   let errors;
 
@@ -21,12 +21,11 @@ test.describe('Analytics hub (D-069)', () => {
 
   test.afterEach(() => expect(errors).toEqual([]));
 
-  test('the gallery groups the reports and a card opens its report', async ({ page }) => {
+  test('the home page shows the pinned reports and a report opens from the list', async ({ page }) => {
     await open(page);
-    const groups = page.locator('#analyticsHomeBody .fv-hub-group__head h2');
-    await expect(groups).toHaveText(['Pinned', 'Money in', 'Sales team', 'Available to add']);
-    await expect(page.locator('#analyticsHome [data-report]')).toHaveCount(5);
-    await page.locator('#analyticsHome [data-report="compare"]').click();
+    await expect(page.locator('#analyticsHomeCards [data-card]')).toHaveCount(4);
+    await expect(page.locator('#analyticsHomeCards .fv-an-title')).toHaveText(['Egypt income', 'Egypt income, year so far', 'Revenue', 'Commissions']);
+    await page.locator('#analyticsRail [data-report="compare"]').click();
     await expect(page).toHaveURL(/analytics\/compare/);
     await expect(page.locator('#analyticsHome')).toBeHidden();
     await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
@@ -34,9 +33,9 @@ test.describe('Analytics hub (D-069)', () => {
     await expect(page.locator('#analyticsRail [aria-current="page"]')).toHaveText('Compare');
   });
 
-  test('the report list switches reports and returns to the gallery', async ({ page }) => {
+  test('the report list switches reports and returns home', async ({ page }) => {
     await open(page);
-    await page.locator('#analyticsHome [data-report="revenue"]').click();
+    await page.locator('#analyticsRail [data-report="revenue"]').click();
     await expect(page.locator('#analyticsCards .fv-card').first()).toBeVisible({ timeout: 10000 });
     await page.locator('#analyticsRail [data-report="commissions"]').click();
     await expect(page.locator('#analyticsReportTitle')).toHaveText('Commissions');
@@ -72,31 +71,48 @@ test.describe('Analytics hub (D-069)', () => {
     await page.locator('[data-pin="compare"]').click();
     await expect(page.locator('[data-pin="compare"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#analyticsCustomizeDone').click();
-    await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(0);
-    await expect(page.locator('#analyticsHomeBody .fv-hub-group__head h2').first()).toHaveText('Pinned');
-    await expect(page.locator('#analyticsHomeBody .fv-hub-group:has(h2:text-is("Available to add")) .fv-hub-card:has-text("Any two periods")')).toContainText('Compare');
+    const titles = page.locator('#analyticsHomeCards .fv-an-title');
+    await expect(titles.filter({ hasText: 'Compare' })).toHaveCount(0);
+    await expect(page.locator('#analyticsRail [data-report="compare"]')).toHaveCount(0);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAdminPage(page, 'a-finance-analytics');
-    await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(0);
-    await page.locator('[data-switch-on="compare"]').click();
-    await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(1);
+    await expect(page.locator('#analyticsRail [data-report="compare"]')).toHaveCount(0);
+    // Switching it back on brings it to the list, and its pin brings it to the home page.
+    await page.locator('#analyticsCustomizeBtn').click();
+    await page.locator('[data-enable="compare"]').check({ force: true });
+    await page.locator('#analyticsCustomizeDone').click();
+    await expect(page.locator('#analyticsRail [data-report="compare"]')).toHaveCount(1);
+    await expect(titles.filter({ hasText: 'Compare' })).toHaveCount(1);
   });
 
-  test('on a phone the report list opens from the Reports button', async ({ page }) => {
+  test('on a phone the report list is in the menu', async ({ page }) => {
     await open(page);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.locator('#analyticsHome [data-report="revenue"]').click();
-    await expect(page.locator('#analyticsRail')).toBeHidden();
-    await page.locator('#analyticsRailToggle').click();
-    await expect(page.locator('#analyticsRail')).toBeVisible();
+    await page.locator('#analyticsHomeCards [data-open="revenue"]').click();
+    await expect(page.locator('#analyticsRail')).not.toBeInViewport();
+    await page.locator('#admin-app .hamburger').click();
+    await expect(page.locator('#analyticsRail')).toBeInViewport();
     await page.locator('#analyticsRail [data-report="compare"]').click();
     await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
-    await expect(page.locator('#analyticsRail')).toBeHidden();
+    await expect(page.locator('#analyticsRail')).not.toBeInViewport();
   });
-  test('the browser Back button steps back through the reports and the gallery', async ({ page }) => {
+
+  test('Analytics is its own rail item and the menu opens a report from another page', async ({ page }) => {
     await open(page);
-    await page.locator('#analyticsHome [data-report="revenue"]').click();
+    await expect(page.locator('#analyticsRailBtn')).toHaveClass(/active/);
+    await expect(page.locator('#adminFinanceNavGroup a[data-page="a-finance-analytics"]')).toHaveCount(0);
+    await openAdminPage(page, 'a-finance-dashboard');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.locator('#admin-app .hamburger').click();
+    await page.locator('#analyticsRailBtn').click();
+    await page.locator('#analyticsRail [data-report="compare"]').click();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
+    await expect(page).toHaveURL(/#\/finance\/analytics\/compare/);
+  });
+  test('the browser Back button steps back through the reports and the home page', async ({ page }) => {
+    await open(page);
+    await page.locator('#analyticsRail [data-report="revenue"]').click();
     await page.locator('#analyticsRail [data-report="compare"]').click();
     await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
     await page.goBack();

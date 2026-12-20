@@ -1,4 +1,4 @@
-// Analytics hub (D-069): the gallery home, the report list, search and Customize.
+// Analytics hub (D-069): the home page, the report list in the navigation panel, search and Customize.
 // Every report is registered once below; the gallery, the list, search and Customize all read this list.
 // What the user switched on, pinned and moved is kept in this browser only. Hiding a report here is not
 // security: each report's endpoint keeps its own permission check.
@@ -7,7 +7,7 @@
 
   // To add a report: add an entry here, add its page section, and teach AnalyticsPage.selectTab to open it.
   const REPORTS = [
-    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-download", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only", badge: "Egypt", isNew: true,
+    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-download", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only",
       desc: "Every source of money into the Egypt entity, tied to the Local profit and loss.", short: "Money in by source, Egypt entity" },
     { id: "revenue", title: "Revenue", group: "Money in", icon: "fa-chart-column", permission: "finance.report.read", defaultOn: true,
       desc: "Counted revenue by period, product and customer.", short: "Counted revenue" },
@@ -65,44 +65,13 @@
     return seen.filter((g) => list.some((r) => groupOf(r) === g));
   }
 
-  // ---------- gallery ----------
   const tile = (r) => `<span class="fv-hub-card__icon${r.tint ? ` fv-hub-card__icon--${r.tint}` : ""}"><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i></span>`;
-  function card(r, opts) {
-    const off = opts && opts.off;
-    const badge = !off && r.isNew ? '<span class="badge-pill pill-info fv-hub-card__new">New</span>' : "";
-    const pin = !off && isPinned(r) ? `<i class="fa-solid fa-thumbtack fv-hub-card__pin${badge ? "" : " fv-hub-card__pin--end"}" aria-label="Pinned"></i>` : "";
-    const foot = off
-      ? `<button type="button" class="btn btn-outline btn-sm" data-switch-on="${esc(r.id)}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Switch on</button>`
-      : `<span class="fv-hub-preview${r.tint ? ` fv-hub-preview--${esc(r.tint)}` : ""}" data-preview="${esc(r.id)}" aria-hidden="true"></span><span class="fv-hub-card__open">Open</span>`;
-    const tag = off ? "div" : "button";
-    const attrs = off ? "" : ` type="button" data-report="${esc(r.id)}"`;
-    return `<${tag} class="fv-card fv-hub-card${off ? " is-off" : ""}"${attrs}>
-      <span class="fv-hub-card__top">${tile(r)}<span class="fv-hub-card__name">${esc(r.title)}</span>${badge}${pin}</span>
-      <span class="fv-hub-card__desc">${esc(r.desc)}</span>
-      <span class="fv-hub-card__foot">${foot}</span>
-    </${tag}>`;
-  }
-  const headline = (r, i) => `<button type="button" class="fv-card fv-hub-stat${i === 0 ? " fv-card--hero" : ""}" data-open="${esc(r.id)}" data-headline="${esc(r.id)}"><span class="fv-hub-stat__title">${esc(r.title)}</span><span class="fv-hub-stat__foot"><span>Open the report</span></span></button>`;
-  function section(title, hint, cards, gridClass) {
-    return `<section class="fv-hub-group"><div class="fv-hub-group__head"><h2 class="fv-an-title">${esc(title)}</h2><span class="fv-sub">${esc(hint)}</span></div><div class="${gridClass || "fv-hub-cards"}">${cards}</div></section>`;
-  }
+
+  // ---------- home ----------
   function renderHome() {
-    const all = ordered();
-    const on = all.filter(isOn);
-    const off = all.filter((r) => !isOn(r));
-    let html = "";
-    const pinned = on.filter(isPinned);
-    if (pinned.length) html += section("Pinned", "Your daily numbers", pinned.map(headline).join(""), "fv-hub-stats");
-    groupNames(on).forEach((g) => {
-      const rows = on.filter((r) => groupOf(r) === g);
-      html += section(g, `${rows.length} ${rows.length === 1 ? "report" : "reports"}`, rows.map((r) => card(r)).join(""));
-    });
-    if (!on.length) {
-      html += `<div class="fv-callout fv-callout--info"><span>Nothing is switched on yet. Open Customize to choose your reports.</span></div>`;
-    }
-    if (off.length) html += section("Available to add", "Hidden until you switch them on", off.map((r) => card(r, { off: true })).join(""));
-    $("analyticsHomeBody").innerHTML = html;
-    if (window.AnalyticsPreviews) window.AnalyticsPreviews.fill($("analyticsHomeBody"));
+    const on = ordered().filter(isOn);
+    $("analyticsHomeEmpty").style.display = on.length ? "none" : "";
+    window.AnalyticsHome.render(on.filter(isPinned));
   }
 
   // ---------- report list ----------
@@ -112,7 +81,7 @@
     const filter = (rail.querySelector("#analyticsRailFind") || {}).value || "";
     const q = filter.trim().toLowerCase();
     const shown = q ? on.filter((r) => (r.title + " " + r.desc + " " + groupOf(r)).toLowerCase().includes(q)) : on;
-    const item = (r) => `<button type="button" class="fv-hub-rail__item${r.id === state.active ? " is-active" : ""}" data-report="${esc(r.id)}"${r.id === state.active ? ' aria-current="page"' : ""}><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i><span>${esc(r.title)}</span>${r.badge ? `<span class="badge-pill pill-info fv-hub-rail__badge">${esc(r.badge)}</span>` : ""}</button>`;
+    const item = (r) => `<button type="button" class="fv-hub-rail__item${r.id === state.active ? " is-active" : ""}" data-report="${esc(r.id)}"${r.id === state.active ? ' aria-current="page"' : ""}><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i><span>${esc(r.title)}</span></button>`;
     let groups = "";
     const pinned = on.length >= RAIL_PINS_FROM ? shown.filter(isPinned) : [];
     const block = (name, rows, key) => {
@@ -123,8 +92,7 @@
     const rest = shown.filter((r) => !pinned.includes(r));
     groupNames(rest).forEach((g) => { groups += block(g, rest.filter((r) => groupOf(r) === g), g); });
     if (!shown.length) groups = `<p class="fv-sub fv-hub-rail__none">No report matches.</p>`;
-    rail.innerHTML = `<button type="button" class="fv-hub-rail__home" id="analyticsRailHome"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>All reports</button>
-      <label class="fv-hub-rail__find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="analyticsRailFind" type="search" placeholder="Find a report" aria-label="Find a report" value="${esc(filter)}"></label>
+    rail.innerHTML = `<label class="fv-hub-rail__find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="analyticsRailFind" type="search" placeholder="Find a report" aria-label="Find a report" value="${esc(filter)}"></label>
       ${groups}
       <button type="button" class="fv-hub-rail__custom" data-open-customize><i class="fa-solid fa-plus" aria-hidden="true"></i>Add a report</button>`;
     if (filter) { const f = rail.querySelector("#analyticsRailFind"); f.focus(); f.setSelectionRange(filter.length, filter.length); }
@@ -151,17 +119,13 @@
     $("analyticsHome").style.display = view === "home" ? "" : "none";
     $("analyticsReport").style.display = view === "report" ? "" : "none";
     $("analyticsCustomize").style.display = view === "customize" ? "" : "none";
-  }
-  function sheet(open) {
-    $("analyticsRail").classList.toggle("is-open", open);
-    $("analyticsSheetBackdrop").classList.toggle("is-open", open);
-    $("analyticsRailToggle").setAttribute("aria-expanded", String(open));
+    $("analyticsRailHome").classList.toggle("active", view === "home");
   }
   // setParams is declared above and records the address.
   function home() {
     state.active = null;
-    sheet(false);
     show("home");
+    renderRail();
     renderHome();
     setParams([]);
     return Promise.resolve();
@@ -171,16 +135,41 @@
     if (!r || !canOpen(r)) return home();
     state.active = r.id;
     show("report");
-    sheet(false);
     renderRail();
     renderHeader();
     setParams([r.id]);
     return window.AnalyticsPage.selectTab(r.id);
   }
   function refresh() {
+    renderRail();
     if (state.customizing) renderCustomize();
-    else if (state.active) { renderRail(); renderHeader(); } else renderHome();
+    else if (state.active) renderHeader(); else renderHome();
   }
+
+  // ---------- the report list in the navigation panel ----------
+  // It is wired at start-up, not on the first visit: on a phone the panel can be opened from another page.
+  const onPage = () => $("a-finance-analytics").classList.contains("active");
+  function goToPage() {
+    if (!onPage() && window.Router) Router.navigate("a-finance-analytics", "admin");
+    if (typeof window.closeAllSidebars === "function") window.closeAllSidebars();
+  }
+  function mountRail() {
+    const group = $("adminAnalyticsNavGroup");
+    group.addEventListener("click", (ev) => {
+      const t = ev.target;
+      const rep = t.closest("[data-report]");
+      if (rep) { goToPage(); open(rep.dataset.report); return; }
+      const fold = t.closest("[data-fold]");
+      if (fold) { const p = loadPrefs(); p.folded[fold.dataset.fold] = !p.folded[fold.dataset.fold]; savePrefs(); renderRail(); return; }
+      if (t.closest("[data-open-customize]")) { goToPage(); openCustomize(); return; }
+      // Home on the page itself goes through the hub, so the report just left stays in the browser history.
+      if (t.closest("#analyticsRailHome") && onPage()) { ev.preventDefault(); ev.stopPropagation(); goToPage(); home(); }
+    });
+    group.addEventListener("input", (ev) => { if (ev.target.id === "analyticsRailFind") renderRail(); });
+    window.addEventListener("hrflow:session-changed", renderRail);
+    renderRail();
+  }
+  document.addEventListener("DOMContentLoaded", mountRail);
 
   // ---------- search (Ctrl K) ----------
   function renderFound() {
@@ -215,7 +204,7 @@
         <label class="fv-hub-switch"><input type="checkbox" role="switch" data-enable="${esc(r.id)}"${isOn(r) ? " checked" : ""} aria-label="Show ${esc(r.title)}"><span aria-hidden="true"></span></label></span>
       </div>`).join("");
   }
-  function openCustomize() { sheet(false); show("customize"); renderCustomize(); }
+  function openCustomize() { show("customize"); renderCustomize(); }
   function closeCustomize() { return state.active ? open(state.active) : home(); }
 
   // Puts `id` where `target` is; the rest keep their order.
@@ -236,26 +225,19 @@
     const root = $("a-finance-analytics");
     root.addEventListener("click", (ev) => {
       const t = ev.target;
-      const on = t.closest("[data-switch-on]");
-      if (on) { loadPrefs().enabled[on.dataset.switchOn] = true; savePrefs(); renderHome(); return; }
       const rep = t.closest("[data-report], [data-open]");
       if (rep) { open(rep.dataset.report || rep.dataset.open); return; }
       const fold = t.closest("[data-fold]");
-      if (fold) { const p = loadPrefs(); p.folded[fold.dataset.fold] = !p.folded[fold.dataset.fold]; savePrefs(); renderRail(); return; }
-      if (t.closest("#analyticsRailHome") || t.closest("#analyticsCrumbHome")) { home(); return; }
+      if (t.closest("#analyticsCrumbHome")) { home(); return; }
       if (t.closest("[data-open-customize]") || t.closest("#analyticsCustomizeBtn")) { openCustomize(); return; }
       if (t.closest("#analyticsCustomizeDone")) { closeCustomize(); return; }
       if (t.closest("#analyticsSearchBtn")) { openSearch(); return; }
-      if (t.closest("#analyticsRailToggle")) { sheet(!$("analyticsRail").classList.contains("is-open")); return; }
-      if (t.closest("#analyticsSheetBackdrop")) { sheet(false); return; }
       if (t.closest("#analyticsPinBtn") && state.active) {
         const p = loadPrefs();
         p.pinned = isPinned(byId(state.active)) ? p.pinned.filter((x) => x !== state.active) : p.pinned.concat(state.active);
         savePrefs(); renderHeader(); renderRail();
       }
     });
-    root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("analyticsRail").classList.contains("is-open")) sheet(false); });
-    root.addEventListener("input", (ev) => { if (ev.target.id === "analyticsRailFind") renderRail(); });
 
     $("analyticsSearchInput").addEventListener("input", () => { state.cursor = 0; renderFound(); });
     $("analyticsSearchInput").addEventListener("keydown", (ev) => {

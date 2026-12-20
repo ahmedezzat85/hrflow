@@ -16,7 +16,7 @@ test.describe('Analytics, Egypt income (D-070)', () => {
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await page.evaluate(() => localStorage.removeItem('hrflow.analytics.hub.v1'));
     await openAdminPage(page, 'a-finance-analytics');
-    await page.locator('#analyticsHome [data-report="income"]').click();
+    await page.locator('#analyticsRail [data-report="income"]').click();
     await expect(page.locator('#incomeCards .fv-card').first()).toBeVisible({ timeout: 10000 });
   });
 

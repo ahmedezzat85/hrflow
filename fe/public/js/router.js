@@ -23,7 +23,10 @@ const Router = (() => {
 
   function moduleOfPage(pageId, portal) {
     if (portal === 'employee') return 'me';
-    if (window.AdminNav && typeof window.AdminNav.moduleOf === 'function') return window.AdminNav.moduleOf(pageId) || 'hr';
+    if (window.AdminNav && typeof window.AdminNav.moduleOf === 'function') {
+      const mod = window.AdminNav.moduleOf(pageId) || 'hr';
+      return mod === 'analytics' ? 'finance' : mod; // Analytics keeps its #/finance/analytics address, so saved links still work
+    }
     return 'hr';
   }
 
