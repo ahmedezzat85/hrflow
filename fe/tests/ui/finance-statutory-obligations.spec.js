@@ -56,7 +56,7 @@ test.describe('FUX-410: Statutory Obligations Tracker', () => {
     // Verify row transitioned to Accrued with visible variance
     await expect(row).toContainText('Accrued');
     await expect(row).toContainText('1,295.50');
-    await expect(row).toContainText('+EGP 45.50');
+    await expect(row).toContainText('+45.50');
   });
 
   test('AC 1 & AC 10: Settle statutory obligation creating atomic remittance', async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe('FUX-410: Statutory Obligations Tracker', () => {
     await page.click('#statSettleSaveBtn');
     await expect(page.locator('#statutorySettleModal')).not.toBeVisible();
     await expect(row).toContainText('Remitted');
-    await expect(row).toContainText('-EGP 50.00');   // paid 800 against 850 accrued
+    await expect(row).toContainText('-50.00');   // paid 800 against 850 accrued
   });
 
   test('Paying more than the calculated remainder is accepted', async ({ page }) => {
@@ -109,7 +109,7 @@ test.describe('FUX-410: Statutory Obligations Tracker', () => {
     await page.click('#statSettleSaveBtn');
     await expect(page.locator('#statutorySettleModal')).not.toBeVisible();
     await expect(row).toContainText('Remitted');
-    await expect(row).toContainText('+EGP 50.00');   // paid 900 against 850 accrued
+    await expect(row).toContainText('+50.00');   // paid 900 against 850 accrued
   });
 
   test('AC 7: Record manual statutory obligation directly in accrued status', async ({ page }) => {

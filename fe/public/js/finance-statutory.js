@@ -210,12 +210,12 @@ function renderFinanceStatutoryTable() {
     let varianceNote = "";
     const payDiff = Number(obl.payment_difference || 0);
     if (payDiff !== 0) {
-      varianceNote += `<span class="fv-note fv-note--warn" title="Amount paid minus the accrued amount">Paid ${payDiff > 0 ? "+" : ""}${esc(FinanceFormat.formatMoney(payDiff, cur))} vs accrued</span>`;
+      varianceNote += `<span class="fv-note fv-note--warn" title="Amount paid minus the accrued amount">Paid ${payDiff > 0 ? "+" : ""}${cell(payDiff, cur)}<br>vs accrued</span>`;
     }
     const varAmt = Number(obl.variance_amount || 0);
     if (varAmt !== 0) {
       const sign = varAmt > 0 ? "+" : "";
-      varianceNote = `<span class="fv-note fv-note--warn" title="${esc(obl.variance_note || "")}">Variance ${sign}${esc(FinanceFormat.formatMoney(varAmt, cur))}</span>`;
+      varianceNote = `<span class="fv-note fv-note--warn" title="${esc(obl.variance_note || "")}">Variance ${sign}${cell(varAmt, cur)}</span>`;
     }
 
     const status = obl.status === "partially_remitted"
@@ -232,10 +232,10 @@ function renderFinanceStatutoryTable() {
       actions = `<div class="fv-row-actions"><span class="fv-note">Settled</span></div>`;
     }
 
-    const voucherHtml = (obl.voucher_numbers || []).length ? esc(" · V" + obl.voucher_numbers.join(", V")) : "";
+    const voucherHtml = (obl.voucher_numbers || []).length ? `<span class="fv-note">${esc("V" + obl.voucher_numbers.join(", V"))}</span>` : "";
     tr.innerHTML = `
       <td><div class="fv-cell-main">${_statutorySourceTile(obl)}<div class="fv-cell-main__text"><span class="fv-cell-main__name">${esc(typeLabel)}</span><span class="fv-sub" title="${esc(obl.notes || "")}">${esc(_statutorySourceLabel(obl.source_type))} &middot; ${esc(_statutoryPeriodLabel(obl.period))}${(obl.source_type || "manual") === "manual" && obl.notes ? ` &middot; ${esc(obl.notes)}` : ""}</span></div></div></td>
-      <td>${obl.paid_date ? esc(FinanceUI.formatDate(obl.paid_date)) : "–"}${voucherHtml}</td>
+      <td><div class="fv-date"><span>${obl.paid_date ? esc(FinanceUI.formatDate(obl.paid_date)) : "–"}</span>${voucherHtml}</div></td>
       <td class="cell-money fv-num fv-muted">${obl.amount_estimated !== null && obl.amount_estimated !== undefined ? cell(obl.amount_estimated, cur) : "–"}</td>
       <td class="cell-money fv-num">${cell(obl.amount_accrued, cur)}</td>
       <td class="cell-money fv-num">${cell(obl.amount_remitted || 0, cur)}</td>
