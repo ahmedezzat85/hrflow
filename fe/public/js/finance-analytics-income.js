@@ -6,14 +6,14 @@
  */
 window.AnalyticsIncome = (() => {
   const SOURCES = [
-    { key: "customer_invoices", label: "Customer invoices", cls: "invoices" },
-    { key: "direct_other", label: "Direct and other receipts", cls: "direct" },
-    { key: "us_company", label: "From the US company", cls: "us" },
-    { key: "needs_review", label: "Needs review", cls: "review" },
+    { key: "customer_invoices", label: "Customer invoices", cls: "invoices", step: "Invoices", subject: "Customer invoices brought in" },
+    { key: "direct_other", label: "Direct and other receipts", cls: "direct", step: "Direct", subject: "Direct and other receipts brought in" },
+    { key: "us_company", label: "From the US company", cls: "us", step: "US company", subject: "The US company sent" },
+    { key: "needs_review", label: "Needs review", cls: "review", step: "To review", subject: "Money needing review came to" },
   ];
   const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const FIRST_YEAR = 2023;
-  const state = { grain: "quarter", period: null, compare: null, currency: "USD", view: "overview", filter: "all", find: "", series: [], detail: null, ticket: 0, ready: false, watching: false };
+  const state = { grain: "quarter", period: null, compare: null, currency: "USD", view: "overview", bySource: false, landing: false, filter: "all", find: "", series: [], detail: null, ticket: 0, ready: false, watching: false };
   const $ = (id) => document.getElementById(id);
   const page = () => window.AnalyticsPage;
   const esc = (v) => FinanceUI.esc(v);
@@ -89,10 +89,25 @@ window.AnalyticsIncome = (() => {
     return cents((detail.transfers || []).filter((t) => t.counted && t.from_currency === "USD" && t.to_currency !== "USD").map((t) => t.from_amount));
   }
 
-  function renderCards(period, compare, detail) {
+  // The answer in words: the total, then the source that moved it most and anything still to review.
+  function renderHeadline(period, compare) {
     const now = sum(period.months);
     const before = compare ? sum(compare.months) : 0;
-    const us = sum(period.months, "us_company");
+    let trend = "";
+    const more = [];
+    if (compare && before) {
+      const by = ((now - before) / Math.abs(before)) * 100;
+      trend = Math.abs(by) < 0.5 ? `, about the same as ${esc(compare.label)}` : `, ${by > 0 ? "up" : "down"} ${esc(Math.abs(by).toFixed(0))}% on ${esc(compare.label)}`;
+      const top = SOURCES.map((s) => ({ s, by: cents([sum(period.months, s.key), -sum(compare.months, s.key)]) })).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0];
+      if (top.by) more.push(`${esc(top.s.subject)} ${whole(Math.abs(top.by))} ${top.by > 0 ? "more" : "less"} than in ${esc(compare.label)}, the biggest change.`);
+    } else if (compare && now) trend = `, with nothing in ${esc(compare.label)}`;
+    const review = sum(period.months, "needs_review");
+    if (review > 0) more.push(`${whole(review)} still needs review.`);
+    $("incomeCard-total").innerHTML = `<p class="fv-inc-answer__headline">Money in was ${whole(now)} in ${esc(period.label)}${trend}.</p>${more.length ? `<p class="fv-sub">${more.join(" ")}</p>` : ""}`;
+  }
+
+  function renderCards(period, detail) {
+    const now = sum(period.months);
     const usTransfers = (detail.transfers || []).filter((t) => t.counted && t.to_currency === state.currency).length;
     const sentElsewhere = state.currency === "USD" ? convertedSent(detail) : 0;
     const usFoot = state.currency === "EGP"
@@ -100,16 +115,14 @@ window.AnalyticsIncome = (() => {
       : `${esc(String(usTransfers))} ${usTransfers === 1 ? "transfer" : "transfers"} received in USD${sentElsewhere ? `. ${esc(wholeText(sentElsewhere, "USD"))} more was credited in EGP` : ""}`;
     const pct = (v) => (now > 0 ? `${((v / now) * 100).toFixed(1)}% of money in` : "No money in");
     const share = (key) => esc(pct(sum(period.months, key)));
-    $("incomeCards").innerHTML = card("incomeCard-total", "Money in", "", whole(now), vs(now, before, compare, period), "fv-card--hero")
-      + card("incomeCard-invoices", "Customer invoices", "invoices", whole(sum(period.months, "customer_invoices")), share("customer_invoices"))
-      + card("incomeCard-direct", "Direct and other receipts", "direct", whole(sum(period.months, "direct_other")), share("direct_other"))
-      + card("incomeCard-us", "From the US company", "us", whole(us), usFoot);
     const review = (detail.items || []).filter((i) => i.source === "needs_review" && i.currency === state.currency);
-    const box = $("incomeReview");
-    box.style.display = review.length ? "" : "none";
-    $("incomeReviewText").textContent = review.length
-      ? `${wholeText(cents(review.map((i) => i.amount)))} needs review. ${review.length} ${review.length === 1 ? "deposit has" : "deposits have"} no invoice, receipt or category. ${review.length === 1 ? "It is" : "They are"} still counted in the profit and loss.`
-      : "";
+    const reviewFoot = review.length
+      ? `${esc(String(review.length))} ${review.length === 1 ? "deposit" : "deposits"} with no invoice, receipt or category, still counted in the profit and loss. <button type="button" class="fv-inc-link" id="incomeReviewBtn">Review them</button>`
+      : "Nothing to review";
+    $("incomeCards").innerHTML = card("incomeCard-invoices", "Customer invoices", "invoices", whole(sum(period.months, "customer_invoices")), share("customer_invoices"))
+      + card("incomeCard-direct", "Direct and other receipts", "direct", whole(sum(period.months, "direct_other")), share("direct_other"))
+      + card("incomeCard-us", "From the US company", "us", whole(sum(period.months, "us_company")), usFoot)
+      + card("incomeCard-review", "Needs review", "review", whole(sum(period.months, "needs_review")), reviewFoot);
   }
 
   function renderLegend() {
@@ -132,26 +145,46 @@ window.AnalyticsIncome = (() => {
     }).join("");
   }
 
-  function renderSources(period) {
-    const total = sum(period.months);
-    $("incomeSources").innerHTML = SOURCES.map((s) => {
-      const v = sum(period.months, s.key);
-      const pctNum = total > 0 ? (v / total) * 100 : 0;
-      return `<div class="fv-an-product" data-source="${s.key}"><div class="fv-an-product__line"><span class="fv-inc-source"><span class="fv-an-key fv-an-key--${s.cls}" aria-hidden="true"></span>${esc(s.label)}</span><span class="fv-num">${whole(v)}</span></div><span class="fv-progress fv-progress--${s.cls}" role="presentation"><span class="fv-progress__fill" style="width:${pctNum.toFixed(2)}%"></span></span></div>`;
+  // One small chart per source, each on its own scale so a small source can still be read.
+  function renderBySource(period) {
+    const year = period.year;
+    const keys = MONTH_NAMES.map((n, i) => ({ key: `${year}-${String(i + 1).padStart(2, "0")}`, short: n.slice(0, 1), name: n.slice(0, 3) })).filter((m) => m.key <= page().thisMonth());
+    $("incomeBySource").innerHTML = SOURCES.map((s) => {
+      const values = keys.map((m) => sum([m.key], s.key));
+      const max = Math.max(0, ...values);
+      return `<div class="fv-inc-multi" data-source="${s.key}"><div class="fv-inc-source"><span class="fv-an-key fv-an-key--${s.cls}" aria-hidden="true"></span>${esc(s.label)}</div>
+        <div class="fv-inc-multi__value">${whole(sum(period.months, s.key))} <span class="fv-sub">in ${esc(period.label)}</span></div>
+        <div class="fv-inc-multi__bars" role="list">${keys.map((m, i) => { const tip = `${m.name} ${year}: ${plain(values[i])}`; return `<div class="fv-inc-multi__month${period.months.includes(m.key) ? " is-selected" : ""}" role="listitem" title="${esc(tip)}" aria-label="${esc(tip)}"><div class="fv-inc-multi__stack" aria-hidden="true">${values[i] > 0 ? `<span class="fv-an-seg fv-an-seg--${s.cls}" style="height:${((values[i] / max) * 100).toFixed(2)}%"></span>` : ""}</div><span class="fv-an-month__label">${esc(m.short)}</span></div>`; }).join("")}</div>
+        <div class="fv-sub">${max > 0 ? `Tallest bar ${whole(max)}` : `Nothing in ${esc(year)}`}</div></div>`;
     }).join("");
   }
 
-  function renderMonthCards(period, compared) {
-    const now = page().thisMonth();
-    const shown = period.months.filter((m) => m <= now);
-    $("incomeMonthCards").innerHTML = shown.map((m) => {
-      const [y, mm] = m.split("-").map(Number);
-      const prev = mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, "0")}`;
-      const parts = SOURCES.map((s) => sum([m], s.key));
-      const totalNow = cents(parts);
-      const before = sum([prev]);
-      const bar = totalNow > 0 ? parts.map((v, i) => (v > 0 ? `<span class="fv-inc-bar__seg fv-an-seg--${SOURCES[i].cls}" style="width:${((v / totalNow) * 100).toFixed(2)}%"></span>` : "")).join("") : "";
-      return `<div class="fv-card fv-inc-month" data-month-card="${m}"><div class="fv-card__top"><span>${esc(MONTH_NAMES[mm - 1])}</span>${compared ? page().changeHtml(page().change(totalNow, before)) : ""}</div><div class="fv-card__value">${whole(totalNow)}</div><div class="fv-inc-bar" aria-hidden="true">${bar}</div></div>`;
+  function showChart() {
+    $("incomeMonths").style.display = state.bySource ? "none" : "";
+    $("incomeLegend").style.display = state.bySource ? "none" : "";
+    $("incomeBySource").style.display = state.bySource ? "" : "none";
+  }
+
+  // What changed since the comparison: the earlier total, what each source added or took away, the new total.
+  function renderWaterfall(period, compare) {
+    $("incomeChangeCard").style.display = compare ? "" : "none";
+    $("incomeCharts").classList.toggle("is-single", !compare);
+    if (!compare) return;
+    $("incomeChangeTitle").textContent = `What changed since ${compare.label}`;
+    let level = sum(compare.months);
+    const steps = [{ name: compare.label, cls: "before", from: 0, to: level, text: whole(level) }];
+    SOURCES.forEach((s) => {
+      const by = cents([sum(period.months, s.key), -sum(compare.months, s.key)]);
+      const to = cents([level, by]);
+      steps.push({ name: s.step, cls: s.cls, from: level, to, text: by ? `${by > 0 ? "+" : "−"}${whole(Math.abs(by))}` : "No change" });
+      level = to;
+    });
+    steps.push({ name: period.label, cls: "total", from: 0, to: sum(period.months), text: whole(sum(period.months)) });
+    const max = Math.max(0, ...steps.map((s) => Math.max(s.from, s.to)));
+    const at = (v) => (max > 0 ? (Math.max(0, v) / max) * 100 : 0);
+    $("incomeWaterfall").innerHTML = steps.map((s) => {
+      const low = at(Math.min(s.from, s.to)), high = at(Math.max(s.from, s.to));
+      return `<div class="fv-inc-step" role="listitem" data-step="${esc(s.cls)}"><div class="fv-inc-step__area"><span class="fv-inc-step__value" style="bottom:${high.toFixed(2)}%">${s.text}</span><span class="fv-inc-step__bar fv-an-seg--${esc(s.cls)}" style="bottom:${low.toFixed(2)}%;height:${(high - low).toFixed(2)}%" aria-hidden="true"></span></div><span class="fv-an-month__label">${esc(s.name)}</span></div>`;
     }).join("");
   }
 
@@ -249,11 +282,13 @@ window.AnalyticsIncome = (() => {
     const compare = state.compare === NONE ? null : (byKey(list, state.compare) || defaultCompare(list, period));
     const detail = state.detail;
     $("incomeContent").style.display = "";
-    renderCards(period, compare, detail);
+    renderHeadline(period, compare);
+    renderCards(period, detail);
     renderLegend();
     renderMonths(period);
-    renderSources(period);
-    renderMonthCards(period, Boolean(compare));
+    renderBySource(period);
+    showChart();
+    renderWaterfall(period, compare);
     renderFlow(period, detail);
     renderTransfers(detail);
     renderTransactions(detail);
@@ -330,7 +365,14 @@ window.AnalyticsIncome = (() => {
       }
     });
     $("incomePnlLink").addEventListener("click", openLocalPnl);
-    $("incomeReviewBtn").addEventListener("click", () => setView("transactions", "needs_review"));
+    $("incomeCards").addEventListener("click", (ev) => { if (ev.target.closest("#incomeReviewBtn")) setView("transactions", "needs_review"); });
+    segmented("incomeChart", "chart", (v) => { state.bySource = v === "source"; showChart(); }, "is-active");
+    $("incomeLandingBtn").addEventListener("click", () => {
+      state.landing = !state.landing;
+      $("incomeLanding").style.display = state.landing ? "" : "none";
+      $("incomeLandingBtn").setAttribute("aria-expanded", String(state.landing));
+      $("incomeLandingBtn").querySelector("span").textContent = state.landing ? "Hide where the money lands" : "Show where the money lands";
+    });
     $("incomeAllTransactions").addEventListener("click", () => setView("transactions", "all"));
     $("incomeSourceFilter").addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-source-filter]");

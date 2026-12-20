@@ -23,12 +23,12 @@ test.describe('Analytics, Egypt income (D-070)', () => {
   test.afterEach(() => expect(errors).toEqual([]));
 
   test('No comparison shows plain figures with no change badges', async ({ page }) => {
-    await expect(page.locator('#incomeCard-total')).toContainText('vs Q2 2026');
+    await expect(page.locator('#incomeCard-total')).toContainText('up 26% on Q2 2026');
     await page.locator('#incomeCompare').selectOption('none');
     await expect(page.locator('#incomeCard-total')).toContainText('$110,900');
-    await expect(page.locator('#incomeCard-total')).not.toContainText('vs');
+    await expect(page.locator('#incomeCard-total')).not.toContainText('Q2 2026');
+    await expect(page.locator('#incomeChangeCard')).toBeHidden();
     await expect(page.locator('#incomeCard-total')).toContainText('Q3 2026');
-    await expect(page.locator('#incomeMonthCards .fv-an-change')).toHaveCount(0);
     await page.locator('#incomeGrain [data-grain="year"]').click();
     await expect(page.locator('#incomeCompare')).toHaveValue('none');
   });
@@ -42,8 +42,14 @@ test.describe('Analytics, Egypt income (D-070)', () => {
     await expect(page.locator('#incomeCard-direct')).toContainText('$9,300');
     await expect(page.locator('#incomeCard-us')).toContainText('$30,000');
     await expect(page.locator('#incomeCard-us')).toContainText('$52,000 more was credited in EGP');
-    await expect(page.locator('#incomeSources [data-source]')).toHaveCount(4);
-    await expect(page.locator('#incomeMonthCards [data-month-card]')).toHaveCount(3);
+    await expect(page.locator('#incomeCards .fv-card')).toHaveCount(4);
+    await expect(page.locator('#incomeWaterfall [data-step]')).toHaveCount(6);
+    await expect(page.locator('#incomeWaterfall [data-step="us"]')).toContainText('+$10,000');
+    await page.locator('#incomeChart [data-chart="source"]').click();
+    await expect(page.locator('#incomeBySource [data-source]')).toHaveCount(4);
+    await expect(page.locator('#incomeMonths')).toBeHidden();
+    await expect(page.locator('#incomeFlow')).toBeHidden();
+    await page.locator('#incomeLandingBtn').click();
     await expect(page.locator('#incomeRecon')).toContainText('Ties to the Local profit and loss');
     await expect(page.locator('#incomeRecon')).toContainText('Difference $0.00');
     await expect(page.locator('#incomeRecon')).toContainText('$41,000.00 moved between own accounts');
@@ -53,7 +59,7 @@ test.describe('Analytics, Egypt income (D-070)', () => {
 
   test('needs-review money opens the ledger view filtered, and Classify uses the transaction editor', async ({ page }) => {
     await page.evaluate(() => { window.openEditFinanceTransactionModal = (id) => { window.__classified = id; }; });
-    await expect(page.locator('#incomeReview')).toContainText('$5,600 needs review');
+    await expect(page.locator('#incomeCard-review')).toContainText('$5,600');
     await page.locator('#incomeReviewBtn').click();
     await expect(page.locator('#incomeTransactions')).toBeVisible();
     await expect(page.locator('#incomeSourceFilter .active')).toContainText('Needs review');
@@ -73,7 +79,7 @@ test.describe('Analytics, Egypt income (D-070)', () => {
     await expect(page.locator('#incomeCard-us')).toContainText('2,588,080');
     await expect(page.locator('#incomeCard-total')).toContainText('2,648,080');
     await expect(page.locator('#incomeCard-us')).toContainText('$52,000 sent');
-    await expect(page.locator('#incomeReview')).toBeHidden();
+    await expect(page.locator('#incomeReviewBtn')).toHaveCount(0);
     await page.locator('#incomeViews [data-view="transfers"]').click();
     await expect(page.locator('#incomeTransfersBody tr')).toHaveCount(3);
     const row = page.locator('#incomeTransfersBody tr:has-text("TRF-0431")');
