@@ -56,7 +56,7 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(kpis.nth(2)).toContainText('US transfer');
     await expect(kpis.nth(3)).toContainText('Next raise');
     await expect(kpis.nth(4)).toContainText('Vacation left');
-    await expect(kpis.nth(4)).toContainText(/\d+ days?.*\d+ of \d+ annual days used in \d{4}/s);
+    await expect(kpis.nth(4)).toContainText(/\d+ days?.*\d+ of \d+ used in \d{4}/s);
   });
 
   test('bank card: missing details show a flag, the alert text and an Add action; on file shows the details', async ({ page }) => {

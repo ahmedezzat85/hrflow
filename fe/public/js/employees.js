@@ -1429,7 +1429,7 @@ function sumLeaveDays(list, year, onlyApproved = true) {
 function dayCount(n) { return `${n} ${n === 1 ? 'day' : 'days'}`; }
 // Shared by the KPI strip and the history card so both state the balance the same way.
 function annualBalance(used, total) {
-  return { left: dayCount(Math.max(0, total - used)), usedText: `${used} of ${total} annual days used in ${new Date().getFullYear()}` };
+  return { left: dayCount(Math.max(0, total - used)), usedText: `${used} of ${total} used in ${new Date().getFullYear()}` };
 }
 function leaveRowHtml(v) {
   const range = fmtDateRange(v.start_date, v.end_date);
