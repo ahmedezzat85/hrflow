@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { openAdminPage } from './helpers/admin-nav.js';
 
-// H5: card previews on the gallery and the link from Egypt income to the Local profit and loss, on mock data with
+// The Analytics home page and the link from Egypt income to the Local profit and loss, on mock data with
 // "today" fixed at 5 October 2026 (the last 12 finished months are September 2025 to September 2026).
 // Mock mode does not prove permission checks or real figures; the report endpoints' own tests do that.
-test.describe('Analytics hub, card previews and the profit and loss link (H5)', () => {
+test.describe('Analytics home and the profit and loss link', () => {
   let errors;
 
   async function open(page) {
@@ -23,35 +23,44 @@ test.describe('Analytics hub, card previews and the profit and loss link (H5)', 
 
   test.afterEach(() => expect(errors).toEqual([]));
 
-  test('pinned reports show their headline figure, the first one highlighted', async ({ page }) => {
+  const card = (page, kind) => page.locator(`#analyticsHomeCards [data-card="${kind}"]`);
+
+  test('each pinned report answers in one sentence, with its chart', async ({ page }) => {
     await open(page);
-    const stats = page.locator('#analyticsHome .fv-hub-stat');
-    await expect(stats).toHaveCount(3);
-    await expect(stats.first()).toHaveClass(/fv-card--hero/);
-    await expect(stats.first().locator('.fv-hub-stat__title')).toHaveText('Egypt income, Q3', { timeout: 10000 });
-    await expect(stats.first().locator('.fv-hub-stat__value')).toContainText('$110,900');
-    await stats.first().click();
+    await expect(card(page, 'income').locator('.fv-home-card__headline')).toHaveText('Money in was $110,900 in Q3 2026, up 26% on Q2 2026.', { timeout: 10000 });
+    await expect(card(page, 'income').locator('.fv-an-month')).toHaveCount(10);
+    await expect(card(page, 'running').locator('.fv-home-card__headline')).toContainText('2025');
+    await expect(card(page, 'running').locator('.fv-home-line__now')).toHaveCount(1);
+    await expect(card(page, 'revenue').locator('.fv-home-card__headline')).toContainText('Revenue was');
+    await card(page, 'income').locator('[data-open="income"]').click();
     await expect(page).toHaveURL(/analytics\/income/);
   });
 
-  test('every report card gets a small chart or none, never a broken one', async ({ page }) => {
+  test('the period and currency chosen on the home page follow into a report and back', async ({ page }) => {
     await open(page);
-    const income = page.locator('#analyticsHome [data-report="income"] .fv-hub-preview');
-    await expect(income.locator('rect')).toHaveCount(12, { timeout: 10000 });
-    await expect(page.locator('#analyticsHome [data-report="revenue"] .fv-hub-preview polyline')).toHaveCount(1);
+    await page.locator('#homeGrain [data-grain="month"]').click();
+    await page.locator('#homeCurrency [data-currency="EGP"]').click();
+    await expect(card(page, 'income').locator('.fv-home-card__headline')).toContainText('EGP');
+    await page.locator('#analyticsRail [data-report="income"]').click();
+    await expect(page.locator('#incomeGrain [data-grain="month"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#incomeCurrency [data-currency="EGP"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#incomeGrain [data-grain="year"]').click();
+    await page.locator('#analyticsRailHome').click();
+    await expect(page.locator('#homeGrain [data-grain="year"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#homeCurrency [data-currency="EGP"]')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('a card that is switched off has no preview slot', async ({ page }) => {
+  test('what needs attention links to where it is dealt with', async ({ page }) => {
     await open(page);
-    await page.locator('#analyticsCustomizeBtn').click();
-    await page.locator('[data-enable="compare"]').uncheck();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#analyticsHome .fv-hub-card.is-off [data-preview]')).toHaveCount(0);
+    await expect(page.locator('#analyticsAttention [data-todo="overdue"]')).toContainText('$45,000');
+    await page.locator('#analyticsAttention [data-todo="review"]').click();
+    await expect(page.locator('#analyticsReportTitle')).toContainText('Egypt income');
+    await expect(page.locator('#incomeTransactions')).toBeVisible();
   });
 
   test('the income report opens the Local profit and loss for its period and currency', async ({ page }) => {
     await open(page);
-    await page.locator('#analyticsHome [data-report="income"]').click();
+    await page.locator('#analyticsRail [data-report="income"]').click();
     await expect(page.locator('#incomeCards .fv-card').first()).toBeVisible({ timeout: 10000 });
     await page.locator('#incomePnlLink').click();
     await expect(page).toHaveURL(/reports\/profit-and-loss/);
@@ -83,7 +92,8 @@ test.describe('Analytics, search keys and phone width', () => {
   test('on a phone the Egypt income page is no wider than the screen', async ({ page }) => {
     await open(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('#analyticsHome [data-report="income"]').click();
+    await page.locator('#admin-app .hamburger').click();
+    await page.locator('#analyticsRail [data-report="income"]').click();
     await expect(page.locator('#incomeCards .fv-card').first()).toBeVisible({ timeout: 10000 });
     const over = await page.evaluate(() => [...document.querySelectorAll('#analyticsReport, #analyticsReport .fv-card, #analyticsReport .fv-an-toolbar')]
       .filter((el) => el.offsetParent && el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.id || el.className));

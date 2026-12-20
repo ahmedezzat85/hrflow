@@ -19,21 +19,26 @@ test.describe('Analytics, the four added reports', () => {
 
   test.afterEach(() => expect(errors).toEqual([]));
 
+  async function switchOn(page, id) {
+    await page.locator('#analyticsCustomizeBtn').click();
+    await page.locator(`[data-enable="${id}"]`).check({ force: true });
+    await page.locator('#analyticsCustomizeDone').click();
+  }
+
   async function openReport(page, id) {
-    await page.locator(`#analyticsHome [data-switch-on="${id}"]`).click();
-    await page.locator(`#analyticsHome [data-report="${id}"]`).click();
+    await switchOn(page, id);
+    await page.locator(`#analyticsRail [data-report="${id}"]`).click();
     await expect(page).toHaveURL(new RegExp(`analytics/${id}`));
     await expect(page.locator('#moreCards .fv-card').first()).toBeVisible({ timeout: 10000 });
   }
 
   test('they start switched off and arrive one at a time', async ({ page }) => {
     for (const id of ['cash', 'pnl', 'spend', 'tax']) {
-      await expect(page.locator(`#analyticsHome [data-switch-on="${id}"]`)).toBeVisible();
-      await expect(page.locator(`#analyticsHome [data-report="${id}"]`)).toHaveCount(0);
+      await expect(page.locator(`#analyticsRail [data-report="${id}"]`)).toHaveCount(0);
     }
-    await page.locator('#analyticsHome [data-switch-on="pnl"]').click();
-    await expect(page.locator('#analyticsHome [data-report="pnl"]')).toHaveCount(1);
-    await expect(page.locator('#analyticsHome [data-report="cash"]')).toHaveCount(0);
+    await switchOn(page, 'pnl');
+    await expect(page.locator('#analyticsRail [data-report="pnl"]')).toHaveCount(1);
+    await expect(page.locator('#analyticsRail [data-report="cash"]')).toHaveCount(0);
   });
 
   test('Cash position shows cash on hand, money in and out, and the accounts', async ({ page }) => {

@@ -98,3 +98,12 @@ Left out on purpose: the "Whole company" selector (only Egypt income is tied to 
 - **Not done:** proof of payment on the tax page (the remitted report does not carry it), a month-by-month trend chart on these pages, card previews and pinned headlines for the new reports (a pinned one shows its name and "Open the report").
 - **Chosen to stay in Reports & Export:** trial balance, balance sheet, general ledger.
 - **Later:** Who owes us (receivables aging) was the next one suggested.
+
+## 14. Analytics as its own module, and the chart home (20 December 2026)
+
+Agreed from the "Analytics: new home, shorter income, chart ideas" mockups. Replaces the gallery home and the in-page report list of sections 4 and 5.
+
+- Analytics is a rail item, shown to people with `finance.report.read` or `finance.commission.read`. The report list is in the navigation panel (and so in the phone menu). The address stays `#/finance/analytics/...`, so saved links work.
+- Home: "Needs your attention" (deposits to review, overdue invoices, the next statutory obligation), then one chart card per pinned report with a one-line answer. Egypt income also shows the running total against last year.
+- One period, comparison and currency for home and the reports. Compare and Commissions keep their own controls. Revenue and Sales performance cannot show "No comparison".
+- Next: shorter Egypt income page (waterfall, one chart per source), then the Cash position page with the month-end line and months of cover.

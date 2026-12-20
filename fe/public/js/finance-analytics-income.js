@@ -343,5 +343,5 @@ window.AnalyticsIncome = (() => {
     });
   }
 
-  return { wire, load: () => { fillPeriods(); return load(); }, state };
+  return { wire, load: () => { fillPeriods(); return load(); }, setView, state };
 })();

@@ -7,7 +7,7 @@
 
   // To add a report: add an entry here, add its page section, and teach AnalyticsPage.selectTab to open it.
   const REPORTS = [
-    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-download", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only", badge: "Egypt", isNew: true,
+    { id: "income", title: "Egypt income", group: "Money in", icon: "fa-download", permission: "finance.report.read", defaultOn: true, scope: "Egypt entity only",
       desc: "Every source of money into the Egypt entity, tied to the Local profit and loss.", short: "Money in by source, Egypt entity" },
     { id: "revenue", title: "Revenue", group: "Money in", icon: "fa-chart-column", permission: "finance.report.read", defaultOn: true,
       desc: "Counted revenue by period, product and customer.", short: "Counted revenue" },
@@ -65,44 +65,13 @@
     return seen.filter((g) => list.some((r) => groupOf(r) === g));
   }
 
-  // ---------- gallery ----------
   const tile = (r) => `<span class="fv-hub-card__icon${r.tint ? ` fv-hub-card__icon--${r.tint}` : ""}"><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i></span>`;
-  function card(r, opts) {
-    const off = opts && opts.off;
-    const badge = !off && r.isNew ? '<span class="badge-pill pill-info fv-hub-card__new">New</span>' : "";
-    const pin = !off && isPinned(r) ? `<i class="fa-solid fa-thumbtack fv-hub-card__pin${badge ? "" : " fv-hub-card__pin--end"}" aria-label="Pinned"></i>` : "";
-    const foot = off
-      ? `<button type="button" class="btn btn-outline btn-sm" data-switch-on="${esc(r.id)}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Switch on</button>`
-      : `<span class="fv-hub-preview${r.tint ? ` fv-hub-preview--${esc(r.tint)}` : ""}" data-preview="${esc(r.id)}" aria-hidden="true"></span><span class="fv-hub-card__open">Open</span>`;
-    const tag = off ? "div" : "button";
-    const attrs = off ? "" : ` type="button" data-report="${esc(r.id)}"`;
-    return `<${tag} class="fv-card fv-hub-card${off ? " is-off" : ""}"${attrs}>
-      <span class="fv-hub-card__top">${tile(r)}<span class="fv-hub-card__name">${esc(r.title)}</span>${badge}${pin}</span>
-      <span class="fv-hub-card__desc">${esc(r.desc)}</span>
-      <span class="fv-hub-card__foot">${foot}</span>
-    </${tag}>`;
-  }
-  const headline = (r, i) => `<button type="button" class="fv-card fv-hub-stat${i === 0 ? " fv-card--hero" : ""}" data-open="${esc(r.id)}" data-headline="${esc(r.id)}"><span class="fv-hub-stat__title">${esc(r.title)}</span><span class="fv-hub-stat__foot"><span>Open the report</span></span></button>`;
-  function section(title, hint, cards, gridClass) {
-    return `<section class="fv-hub-group"><div class="fv-hub-group__head"><h2 class="fv-an-title">${esc(title)}</h2><span class="fv-sub">${esc(hint)}</span></div><div class="${gridClass || "fv-hub-cards"}">${cards}</div></section>`;
-  }
+
+  // ---------- home ----------
   function renderHome() {
-    const all = ordered();
-    const on = all.filter(isOn);
-    const off = all.filter((r) => !isOn(r));
-    let html = "";
-    const pinned = on.filter(isPinned);
-    if (pinned.length) html += section("Pinned", "Your daily numbers", pinned.map(headline).join(""), "fv-hub-stats");
-    groupNames(on).forEach((g) => {
-      const rows = on.filter((r) => groupOf(r) === g);
-      html += section(g, `${rows.length} ${rows.length === 1 ? "report" : "reports"}`, rows.map((r) => card(r)).join(""));
-    });
-    if (!on.length) {
-      html += `<div class="fv-callout fv-callout--info"><span>Nothing is switched on yet. Open Customize to choose your reports.</span></div>`;
-    }
-    if (off.length) html += section("Available to add", "Hidden until you switch them on", off.map((r) => card(r, { off: true })).join(""));
-    $("analyticsHomeBody").innerHTML = html;
-    if (window.AnalyticsPreviews) window.AnalyticsPreviews.fill($("analyticsHomeBody"));
+    const on = ordered().filter(isOn);
+    $("analyticsHomeEmpty").style.display = on.length ? "none" : "";
+    window.AnalyticsHome.render(on.filter(isPinned));
   }
 
   // ---------- report list ----------
@@ -112,7 +81,7 @@
     const filter = (rail.querySelector("#analyticsRailFind") || {}).value || "";
     const q = filter.trim().toLowerCase();
     const shown = q ? on.filter((r) => (r.title + " " + r.desc + " " + groupOf(r)).toLowerCase().includes(q)) : on;
-    const item = (r) => `<button type="button" class="fv-hub-rail__item${r.id === state.active ? " is-active" : ""}" data-report="${esc(r.id)}"${r.id === state.active ? ' aria-current="page"' : ""}><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i><span>${esc(r.title)}</span>${r.badge ? `<span class="badge-pill pill-info fv-hub-rail__badge">${esc(r.badge)}</span>` : ""}</button>`;
+    const item = (r) => `<button type="button" class="fv-hub-rail__item${r.id === state.active ? " is-active" : ""}" data-report="${esc(r.id)}"${r.id === state.active ? ' aria-current="page"' : ""}><i class="fa-solid ${esc(r.icon)}" aria-hidden="true"></i><span>${esc(r.title)}</span></button>`;
     let groups = "";
     const pinned = on.length >= RAIL_PINS_FROM ? shown.filter(isPinned) : [];
     const block = (name, rows, key) => {
@@ -256,8 +225,6 @@
     const root = $("a-finance-analytics");
     root.addEventListener("click", (ev) => {
       const t = ev.target;
-      const on = t.closest("[data-switch-on]");
-      if (on) { loadPrefs().enabled[on.dataset.switchOn] = true; savePrefs(); renderHome(); return; }
       const rep = t.closest("[data-report], [data-open]");
       if (rep) { open(rep.dataset.report || rep.dataset.open); return; }
       const fold = t.closest("[data-fold]");
