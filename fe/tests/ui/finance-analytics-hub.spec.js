@@ -83,16 +83,29 @@ test.describe('Analytics hub (D-069)', () => {
     await expect(page.locator('#analyticsHome [data-report="compare"]')).toHaveCount(1);
   });
 
-  test('on a phone the report list opens from the Reports button', async ({ page }) => {
+  test('on a phone the report list is in the menu', async ({ page }) => {
     await open(page);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.locator('#analyticsHome [data-report="revenue"]').click();
-    await expect(page.locator('#analyticsRail')).toBeHidden();
-    await page.locator('#analyticsRailToggle').click();
-    await expect(page.locator('#analyticsRail')).toBeVisible();
+    await expect(page.locator('#analyticsRail')).not.toBeInViewport();
+    await page.locator('#admin-app .hamburger').click();
+    await expect(page.locator('#analyticsRail')).toBeInViewport();
     await page.locator('#analyticsRail [data-report="compare"]').click();
     await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
-    await expect(page.locator('#analyticsRail')).toBeHidden();
+    await expect(page.locator('#analyticsRail')).not.toBeInViewport();
+  });
+
+  test('Analytics is its own rail item and the menu opens a report from another page', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('#analyticsRailBtn')).toHaveClass(/active/);
+    await expect(page.locator('#adminFinanceNavGroup a[data-page="a-finance-analytics"]')).toHaveCount(0);
+    await openAdminPage(page, 'a-finance-dashboard');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.locator('#admin-app .hamburger').click();
+    await page.locator('#analyticsRailBtn').click();
+    await page.locator('#analyticsRail [data-report="compare"]').click();
+    await expect(page.locator('#analyticsReportTitle')).toHaveText('Compare');
+    await expect(page).toHaveURL(/#\/finance\/analytics\/compare/);
   });
   test('the browser Back button steps back through the reports and the gallery', async ({ page }) => {
     await open(page);

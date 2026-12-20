@@ -15,6 +15,10 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 10v4M18 10v4"></path></svg>
           <span>Payroll</span>
         </button>
+        <button class="rail-btn" data-module="analytics" id="analyticsRailBtn" aria-label="Analytics module" title="Analytics">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+          <span>Analytics</span>
+        </button>
         <button class="rail-btn" data-module="system" id="systemRailBtn" aria-label="System module" title="System">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path></svg>
           <span>System</span>
@@ -47,7 +51,6 @@
               <a class="nav-item" href="#" data-page="a-finance-sales" title="Sales &amp; Receivables"><span class="nav-tile fv-hue-teal"><i class="fa-solid fa-file-invoice-dollar"></i></span> <span class="nav-label">Sales</span><span id="financeSalesBadge" class="badge" style="display:none;" role="status"></span></a>
               <a class="nav-item" href="#" data-page="a-finance-spend" title="Spend &amp; Payables"><span class="nav-tile fv-hue-orange"><i class="fa-solid fa-receipt"></i></span> <span class="nav-label">Spend</span><span id="financeSpendBadge" class="badge" style="display:none;" role="status"></span></a>
               <a class="nav-item" href="#" data-page="a-finance-banking" title="Banking &amp; Cash Management"><span class="nav-tile fv-hue-sky"><i class="fa-solid fa-building-columns"></i></span> <span class="nav-label">Banking</span><span id="financeBankingBadge" class="badge" style="display:none;" role="status"></span></a>
-              <a class="nav-item" href="#" data-page="a-finance-analytics" title="Analytics"><span class="nav-tile fv-hue-violet"><i class="fa-solid fa-chart-column"></i></span> <span class="nav-label">Analytics</span></a>
               <a class="nav-item" href="#" data-page="a-finance-reports" title="Financial Reports &amp; Export"><span class="nav-tile fv-hue-violet"><i class="fa-solid fa-file-excel"></i></span> <span class="nav-label">Reports &amp; Export</span></a>
               <a class="nav-item" href="#" data-page="a-finance-settings" title="Finance Settings"><span class="nav-tile fv-hue-slate"><i class="fa-solid fa-sliders"></i></span> <span class="nav-label">Finance Settings</span></a>
             </div>
@@ -55,6 +58,10 @@
               <div class="nav-section-label">Payroll</div>
               <a class="nav-item" href="#" id="payrollNavList" data-page="a-finance-payroll-runs" title="Payroll runs"><span class="nav-tile fv-hue-violet"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"></path></svg></span> <span class="nav-label">Payroll runs</span></a>
               <a class="nav-item" href="#" id="payrollNavSettings" data-page="a-finance-payroll-settings" title="Payroll settings"><span class="nav-tile fv-hue-slate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"></path></svg></span> <span class="nav-label">Payroll settings</span></a>
+            </div>
+            <div id="adminAnalyticsNavGroup" class="analytics-nav-group fv" hidden>
+              <a class="nav-item" href="#" id="analyticsRailHome" data-page="a-finance-analytics" title="Analytics home"><span class="nav-tile fv-hue-violet"><i class="fa-solid fa-table-cells-large"></i></span> <span class="nav-label">Home</span></a>
+              <div class="fv-hub-rail" id="analyticsRail" role="group" aria-label="Reports"></div>
             </div>
             <div id="adminSystemNavGroup" class="system-nav-group" hidden>
               <div class="nav-section-label">Access and security</div>

@@ -42,7 +42,6 @@
         'a-finance-transfers',
         'a-finance-cheques',
         'a-finance-statements',
-        'a-finance-analytics',
         'a-finance-reports',
         'a-finance-settings',
       ],
@@ -58,6 +57,14 @@
         'a-finance-payroll-runs',
         'a-finance-payroll-settings',
       ],
+    },
+    analytics: {
+      id: 'analytics',
+      title: 'Analytics',
+      sub: 'Income, cash, spend and sales reports',
+      icon: 'fa-chart-column',
+      groupId: 'adminAnalyticsNavGroup',
+      pages: ['a-finance-analytics'],
     },
     system: {
       id: 'system',
@@ -79,6 +86,7 @@
     hr: 'a-dashboard',
     finance: 'a-finance-dashboard',
     payroll: 'a-finance-payroll-runs',
+    analytics: 'a-finance-analytics',
     system: 'a-system-roles',
   };
 
@@ -143,6 +151,9 @@
     if (moduleId === 'payroll') {
       return perms.some((p) => p.startsWith('finance.payroll.') || p.startsWith('finance.payroll_tax.'));
     }
+    if (moduleId === 'analytics') {
+      return perms.includes('finance.report.read') || perms.includes('finance.commission.read');
+    }
     if (moduleId === 'system') {
       return perms.includes('system.roles.manage') || perms.includes('system.users.manage');
     }
@@ -176,6 +187,7 @@
       hr: document.getElementById('adminHrNavGroup'),
       finance: document.getElementById('adminFinanceNavGroup'),
       payroll: document.getElementById('adminPayrollNavGroup'),
+      analytics: document.getElementById('adminAnalyticsNavGroup'),
       system: document.getElementById('adminSystemNavGroup'),
     };
 
@@ -243,7 +255,7 @@
   }
 
   function syncModuleVisibility() {
-    const modules = ['hr', 'finance', 'payroll', 'system'];
+    const modules = ['hr', 'finance', 'payroll', 'analytics', 'system'];
     modules.forEach((modId) => {
       const btn = document.getElementById(`${modId}RailBtn`);
       if (btn) {
