@@ -155,6 +155,8 @@ export const PARITY_MAP = {
       appRoute: '/?mock=admin',
       mockContainerSelector: 'nav[aria-label="Modules"]',
       appContainerSelector: '#adminSidebar nav.rail',
+      // Owner decision 2026-12-20: Analytics is its own rail item; the older mock has no such button
+      keptLabels: ['Analytics'],
       pairs: [
         { name: 'rail badge dot', mockSelector: 'nav[aria-label="Modules"] span[style*="border-radius: 999px"]', appSelector: '#hrRailDot', props: ['height', 'borderRadius'] }
       ]
