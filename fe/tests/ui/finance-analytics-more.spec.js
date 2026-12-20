@@ -47,7 +47,7 @@ test.describe('Analytics, the four added reports', () => {
     await expect(page.locator('#moreCards')).toContainText('$650,000');
     await expect(page.locator('#moreCards')).toContainText('$95,000');
     await expect(page.locator('#moreCards')).toContainText('$55,000');
-    await expect(page.locator('#moreCards')).toContainText('$40,000');
+    await expect(page.locator('#moreAnswer')).toContainText('Cash rose $40,000');
     await expect(page.locator('#moreSplit')).toContainText('Cash by account');
   });
 
