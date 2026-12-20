@@ -468,7 +468,7 @@ async function viewProfile(id, section) {
   }
 
   renderCompensationCard(e);
-  const vacRemaining = (e.vacTotal || 21) - (e.vacUsed || 0);
+  const vac = annualBalance(e.vacUsed || 0, e.vacTotal || 21);
 
   const canWriteEmp = typeof SessionInfo !== 'undefined' ? SessionInfo.hasPermission('hr.employee.write') : true;
   document.getElementById('detailProfileHead').innerHTML = `
@@ -503,7 +503,7 @@ async function viewProfile(id, section) {
     <div class="esc-body ed-kpis">
       <div class="ed-kpi ed-kpi--total" id="detailCompZone">${compZoneInnerHtml(e)}</div>
       ${canReadSalary() ? kpi('Internal USD cash', fmtUSD(Number(e.internalSalaryUsd || 0)), 'paid locally') + kpi('External USD', fmtUSD(Number(e.externalSalaryUsd || 0)), 'US transfer') + kpi('Next raise', escapeHtml(fmtDateShort(e.nextRaise)), nextRaiseDays) : ''}
-      ${kpi('Vacation left', `<span id="detailVacRemaining">${vacRemaining} of ${e.vacTotal || 21}</span>`, `<span id="detailVacUsedSub">days left, ${e.vacUsed || 0} used in ${new Date().getFullYear()}</span>`)}
+      ${kpi('Vacation left', `<span id="detailVacRemaining">${vac.left}</span>`, `<span id="detailVacUsedSub">${vac.usedText}</span>`)}
     </div>`;
   document.getElementById('detailMetaBody').innerHTML = `
     ${escRow('fa-envelope', 'Email', e.email, { title: e.email })}
@@ -549,16 +549,14 @@ async function viewProfile(id, section) {
       const totalVacDays = e.vacTotal || 21;
       // This year only, like the server's vac_used; older years used to inflate the count
       const usedVacDays = sumLeaveDays(vacHistory.filter(isAnnualRecord), new Date().getFullYear());
-      const remainingVacDays = Math.max(0, totalVacDays - usedVacDays);
       const leaveView = renderLeaveHistory(vacHistory, totalVacDays);
       const leaveMetaEl = document.getElementById('detailLeaveMeta');
       if (leaveMetaEl) leaveMetaEl.innerHTML = leaveView.wfhChip;
+      const vacNow = annualBalance(usedVacDays, totalVacDays);
       const vacRemainingEl = document.getElementById('detailVacRemaining');
-      if (vacRemainingEl) {
-        vacRemainingEl.textContent = `${remainingVacDays} of ${totalVacDays}`;
-      }
+      if (vacRemainingEl) vacRemainingEl.textContent = vacNow.left;
       const vacUsedSubEl = document.getElementById('detailVacUsedSub');
-      if (vacUsedSubEl) vacUsedSubEl.textContent = `days left, ${totalVacDays - remainingVacDays} used in ${new Date().getFullYear()}`;
+      if (vacUsedSubEl) vacUsedSubEl.textContent = vacNow.usedText;
 
       if (freshConsumption) {
         if (Array.isArray(freshConsumption)) {
@@ -1415,11 +1413,7 @@ async function saveTaxMethod(evt) {
 
 // Leave history card: one collapsible block per year (newest open), work from home reduced to this year's day count.
 // Only annual leave counts toward the entitlement, matching employees.vac_used on the server (approved, by start year).
-const LEAVE_ICONS = {
-  annual: { cls: 'lh-ico--annual', icon: 'fa-umbrella-beach', label: 'Annual leave' },
-  sick: { cls: 'lh-ico--sick', icon: 'fa-heart-pulse', label: 'Sick leave' },
-  unpaid: { cls: 'lh-ico--unpaid', icon: 'fa-calendar-xmark', label: 'Unpaid leave' },
-};
+// Approved is the normal case and is not labelled; only the other statuses are named and coloured.
 function leaveKind(type) {
   if (type === 'Sick Leave') return 'sick';
   if (type === 'Unpaid Leave') return 'unpaid';
@@ -1432,27 +1426,39 @@ function sumLeaveDays(list, year, onlyApproved = true) {
   return list.filter(v => leaveYear(v) === String(year) && (!onlyApproved || v.status === 'Approved'))
     .reduce((s, v) => s + (Number(v.days) || 0), 0);
 }
+function dayCount(n) { return `${n} ${n === 1 ? 'day' : 'days'}`; }
+// Shared by the KPI strip and the history card so both state the balance the same way.
+function annualBalance(used, total) {
+  return { left: dayCount(Math.max(0, total - used)), usedText: `${used} of ${total} annual days used in ${new Date().getFullYear()}` };
+}
+function leaveRowHtml(v) {
+  const range = fmtDateRange(v.start_date, v.end_date);
+  const sameYear = leaveYear(v) === String(v.end_date || '').slice(0, 4);
+  const kind = leaveKind(v.type);
+  const tag = kind === 'annual' ? '' : `<span class="lh-type lh-type--${kind}">${kind === 'sick' ? 'Sick' : 'Unpaid'}</span>`;
+  const state = v.status === 'Approved' ? '' : (v.status === 'Pending' || v.status === 'Waiting' ? 'pending' : 'declined');
+  const stateText = state ? `<span class="lh-state">${escapeHtml(v.status)}</span>` : '';
+  return `<div class="lh-row${state ? ` lh-row--${state}` : ''}"><span class="ed-title lh-dates">${escapeHtml(sameYear ? range.replace(/ \d{4}$/, '') : range)}</span>${tag}${stateText}<span class="lh-days">${dayCount(Number(v.days) || 0)}</span></div>`;
+}
 function renderLeaveHistory(history, totalDays) {
   const thisYear = new Date().getFullYear();
   const wfhDays = sumLeaveDays(history.filter(isWfhRecord), thisYear);
   const leave = history.filter(v => !isWfhRecord(v));
-  const usedByYear = y => sumLeaveDays(leave.filter(isAnnualRecord), y);
   const years = [...new Set(leave.map(leaveYear).filter(Boolean))].sort().reverse();
-  const wfhChip = `<span class="lh-wfh"><i class="fa-solid fa-house-laptop"></i>WFH ${wfhDays} ${wfhDays === 1 ? 'day' : 'days'} in ${thisYear}</span>`;
+  const wfhChip = `<span class="lh-wfh"><i class="fa-solid fa-house-laptop"></i>WFH ${dayCount(wfhDays)} in ${thisYear}</span>`;
   if (!years.length) {
     return { wfhChip, html: '<p class="lh-empty">No leave records yet.</p>' };
   }
   const blocks = years.map((y, i) => {
-    const used = usedByYear(y);
-    const pct = totalDays ? Math.min(100, Math.round((used / totalDays) * 100)) : 0;
-    const rows = leave.filter(v => leaveYear(v) === y)
-      .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))
-      .map(v => {
-        const k = LEAVE_ICONS[leaveKind(v.type)];
-        const days = Number(v.days) || 0;
-        return `<div class="lh-row"><span class="lh-ico ${k.cls}"><i class="fa-solid ${k.icon}"></i></span><div class="lh-mid"><div class="ed-title">${escapeHtml(leaveYear(v) === String(v.end_date || '').slice(0, 4) ? fmtDateRange(v.start_date, v.end_date).replace(/ \d{4}$/, '') : fmtDateRange(v.start_date, v.end_date))}</div><div class="ed-sub">${escapeHtml(k.label)} · ${days} ${days === 1 ? 'day' : 'days'}</div></div>${statusPill(v.status)}</div>`;
-      }).join('');
-    return `<details class="lh-year"${i === 0 ? ' open' : ''}><summary class="lh-sum"><span class="lh-yr">${escapeHtml(y)}</span><span class="lh-used">${used} of ${totalDays} days used</span><i class="fa-solid fa-chevron-right lh-chev"></i><span class="lh-bar${pct >= 80 ? ' lh-bar--high' : ''}"><i style="width:${pct}%"></i></span></summary>${rows}</details>`;
+    const records = leave.filter(v => leaveYear(v) === y);
+    const taken = kind => sumLeaveDays(records.filter(v => leaveKind(v.type) === kind), y);
+    // One total per leave type, so the numbers always add up to the approved rows below.
+    // Days left only means something for the current year.
+    const annual = Number(y) === thisYear ? `${taken('annual')} of ${totalDays} days used` : dayCount(taken('annual'));
+    const totals = [`Annual: ${annual}`, taken('sick') ? `Sick: ${dayCount(taken('sick'))}` : '',
+      taken('unpaid') ? `Unpaid: ${dayCount(taken('unpaid'))}` : ''].filter(Boolean).join(' · ');
+    const rows = records.sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))).map(leaveRowHtml).join('');
+    return `<details class="lh-year"${i === 0 ? ' open' : ''}><summary class="lh-sum"><span class="lh-yr">${escapeHtml(y)}</span><span class="lh-used">${totals}</span><i class="fa-solid fa-chevron-right lh-chev"></i></summary>${rows}</details>`;
   }).join('');
-  return { wfhChip, html: `${blocks}<p class="lh-note">Only annual leave counts toward the ${totalDays} days.</p>` };
+  return { wfhChip, html: blocks };
 }

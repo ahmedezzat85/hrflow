@@ -32,14 +32,18 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(blocks.nth(0)).toHaveAttribute('open', '');
     await expect(blocks.nth(0).locator('.lh-yr')).toHaveText(String(year));
     await expect(blocks.nth(1)).not.toHaveAttribute('open', '');
-    // Only approved annual leave counts: 2 days (3 pending and 1 sick are excluded)
-    await expect(blocks.nth(0).locator('.lh-used')).toHaveText(/^2 of \d+ days used$/);
-    await expect(blocks.nth(0)).toContainText('Sick leave');
-    await expect(blocks.nth(0).locator('.badge-pill.pill-warning')).toHaveCount(1);
+    // Approved totals per type; the 3 pending days are excluded
+    await expect(blocks.nth(0).locator('.lh-used')).toHaveText(/^Annual: 2 of \d+ days used · Sick: 1 day$/);
+    await expect(blocks.nth(1).locator('.lh-used')).toHaveText('Annual: 10 days · Unpaid: 3 days');
+    // Every row states its length; only a row that is not approved names its status
+    await expect(blocks.nth(0).locator('.lh-days')).toHaveText(['3 days', '1 day', '2 days']);
+    await expect(blocks.nth(0)).not.toContainText('Approved');
+    await expect(blocks.nth(0).locator('.lh-row--pending .lh-state')).toHaveText('Pending');
+    await expect(blocks.nth(0).locator('.lh-type')).toHaveText('Sick');
     // Older year expands on click
     await blocks.nth(1).locator('summary').click();
     await expect(blocks.nth(1).locator('.lh-row')).toHaveCount(2);
-    await expect(blocks.nth(1)).toContainText('Unpaid leave');
+    await expect(blocks.nth(1)).toContainText('Unpaid');
   });
 
   test('KPI strip has the mock labels and sub lines', async ({ page }) => {
@@ -52,7 +56,7 @@ test.describe('v3 employee detail (fixes slice 2)', () => {
     await expect(kpis.nth(2)).toContainText('US transfer');
     await expect(kpis.nth(3)).toContainText('Next raise');
     await expect(kpis.nth(4)).toContainText('Vacation left');
-    await expect(kpis.nth(4)).toContainText(/days left, \d+ used in \d{4}/);
+    await expect(kpis.nth(4)).toContainText(/\d+ days?.*\d+ of \d+ annual days used in \d{4}/s);
   });
 
   test('bank card: missing details show a flag, the alert text and an Add action; on file shows the details', async ({ page }) => {
