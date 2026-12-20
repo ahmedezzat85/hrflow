@@ -503,7 +503,7 @@ async function viewProfile(id, section) {
     <div class="esc-body ed-kpis">
       <div class="ed-kpi ed-kpi--total" id="detailCompZone">${compZoneInnerHtml(e)}</div>
       ${canReadSalary() ? kpi('Internal USD cash', fmtUSD(Number(e.internalSalaryUsd || 0)), 'paid locally') + kpi('External USD', fmtUSD(Number(e.externalSalaryUsd || 0)), 'US transfer') + kpi('Next raise', escapeHtml(fmtDateShort(e.nextRaise)), nextRaiseDays) : ''}
-      ${kpi('Vacation left', `<span id="detailVacRemaining">${vac.left}</span>`, `<span id="detailVacUsedSub">${vac.usedText}</span>`)}
+      ${kpi('Vacation left', `<span id="detailVacRemaining">${vac.value}</span>`, `<span id="detailVacUsedSub">${vac.sub}</span>`)}
     </div>`;
   document.getElementById('detailMetaBody').innerHTML = `
     ${escRow('fa-envelope', 'Email', e.email, { title: e.email })}
@@ -554,9 +554,9 @@ async function viewProfile(id, section) {
       if (leaveMetaEl) leaveMetaEl.innerHTML = leaveView.wfhChip;
       const vacNow = annualBalance(usedVacDays, totalVacDays);
       const vacRemainingEl = document.getElementById('detailVacRemaining');
-      if (vacRemainingEl) vacRemainingEl.textContent = vacNow.left;
+      if (vacRemainingEl) vacRemainingEl.textContent = vacNow.value;
       const vacUsedSubEl = document.getElementById('detailVacUsedSub');
-      if (vacUsedSubEl) vacUsedSubEl.textContent = vacNow.usedText;
+      if (vacUsedSubEl) vacUsedSubEl.textContent = vacNow.sub;
 
       if (freshConsumption) {
         if (Array.isArray(freshConsumption)) {
@@ -1429,7 +1429,7 @@ function sumLeaveDays(list, year, onlyApproved = true) {
 function dayCount(n) { return `${n} ${n === 1 ? 'day' : 'days'}`; }
 // Shared by the KPI strip and the history card so both state the balance the same way.
 function annualBalance(used, total) {
-  return { left: dayCount(Math.max(0, total - used)), usedText: `${used} of ${total} used in ${new Date().getFullYear()}` };
+  return { value: `${Math.max(0, total - used)} of ${total}`, sub: `days left in ${new Date().getFullYear()}` };
 }
 function leaveRowHtml(v) {
   const range = fmtDateRange(v.start_date, v.end_date);
@@ -1454,7 +1454,7 @@ function renderLeaveHistory(history, totalDays) {
     const taken = kind => sumLeaveDays(records.filter(v => leaveKind(v.type) === kind), y);
     // One total per leave type, so the numbers always add up to the approved rows below.
     // Days left only means something for the current year.
-    const annual = Number(y) === thisYear ? `${taken('annual')} of ${totalDays} days used` : dayCount(taken('annual'));
+    const annual = Number(y) === thisYear ? `${annualBalance(taken('annual'), totalDays).value} days left` : `${dayCount(taken('annual'))} used`;
     const totals = [`Annual: ${annual}`, taken('sick') ? `Sick: ${dayCount(taken('sick'))}` : '',
       taken('unpaid') ? `Unpaid: ${dayCount(taken('unpaid'))}` : ''].filter(Boolean).join(' · ');
     const rows = records.sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))).map(leaveRowHtml).join('');
