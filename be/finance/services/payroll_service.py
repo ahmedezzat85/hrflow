@@ -43,7 +43,7 @@ from finance.services.payroll_calculation_helper import (
     apply_taxable_variable_pay,
     validate_and_calculate_internal_statutory,
 )
-from finance.services.payroll_statutory_sync import ensure_run_obligations
+from finance.services.payroll_statutory_sync import ensure_run_obligations, release_run_obligations
 
 # In-memory store for active previews and draft adjustments during runner execution
 _PREVIEW_CACHE: Dict[str, Dict[str, Any]] = {}
@@ -2255,8 +2255,8 @@ class PayrollService:
     def revert_run_to_draft(self, run_id: int, reason: str, user_email: Optional[str] = None) -> Dict[str, Any]:
         """Sends a submitted, approved or finalized run back to draft so it can be edited again.
 
-        Finalizing only stamps the run (it creates no ledger or statutory entries), so nothing needs undoing
-        except the stamps. Once any payment has been made money has moved, so the run can no longer be reverted.
+        Finalizing stamps the run and opens its statutory obligations as estimates (no ledger entries), so the
+        revert clears the stamps and removes the untouched estimates; they are opened again from the new totals. Once any payment has been made money has moved, so the run can no longer be reverted.
         The reason is kept in the audit log; the maker-checker approval has to be given again afterwards.
         """
         run = self.db.query(PayrollRunDB).filter(PayrollRunDB.id == run_id).first()
@@ -2281,6 +2281,16 @@ class PayrollService:
                 detail=f"Payroll run #{run_id} already has payments or ledger entries, so it cannot be reverted to draft.",
             )
 
+        # Finalizing opened the run's statutory obligations as estimates from the run's totals. Drop the untouched
+        # ones so the next finalize recomputes them; a paid one means money moved, so the run stays as it is.
+        released = release_run_obligations(self.db, run)
+        if released["blocked"]:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Payroll run #{run_id} already has a statutory payment recorded, so it cannot be reverted to draft.",
+            )
+
         previous_status = run.status
         run.status = "draft"
         run.submitted_at = run.submitted_by = None
@@ -2296,7 +2306,8 @@ class PayrollService:
             target_type="payroll_run",
             target_id=str(run.id),
             actor_email=user_email,
-            details={"period_label": run.period_label, "from_status": previous_status, "reason": reason.strip()},
+            details={"period_label": run.period_label, "from_status": previous_status, "reason": reason.strip(),
+                     "statutory_obligations_removed": released["released"], "statutory_obligations_kept": released["kept"]},
         )
         return self._format_run_detail(run)
 

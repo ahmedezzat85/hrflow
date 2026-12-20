@@ -13,7 +13,7 @@ from typing import List
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from finance.models import PayrollRunDB, StatutoryObligationDB
+from finance.models import PaymentDB, PayrollRunDB, StatutoryObligationDB
 
 # (obligation_type, PayrollRunDB total column, note label)
 RUN_OBLIGATIONS = (
@@ -74,6 +74,34 @@ def ensure_run_obligations(db: Session, run: PayrollRunDB) -> List[StatutoryObli
     if created:
         db.flush()
     return created
+
+
+def release_run_obligations(db: Session, run: PayrollRunDB) -> dict:
+    """Undoes ensure_run_obligations for a run that goes back to draft. Does not commit.
+
+    Deletes the run's obligations that are still untouched estimates (status 'estimated', nothing remitted, no
+    payment), so finalizing again opens them from the edited totals instead of keeping stale amounts. Returns
+    {"released": [ids], "blocked": [ids paid or partly paid], "kept": [ids already confirmed by the user]}.
+    A blocked or kept obligation is left as it is: money moved, or the user entered the portal figure.
+    """
+    rows = (
+        db.query(StatutoryObligationDB)
+        .filter(StatutoryObligationDB.source_type == "payroll_run", StatutoryObligationDB.source_id == run.id)
+        .all()
+    )
+    out = {"released": [], "blocked": [], "kept": []}
+    for row in rows:
+        paid = float(row.amount_remitted or 0) > 0 or (
+            db.query(PaymentDB.id).filter(PaymentDB.related_statutory_obligation_id == row.id).first() is not None
+        )
+        if paid:
+            out["blocked"].append(row.id)
+        elif row.status != "estimated":
+            out["kept"].append(row.id)
+        else:
+            db.delete(row)
+            out["released"].append(row.id)
+    return out
 
 
 def backfill_finalized_runs(db: Session) -> int:
