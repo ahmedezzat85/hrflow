@@ -117,7 +117,7 @@ window.AnalyticsHome = (() => {
     const x = (i) => left + (i * (W - left * 2)) / 11;
     const y = (v) => H - 8 - (v / max) * (H - 24);
     const line = (values, cls) => (values.length ? `<polyline class="${esc(cls)}" points="${values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>` : "");
-    const dot = now.length ? `<circle class="fv-home-line__dot" cx="${x(now.length - 1).toFixed(1)}" cy="${y(now[now.length - 1]).toFixed(1)}" r="4"/>` : "";
+    const dot = now.length ? `<path class="fv-home-line__dot" d="M${x(now.length - 1).toFixed(1)},${y(now[now.length - 1]).toFixed(1)}h0"/>` : "";
     return `<svg class="fv-home-line" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(`Running total ${year} against ${year - 1}`)}">${line(before, "fv-home-line__before")}${line(now, "fv-home-line__now")}${dot}</svg>
       <div class="fv-home-axis" aria-hidden="true">${MON.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
       <div class="fv-an-legend"><span><span class="fv-an-key fv-an-key--invoices" aria-hidden="true"></span>${esc(year)}: ${money(now[now.length - 1] || 0)}</span><span><span class="fv-an-key fv-home-key--before" aria-hidden="true"></span>${esc(year - 1)}${before.length ? `: ${money(before[before.length - 1])} in the full year` : ""}</span></div>`;
@@ -171,11 +171,13 @@ window.AnalyticsHome = (() => {
     async performance(period, compare) { return seriesCard((await salesRows()).map((r) => ({ month: r.month, currency: r.currency, value: r.base_amount })), "Sales collected", period, compare); },
     async commissions(period, compare) { return seriesCard((await salesRows()).map((r) => ({ month: r.month, currency: r.currency, value: r.amount })), "Commissions earned", period, compare); },
     async cash(period) {
-      const end = range(period).date_to;
-      const asOf = end < today() ? end : today();
-      const b = await FinanceApi.getBalancesReport({ as_of_date: asOf, book: "consolidated" });
-      const rows = (b.accounts || []).filter((a) => a.currency === shared.currency).map((a) => ({ label: a.account_name, value: Number(a.balance_as_of_date || 0) })).sort((x, y) => y.value - x.value);
-      return { headline: `${money(Number((b.currency_totals || {})[shared.currency] || 0))} on hand at ${esc(dayText(asOf))}.`, body: rankList(rows.slice(0, 5), "invoices") };
+      const [ends, flows] = await Promise.all([
+        AnalyticsMore.monthEnds(period, shared.currency),
+        FinanceApi.getCashFlowReport({ ...range(period), currency: shared.currency, book: "consolidated" }),
+      ]);
+      const onHand = ends.length ? ends[ends.length - 1].value : 0;
+      const cover = AnalyticsMore.monthsOfCover(onHand, AnalyticsMore.outflows(flows), period);
+      return { headline: `${money(onHand)} on hand${cover ? `, ${AnalyticsMore.coverWords(cover)}` : ""}.`, body: AnalyticsMore.cashLine(ends, shared.currency) };
     },
     async pnl(period, compare) {
       const get = (p) => FinanceApi.getProfitAndLossReport({ ...range(p), currency: shared.currency, basis: "cash", comparison: "none", book: "local" });

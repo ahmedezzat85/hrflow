@@ -5283,6 +5283,12 @@ if (typeof window !== "undefined") window._withBook = _withBook;
 
   const FinanceMockState = root.FinanceMockState || (root.FinanceMockState = {});
 
+  // Sample history for balances: USD 15,000 less for each month before September 2026, so month ends differ.
+  const _mockEarlierCash = (asOf) => {
+    const m = String(asOf || "").match(/^(\d{4})-(\d{2})/);
+    return m ? Math.max(0, (2026 - Number(m[1])) * 12 + 9 - Number(m[2])) * 15000 : 0;
+  };
+
   if (!FinanceMockState.reportExportAudits) {
     FinanceMockState.reportExportAudits = [
     {
@@ -5428,7 +5434,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
           balance_as_of_date: a.current_balance,
         })),
         currency_totals: {
-          USD: 650000.0,
+          USD: 650000.0 - _mockEarlierCash(params.as_of_date),
           EGP: 470000.0,
         },
         country_totals: {

@@ -2866,7 +2866,9 @@
 .fv .fv-home-line polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .fv .fv-home-line__now { stroke: var(--id-blue); }
 .fv .fv-home-line__before { stroke: var(--ink-muted); stroke-dasharray: 4 4; }
-.fv .fv-home-line__dot { fill: var(--id-blue); }
+.fv .fv-home-line polygon { fill: color-mix(in srgb, var(--id-blue) 12%, transparent); }
+.fv .fv-home-line__dot { fill: none; stroke: var(--id-blue); stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fv .fv-home-ends { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--ink-strong); }
 .fv .fv-home-key--before { background: var(--ink-muted); }
 .fv .fv-home-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-muted); }
 .fv .fv-home-pin { border: 1px dashed var(--fv-line); border-radius: var(--radius-lg); background: transparent; padding: 14px; font: inherit; font-weight: 700; color: var(--brand-text); cursor: pointer; }
