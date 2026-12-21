@@ -53,6 +53,11 @@ class Config:
     # Absolute limit since the Google sign-in; after this the user signs in with Google again.
     SESSION_MAX_AGE_DAYS = int(os.getenv("SESSION_MAX_AGE_DAYS", "30"))
 
+    # ---- Accountant sheet translation (D-068) ----
+    # Optional. Puts the English wording of bills into Arabic on the accountant sheet; each translation is stored once.
+    # Only the description text is sent, never names, amounts or account details. Empty: built-in glossary only.
+    ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+
     # ---- Session cookie settings ----
     # The session token lives in an HttpOnly cookie (never in localStorage and
     # never in a URL query string), so it cannot be read or exfiltrated by

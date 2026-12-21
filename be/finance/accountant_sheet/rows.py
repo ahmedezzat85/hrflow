@@ -10,11 +10,12 @@ Descriptions never carry an employee's name or a per-employee amount.
 import calendar
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
 from finance.accountant_sheet import labels
+from finance.accountant_sheet.translation import Translator, needs_translation
 from finance.models import (
     AccountTransferDB,
     BillDB,
@@ -112,9 +113,12 @@ def _money(amount: float) -> str:
 
 
 class RowBuilder:
-    def __init__(self, db: Session, year: int):
+    def __init__(self, db: Session, year: int, translate: Optional[Callable[[Optional[str]], str]] = None):
         self.db = db
         self.year = year
+        self.tr = translate or (lambda text: text or "")
+        self.tr_local = getattr(self.tr, "local", self.tr)  # for free text that can carry a name: never sent out
+        self.invoice_numbers: Dict[int, str] = {}  # overseas transfer id -> the invoice number the sheet shows
         self.accounts = {a.id: a for a in db.query(FinanceBankAccountDB).all()}
         overseas = {b.id for b in db.query(FinanceBookDB).filter(FinanceBookDB.code == "overseas")}
         self.local = {i: a for i, a in self.accounts.items() if a.book_id not in overseas}
@@ -133,6 +137,7 @@ class RowBuilder:
             .all()
         )
         txs = self._drop_reversed(txs)
+        self._number_overseas_transfers()
         lines: List[Line] = []
         pairs: Dict[tuple, list] = {}
         for tx in txs:
@@ -146,6 +151,52 @@ class RowBuilder:
             lines.extend(self._movement(key[1], legs))
         lines = sorted((ln for ln in lines if ln.has_amount or ln.pending), key=lambda ln: (ln.date, ln.order))
         return SheetData(self.year, lines, *self._balances(), notes=self.notes)
+
+    # ── overseas money in, shown as an invoice ───────────────────────────────
+    @staticmethod
+    def _typed_invoice_number(transfer) -> str:
+        """A number typed by a person: the transfer's reference, else an invoice number named in its note."""
+        reference = (transfer.exchange_reference or "").strip()
+        if reference:
+            return reference
+        note = transfer.note or ""
+        found = re.search(r"invoice\s*(?:no\.?|number|#)?\s*#?\s*((?=[\w\-/]*\d)[\w\-/]+)", note, re.I) or \
+            re.search(r"فاتورة(?:\s*رقم)?\s*#?\s*((?=[\w\-/]*\d)[\w\-/]+)", note)
+        return found.group(1) if found else ""
+
+    def _number_overseas_transfers(self) -> None:
+        """Gives each transfer from the overseas book into a Local account its invoice number: the typed one, else
+        YY01nnnn in date order. A generated number is saved on the transfer, so it never changes afterwards."""
+        overseas = set(self.accounts) - set(self.local)
+        transfers = (
+            self.db.query(AccountTransferDB)
+            .filter(AccountTransferDB.voided_at.is_(None),
+                    AccountTransferDB.from_account_id.in_(list(overseas) or [0]),
+                    AccountTransferDB.to_account_id.in_(list(self.local) or [0]),
+                    AccountTransferDB.date >= f"{self.year}-01-01", AccountTransferDB.date <= f"{self.year}-12-31")
+            .order_by(AccountTransferDB.date, AccountTransferDB.id)
+            .all()
+        )
+        prefix = f"{self.year % 100:02d}{labels.OVERSEAS_INVOICE_CODE}"
+        taken = [t[0] for t in self.db.query(AccountTransferDB.invoice_number)
+                 .filter(AccountTransferDB.invoice_number.like(f"{prefix}%")).all()]
+        sequence = max([int(n[len(prefix):]) for n in taken if n[len(prefix):].isdigit()] or [0]) + 1
+        for transfer in transfers:
+            typed = self._typed_invoice_number(transfer)
+            if typed:
+                self.invoice_numbers[transfer.id] = typed
+                continue
+            if not transfer.invoice_number:
+                transfer.invoice_number = f"{prefix}{sequence:04d}"
+                sequence += 1
+                self.db.flush()
+            self.invoice_numbers[transfer.id] = transfer.invoice_number
+
+    def _arabic(self, line: "Line", text: str, send: bool = True) -> str:
+        result = (self.tr if send else self.tr_local)(text)
+        if needs_translation(result):
+            line.pending.append("description not translated")
+        return result
 
     def _balances(self):
         openings = load_openings(self.db, list(self.local))
@@ -228,6 +279,10 @@ class RowBuilder:
         target = self.accounts.get(incoming.account_id if incoming else other_id)
         if out is None or incoming is None:
             if other_id and other_id not in self.local:
+                number = self.invoice_numbers.get(tx.linked_transfer_id) if kind == "t" and out is None else None
+                if number:  # money in from overseas is an invoice for the accountant
+                    where = "الدولاري" if incoming.currency == "USD" else "المصري"
+                    return f"فاتورة رقم {number} (تحويل للحساب {where} {self._bank_name(self.local[incoming.account_id])})"
                 return "تحويل من الحساب الخارجي" if out is None else "تحويل إلى الحساب الخارجي"
         if out is not None and incoming is not None and out.currency != incoming.currency:
             usd, egp = (out, incoming) if out.currency == "USD" else (incoming, out)
@@ -265,7 +320,8 @@ class RowBuilder:
         line = Line(date=tx.date, order=(tx.id, 0))
         line.add(column, tx.direction, amount)
         spend = tx.direction == "out"
-        category = labels.CATEGORY_MAP.get((self.categories.get(tx.category_id) or "").strip().lower(), "")
+        category_name = (self.categories.get(tx.category_id) or "").strip()
+        category = labels.CATEGORY_MAP.get(category_name.lower(), "")
 
         if tx.id in self.refunds:
             self._refund(tx, line, column)
@@ -287,13 +343,18 @@ class RowBuilder:
             line.category, line.description = labels.BANK_FEES, f"{labels.BANK_FEES}{dollars} {bank}"
             line.tax = labels.TAXABLE
         else:
-            line.category = category if spend else ""
-            line.description = "مصروف خاص بموظف" if tx.payee_type == "employee" else (tx.description or "")
+            line.category = (category or labels.FALLBACK_CATEGORY) if spend else ""
+            if tx.payee_type == "employee":
+                line.description = "مصروف خاص بموظف"
+            elif line.category in labels.FIXED_DESCRIPTIONS:
+                line.description = labels.FIXED_DESCRIPTIONS[line.category]   # also keeps a person's name out
+            else:
+                line.description = self._arabic(line, tx.description or "", send=False)
             if tx.source in REVERSAL_ORIGINALS:
                 line.pending.append("reversal with no matching entry this year")
             elif spend:
-                if not line.category:
-                    line.pending.append("no accountant category")
+                if not category:
+                    line.pending.append(f"category '{category_name or 'none'}' has no match, used {labels.FALLBACK_CATEGORY}")
                 line.pending.append("no tax status")
             elif tx.source not in ("manual",):
                 line.pending.append("check this money in")
@@ -318,20 +379,26 @@ class RowBuilder:
     def _bill(self, tx, line: Line) -> None:
         bill = self.db.get(BillDB, tx.linked_bill_id)
         name = (self.categories.get(bill.category_id or tx.category_id) or "") if bill else ""
-        line.category = labels.CATEGORY_MAP.get(name.strip().lower(), "")
         vendor = self.db.get(VendorDB, bill.vendor_id) if bill and bill.vendor_id else None
-        vendor_name = vendor.name if vendor else ""
-        detail = (bill.lines[0].description if bill and bill.lines else "") or ""
-        if line.category in labels.FIXED_DESCRIPTIONS:
+        vendor_name = (vendor.name if vendor else "").strip()
+        detail = ((bill.lines[0].description if bill and bill.lines else "") or "").strip()
+        misc = vendor_name.lower().startswith(labels.MISC_VENDOR)
+        line.category = labels.FALLBACK_CATEGORY if misc else labels.CATEGORY_MAP.get(name.strip().lower(), "")
+        if not line.category:  # no bill is left without a category
+            line.category = labels.FALLBACK_CATEGORY
+            line.pending.append(f"category '{name.strip() or 'none'}' has no match, used {labels.FALLBACK_CATEGORY}")
+        if line.category in labels.FIXED_DESCRIPTIONS and not misc:
             line.description = labels.FIXED_DESCRIPTIONS[line.category]
-        elif line.category in labels.VENDOR_DESCRIPTIONS:
+        elif line.category in labels.VENDOR_DESCRIPTIONS and not misc:
             line.description = f"{labels.VENDOR_DESCRIPTIONS[line.category]} {vendor_name}".strip()
+        elif misc:
+            fallback = re.sub(r"^\s*miscellaneous\s*:?\s*", "", tx.description or "", flags=re.I)
+            line.description = self._arabic(line, detail) if detail else self._arabic(line, fallback, send=False)
         else:
-            line.description = ": ".join(p for p in (vendor_name, detail) if p) or tx.description
+            text = self._arabic(line, detail) if detail and detail.lower() != vendor_name.lower() else ""
+            line.description = " - ".join(p for p in (text, vendor_name) if p) or self._arabic(line, tx.description or "", False)
         line.voucher = self._voucher(bill.voucher_number if bill else None)
         line.tax = labels.TAX_LABELS.get(bill.tax_status if bill else None, "")
-        if not line.category:
-            line.pending.append("no accountant category")
         if not line.tax:
             line.pending.append("no tax status")
 
@@ -407,5 +474,14 @@ class RowBuilder:
         return [exchange, spend]
 
 
-def build_sheet_data(db: Session, year: int) -> SheetData:
-    return RowBuilder(db, year).build()
+def build_sheet_data(db: Session, year: int, translator: Optional[Translator] = None) -> SheetData:
+    """Lines for one year. English wording is translated once and kept; numbers given to overseas transfers are
+    saved on them (flushed here, committed by the caller)."""
+    translator = translator or Translator(db)
+    data = RowBuilder(db, year, translator).build()
+    if translator.translate_missing(db):
+        data = RowBuilder(db, year, translator).build()
+    if translator.failed:
+        data.notes.append(f"{len(translator.failed)} English descriptions could not be translated"
+                          + ("" if translator.api_key else " (no translation key is set)") + ".")
+    return data

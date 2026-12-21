@@ -714,6 +714,13 @@ This document records durable product and architectural decisions approved by th
 - **Hub and income report:** see D-069 (hub) and D-070 (Egypt income report) below.
 - **Related References:** `fe/public/js/finance-analytics-page.js`, `be/tests/test_finance_analytics_page.py`, `fe/tests/ui/finance-analytics-page-revenue.spec.js`.
 
+### D-068 — Accountant Sheet: Petty Cash Rule, Arabic Wording and Overseas Money as Invoices
+- **Status:** Accepted, December 21, 2026. Migration 0092. Amends D-067.
+- **Decision:** (1) Every bill has an accountant category. HRFlow categories with no direct match map as `Facilities & Maintenance` → `تجهيزات`; `Infrastructure`, `Robot/R&D Equipment` → `أصول`; `Other`, `Operating Expense`, `Robot`, `SaaS` → `نثريات`. Anything unmapped also becomes `نثريات` and is listed on the Review tab. A bill from a vendor named `Miscellaneous…` is always `نثريات` and its description is its item text alone. (2) Lines that need a person are no longer coloured; the Review tab lists them. (3) English wording is put into Arabic: a built-in glossary, then stored translations (`finance_sheet_translations`), then, when `ANTHROPIC_API_KEY` is set, a translation made once and stored. Only the item text of vendor bills is sent; ledger notes, names, amounts and account details never are, and vendor names stay as written. What cannot be translated stays English and is listed. (4) A transfer from the overseas book into a Local account shows as an invoice: `فاتورة رقم <number> (تحويل للحساب الدولاري …)`. The number is typed in the transfer's reference or note (`Invoice #…`), else `YY01nnnn` in date order (`26010001`), saved on the transfer at the first export in `finance_account_transfers.invoice_number` so it never changes. Transfers out stay transfers.
+- **Compatibility:** additive column (unique when set) and table; the export now writes (numbers and translations) and commits. Downgrade drops both.
+- **Open:** the translation key is not set in production until it is added to the host `.env`; without it the glossary applies and the rest is listed.
+- **Related References:** `be/finance/accountant_sheet/translation.py`, `labels.py`, `rows.py`, `be/migrations/versions/0092_sheet_invoice_numbers_translations.py`.
+
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
 
 - **Modular Monolith Architecture:** Established architectural pattern canonically documented in [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).

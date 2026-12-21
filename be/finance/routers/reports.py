@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, Path
 
 from core.permissions import require_permission, get_current_user_permissions
 from finance.accountant_sheet.rows import SheetExportError, build_sheet_data
+from finance.accountant_sheet.translation import Translator
+from config import Config
 from finance.accountant_sheet.workbook import build_workbook
 from finance.deps import get_reports_service, get_attention_service, get_forecast_service
 from finance.services.reports_service import ReportsService
@@ -686,8 +688,10 @@ def export_accountant_sheet(
 ):
     """The yearly Arabic accountant sheet (D-067), generated from the Local-book ledger. A draft to check."""
     try:
-        data = build_sheet_data(service.db, year)
+        data = build_sheet_data(service.db, year, Translator(service.db, Config.ANTHROPIC_API_KEY))
+        service.db.commit()  # keeps the invoice numbers given to overseas transfers and the new translations
     except SheetExportError as exc:
+        service.db.rollback()
         raise HTTPException(status_code=422, detail=str(exc))
     content = build_workbook(data)
     file_name = f"accountant-sheet-{year}.xlsx"

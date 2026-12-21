@@ -41,7 +41,6 @@ def _fill(color: str) -> PatternFill:
     return PatternFill("solid", fgColor=color)
 
 
-PENDING_FILL = _fill("F4B183")
 IN_FILLS = [_fill(c) for c in ("C6E0B4", "E2EFDA", "C6E0B4", "E2EFDA")]
 OUT_FILLS = [_fill(c) for c in ("F8CBAD", "FCE4D6", "F8CBAD", "FCE4D6")]
 IN_COLS = [17, 18, 19, 20]
@@ -132,8 +131,6 @@ def _ledger_row(ws, proto, row, previous, line):
     for col, value in ((5, line.category), (6, line.description), (16, line.tax)):
         if value:
             ws.cell(row, col).value = sanitize_cell_value(value)
-    if line.pending:
-        ws.cell(row, 5).fill = PENDING_FILL
 
 
 def _date(text):
@@ -274,7 +271,7 @@ def _review(wb, data: SheetData, placed):
     notes = [
         f"Year {data.year}. Draft: check it before sharing.",
         f"Opening balances come from HRFlow: EGP {data.opening_egp:,.2f}; USD banks {data.opening_usd_bank:,.2f}.",
-        f"Lines on the sheet: {len(placed)}. Lines that need a person (orange category cell): {len(pending)}.",
+        f"Lines on the sheet: {len(placed)}. Lines that need a person (listed below): {len(pending)}.",
         *data.notes,
     ]
     for text in notes:
