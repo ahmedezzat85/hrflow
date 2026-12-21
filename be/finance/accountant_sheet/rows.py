@@ -387,7 +387,8 @@ class RowBuilder:
         misc = vendor_name.lower().startswith(labels.MISC_VENDOR)
         if misc:
             asset = re.search(labels.ASSET_WORDS, detail or tx.description or "", re.I)
-            line.category = labels.ASSET_CATEGORY if asset else labels.FALLBACK_CATEGORY
+            own = labels.CATEGORY_MAP.get(name.strip().lower(), "")
+            line.category = labels.ASSET_CATEGORY if asset else (own if own in labels.MISC_KEEPS_CATEGORY else labels.FALLBACK_CATEGORY)
         else:
             line.category = labels.CATEGORY_MAP.get(name.strip().lower(), "")
         if not line.category:  # no bill is left without a category
@@ -409,8 +410,8 @@ class RowBuilder:
         if not line.tax:
             if line.category == labels.ASSET_CATEGORY:
                 line.tax = labels.ASSET_TAX
-            elif re.search(labels.TIPS_WORDS, detail or "", re.I) or (
-                    name.strip().lower() == labels.ROBOT_BILL_CATEGORY and not re.search(labels.CUSTOMS_WORDS, detail or "", re.I)):
+            elif name.strip().lower() == labels.ROBOT_BILL_CATEGORY or re.search(labels.TIPS_WORDS, detail or "", re.I) \
+                    or re.search(labels.CUSTOMS_WORDS, detail or "", re.I):
                 line.tax = labels.NON_TAXABLE
         if not line.tax:
             line.pending.append("no tax status")
