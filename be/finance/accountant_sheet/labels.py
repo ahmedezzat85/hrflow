@@ -25,6 +25,8 @@ BANK_FEES = "مصاريف بنكية"
 TAXABLE = "ضريبي"
 NON_TAXABLE = "غير ضريبي"
 TAX_LABELS = {"taxable": TAXABLE, "non_taxable": NON_TAXABLE}
+# Used only when a line has no label of its own (D-070): the accountant's sheet always files these categories this way
+CATEGORY_TAX = {"تأمين طبي": NON_TAXABLE, "انتقالات": NON_TAXABLE, "انترنت": TAXABLE}
 
 # HRFlow category name (lower case) -> accountant category. Anything else is pending.
 CATEGORY_MAP = {
