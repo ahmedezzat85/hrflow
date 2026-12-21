@@ -27,6 +27,10 @@ NON_TAXABLE = "غير ضريبي"
 TAX_LABELS = {"taxable": TAXABLE, "non_taxable": NON_TAXABLE}
 # Used only when a line has no label of its own (D-070): the accountant's sheet always files these categories this way
 CATEGORY_TAX = {"تأمين طبي": NON_TAXABLE, "انتقالات": NON_TAXABLE, "انترنت": TAXABLE}
+ASSET_TAX = TAXABLE                                  # machines and furniture, as the hand sheet files them (D-071)
+ROBOT_BILL_CATEGORY = "robot"                        # the bill's own category: robot costs are non-taxable (D-071)
+CUSTOMS_WORDS = r"customs|gomroky|جمرك|تخليص"             # robot customs bills are not decided yet: left empty
+TIPS_WORDS = r"ekram|\btips?\b|إكرام"                # tips in a bill's item text: non-taxable (D-071)
 
 # HRFlow category name (lower case) -> accountant category. Anything else is pending.
 CATEGORY_MAP = {

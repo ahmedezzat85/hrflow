@@ -371,3 +371,21 @@ def test_unlabelled_internet_transport_and_medical_take_their_category_label(app
     assert by_voucher["250022"].tax == labels.NON_TAXABLE
     assert by_voucher["250023"].tax == labels.NON_TAXABLE
     assert by_voucher["250024"].tax == labels.NON_TAXABLE      # the bill's own label wins
+
+
+def test_unlabelled_robot_tips_and_assets_take_the_hand_sheet_label(app_client):
+    """D-071: with no label on the bill, robot costs and tips are non-taxable and assets taxable; a label wins."""
+    with get_db_context() as db:
+        cash = _account(db, "Cash EGP", "Cash", "EGP", kind="cash", opening=1000.0)
+        _bill(db, cash, "Robot", "B-R", "2025-06-02", 11.0, None, "250031", "Parts", vendor_name="Miscellaneous")
+        _bill(db, cash, "Other", "B-E", "2025-06-03", 12.0, None, "250032", "Ekramiat (tips)", vendor_name="Miscellaneous")
+        _bill(db, cash, "Other", "B-A", "2025-06-04", 13.0, None, "250033", "Server machine", vendor_name="Miscellaneous")
+        _bill(db, cash, "Robot", "B-C", "2025-06-05", 14.0, None, "250034", "Gomroky (customs)", vendor_name="Miscellaneous")
+        _bill(db, cash, "Robot", "B-L", "2025-06-06", 15.0, "taxable", "250035", "Parts", vendor_name="Miscellaneous")
+        data = build_sheet_data(db, YEAR)
+    by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
+    assert by_voucher["250031"].tax == labels.NON_TAXABLE
+    assert by_voucher["250032"].tax == labels.NON_TAXABLE
+    assert by_voucher["250033"].tax == labels.TAXABLE and by_voucher["250033"].category == labels.ASSET_CATEGORY
+    assert by_voucher["250034"].tax == "" and "no tax status" in by_voucher["250034"].pending   # not sure: stays empty
+    assert by_voucher["250035"].tax == labels.TAXABLE                                            # the bill's own label wins
