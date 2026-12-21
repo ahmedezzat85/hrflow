@@ -365,12 +365,15 @@ def test_unlabelled_internet_transport_and_medical_take_their_category_label(app
         _bill(db, cash, "Transportation", "B-T", "2025-06-03", 12.0, None, "250022", "Taxi", vendor_name="Miscellaneous")
         _bill(db, cash, "Medical Insurance", "B-M", "2025-06-04", 13.0, None, "250023", "Cover")
         _bill(db, cash, "Internet", "B-K", "2025-06-05", 14.0, "non_taxable", "250024", "Line", vendor_name="Vodafone")
+        _bill(db, cash, "Internet", "B-X", "2025-06-06", 15.0, None, "250025", "Router fee", vendor_name="Miscellaneous")
         data = build_sheet_data(db, YEAR)
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
     assert by_voucher["250021"].tax == labels.TAXABLE and "no tax status" not in by_voucher["250021"].pending
     assert by_voucher["250022"].tax == labels.NON_TAXABLE
     assert by_voucher["250023"].tax == labels.NON_TAXABLE
     assert by_voucher["250024"].tax == labels.NON_TAXABLE      # the bill's own label wins
+    misc_internet = by_voucher["250025"]
+    assert (misc_internet.category, misc_internet.tax) == ("انترنت", labels.TAXABLE)   # Miscellaneous internet stays انترنت
 
 
 def test_unlabelled_robot_tips_and_assets_take_the_hand_sheet_label(app_client):
@@ -387,5 +390,5 @@ def test_unlabelled_robot_tips_and_assets_take_the_hand_sheet_label(app_client):
     assert by_voucher["250031"].tax == labels.NON_TAXABLE
     assert by_voucher["250032"].tax == labels.NON_TAXABLE
     assert by_voucher["250033"].tax == labels.TAXABLE and by_voucher["250033"].category == labels.ASSET_CATEGORY
-    assert by_voucher["250034"].tax == "" and "no tax status" in by_voucher["250034"].pending   # not sure: stays empty
+    assert by_voucher["250034"].tax == labels.NON_TAXABLE                                        # customs
     assert by_voucher["250035"].tax == labels.TAXABLE                                            # the bill's own label wins

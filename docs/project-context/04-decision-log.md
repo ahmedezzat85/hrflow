@@ -721,6 +721,12 @@ This document records durable product and architectural decisions approved by th
 - **Open:** the translation key is not set in production until it is added to the host `.env`; without it the glossary applies and the rest is listed.
 - **Related References:** `be/finance/accountant_sheet/translation.py`, `labels.py`, `rows.py`, `be/migrations/versions/0092_sheet_invoice_numbers_translations.py`.
 
+### D-072 — Miscellaneous Internet Stays Internet; Customs Is Non-taxable
+- **Status:** Accepted, December 21, 2026. Amends D-068 and D-071.
+- **Decision:** a Miscellaneous bill whose own category is Internet is filed under انترنت on the accountant sheet, not نثريات (the other Miscellaneous bills stay نثريات, machines and furniture أصول). With no label on the bill, customs wording (customs, Gomroky, جمرك, تخليص) is Non-taxable, like robot costs.
+- **Why:** the accountant files internet under its own column; the user decided customs and robot shipping are non-taxable.
+- **Related References:** `be/finance/accountant_sheet/labels.py`, `rows.py`, `be/tests/test_accountant_sheet_export.py`.
+
 ### D-071 — Robot Costs, Tips and Assets on the Accountant Sheet
 - **Status:** Accepted, December 21, 2026. Extends D-070.
 - **Decision:** with no label on the bill, the sheet files robot-category bills (customs wording excluded) and tips as Non-taxable, and assets (machines and furniture) as Taxable. A label on the bill still wins. Customs, tools and other Miscellaneous items stay empty until decided one by one.
