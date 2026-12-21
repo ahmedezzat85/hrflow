@@ -407,6 +407,12 @@ class RowBuilder:
         line.tax = labels.TAX_LABELS.get(bill.tax_status if bill else None, "") or labels.CATEGORY_TAX.get(
             labels.CATEGORY_MAP.get(name.strip().lower(), line.category), "")   # the bill's own category, even if filed under نثريات
         if not line.tax:
+            if line.category == labels.ASSET_CATEGORY:
+                line.tax = labels.ASSET_TAX
+            elif re.search(labels.TIPS_WORDS, detail or "", re.I) or (
+                    name.strip().lower() == labels.ROBOT_BILL_CATEGORY and not re.search(labels.CUSTOMS_WORDS, detail or "", re.I)):
+                line.tax = labels.NON_TAXABLE
+        if not line.tax:
             line.pending.append("no tax status")
 
     def _remittance(self, tx, line: Line) -> None:

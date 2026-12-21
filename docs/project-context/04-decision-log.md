@@ -721,6 +721,12 @@ This document records durable product and architectural decisions approved by th
 - **Open:** the translation key is not set in production until it is added to the host `.env`; without it the glossary applies and the rest is listed.
 - **Related References:** `be/finance/accountant_sheet/translation.py`, `labels.py`, `rows.py`, `be/migrations/versions/0092_sheet_invoice_numbers_translations.py`.
 
+### D-071 — Robot Costs, Tips and Assets on the Accountant Sheet
+- **Status:** Accepted, December 21, 2026. Extends D-070.
+- **Decision:** with no label on the bill, the sheet files robot-category bills (customs wording excluded) and tips as Non-taxable, and assets (machines and furniture) as Taxable. A label on the bill still wins. Customs, tools and other Miscellaneous items stay empty until decided one by one.
+- **Why:** the 2026 hand sheet has robot costs non-taxable (3 of 3), tips non-taxable (4 of 4) and assets taxable (2 of 2); the other Miscellaneous types are mixed.
+- **Related References:** `be/finance/accountant_sheet/labels.py`, `rows.py`, `be/tests/test_accountant_sheet_export.py`.
+
 ### D-070 — Accountant Sheet Files Internet, Transport and Medical by Category
 - **Status:** Accepted, December 21, 2026. Amends D-067.
 - **Decision:** When a line on the accountant sheet has no tax label of its own, its category decides: Internet is Taxable; Transportation and Medical Insurance (bills and insurance claim payments) are Non-taxable. The bill's own category counts even when a Miscellaneous bill is filed under نثريات. A label set on the bill still wins.
