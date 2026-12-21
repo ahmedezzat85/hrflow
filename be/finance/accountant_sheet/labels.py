@@ -57,6 +57,11 @@ CATEGORY_MAP = {
 }
 # A bill from this vendor is petty cash (نثريات) whatever its category; its detail text is the description
 MISC_VENDOR = "miscellaneous"
+# ...except a machine or a piece of furniture, which is an asset (أصول)
+ASSET_CATEGORY = "أصول"
+ASSET_WORDS = (r"machine|server|printer|computer|laptop|desktop|\bpc\b|furniture|desk|chair|cabinet|shelf|shelves|sofa|"
+               r"ماكينة|ماكينه|سيرفر|طابعة|كمبيوتر|لابتوب|أثاث|اثاث|مكتب|كرسي|دولاب|خزانة")
+
 # Used when HRFlow's category has no match, so no bill is left without a category (it is listed on the Review tab)
 FALLBACK_CATEGORY = "نثريات"
 

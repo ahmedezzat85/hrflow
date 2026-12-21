@@ -135,6 +135,8 @@ def _seed():
 
         # D-068: petty cash vendor, unmapped category, English wording, overseas money in
         _bill(db, cash, "Computers", "B-4", "2025-05-02", 9.0, "taxable", "250008", "Tools", vendor_name="Miscellaneous")
+        _bill(db, cash, "Other", "B-6", "2025-05-04", 7.0, "taxable", "250010", "Server machine", vendor_name="Miscellaneous")
+        _bill(db, cash, "Other", "B-7", "2025-05-04", 6.0, "taxable", "250011", "Ethernet cables", vendor_name="Miscellaneous")
         _bill(db, cash, "Brand New Category", "B-5", "2025-05-03", 8.0, "taxable", "250009", "AC chilled water supply",
               vendor_name="Alfuttaim")
         _transfer(db, overseas, arab_usd, "2025-05-10", 500.0, 500.0, exchange_reference="ABC-77")   # typed number
@@ -279,12 +281,15 @@ def test_petty_cash_categories_and_translation(app_client):
     _seed()
     calls = []
     with get_db_context() as db:
-        translator = Translator(db, "test-key", _claude_replies({"AC chilled water supply": "مياه تبريد التكييف", "=HYPERLINK(1)": "رابط"}, calls))
+        translator = Translator(db, "test-key", _claude_replies({"AC chilled water supply": "مياه تبريد التكييف", "=HYPERLINK(1)": "رابط", "Server machine": "جهاز سيرفر",
+                                                                   "Ethernet cables": "كابلات إيثرنت"}, calls))
         data = build_sheet_data(db, YEAR, translator)
         db.commit()
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
     misc = by_voucher["250008"]                       # Miscellaneous vendor: petty cash, glossary wording, no vendor
     assert (misc.category, misc.description, misc.pending) == (labels.FALLBACK_CATEGORY, "أدوات", [])
+    machine, cables = by_voucher["250010"], by_voucher["250011"]      # only machines and furniture are assets
+    assert (machine.category, cables.category) == (labels.ASSET_CATEGORY, labels.FALLBACK_CATEGORY)
     unmapped = by_voucher["250009"]                   # unmapped category: still has one, and is listed
     assert unmapped.category == labels.FALLBACK_CATEGORY
     assert unmapped.description == "مياه تبريد التكييف - Alfuttaim"
