@@ -721,6 +721,13 @@ This document records durable product and architectural decisions approved by th
 - **Open:** the translation key is not set in production until it is added to the host `.env`; without it the glossary applies and the rest is listed.
 - **Related References:** `be/finance/accountant_sheet/translation.py`, `labels.py`, `rows.py`, `be/migrations/versions/0092_sheet_invoice_numbers_translations.py`.
 
+### D-069 — Vendors Default to Taxable, Except Miscellaneous
+- **Status:** Accepted, December 21, 2026. Migration 0093. Amends D-065.
+- **Decision:** (1) A new vendor's default tax status is Taxable unless someone chooses another, except a vendor named `Miscellaneous…`, which has no default because its bills differ and a person decides each one. (2) Migration 0093 gives the same default to existing vendors that have none; a default someone chose stays. (3) The rest of D-065 is unchanged: a person taking a bill out of Draft still must choose when the vendor has no default.
+- **Why:** in the 2026 hand sheet every vendor bill outside Miscellaneous is taxable (30 of 30 marked); only Miscellaneous varies. The few exceptions in 2025 (a handful of Carrefour, Trust Stores and Alfuttaim bills) are changed on the bill itself.
+- **Compatibility:** data only. Downgrade does nothing.
+- **Related References:** `be/finance/tax_status.py`, `be/migrations/versions/0093_vendor_default_taxable.py`, `be/tests/test_vendor_default_taxable.py`.
+
 The following items are established architectural baseline rules or future roadmaps rather than standalone decision entries:
 
 - **Modular Monolith Architecture:** Established architectural pattern canonically documented in [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md).

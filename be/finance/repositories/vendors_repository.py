@@ -17,6 +17,7 @@ from finance.models import (
     SubscriptionDB,
 )
 from finance import company_defaults as cd
+from finance import tax_status
 
 
 def _normalize_name(name: str) -> str:
@@ -89,7 +90,7 @@ class VendorsRepository:
             default_department=data.get("default_department", "").strip() if data.get("default_department") else None,
             default_category_id=data.get("default_category_id"),
             tax_treatment=data.get("tax_treatment", "standard") or "standard",
-            default_tax_status=data.get("default_tax_status"),
+            default_tax_status=data.get("default_tax_status") or tax_status.default_for_vendor(data["name"]),
             withholding_tax_rate=float(data.get("withholding_tax_rate", 0.0) or 0.0),
             onboarding_status=data.get("onboarding_status", "active") or "active",
             notes=data.get("notes", "").strip() if data.get("notes") else None,

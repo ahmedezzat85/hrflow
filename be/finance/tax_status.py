@@ -12,6 +12,14 @@ MISSING = "missing"  # list filter only: no value yet
 LABELS = {TAXABLE: "Taxable", NON_TAXABLE: "Non-taxable"}
 
 
+MISC_VENDOR = "miscellaneous"  # a vendor of this name is petty cash: its bills differ, so it has no default
+
+
+def default_for_vendor(name):
+    """What a new vendor's bills are labelled unless someone says otherwise: taxable, except Miscellaneous (D-069)."""
+    return None if str(name or "").strip().lower().startswith(MISC_VENDOR) else TAXABLE
+
+
 CURRENCY = "EGP"  # the only currency the label applies to
 NOT_APPLICABLE = "Only EGP bills have a tax status."
 

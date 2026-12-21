@@ -28,7 +28,8 @@ def _own_files_root(monkeypatch, tmp_path):
 
 
 def _vendor(client, cookies, default=None, name=None):
-    body = {"name": name or f"Tax Vendor {next(_seq)}", "category": "Operations"}
+    # A vendor called Miscellaneous has no default (D-069); any other new vendor starts as Taxable
+    body = {"name": name or f"Miscellaneous Tax Vendor {next(_seq)}", "category": "Operations"}
     if default:
         body["default_tax_status"] = default
     r = client.post(VENDORS, json=body, cookies=cookies)
@@ -164,7 +165,7 @@ def test_import_reads_the_column_and_never_blocks_a_paid_row(app_client, admin_c
     from finance.models import BillDB, TransactionCategoryDB
 
     _vendor(app_client, admin_cookies, "taxable", name="Import Default Co")
-    _vendor(app_client, admin_cookies, None, name="Import Blank Co")
+    _vendor(app_client, admin_cookies, None, name="Miscellaneous Import Blank Co")
     account = make_account(app_client, admin_cookies, "Import Bank", number="66100003", balance=5000.0, currency="EGP")
     account_name = app_client.get(f"/api/finance/accounts/{account}", cookies=admin_cookies).json()["account_name"]
     with get_db_context() as db:
@@ -180,7 +181,7 @@ def test_import_reads_the_column_and_never_blocks_a_paid_row(app_client, admin_c
         return data
 
     rows = [row(1, "Import Default Co", "Non-taxable"), row(2, "Import Default Co", ""),
-            row(3, "Import Blank Co", ""), row(4, "Import Blank Co", "maybe", paid=False)]
+            row(3, "Miscellaneous Import Blank Co", ""), row(4, "Miscellaneous Import Blank Co", "maybe", paid=False)]
     files = {f"t{n}.pdf": text_pdf("Import", f"IMP-TAX-{n}", 100.0 + n) for n in range(1, 5)}
     report = app_client.post(
         "/api/finance/imports/bills",
