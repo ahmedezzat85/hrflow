@@ -333,7 +333,7 @@ class RowBuilder:
             claim = self.db.query(InsuranceClaimDB).filter(InsuranceClaimDB.ledger_transaction_id == tx.id).first()
             line.category, line.description = labels.MEDICAL, "تعويض تأمين طبي"
             line.voucher = self._voucher(claim.payment_voucher_number if claim else None)
-            line.pending.append("no tax status")
+            line.tax = labels.CATEGORY_TAX[labels.MEDICAL]
         elif tx.source in ("invoice_payment", "revenue_receipt"):
             self._receipt(tx, line, column)
         elif tx.source == "fee" or tx.entry_type == "bank_fee":
@@ -355,7 +355,9 @@ class RowBuilder:
             elif spend:
                 if not category:
                     line.pending.append(f"category '{category_name or 'none'}' has no match, used {labels.FALLBACK_CATEGORY}")
-                line.pending.append("no tax status")
+                line.tax = labels.CATEGORY_TAX.get(line.category, "")
+                if not line.tax:
+                    line.pending.append("no tax status")
             elif tx.source not in ("manual",):
                 line.pending.append("check this money in")
 
@@ -402,7 +404,8 @@ class RowBuilder:
             text = self._arabic(line, detail) if detail and detail.lower() != vendor_name.lower() else ""
             line.description = " - ".join(p for p in (text, vendor_name) if p) or self._arabic(line, tx.description or "", False)
         line.voucher = self._voucher(bill.voucher_number if bill else None)
-        line.tax = labels.TAX_LABELS.get(bill.tax_status if bill else None, "")
+        line.tax = labels.TAX_LABELS.get(bill.tax_status if bill else None, "") or labels.CATEGORY_TAX.get(
+            labels.CATEGORY_MAP.get(name.strip().lower(), line.category), "")   # the bill's own category, even if filed under نثريات
         if not line.tax:
             line.pending.append("no tax status")
 

@@ -721,6 +721,12 @@ This document records durable product and architectural decisions approved by th
 - **Open:** the translation key is not set in production until it is added to the host `.env`; without it the glossary applies and the rest is listed.
 - **Related References:** `be/finance/accountant_sheet/translation.py`, `labels.py`, `rows.py`, `be/migrations/versions/0092_sheet_invoice_numbers_translations.py`.
 
+### D-070 — Accountant Sheet Files Internet, Transport and Medical by Category
+- **Status:** Accepted, December 21, 2026. Amends D-067.
+- **Decision:** When a line on the accountant sheet has no tax label of its own, its category decides: Internet is Taxable; Transportation and Medical Insurance (bills and insurance claim payments) are Non-taxable. The bill's own category counts even when a Miscellaneous bill is filed under نثريات. A label set on the bill still wins.
+- **Why:** the 2026 hand sheet has every internet line taxable (10 of 10) and every transport and medical line non-taxable (5 of 5, 8 of 8); those lines showed empty in the export.
+- **Related References:** `be/finance/accountant_sheet/labels.py` (`CATEGORY_TAX`), `rows.py`, `be/tests/test_accountant_sheet_export.py`.
+
 ### D-069 — Vendors Default to Taxable, Except Miscellaneous
 - **Status:** Accepted, December 21, 2026. Migration 0093. Amends D-065.
 - **Decision:** (1) A new vendor's default tax status is Taxable unless someone chooses another, except a vendor named `Miscellaneous…`, which has no default because its bills differ and a person decides each one. (2) Migration 0093 gives the same default to existing vendors that have none; a default someone chose stays. (3) The rest of D-065 is unchanged: a person taking a bill out of Draft still must choose when the vendor has no default.

@@ -355,3 +355,19 @@ def test_ledger_notes_are_never_sent_for_translation(app_client):
     assert not [ln for ln in data.lines if "Some Person" in ln.description]
     taxi = next(ln for ln in data.lines if ln.date == "2025-05-21")
     assert taxi.description == "Taxi for Another Person" and "description not translated" in taxi.pending
+
+
+def test_unlabelled_internet_transport_and_medical_take_their_category_label(app_client):
+    """D-070: a bill with no label of its own is filed by category; a label someone set still wins."""
+    with get_db_context() as db:
+        cash = _account(db, "Cash EGP", "Cash", "EGP", kind="cash", opening=1000.0)
+        _bill(db, cash, "Internet", "B-I", "2025-06-02", 11.0, None, "250021", "Line", vendor_name="Vodafone")
+        _bill(db, cash, "Transportation", "B-T", "2025-06-03", 12.0, None, "250022", "Taxi", vendor_name="Miscellaneous")
+        _bill(db, cash, "Medical Insurance", "B-M", "2025-06-04", 13.0, None, "250023", "Cover")
+        _bill(db, cash, "Internet", "B-K", "2025-06-05", 14.0, "non_taxable", "250024", "Line", vendor_name="Vodafone")
+        data = build_sheet_data(db, YEAR)
+    by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
+    assert by_voucher["250021"].tax == labels.TAXABLE and "no tax status" not in by_voucher["250021"].pending
+    assert by_voucher["250022"].tax == labels.NON_TAXABLE
+    assert by_voucher["250023"].tax == labels.NON_TAXABLE
+    assert by_voucher["250024"].tax == labels.NON_TAXABLE      # the bill's own label wins
