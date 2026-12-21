@@ -47,6 +47,34 @@ CATEGORY_MAP = {
     "computer accessories": "مستلزمات كمبيوتر",
     "legal & accountant": "محاسب قانوني",
     "events": "ضيافة",
+    "facilities & maintenance": "تجهيزات",
+    "infrastructure": "أصول",
+    "robot/r&d equipment": "أصول",
+    "other": "نثريات",
+    "operating expense": "نثريات",
+    "robot": "نثريات",
+    "saas": "نثريات",
+}
+# A bill from this vendor is petty cash (نثريات) whatever its category; its detail text is the description
+MISC_VENDOR = "miscellaneous"
+# Used when HRFlow's category has no match, so no bill is left without a category (it is listed on the Review tab)
+FALLBACK_CATEGORY = "نثريات"
+
+# Money in from the overseas book is shown as an invoice: YY + this code + a four-digit sequence (26010001)
+OVERSEAS_INVOICE_CODE = "01"
+
+# English wording the accountant already has a fixed Arabic for. Matched in lower case on the whole text, or on its
+# start (the rest, such as an air waybill number, is kept). Anything else is translated (translation.py).
+GLOSSARY = {
+    "transportation": "مصاريف مواصلات",
+    "ekramiat (tips)": "إكراميات",
+    "gomroky (customs)": "مصاريف تخليص جمركي",
+    "robot": "روبوت",
+    "flash memory": "فلاش ميموري",
+    "tools": "أدوات",
+    "antennas": "هوائيات",
+    "ethernet cables": "كابلات إيثرنت",
+    "other": "مصروفات أخرى",
 }
 
 # Fixed wording. The bill's own text is not used for these (it can name a person).

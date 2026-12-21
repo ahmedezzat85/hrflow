@@ -1131,6 +1131,9 @@ class AccountTransferDB(Base):
     fee = Column(Money, default=0.0, nullable=True)
     expected_date = Column(String(20), nullable=True)  # YYYY-MM-DD
     note = Column(Text, default="", nullable=False)
+    # Invoice number the accountant sheet shows for money coming in from the overseas book (D-068). Given at the first
+    # export and then kept; a number typed in the reference or note is shown instead.
+    invoice_number = Column(String(30), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     created_by = Column(String(255), nullable=True)
     # Voided (D-054): a wrong transfer is voided, never edited. Its ledger rows are removed and the record is kept, hidden by default.
@@ -1141,6 +1144,19 @@ class AccountTransferDB(Base):
     from_account = relationship("FinanceBankAccountDB", foreign_keys=[from_account_id])
     to_account = relationship("FinanceBankAccountDB", foreign_keys=[to_account_id])
     ledger_transactions = relationship("LedgerTransactionDB", back_populates="linked_transfer")
+
+    __table_args__ = (Index("uq_finance_account_transfers_invoice_number", "invoice_number", unique=True),)
+
+
+class SheetTranslationDB(Base):
+    """Arabic wording for English bill text on the accountant sheet (D-068), translated once and then reused."""
+    __tablename__ = "finance_sheet_translations"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source_text = Column(String(500), nullable=False, unique=True, index=True)
+    arabic_text = Column(String(500), nullable=False)
+    origin = Column(String(20), default="claude", nullable=False)  # claude | manual
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class FinanceAttentionReviewDB(Base):

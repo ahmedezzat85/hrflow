@@ -60,8 +60,8 @@ def _tx(db, account, date, direction, amount, source, **extra):
                                         currency=account.currency, source=source, **extra))
 
 
-def _bill(db, account, category, number, date, amount, tax, voucher, line_text):
-    vendor = _add(db, VendorDB(name=f"Vendor {number}"))
+def _bill(db, account, category, number, date, amount, tax, voucher, line_text, vendor_name=None):
+    vendor = _add(db, VendorDB(name=vendor_name or f"Vendor {number}"))
     bill = _add(db, BillDB(vendor_id=vendor.id, bill_number=number, category_id=_category(db, category).id,
                            issue_date=date, status="paid", currency="EGP", total=amount, tax_status=tax,
                            voucher_number=voucher))
@@ -69,10 +69,10 @@ def _bill(db, account, category, number, date, amount, tax, voucher, line_text):
     _tx(db, account, date, "out", amount, "bill_payment", linked_bill_id=bill.id)
 
 
-def _transfer(db, source, target, date, out_amount, in_amount):
+def _transfer(db, source, target, date, out_amount, in_amount, **extra):
     transfer = _add(db, AccountTransferDB(from_account_id=source.id, to_account_id=target.id, date=date,
                                           from_amount=out_amount, from_currency=source.currency, to_amount=in_amount,
-                                          to_currency=target.currency))
+                                          to_currency=target.currency, **extra))
     for account, direction, amount in ((source, "out", out_amount), (target, "in", in_amount)):
         if account.book_id == _book(db, "local").id:
             _tx(db, account, date, direction, amount, "transfer", linked_transfer_id=transfer.id)
@@ -132,6 +132,13 @@ def _seed():
 
         _tx(db, nbk, "2025-03-05", "out", 5.0, "manual", entry_type="bank_fee",
             category_id=_category(db, "Bank Fees").id)
+
+        # D-068: petty cash vendor, unmapped category, English wording, overseas money in
+        _bill(db, cash, "Computers", "B-4", "2025-05-02", 9.0, "taxable", "250008", "Tools", vendor_name="Miscellaneous")
+        _bill(db, cash, "Brand New Category", "B-5", "2025-05-03", 8.0, "taxable", "250009", "AC chilled water supply",
+              vendor_name="Alfuttaim")
+        _transfer(db, overseas, arab_usd, "2025-05-10", 500.0, 500.0, exchange_reference="ABC-77")   # typed number
+        _transfer(db, overseas, arab_usd, "2025-05-11", 600.0, 600.0)
         db.commit()
 
 
@@ -153,8 +160,9 @@ def test_rows_follow_the_money(app_client):
     medical = by_voucher["250002"]
     assert (medical.category, medical.tax, medical.egp_out) == (labels.MEDICAL, labels.NON_TAXABLE, {"arab": 40.0})
 
-    unknown = by_voucher["250003"]
-    assert unknown.category == "" and unknown.pending == ["no accountant category", "no tax status"]
+    unknown = by_voucher["250003"]           # category "Other" is petty cash by rule
+    assert unknown.category == labels.FALLBACK_CATEGORY
+    assert unknown.pending == ["description not translated", "no tax status"]   # English text, no key set
 
     remittance = by_voucher["250004"]
     assert (remittance.category, remittance.tax) == (labels.SOCIAL_INSURANCE, labels.TAXABLE)
@@ -166,7 +174,8 @@ def test_rows_follow_the_money(app_client):
     (deposit,) = on("2025-01-10")
     assert (deposit.egp_out, deposit.egp_in, deposit.egp_spend) == ({"cash": 30.0}, {"nbk": 30.0}, 0.0)
     (from_overseas,) = on("2025-01-11")
-    assert (from_overseas.usd_in, from_overseas.description) == (900.0, "تحويل من الحساب الخارجي")
+    assert (from_overseas.usd_in, from_overseas.description) == (
+        900.0, "فاتورة رقم 25010001 (تحويل للحساب الدولاري البنك العربي)")
     (cashed,) = on("2025-01-12")
     assert cashed.usd_out == 200.0 and not cashed.egp_in and "127270" in cashed.description
 
@@ -214,7 +223,7 @@ def test_workbook_layout_and_formulas(app_client):
     texts = [c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
     assert not [t for t in texts if t.startswith("=HYPERLINK")]     # no formula injection from bill text
     review = [c.value for row in wb["Review"].iter_rows() for c in row if c.value]
-    assert "no accountant category, no tax status" in review
+    assert "description not translated, no tax status" in review
 
 
 def test_template_holds_no_value():
@@ -248,3 +257,96 @@ def test_download_needs_report_and_payroll_read_and_is_audited(app_client, admin
     with get_db_context() as db:
         audit = db.query(FinanceExportAuditDB).filter(FinanceExportAuditDB.report_key == "accountant_sheet").one()
         assert audit.user_email == "admin@hrflow.test" and audit.row_count > 0
+
+
+def _claude_replies(mapping, calls):
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            import json
+            return {"content": [{"type": "text", "text": json.dumps(mapping, ensure_ascii=False)}]}
+
+    def post(url, headers=None, json=None, timeout=None):
+        calls.append(json)
+        return Reply()
+    return post
+
+
+def test_petty_cash_categories_and_translation(app_client):
+    from finance.accountant_sheet.translation import Translator
+    _seed()
+    calls = []
+    with get_db_context() as db:
+        translator = Translator(db, "test-key", _claude_replies({"AC chilled water supply": "مياه تبريد التكييف", "=HYPERLINK(1)": "رابط"}, calls))
+        data = build_sheet_data(db, YEAR, translator)
+        db.commit()
+    by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
+    misc = by_voucher["250008"]                       # Miscellaneous vendor: petty cash, glossary wording, no vendor
+    assert (misc.category, misc.description, misc.pending) == (labels.FALLBACK_CATEGORY, "أدوات", [])
+    unmapped = by_voucher["250009"]                   # unmapped category: still has one, and is listed
+    assert unmapped.category == labels.FALLBACK_CATEGORY
+    assert unmapped.description == "مياه تبريد التكييف - Alfuttaim"
+    assert unmapped.pending == ["category 'Brand New Category' has no match, used نثريات"]
+    assert len(calls) == 1 and "chilled" in calls[0]["messages"][0]["content"]
+    assert "Alfuttaim" not in calls[0]["messages"][0]["content"] and calls[0]["model"].startswith("claude-")
+
+    with get_db_context() as db:                      # stored: the next export asks nothing
+        again = []
+        data = build_sheet_data(db, YEAR, Translator(db, "test-key", _claude_replies({}, again)))
+    assert again == [] and {ln.voucher: ln for ln in data.lines}["250009"].description.startswith("مياه")
+
+
+def test_untranslated_wording_is_listed_not_lost(app_client):
+    _seed()
+    with get_db_context() as db:
+        data = build_sheet_data(db, YEAR)             # no key: glossary only
+    unmapped = {ln.voucher: ln for ln in data.lines if ln.voucher}["250009"]
+    assert unmapped.description == "AC chilled water supply - Alfuttaim"
+    assert "description not translated" in unmapped.pending
+    assert any("could not be translated" in n and "no translation key" in n for n in data.notes)
+
+
+def test_overseas_money_in_is_a_numbered_invoice_that_keeps_its_number(app_client):
+    _seed()
+    with get_db_context() as db:
+        first = {ln.date: ln.description for ln in build_sheet_data(db, YEAR).lines}
+        db.commit()
+    assert first["2025-01-11"].startswith("فاتورة رقم 25010001 ")
+    assert first["2025-05-10"].startswith("فاتورة رقم ABC-77 ")        # a typed reference is shown as it is
+    assert first["2025-05-11"].startswith("فاتورة رقم 25010002 ")
+    with get_db_context() as db:   # a transfer back-dated after the first export takes the next number
+        arab_usd = db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.account_name == "Main USD").one()
+        overseas = db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.account_name == "Overseas USD").one()
+        _transfer(db, overseas, arab_usd, "2025-01-02", 50.0, 50.0)
+        later = {ln.date: ln.description for ln in build_sheet_data(db, YEAR).lines}
+    assert later["2025-01-11"].startswith("فاتورة رقم 25010001 ") and later["2025-01-02"].startswith("فاتورة رقم 25010003 ")
+
+
+def test_pending_lines_are_not_coloured(app_client):
+    _seed()
+    with get_db_context() as db:
+        data = build_sheet_data(db, YEAR)
+    assert any(ln.pending for ln in data.lines)
+    ws = load_workbook(BytesIO(build_workbook(data)))[labels.SHEET_TITLE]
+    fills = {ws.cell(r, 5).fill.fgColor.rgb for r in range(21, ws.max_row + 1)}
+    assert "00F4B183" not in fills and "FFF4B183" not in fills
+
+
+def test_ledger_notes_are_never_sent_for_translation(app_client):
+    from finance.accountant_sheet.translation import Translator
+    _seed()
+    with get_db_context() as db:
+        cash = db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.account_name == "Cash EGP").one()
+        _tx(db, cash, "2025-05-20", "out", 7.0, "manual", description="Medical insurance claim: Some Person",
+            category_id=_category(db, "Medical Insurance").id)
+        _tx(db, cash, "2025-05-21", "out", 6.0, "manual", description="Taxi for Another Person")
+        db.commit()
+        calls = []
+        data = build_sheet_data(db, YEAR, Translator(db, "test-key", _claude_replies({}, calls)))
+    sent = " ".join(c["messages"][0]["content"] for c in calls)
+    assert "Person" not in sent
+    assert not [ln for ln in data.lines if "Some Person" in ln.description]
+    taxi = next(ln for ln in data.lines if ln.date == "2025-05-21")
+    assert taxi.description == "Taxi for Another Person" and "description not translated" in taxi.pending
