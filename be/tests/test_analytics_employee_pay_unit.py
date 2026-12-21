@@ -388,3 +388,13 @@ def test_composer_currency_filter_and_currencies_available(pay_unit_env):
     eur_buckets = {s["bucket"]: s for s in res_eur["payments"]["series"]}
     assert eur_buckets["2026-11"]["base_external"] == 7000.0
 
+
+
+def test_paid_on_uses_the_runs_payment_date_not_when_it_was_marked_paid():
+    """A month entered later must show when the money moved, not when "record as paid" was clicked."""
+    from finance.payroll_eligibility import paid_on
+
+    clicked = datetime(2026, 12, 17, 9, 30)
+    assert paid_on("2026-05-04", clicked) == "2026-05-04"
+    assert paid_on(None, clicked) == "2026-12-17"
+    assert paid_on("2026-05-04", None) is None

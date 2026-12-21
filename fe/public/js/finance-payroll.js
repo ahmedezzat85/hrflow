@@ -2102,7 +2102,7 @@
 
       const extBankName = (this.banks.find(b => String(b.id) === String(this.selectedExternalAccountId)) || {}).name || 'Voyance Operating USD';
       const intBankName = (this.banks.find(b => String(b.id) === String(this.selectedInternalAccountId)) || {}).name || 'CIB EGP Operating';
-      const paidOn = (run && (run.paid_at || run.payment_date)) || this.payDate;
+      const paidOn = (run && (run.payment_date || run.paid_at)) || this.payDate;
 
       const confirmed = await FinanceCommand.confirmAction({
         title: `Record ${monthTitle} as paid?`,
@@ -2148,7 +2148,7 @@
 
     // A paid run shows a disabled button that states the date, not an active-looking primary.
     showRecordedAsPaid(btn) {
-      const paidOn = (this.currentRun && (this.currentRun.paid_at || this.currentRun.payment_date)) || this.payDate;
+      const paidOn = (this.currentRun && (this.currentRun.payment_date || this.currentRun.paid_at)) || this.payDate;
       btn.disabled = true;
       btn.textContent = `Recorded as paid on ${fmtDateShort(paidOn)}`;
     },
