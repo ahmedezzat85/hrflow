@@ -383,7 +383,11 @@ class RowBuilder:
         vendor_name = (vendor.name if vendor else "").strip()
         detail = ((bill.lines[0].description if bill and bill.lines else "") or "").strip()
         misc = vendor_name.lower().startswith(labels.MISC_VENDOR)
-        line.category = labels.FALLBACK_CATEGORY if misc else labels.CATEGORY_MAP.get(name.strip().lower(), "")
+        if misc:
+            asset = re.search(labels.ASSET_WORDS, detail or tx.description or "", re.I)
+            line.category = labels.ASSET_CATEGORY if asset else labels.FALLBACK_CATEGORY
+        else:
+            line.category = labels.CATEGORY_MAP.get(name.strip().lower(), "")
         if not line.category:  # no bill is left without a category
             line.category = labels.FALLBACK_CATEGORY
             line.pending.append(f"category '{name.strip() or 'none'}' has no match, used {labels.FALLBACK_CATEGORY}")
