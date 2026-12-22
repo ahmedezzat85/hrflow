@@ -470,7 +470,7 @@
       };
       const rowHtml = (o) => `
         <tr class="clickable" data-cat="${o.cat}" data-stat-open="${o.statOpen ? 1 : 0}" onclick="PayrollApp.openRun('${o.arg}')">
-          <td data-label="Period"><strong class="pv-period">${escapeHtml(o.period)}</strong><span class="pv-period-sub">${rangeText(o.start, o.end)}${o.voucher ? ` · V${escapeHtml(o.voucher)}` : ''}</span><span class="sr-only">${escapeHtml(o.periodLabel || '')}</span></td>
+          <td data-label="Period"><strong class="pv-period">${escapeHtml(o.period)}</strong><span class="pv-period-sub">${rangeText(o.start, o.end)}${o.voucher ? ` · ${escapeHtml(FinanceFormat.voucherNo(o.voucher))}` : ''}</span><span class="sr-only">${escapeHtml(o.periodLabel || '')}</span></td>
           <td data-label="Salaries">${o.salaries}</td>
           <td data-label="Statutory">${o.statutory}</td>
           <td data-label="Employees" class="num">${o.hc}</td>

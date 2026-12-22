@@ -41,8 +41,10 @@ test.describe('Voucher numbers on bills', () => {
     // The list row shows the voucher next to the bill ID, and searching by it finds the bill
     await page.evaluate(() => loadFinanceBills());
     const row = page.locator('#financeBillsTableBody tr:has-text("VCH-777")');
-    await expect(row).toContainText(`V${out.voucher}`);
-    await page.fill('#financeBillSearch', out.next);
+    const shown = String(Number(out.voucher.slice(2))); // D-075: the sequence alone, no year and no V
+    await expect(row).toContainText(` · ${shown}`);
+    await expect(row).not.toContainText(`V${out.voucher}`);
+    await page.fill('#financeBillSearch', out.next); // the full stored number still finds it
     await page.dispatchEvent('#financeBillSearch', 'input');
     await expect(page.locator('#financeBillsTableBody tr:has-text("VCH-778")')).toBeVisible();
     await expect(page.locator('#financeBillsTableBody tr:has-text("VCH-777")')).toHaveCount(0);

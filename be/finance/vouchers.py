@@ -19,6 +19,14 @@ def format_voucher(year: int, seq: int) -> str:
     return f"{year % 100:02d}{seq:04d}"
 
 
+def display(number) -> str:
+    """The number as people see it (D-075): the sequence alone, without year, leading zeros or `V` (`260063` -> `63`)."""
+    text_ = str(number or "").strip().removeprefix("V")
+    if text_.isdigit() and len(text_) > 2:
+        return str(int(text_[2:]))
+    return text_
+
+
 def _bump(db: Session, year: int) -> Optional[int]:
     res = db.execute(text("UPDATE finance_voucher_counters SET last_seq = last_seq + 1 WHERE year = :y"), {"y": year})
     if res.rowcount == 0:

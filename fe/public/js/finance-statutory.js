@@ -232,7 +232,7 @@ function renderFinanceStatutoryTable() {
       actions = `<div class="fv-row-actions"><span class="fv-note">Settled</span></div>`;
     }
 
-    const voucherHtml = (obl.voucher_numbers || []).length ? `<span class="fv-note">${esc("V" + obl.voucher_numbers.join(", V"))}</span>` : "";
+    const voucherHtml = (obl.voucher_numbers || []).length ? `<span class="fv-note">${esc(obl.voucher_numbers.map((v) => FinanceFormat.voucherNo(v)).join(", "))}</span>` : "";
     tr.innerHTML = `
       <td><div class="fv-cell-main">${_statutorySourceTile(obl)}<div class="fv-cell-main__text"><span class="fv-cell-main__name">${esc(typeLabel)}</span><span class="fv-sub" title="${esc(obl.notes || "")}">${esc(_statutorySourceLabel(obl.source_type))} &middot; ${esc(_statutoryPeriodLabel(obl.period))}${(obl.source_type || "manual") === "manual" && obl.notes ? ` &middot; ${esc(obl.notes)}` : ""}</span></div></div></td>
       <td><div class="fv-date"><span>${obl.paid_date ? esc(FinanceUI.formatDate(obl.paid_date)) : "–"}</span>${voucherHtml}</div></td>

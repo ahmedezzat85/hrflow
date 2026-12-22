@@ -721,6 +721,12 @@ This document records durable product and architectural decisions approved by th
 - **Open:** the translation key is not set in production until it is added to the host `.env`; without it the glossary applies and the rest is listed.
 - **Related References:** `be/finance/accountant_sheet/translation.py`, `labels.py`, `rows.py`, `be/migrations/versions/0092_sheet_invoice_numbers_translations.py`.
 
+### D-075 — Voucher Numbers Are Shown as the Sequence Alone, and 2026 Is Renumbered in Date Order
+- **Status:** Accepted, December 22, 2026. Amends D-063 and D-066.
+- **Decision:** (1) A voucher number is still stored as `YYNNNN`, but every screen and export shows only the sequence (`63`, no year, no leading zeros, no `V`) through `vouchers.display`. A sheet is per year, so the number is unambiguous there. Searching still accepts the full stored number. (2) The 2026 numbers are renumbered once by `be/scripts/renumber_vouchers.py`: records on the accountant sheet get 1..N in the sheet's own order (date, then entry order); records that hold a number but are not on the sheet (void or outside the Local book) follow in their old order. The year's counter moves to the last number. (3) This overrides "a number is never reused" of D-063 for that one run; afterwards the rule holds again. New approvals take the next number in approval order, so a late entry can sit out of date order. (4) 2025 is not renumbered; it is already in date order (D-066).
+- **Why:** the owner wants the accountant sheet's entry numbers to start at 1 and rise down the sheet; approval order made them jump.
+- **Related References:** `be/finance/vouchers.py`, `be/scripts/renumber_vouchers.py`, `be/tests/test_renumber_vouchers.py`, `docs/finance-module/voucher-renumbering-plan.md`.
+
 ### D-072 — Miscellaneous Internet Stays Internet; Customs Is Non-taxable
 - **Status:** Accepted, December 21, 2026. Amends D-068 and D-071.
 - **Decision:** a Miscellaneous bill whose own category is Internet is filed under انترنت on the accountant sheet, not نثريات (the other Miscellaneous bills stay نثريات, machines and furniture أصول). With no label on the bill, customs wording (customs, Gomroky, جمرك, تخليص) is Non-taxable, like robot costs.
