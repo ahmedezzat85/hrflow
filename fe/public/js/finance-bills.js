@@ -252,7 +252,7 @@ function applyAndRenderBills() {
     items = items.filter((bill) =>
       (bill.bill_number && bill.bill_number.toLowerCase().includes(q)) ||
       (bill.vendor_reference && bill.vendor_reference.toLowerCase().includes(q)) ||
-      (bill.voucher_number && String(bill.voucher_number).includes(q)) ||
+      (bill.voucher_number && (String(bill.voucher_number).includes(q) || FinanceFormat.voucherNo(bill.voucher_number) === q)) ||
       (bill.vendor_name && bill.vendor_name.toLowerCase().includes(q)) ||
       (bill.category && bill.category.toLowerCase().includes(q)) ||
       (bill.department && bill.department.toLowerCase().includes(q))
@@ -453,7 +453,7 @@ function _renderBillRow(bill, child) {
     const paidSub = partPaid ? `${FinanceFormat.formatMoney(bill.amount_paid || 0, currency)} paid` : "";
     const paidPct = partPaid ? ((Number(bill.amount_paid) || 0) / Number(bill.total)) * 100 : null;
     const hue = FinanceUI.hueForId(bill.vendor_id);
-    const numHtml = FinanceFormat.escapeHtml(num) + FinanceFormat.escapeHtml(bill.vendor_reference ? " · " + bill.vendor_reference : "") + FinanceFormat.escapeHtml(bill.voucher_number ? " · V" + bill.voucher_number : "");
+    const numHtml = FinanceFormat.escapeHtml(num) + FinanceFormat.escapeHtml(bill.vendor_reference ? " · " + bill.vendor_reference : "") + FinanceFormat.escapeHtml(bill.voucher_number ? " · " + FinanceFormat.voucherNo(bill.voucher_number) : "");
     const edit = bill.status !== "void"
       ? { icon: "fa-pen", label: "Edit Bill", ariaLabel: `Edit Bill ${bill.bill_number || ""}`.trim(), onclick: `openEditBillModal(${bill.id})` }
       : { slot: true };

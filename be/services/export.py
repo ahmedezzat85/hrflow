@@ -18,6 +18,7 @@ from models_db import (
     VacationHistoryDB,
     SalaryPaymentDocDB,
 )
+from finance import vouchers as voucher_numbers
 from finance.tax_status import LABELS as TAX_STATUS_LABELS
 from finance.models import (
     LedgerTransactionDB,
@@ -552,7 +553,7 @@ def get_finance_bills_export_data(
                 b.id,
                 b.bill_number or "",
                 b.vendor_reference or "",
-                b.voucher_number or "",
+                voucher_numbers.display(b.voucher_number),
                 vendor_name,
                 b.issue_date or "",
                 b.due_date or "",

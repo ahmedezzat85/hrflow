@@ -155,18 +155,18 @@ def test_rows_follow_the_money(app_client):
     assert data.usd_cash_month_end[1] == 1900.0      # less February salaries
 
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher and not ln.usd_out}
-    kitchen = by_voucher["250001"]
+    kitchen = by_voucher["1"]
     assert (kitchen.category, kitchen.tax, kitchen.egp_out) == ("بوفيه", labels.TAXABLE, {"cash": 100.0})
     assert not kitchen.pending
 
-    medical = by_voucher["250002"]
+    medical = by_voucher["2"]
     assert (medical.category, medical.tax, medical.egp_out) == (labels.MEDICAL, labels.NON_TAXABLE, {"arab": 40.0})
 
-    unknown = by_voucher["250003"]           # category "Other" is petty cash by rule
+    unknown = by_voucher["3"]           # category "Other" is petty cash by rule
     assert unknown.category == labels.FALLBACK_CATEGORY
     assert unknown.pending == ["description not translated", "no tax status"]   # English text, no key set
 
-    remittance = by_voucher["250004"]
+    remittance = by_voucher["4"]
     assert (remittance.category, remittance.tax) == (labels.SOCIAL_INSURANCE, labels.TAXABLE)
     assert "ديسمبر 2024" in remittance.description
 
@@ -184,7 +184,7 @@ def test_rows_follow_the_money(app_client):
     conversion, salaries = on("2025-02-02")
     assert conversion.egp_in == {"cash": 15000.0} and not conversion.usd_out
     assert (salaries.egp_out, salaries.category, salaries.tax, salaries.voucher) == (
-        {"cash": 15000.0}, labels.SALARIES, labels.TAXABLE, "250005")
+        {"cash": 15000.0}, labels.SALARIES, labels.TAXABLE, "5")
 
     (receipt,) = on("2025-03-02")
     assert receipt.egp_in == {"arab": 800.0} and "INV-7" in receipt.description
@@ -214,7 +214,7 @@ def test_workbook_layout_and_formulas(app_client):
     assert (ws["C20"].value, ws["L20"].value) == (1000, 5000)
     assert ws["B21"].value == "=MAX(0,SUM(Q21:T21)-SUM(U21:X21))"
     assert ws["D21"].value == "=MAX(0,SUM(U21:X21)-SUM(Q21:T21))"
-    assert ws["X21"].value == 100 and ws["J21"].value == 250001 and ws["P21"].value == labels.TAXABLE
+    assert ws["X21"].value == 100 and ws["J21"].value == 1 and ws["P21"].value == labels.TAXABLE
 
     totals = [r for r in range(21, ws.max_row + 1) if ws.cell(r, 5).value in labels.MONTHS]
     assert [ws.cell(r, 5).value for r in totals] == labels.MONTHS
@@ -286,11 +286,11 @@ def test_petty_cash_categories_and_translation(app_client):
         data = build_sheet_data(db, YEAR, translator)
         db.commit()
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
-    misc = by_voucher["250008"]                       # Miscellaneous vendor: petty cash, glossary wording, no vendor
+    misc = by_voucher["8"]                       # Miscellaneous vendor: petty cash, glossary wording, no vendor
     assert (misc.category, misc.description, misc.pending) == (labels.FALLBACK_CATEGORY, "أدوات", [])
-    machine, cables = by_voucher["250010"], by_voucher["250011"]      # only machines and furniture are assets
+    machine, cables = by_voucher["10"], by_voucher["11"]      # only machines and furniture are assets
     assert (machine.category, cables.category) == (labels.ASSET_CATEGORY, labels.FALLBACK_CATEGORY)
-    unmapped = by_voucher["250009"]                   # unmapped category: still has one, and is listed
+    unmapped = by_voucher["9"]                   # unmapped category: still has one, and is listed
     assert unmapped.category == labels.FALLBACK_CATEGORY
     assert unmapped.description == "مياه تبريد التكييف - Alfuttaim"
     assert unmapped.pending == ["category 'Brand New Category' has no match, used نثريات"]
@@ -300,14 +300,14 @@ def test_petty_cash_categories_and_translation(app_client):
     with get_db_context() as db:                      # stored: the next export asks nothing
         again = []
         data = build_sheet_data(db, YEAR, Translator(db, "test-key", _claude_replies({}, again)))
-    assert again == [] and {ln.voucher: ln for ln in data.lines}["250009"].description.startswith("مياه")
+    assert again == [] and {ln.voucher: ln for ln in data.lines}["9"].description.startswith("مياه")
 
 
 def test_untranslated_wording_is_listed_not_lost(app_client):
     _seed()
     with get_db_context() as db:
         data = build_sheet_data(db, YEAR)             # no key: glossary only
-    unmapped = {ln.voucher: ln for ln in data.lines if ln.voucher}["250009"]
+    unmapped = {ln.voucher: ln for ln in data.lines if ln.voucher}["9"]
     assert unmapped.description == "AC chilled water supply - Alfuttaim"
     assert "description not translated" in unmapped.pending
     assert any("could not be translated" in n and "no translation key" in n for n in data.notes)
@@ -361,18 +361,18 @@ def test_unlabelled_internet_transport_and_medical_take_their_category_label(app
     """D-070: a bill with no label of its own is filed by category; a label someone set still wins."""
     with get_db_context() as db:
         cash = _account(db, "Cash EGP", "Cash", "EGP", kind="cash", opening=1000.0)
-        _bill(db, cash, "Internet", "B-I", "2025-06-02", 11.0, None, "250021", "Line", vendor_name="Vodafone")
-        _bill(db, cash, "Transportation", "B-T", "2025-06-03", 12.0, None, "250022", "Taxi", vendor_name="Miscellaneous")
-        _bill(db, cash, "Medical Insurance", "B-M", "2025-06-04", 13.0, None, "250023", "Cover")
-        _bill(db, cash, "Internet", "B-K", "2025-06-05", 14.0, "non_taxable", "250024", "Line", vendor_name="Vodafone")
-        _bill(db, cash, "Internet", "B-X", "2025-06-06", 15.0, None, "250025", "Router fee", vendor_name="Miscellaneous")
+        _bill(db, cash, "Internet", "B-I", "2025-06-02", 11.0, None, "21", "Line", vendor_name="Vodafone")
+        _bill(db, cash, "Transportation", "B-T", "2025-06-03", 12.0, None, "22", "Taxi", vendor_name="Miscellaneous")
+        _bill(db, cash, "Medical Insurance", "B-M", "2025-06-04", 13.0, None, "23", "Cover")
+        _bill(db, cash, "Internet", "B-K", "2025-06-05", 14.0, "non_taxable", "24", "Line", vendor_name="Vodafone")
+        _bill(db, cash, "Internet", "B-X", "2025-06-06", 15.0, None, "25", "Router fee", vendor_name="Miscellaneous")
         data = build_sheet_data(db, YEAR)
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
-    assert by_voucher["250021"].tax == labels.TAXABLE and "no tax status" not in by_voucher["250021"].pending
-    assert by_voucher["250022"].tax == labels.NON_TAXABLE
-    assert by_voucher["250023"].tax == labels.NON_TAXABLE
-    assert by_voucher["250024"].tax == labels.NON_TAXABLE      # the bill's own label wins
-    misc_internet = by_voucher["250025"]
+    assert by_voucher["21"].tax == labels.TAXABLE and "no tax status" not in by_voucher["21"].pending
+    assert by_voucher["22"].tax == labels.NON_TAXABLE
+    assert by_voucher["23"].tax == labels.NON_TAXABLE
+    assert by_voucher["24"].tax == labels.NON_TAXABLE      # the bill's own label wins
+    misc_internet = by_voucher["25"]
     assert (misc_internet.category, misc_internet.tax) == ("انترنت", labels.TAXABLE)   # Miscellaneous internet stays انترنت
 
 
@@ -380,15 +380,15 @@ def test_unlabelled_robot_tips_and_assets_take_the_hand_sheet_label(app_client):
     """D-071: with no label on the bill, robot costs and tips are non-taxable and assets taxable; a label wins."""
     with get_db_context() as db:
         cash = _account(db, "Cash EGP", "Cash", "EGP", kind="cash", opening=1000.0)
-        _bill(db, cash, "Robot", "B-R", "2025-06-02", 11.0, None, "250031", "Parts", vendor_name="Miscellaneous")
-        _bill(db, cash, "Other", "B-E", "2025-06-03", 12.0, None, "250032", "Ekramiat (tips)", vendor_name="Miscellaneous")
-        _bill(db, cash, "Other", "B-A", "2025-06-04", 13.0, None, "250033", "Server machine", vendor_name="Miscellaneous")
-        _bill(db, cash, "Robot", "B-C", "2025-06-05", 14.0, None, "250034", "Gomroky (customs)", vendor_name="Miscellaneous")
-        _bill(db, cash, "Robot", "B-L", "2025-06-06", 15.0, "taxable", "250035", "Parts", vendor_name="Miscellaneous")
+        _bill(db, cash, "Robot", "B-R", "2025-06-02", 11.0, None, "31", "Parts", vendor_name="Miscellaneous")
+        _bill(db, cash, "Other", "B-E", "2025-06-03", 12.0, None, "32", "Ekramiat (tips)", vendor_name="Miscellaneous")
+        _bill(db, cash, "Other", "B-A", "2025-06-04", 13.0, None, "33", "Server machine", vendor_name="Miscellaneous")
+        _bill(db, cash, "Robot", "B-C", "2025-06-05", 14.0, None, "34", "Gomroky (customs)", vendor_name="Miscellaneous")
+        _bill(db, cash, "Robot", "B-L", "2025-06-06", 15.0, "taxable", "35", "Parts", vendor_name="Miscellaneous")
         data = build_sheet_data(db, YEAR)
     by_voucher = {ln.voucher: ln for ln in data.lines if ln.voucher}
-    assert by_voucher["250031"].tax == labels.NON_TAXABLE
-    assert by_voucher["250032"].tax == labels.NON_TAXABLE
-    assert by_voucher["250033"].tax == labels.TAXABLE and by_voucher["250033"].category == labels.ASSET_CATEGORY
-    assert by_voucher["250034"].tax == labels.NON_TAXABLE                                        # customs
-    assert by_voucher["250035"].tax == labels.TAXABLE                                            # the bill's own label wins
+    assert by_voucher["31"].tax == labels.NON_TAXABLE
+    assert by_voucher["32"].tax == labels.NON_TAXABLE
+    assert by_voucher["33"].tax == labels.TAXABLE and by_voucher["33"].category == labels.ASSET_CATEGORY
+    assert by_voucher["34"].tax == labels.NON_TAXABLE                                        # customs
+    assert by_voucher["35"].tax == labels.TAXABLE                                            # the bill's own label wins

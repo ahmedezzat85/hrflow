@@ -102,6 +102,12 @@ const FinanceFormat = {
     return window.escapeHtml(str);
   },
 
+  // A voucher number as people see it (D-075): the sequence alone, without year, leading zeros or V (260063 -> 63)
+  voucherNo(v) {
+    const s = String(v == null ? "" : v).trim().replace(/^V/, "");
+    return /^\d{3,}$/.test(s) ? String(parseInt(s.slice(2), 10)) : s;
+  },
+
   renderMoneyHtml(amount, currency = "USD", options = {}) {
     const rawNum = Number(amount);
     const num = isNaN(rawNum) ? 0 : rawNum;

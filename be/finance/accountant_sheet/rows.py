@@ -14,6 +14,7 @@ from typing import Callable, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from finance import vouchers
 from finance.accountant_sheet import labels
 from finance.accountant_sheet.translation import Translator, needs_translation
 from finance.models import (
@@ -376,7 +377,7 @@ class RowBuilder:
 
     @staticmethod
     def _voucher(number: Optional[str]) -> str:
-        return str(number or "").removeprefix("V")  # the sheet shows the number alone
+        return vouchers.display(number)  # the sheet shows the sequence alone (D-075)
 
     def _bill(self, tx, line: Line) -> None:
         bill = self.db.get(BillDB, tx.linked_bill_id)
