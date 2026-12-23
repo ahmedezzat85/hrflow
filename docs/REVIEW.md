@@ -556,3 +556,7 @@ Nothing was changed in those documents. Suggested entries for the owner:
 - **Confirmed by use of the app:** AUD-01 to AUD-09, AUD-12 to AUD-16, and the items in 10.3.
 - **Not confirmed:** the cause of AUD-03; the access effect in AUD-10; whether delete works in AUD-11; whether the app was a fresh build of HEAD.
 - **Next thread for this file:** unchanged from section 9 (Phase 0, slice 0.1), with the extensions in 10.4.
+
+## 11. Addendum: sign-in review of 2026-12-23 (deferred)
+
+Five sign-in gaps (three medium, two low) and two owner checks, deferred by the owner. Details, fixes and tests: [platform/sign-in-security-fixes.md](platform/sign-in-security-fixes.md). Fixes 1 to 3 are due before HRFlow moves to the cloud; 4 and 5 before the first new app goes live. No code changed.
