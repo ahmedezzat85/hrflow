@@ -17,6 +17,7 @@ PREFIX = "/internal/v1"
 ALLOWED: dict[str, set[tuple[str, str]]] = {
     "hrflow": {
         ("GET", f"{PREFIX}/ping"),
+        ("POST", f"{PREFIX}/messages"),
     },
 }
 

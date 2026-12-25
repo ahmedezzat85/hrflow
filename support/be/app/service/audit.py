@@ -38,6 +38,8 @@ class Rule(str, enum.Enum):
 NOT_AUDITED = {
     "service.audit_log": "the audit trail itself",
     "service.outbox": "delivery bookkeeping; the change that caused each message is audited itself",
+    "service.inbox": "delivery bookkeeping; what a message changes is audited itself",
+    "service.record_version": "delivery bookkeeping",
 }
 
 AUDIT_REASON_KEY = "audit_reason"
