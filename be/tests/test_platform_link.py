@@ -169,7 +169,8 @@ def test_end_to_end_hrflow_outbox_to_a_receiver_once(sessions, receiver):
 
 
 def test_worker_command_parks_resends_and_cleans_up(sessions, monkeypatch):
-    from config import Config
+    # Patch the settings the worker reads: other tests reload the config module, which makes a new Config class.
+    Config = link_worker.Config
 
     monkeypatch.setattr(Config, "PLATFORM_LINK_ENABLED", True)
     with sessions() as s:
