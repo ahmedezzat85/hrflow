@@ -1,0 +1,99 @@
+"""The parts that use platform_kit: identity checks, sending, receiving. Imported only when the link is on."""
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from platform_kit import context
+from platform_kit.messages import ContractError, Envelope, enqueue, receive
+from platform_kit.service_auth import CallerIdentity, ServiceAuthError, ServiceSigner, ServiceVerifier, load_trusted_keys
+
+from config import Config
+from platform_link.models import PlatformInbox, PlatformOutbox, PlatformRecordVersion
+
+log = logging.getLogger("hrflow.platform_link")
+
+PRODUCER = "hrflow"
+PREFIX = "/internal/v1"
+DESTINATIONS = {"support"}
+
+# Which service may call which endpoint. Add a line in the same pull request as the endpoint.
+ALLOWED: dict[str, set[tuple[str, str]]] = {
+    "support": {
+        ("GET", f"{PREFIX}/ping"),
+        ("POST", f"{PREFIX}/messages"),
+    },
+}
+
+
+def _ping(session, envelope: Envelope) -> None:
+    """platform.ping changes nothing: the inbox row is the proof it arrived."""
+
+
+HANDLERS = {
+    ("platform.ping", 1): _ping,
+}
+
+
+def make_verifier() -> ServiceVerifier:
+    trusted = load_trusted_keys(Config.PLATFORM_TRUSTED_KEYS_FILE) if Config.PLATFORM_TRUSTED_KEYS_FILE else {}
+    return ServiceVerifier(PRODUCER, trusted, ALLOWED)
+
+
+def make_signer() -> ServiceSigner:
+    with open(Config.PLATFORM_SIGNING_KEY_FILE, "rb") as f:
+        return ServiceSigner(PRODUCER, Config.PLATFORM_SIGNING_KEY_ID, f.read())
+
+
+def send(session, *, type: str, schema_version: int, record_id: str, record_version: int, payload: dict,
+         destination: str = "support") -> PlatformOutbox:
+    """Adds a message to HRFlow's outbox in the caller's transaction; the worker delivers it after commit."""
+    if destination not in DESTINATIONS:
+        raise ValueError(f"unknown destination {destination!r}")
+    envelope = Envelope(type=type, schema_version=schema_version, producer=PRODUCER, record_id=str(record_id),
+                        record_version=record_version, payload=payload)
+    return enqueue(session, PlatformOutbox, envelope, destination)
+
+
+def build_router(verifier: ServiceVerifier, session_context) -> APIRouter:
+    """`session_context()` gives a database session (HRFlow's get_db_context)."""
+
+    async def service_caller(request: Request) -> CallerIdentity:
+        route = request.scope.get("route")
+        try:
+            caller = verifier.verify(request.headers.get("authorization"), request.method, getattr(route, "path", ""))
+        except ServiceAuthError as refused:
+            log.warning("service call refused: %s", refused.reason)
+            raise HTTPException(status_code=refused.status, detail="service call refused")
+        context.set_actor(context.Actor(kind="service", service=caller.service, person_id=caller.person_id))
+        log.info("service call accepted from %s", caller.service)
+        return caller
+
+    router = APIRouter(prefix=PREFIX, dependencies=[Depends(service_caller)], include_in_schema=False)
+
+    @router.get("/ping")
+    async def ping(caller: CallerIdentity = Depends(service_caller)) -> dict:
+        return {"service": PRODUCER, "caller": caller.service, "person": caller.person_id}
+
+    @router.post("/messages")
+    async def receive_message(request: Request, caller: CallerIdentity = Depends(service_caller)) -> dict:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=422, detail="message is not JSON")
+        try:
+            envelope = Envelope.from_dict(body)
+        except (ContractError, TypeError) as bad:
+            log.warning("message refused: %s", str(bad)[:200])
+            raise HTTPException(status_code=422, detail="message does not match its contract")
+        if envelope.producer != caller.service:
+            raise HTTPException(status_code=403, detail="producer does not match the calling service")
+        handler = HANDLERS.get((envelope.type, envelope.schema_version))
+        if handler is None:
+            raise HTTPException(status_code=422, detail="message type not handled here")
+        with session_context() as session:
+            outcome = receive(session, PlatformInbox, PlatformRecordVersion, envelope, handler)
+            session.commit()
+        log.info("message %s %s", envelope.type, outcome)
+        return {"id": envelope.id, "outcome": outcome}
+
+    return router

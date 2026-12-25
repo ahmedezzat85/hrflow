@@ -82,6 +82,12 @@ services:
       LOG_FILE_PATH: /data/logs/hrflow.log
       LOG_MAX_BYTES: ${LOG_MAX_BYTES:-5242880}
       LOG_BACKUP_COUNT: ${LOG_BACKUP_COUNT:-5}
+      # Link to the Support service (MSG-1d): off unless set
+      PLATFORM_LINK_ENABLED: ${PLATFORM_LINK_ENABLED:-false}
+      PLATFORM_TRUSTED_KEYS_FILE: ${PLATFORM_TRUSTED_KEYS_FILE:-}
+      PLATFORM_SIGNING_KEY_FILE: ${PLATFORM_SIGNING_KEY_FILE:-}
+      PLATFORM_SIGNING_KEY_ID: ${PLATFORM_SIGNING_KEY_ID:-}
+      PLATFORM_SUPPORT_URL: ${PLATFORM_SUPPORT_URL:-}
     volumes:
       - ${HRFLOW_DATA_DIR:?set HRFLOW_DATA_DIR}/documents:/data/documents
       - ${HRFLOW_DATA_DIR}/logs:/data/logs

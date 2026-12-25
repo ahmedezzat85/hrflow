@@ -22,6 +22,8 @@ def _decide(*files: str) -> dict:
         (["be/finance/models.py"], "false", "true", "false"),
         (["deploy/test/compose.yml"], "false", "false", "true"),
         (["fe/src/app.js"], "false", "false", "false"),
+        (["be/platform_link/link.py"], "false", "true", "true"),
+        (["be/migrations/versions/0094_platform_link_tables.py"], "false", "true", "true"),
     ],
 )
 def test_which_checks_run(files, support, boundaries, stack):

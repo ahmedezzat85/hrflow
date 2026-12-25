@@ -254,6 +254,14 @@ app.include_router(finance_imports_router.router)
 app.include_router(finance_company_router.router)
 app.include_router(analytics_router.router)
 
+# Link to the Support service (MSG-1d). Mounted only when PLATFORM_LINK_ENABLED is on; off, nothing here runs.
+if Config.PLATFORM_LINK_ENABLED:
+    from db import get_db_context
+    from platform_link.link import build_router, make_verifier
+
+    app.include_router(build_router(make_verifier(), get_db_context))
+    logger.info("Platform link on: /internal/v1 accepts calls from listed services")
+
 
 
 
