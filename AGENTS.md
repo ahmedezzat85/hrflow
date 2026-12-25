@@ -38,6 +38,7 @@ A second service will run two apps, Contracts and Support Desk. The approved bas
 - **Tests:** `cd support/be && pip install -r requirements-dev.txt`, then `pytest` with `SUPPORT_TEST_ADMIN_URL` pointing at a throwaway PostgreSQL server (each run creates and drops its own logins and databases). `deploy/test/up.sh` starts the test stack beside production (project `hrflow-m1test`, ports `127.0.0.1:58080-58081`); never point it at `hrflow-prod`.
 - **Audit:** every column of a Support table declares its audit rule (`info={"audit": Rule.X}`, `app/service/audit.py`); a column without one fails the tests. Decisions (waivers, early releases) need `audit.reason(...)`.
 - **Internal calls:** every `/internal/v1` route needs a service identity (`platform_kit.service_auth`) and a line in `app/service/internal.py` `ALLOWED`; anything unlisted is refused.
+- **Files:** modules store and serve files only through `app/service/files.py` (`Files.upload` / `download` / `delete`). It checks the real type and size, refuses DICOM and programs, and serves only clean files that pass the module's permission check. Never write uploads to disk yourself or use a user's file name as a path.
 - **Migrations:** run as a separate step (`python -m app.migrate`, owner login). The service itself runs with a login that cannot change the schema and never migrates at start.
 - **Status:** update `implementation-status.md` in the same pull request as the story. Only the owner sets a story to Accepted.
 

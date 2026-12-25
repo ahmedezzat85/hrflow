@@ -19,6 +19,8 @@ class Settings:
     hrflow_internal_url: str = ""
     signing_key_file: str = ""
     signing_key_id: str = ""
+    # Folder for uploaded files (BASE-5), on its own volume
+    files_root: str = ""
 
 
 def load_settings() -> Settings:
@@ -32,4 +34,5 @@ def load_settings() -> Settings:
         hrflow_internal_url=os.getenv("SUPPORT_HRFLOW_INTERNAL_URL", ""),
         signing_key_file=os.getenv("SUPPORT_SIGNING_KEY_FILE", ""),
         signing_key_id=os.getenv("SUPPORT_SIGNING_KEY_ID", ""),
+        files_root=os.getenv("SUPPORT_FILES_ROOT", ""),
     )
