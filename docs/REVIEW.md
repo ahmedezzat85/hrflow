@@ -559,4 +559,4 @@ Nothing was changed in those documents. Suggested entries for the owner:
 
 ## 11. Addendum: sign-in review of 2026-12-23 (deferred)
 
-Five sign-in gaps (three medium, two low) and two owner checks, deferred by the owner. Details, fixes and tests: [platform/sign-in-security-fixes.md](platform/sign-in-security-fixes.md). Fixes 1 to 3 are due before HRFlow moves to the cloud; 4 and 5 before the first new app goes live. No code changed.
+Five sign-in gaps (three medium, two low) and two owner checks, deferred by the owner. Details, fixes and tests: [platform/sign-in-security-fixes.md](platform/sign-in-security-fixes.md). Deadlines are in that document. No code changed.
