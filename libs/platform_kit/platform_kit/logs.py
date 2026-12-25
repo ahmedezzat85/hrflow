@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import time
+import traceback
 
 from platform_kit import context
 
@@ -18,10 +19,13 @@ _RULES = [
     (re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^:/\s@]+:)[^@\s]+@"), r"\1" + REDACTED + "@"),
     # Authorization headers and bearer tokens
     (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 " + REDACTED),
-    # key=value or "key": "value" for secret-looking keys
+    # The whole query string of a web address: sign-in codes and tokens travel there
+    (re.compile(r"\?[^\s?#=&]+=[^\s#]*"), "?" + REDACTED),
+    # key=value or "key": "value" for secret-looking keys, also inside longer names such as access_token
     (
         re.compile(
-            r"(?i)([\"']?\b(?:password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|session)\b[\"']?\s*[:=]\s*)"
+            r"(?i)([\"']?\b(?:[a-z0-9]+[_-])*(?:password|passwd|pwd|secret|token|api[_-]?key|key|authorization|"
+            r"cookie|session|code|otp|signature)(?:[_-][a-z0-9]+)*\b[\"']?\s*[:=]\s*)"
             r"(\"[^\"]*\"|'[^']*'|[^\s,;&]+)"
         ),
         r"\1" + REDACTED,
@@ -33,6 +37,28 @@ _RULES = [
     # Phone numbers: start with +, 00 or 0 and have 9 to 15 digits (dates and plain ids do not match)
     (re.compile(r"(?<![\w.:/-])(?:\+|00|0)\d(?:[\s.-]?\d){7,13}(?![\w])"), REDACTED),
 ]
+
+
+HIDDEN_MESSAGE = "[message hidden]"
+
+
+def describe_exception(exc: BaseException, _depth: int = 0) -> str:
+    """The traceback of an error with each error's type and place, but not its message: messages often hold
+    names, ticket text or values, which no filter can recognise reliably."""
+    parts = []
+    if _depth < 5:
+        if exc.__cause__ is not None:
+            parts += [describe_exception(exc.__cause__, _depth + 1),
+                      "\nThe above exception was the direct cause of the following exception:\n\n"]
+        elif exc.__context__ is not None and not exc.__suppress_context__:
+            parts += [describe_exception(exc.__context__, _depth + 1),
+                      "\nDuring handling of the above exception, another exception occurred:\n\n"]
+    kind = type(exc)
+    name = kind.__qualname__ if kind.__module__ in ("builtins", "__main__") else f"{kind.__module__}.{kind.__qualname__}"
+    frames = [f'  File "{f.filename}", line {f.lineno}, in {f.name}\n' for f in traceback.extract_tb(exc.__traceback__)]
+    parts += ["Traceback (most recent call last):\n", *frames,
+              f"{name}: {HIDDEN_MESSAGE}\n"]
+    return "".join(parts)
 
 
 def redact(text: str) -> str:
@@ -51,8 +77,9 @@ class RedactingFilter(logging.Filter):
             message = str(record.msg)
         record.msg = redact(message)
         record.args = None
-        if record.exc_info and not record.exc_text:
-            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        if record.exc_info and record.exc_info[1] is not None:
+            record.exc_text = describe_exception(record.exc_info[1]).rstrip("\n")
+            record.exc_info = None
         if record.exc_text:
             record.exc_text = redact(record.exc_text)
         return True

@@ -6,7 +6,9 @@ that module's api; the audit records the calling service and the person behind t
 import logging
 
 from fastapi import Depends, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
+from platform_kit import context
 from platform_kit.messages import ContractError, Envelope, receive
 from platform_kit.service_auth import CallerIdentity
 
@@ -43,8 +45,14 @@ async def receive_message(request: Request, caller: CallerIdentity = Depends(ser
         raise HTTPException(status_code=422, detail="message type not handled here")
 
     sessions = request.app.state.sessions
-    with sessions() as session:
-        outcome = receive(session, Inbox, RecordVersion, envelope, handler)
-        session.commit()
-    log.info("message %s %s", envelope.type, outcome, extra={"event": "message_received"})
+
+    def store() -> str:  # database work runs off the event loop, so other requests are not held up
+        with context.continuing(envelope.correlation_id):
+            with sessions() as session:
+                outcome = receive(session, Inbox, RecordVersion, envelope, handler)
+                session.commit()
+            log.info("message %s %s", envelope.type, outcome, extra={"event": "message_received"})
+            return outcome
+
+    outcome = await run_in_threadpool(store)
     return {"id": envelope.id, "outcome": outcome}

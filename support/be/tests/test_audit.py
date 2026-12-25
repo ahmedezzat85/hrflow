@@ -3,7 +3,8 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import Numeric, String, Text, create_engine, select, text
+from sqlalchemy import Boolean, Numeric, String, Text, create_engine, delete, select, text, update
+from sqlalchemy.orm import load_only
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -30,6 +31,7 @@ class Demo(DemoBase):
     price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), info={"audit": Rule.VALUE})
     status: Mapped[str | None] = mapped_column(String(20), info={"audit": Rule.VALUE})
     waived: Mapped[str | None] = mapped_column(String(10), info={"audit": Rule.DECISION})
+    released: Mapped[bool] = mapped_column(Boolean, default=False, info={"audit": Rule.DECISION})
     note: Mapped[str | None] = mapped_column(Text, info={"audit": Rule.TEXT})
     connection: Mapped[str | None] = mapped_column(Text, info={"audit": Rule.SECRET})
     file_key: Mapped[str | None] = mapped_column(String(200), info={"audit": Rule.FILE})
@@ -133,6 +135,48 @@ def test_a_decision_needs_a_person_and_a_reason(sessions, person):
     assert last.changes["waived"] == {"old": None, "new": "yes"}
 
 
+def test_a_new_record_with_no_decision_needs_no_reason(sessions, person):
+    with sessions() as s:
+        a, b = Demo(status="unpaid"), Demo(status="unpaid", released=False)
+        s.add_all([a, b])
+        s.commit()
+        assert [r.action for r in _rows(s, a.id)] == ["insert"]
+        assert _rows(s, b.id)[0].changes["released"] == {"old": None, "new": False}
+        s.add(Demo(released=True))
+        with pytest.raises(audit.AuditError, match="reason"):
+            s.flush()
+
+
+def test_the_old_value_is_right_even_when_it_was_not_loaded(sessions, person):
+    with sessions() as s:
+        d = Demo(price=Decimal("100"))
+        s.add(d)
+        s.commit()
+        mid = d.id
+    with sessions() as s:
+        d = s.scalars(select(Demo).options(load_only(Demo.id)).where(Demo.id == mid)).one()
+        d.price = Decimal("250")
+        s.commit()
+        assert _rows(s, mid)[-1].changes["price"] == {"old": "100.0000", "new": "250"}
+        s.expire(d, ["price"])
+        d.price = Decimal("300")
+        s.commit()
+        assert _rows(s, mid)[-1].changes["price"] == {"old": "250.0000", "new": "300"}
+
+
+def test_bulk_changes_to_audited_tables_are_refused(sessions, person):
+    with sessions() as s:
+        d = Demo(price=Decimal("100"))
+        s.add(d)
+        s.commit()
+        for stmt in (update(Demo).where(Demo.id == d.id).values(price=Decimal("300"), waived="yes"),
+                     delete(Demo).where(Demo.id == d.id)):
+            with pytest.raises(audit.AuditError, match="bulk changes"):
+                s.execute(stmt)
+            s.rollback()
+        assert s.get(Demo, d.id).price == Decimal("100")
+
+
 def test_a_decision_by_a_service_is_refused(sessions):
     token = context.set_actor(context.Actor(kind="service", service="hrflow"))
     try:
@@ -201,3 +245,13 @@ def test_not_even_the_owner_can_rewrite_audit_rows(migrated, sessions, person):
                     c.execute(text(statement))
     finally:
         owner.dispose()
+
+
+def test_only_the_audit_writes_through_the_raw_connection():
+    """Writing through session.connection() skips the audit, so only the audit itself may do it."""
+    import pathlib
+
+    app = pathlib.Path(__file__).resolve().parents[1] / "app"
+    offenders = [str(p.relative_to(app)) for p in app.rglob("*.py")
+                 if ".connection()" in p.read_text(encoding="utf-8") and p.name != "audit.py"]
+    assert offenders == []

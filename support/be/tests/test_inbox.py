@@ -122,6 +122,17 @@ def test_the_change_is_audited_with_the_service_and_the_person(client, app_engin
     assert (row.actor_kind, row.actor_service, row.actor_person_id) == ("service", "hrflow", "u-2002")
 
 
+def test_the_receiver_keeps_the_senders_tracking_id(client, app_engine):
+    rid = f"cust-{uuid.uuid4()}"
+    env = _env(rid, 1, "Tracked")
+    r = _post(client, env)
+    assert r.json()["outcome"] == APPLIED
+    assert r.headers["x-correlation-id"] != env.correlation_id  # the request itself has its own id
+    with make_session_factory(app_engine)() as s:
+        row = s.scalars(select(AuditLog).where(AuditLog.entity_id == rid)).one()
+    assert row.correlation_id == env.correlation_id
+
+
 @pytest.mark.parametrize(
     "body, status",
     [

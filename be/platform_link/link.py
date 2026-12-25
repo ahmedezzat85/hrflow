@@ -2,6 +2,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
 from platform_kit.messages import ContractError, Envelope, enqueue, receive
@@ -90,10 +91,15 @@ def build_router(verifier: ServiceVerifier, session_context) -> APIRouter:
         handler = HANDLERS.get((envelope.type, envelope.schema_version))
         if handler is None:
             raise HTTPException(status_code=422, detail="message type not handled here")
-        with session_context() as session:
-            outcome = receive(session, PlatformInbox, PlatformRecordVersion, envelope, handler)
-            session.commit()
-        log.info("message %s %s", envelope.type, outcome)
+        def store() -> str:  # database work runs off the event loop, so other requests are not held up
+            with context.continuing(envelope.correlation_id):
+                with session_context() as session:
+                    outcome = receive(session, PlatformInbox, PlatformRecordVersion, envelope, handler)
+                    session.commit()
+                log.info("message %s %s", envelope.type, outcome)
+                return outcome
+
+        outcome = await run_in_threadpool(store)
         return {"id": envelope.id, "outcome": outcome}
 
     return router

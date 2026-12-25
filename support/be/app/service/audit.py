@@ -19,7 +19,7 @@ import enum
 import uuid
 
 from sqlalchemy import event, inspect, insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapper, Session
 
 from platform_kit import context
 
@@ -52,6 +52,24 @@ class AuditError(RuntimeError):
 def rule_of(column) -> Rule | None:
     value = column.info.get("audit")
     return Rule(value) if value is not None else None
+
+
+@event.listens_for(Mapper, "mapper_configured")
+def _keep_old_values(mapper, class_) -> None:
+    """VALUE and DECISION fields load their saved value before a change, so the audit always knows the old value,
+    even when the field was not loaded or was refreshed just before the change."""
+    for column in mapper.local_table.columns:
+        if rule_of(column) in (Rule.VALUE, Rule.DECISION):
+            prop = mapper.get_property_by_column(column)
+            getattr(class_, prop.key).impl.active_history = True
+
+
+def _not_a_decision(column, value) -> bool:
+    """On a new row, a DECISION field left empty, false or at its default means nothing was decided."""
+    if value is None or value is False:
+        return True
+    default = column.default
+    return default is not None and default.is_scalar and default.arg == value
 
 
 def missing_rules(base) -> list[str]:
@@ -106,9 +124,15 @@ def _changes(obj, action: str) -> tuple[dict, bool]:
             if new is None:
                 continue
             old, changed = None, True
+            if rule is Rule.DECISION and _not_a_decision(column, new):
+                changes[column.name] = {"old": None, "new": _plain(new)}
+                continue
         elif action == "delete":
             old = history.deleted[0] if history.deleted else (history.unchanged[0] if history.unchanged else None)
             new, changed = None, old is not None
+            if changed and rule is Rule.DECISION and _not_a_decision(column, old):
+                changes[column.name] = {"old": _plain(old), "new": None}
+                continue
         else:
             changed = history.has_changes()
             if not changed:
@@ -139,8 +163,30 @@ def _require_actor() -> context.Actor:
 
 
 def install(session_factory) -> None:
-    """Hooks the audit writer into every session the factory makes."""
+    """Hooks the audit writer into every session the factory makes, and refuses bulk changes it cannot see."""
     event.listen(session_factory, "after_flush", _after_flush)
+    event.listen(session_factory, "do_orm_execute", _refuse_bulk_changes)
+
+
+def _refuse_bulk_changes(state) -> None:
+    """`session.execute(update(...))` and `delete(...)` change rows without loading them, so the audit would never
+    see them. On audited tables they are refused: load the rows and change them instead."""
+    if not (state.is_update or state.is_delete):
+        return
+    for target in (state.bind_mapper, *(m for m in state.all_mappers)):
+        if target is not None and target.local_table.fullname not in NOT_AUDITED:
+            raise AuditError(f"bulk changes to {target.local_table.fullname} are not audited: load the rows and "
+                             "change them one by one")
+    table = getattr(state.statement, "table", None)
+    if table is not None and getattr(table, "fullname", None) and table.fullname not in NOT_AUDITED \
+            and table.fullname in _audited_tables():
+        raise AuditError(f"bulk changes to {table.fullname} are not audited: load the rows and change them one by one")
+
+
+def _audited_tables() -> set[str]:
+    from app.db import Base
+
+    return {m.local_table.fullname for m in Base.registry.mappers} - set(NOT_AUDITED)
 
 
 def _audited(obj) -> bool:
