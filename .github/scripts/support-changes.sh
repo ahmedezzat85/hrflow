@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Reads changed file paths (one per line) on stdin and prints which Support checks a pull request needs:
+#   support=true|false     tests, scans          (Support code, platform_kit, this pipeline)
+#   boundaries=true|false  module boundary check (also any HRFlow Python change)
+#   stack=true|false       test stack            (also the test stack files and HRFlow's image)
+# Documentation (Markdown anywhere, or anything under docs/) never needs them.
+set -euo pipefail
+CODE=$(grep -vE '(\.md$|^docs/)' || true)
+has() { echo "$CODE" | grep -qE "$1" && echo true || echo false; }
+SUPPORT=$(has '^(support/|libs/platform_kit/|\.github/workflows/support-ci\.yml$|\.github/scripts/support-changes\.sh$)')
+if [ "$SUPPORT" = true ]; then B=true; else B=$(has '^be/.*\.py$'); fi
+if [ "$SUPPORT" = true ]; then S=true; else S=$(has '^(deploy/test/|deploy/prod/Dockerfile\.app$|be/requirements\.txt$)'); fi
+echo "support=$SUPPORT"
+echo "boundaries=$B"
+echo "stack=$S"

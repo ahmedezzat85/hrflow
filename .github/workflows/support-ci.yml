@@ -1,20 +1,12 @@
 name: Support service CI
 
 # GitHub-hosted runners only. Never add `self-hosted` here: that label is the production PC.
+# No path filters on the triggers: the `changes` job decides what runs, so a documentation-only pull request
+# skips the checks below, and every push to main runs them all.
 on:
   push:
     branches: [main]
-    paths:
-      - "support/**"
-      - "libs/platform_kit/**"
-      - "deploy/test/**"
-      - ".github/workflows/support-ci.yml"
   pull_request:
-    paths:
-      - "support/**"
-      - "libs/platform_kit/**"
-      - "deploy/test/**"
-      - ".github/workflows/support-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,8 +17,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Support changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      support: ${{ steps.filter.outputs.support }}
+      boundaries: ${{ steps.filter.outputs.boundaries }}
+      stack: ${{ steps.filter.outputs.stack }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check changed files
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            for k in support boundaries stack; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            echo "Not a pull request: run everything"; exit 0
+          fi
+          git diff --name-only "$BASE_SHA" HEAD | tee /dev/stderr | .github/scripts/support-changes.sh | tee -a "$GITHUB_OUTPUT"
+
+  boundaries:
+    name: Module boundaries
+    needs: changes
+    if: needs.changes.outputs.boundaries == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: support/be/requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+        working-directory: support/be
+      - run: python -m tools.check_boundaries
+        working-directory: support/be
+
   tests:
     name: Support tests (PostgreSQL 16)
+    needs: changes
+    if: needs.changes.outputs.support == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -50,12 +86,79 @@ jobs:
           cache: pip
           cache-dependency-path: support/be/requirements*.txt
       - run: python -m pip install -r requirements-dev.txt
-      - name: Module boundaries
-        run: python -m tools.check_boundaries
       - run: python -m pytest -ra
+
+  dependencies:
+    name: Dependency scan
+    needs: changes
+    if: needs.changes.outputs.support == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-audit==2.10.1
+      # Known vulnerabilities in the service's packages and in what platform_kit pulls in.
+      - run: pip-audit --strict -r support/be/requirements.txt
+      - run: pip-audit --strict libs/platform_kit
+
+  secrets:
+    name: Secret scan
+    needs: changes
+    if: needs.changes.outputs.support == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (pinned and checked)
+        run: |
+          curl -fsSLo gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gl.tgz" | sha256sum -c -
+          tar xzf gl.tgz gitleaks && rm gl.tgz
+      # Scans the commits this change adds (all of main on a push), never printing what it finds.
+      - name: Scan new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then RANGE="$BASE_SHA..HEAD"; else RANGE="HEAD~20..HEAD"; fi
+          ./gitleaks git --log-opts="$RANGE" --redact --no-banner --exit-code 1
+
+  image:
+    name: Image scan
+    needs: changes
+    if: needs.changes.outputs.support == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Support image
+        run: docker build -f support/Dockerfile -t hrflow-m1test-support:ci .
+      - name: Install Trivy (pinned and checked)
+        run: |
+          curl -fsSLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar xzf trivy.tgz trivy && rm trivy.tgz
+      # Fails on high or critical problems that have a fix; unfixed ones in the base image are reported only.
+      - name: Scan
+        run: |
+          ./trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress hrflow-m1test-support:ci
+          ./trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --no-progress --quiet hrflow-m1test-support:ci
 
   test-stack:
     name: Test stack starts and checks pass
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
