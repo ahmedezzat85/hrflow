@@ -50,6 +50,8 @@ jobs:
           cache: pip
           cache-dependency-path: support/be/requirements*.txt
       - run: python -m pip install -r requirements-dev.txt
+      - name: Module boundaries
+        run: python -m tools.check_boundaries
       - run: python -m pytest -ra
 
   test-stack:
