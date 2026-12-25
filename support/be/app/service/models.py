@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, DateTime, Identity, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from platform_kit.messages import OutboxColumns
+from platform_kit.messages import InboxColumns, OutboxColumns, RecordVersionColumns
 
 from app.db import Base
 
@@ -33,4 +33,18 @@ class Outbox(OutboxColumns, Base):
     """Messages waiting to be delivered to HRFlow, written in the same transaction as the change (MSG-1)."""
 
     __tablename__ = "outbox"
+    __outbox_schema__ = "service"
+
+
+class Inbox(InboxColumns, Base):
+    """Ids of every message received from HRFlow (MSG-1b)."""
+
+    __tablename__ = "inbox"
+    __outbox_schema__ = "service"
+
+
+class RecordVersion(RecordVersionColumns, Base):
+    """Newest version applied per HRFlow record (MSG-1b)."""
+
+    __tablename__ = "record_version"
     __outbox_schema__ = "service"

@@ -130,3 +130,87 @@ def enqueue(session, outbox_model, envelope: Envelope, destination: str):
     )
     session.add(row)
     return row
+
+
+# --- Receiving (MSG-1b) -------------------------------------------------------------------------------------------
+
+APPLIED, STALE, DUPLICATE = "applied", "stale", "duplicate"
+
+
+def record_kind(message_type: str) -> str:
+    """Messages about one record share one version order: `customer.created` and `customer.archived` are both
+    about a `customer`."""
+    return message_type.split(".", 1)[0]
+
+
+class InboxColumns:
+    """Every message id received, stored in the same transaction as its effect. Use with a service's Base."""
+
+    message_id = Column(String(36), primary_key=True)
+    type = Column(String(100), nullable=False)
+    producer = Column(String(32), nullable=False)
+    record_id = Column(String(100), nullable=False)
+    record_version = Column(BigInteger, nullable=False)
+    outcome = Column(String(16), nullable=False)                   # applied or stale
+    received_at = Column(DateTime(timezone=True), nullable=False)
+
+    @declared_attr
+    def __table_args__(cls):
+        schema = getattr(cls, "__outbox_schema__", None)
+        return {"schema": schema} if schema else {}
+
+
+class RecordVersionColumns:
+    """The newest version applied per record, so an older message that arrives late changes nothing."""
+
+    producer = Column(String(32), primary_key=True)
+    kind = Column(String(64), primary_key=True)
+    record_id = Column(String(100), primary_key=True)
+    version = Column(BigInteger, nullable=False)
+
+    @declared_attr
+    def __table_args__(cls):
+        schema = getattr(cls, "__outbox_schema__", None)
+        return {"schema": schema} if schema else {}
+
+
+def receive(session, inbox_model, versions_model, envelope: Envelope, handler) -> str:
+    """Applies a message at most once, in the caller's transaction, and returns what happened.
+
+    - The same message again: `duplicate`, nothing changes.
+    - A message older than one already applied for the same record: `stale`, nothing changes; its id is kept.
+    - Otherwise `handler(session, envelope)` runs and the record's version moves forward: `applied`.
+    The caller commits. Two copies arriving at the same moment are serialised by the database.
+    """
+    from sqlalchemy import select
+    from sqlalchemy.exc import IntegrityError
+
+    envelope.validate()
+    now = _utcnow()
+    try:
+        with session.begin_nested():
+            session.add(inbox_model(
+                message_id=envelope.id, type=envelope.type, producer=envelope.producer,
+                record_id=envelope.record_id, record_version=envelope.record_version, outcome=APPLIED,
+                received_at=now,
+            ))
+    except IntegrityError:
+        return DUPLICATE
+    inbox_row = session.get(inbox_model, envelope.id)
+
+    key = dict(producer=envelope.producer, kind=record_kind(envelope.type), record_id=envelope.record_id)
+    try:
+        with session.begin_nested():
+            session.add(versions_model(**key, version=0))
+    except IntegrityError:
+        pass  # someone created it first; it is locked below either way
+    stmt = select(versions_model).filter_by(**key).with_for_update().execution_options(populate_existing=True)
+    current = session.execute(stmt).scalar_one()
+    if envelope.record_version <= current.version:
+        inbox_row.outcome = STALE
+        session.flush()
+        return STALE
+    handler(session, envelope)
+    current.version = envelope.record_version
+    session.flush()
+    return APPLIED

@@ -11,6 +11,7 @@ from platform_kit.web import CorrelationMiddleware
 
 from app.config import Settings, load_settings
 from app.migrate import head_revision
+from app.service import inbox as _inbox  # noqa: F401  (adds POST /internal/v1/messages)
 from app.service import internal
 from app.service.session import make_session_factory
 
