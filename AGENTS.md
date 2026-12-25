@@ -35,6 +35,8 @@ A second service will run two apps, Contracts and Support Desk. The approved bas
 - **Module rule:** a module reads and writes only its own tables and calls others through their functions. `desk` may call `contracts`; `contracts` never calls `desk`; both may call `clients`.
 - **Service rule:** HRFlow and Support never read each other's database. They use `/internal/v1` calls and outbox messages. Support never creates ledger, payment or invoice records itself; it sends billing requests to Finance.
 - **Never** put ticket text, connection details, file contents or tokens in logs or audit rows, and never put real client data in tests, mock-ups or the repository, which is public.
+- **Tests:** `cd support/be && pip install -r requirements-dev.txt`, then `pytest` with `SUPPORT_TEST_ADMIN_URL` pointing at a throwaway PostgreSQL server (each run creates and drops its own logins and databases). `deploy/test/up.sh` starts the test stack beside production (project `hrflow-m1test`, ports `127.0.0.1:58080-58081`); never point it at `hrflow-prod`.
+- **Migrations:** run as a separate step (`python -m app.migrate`, owner login). The service itself runs with a login that cannot change the schema and never migrates at start.
 - **Status:** update `implementation-status.md` in the same pull request as the story. Only the owner sets a story to Accepted.
 
 ## Non-Negotiables

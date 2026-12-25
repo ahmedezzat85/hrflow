@@ -1,0 +1,113 @@
+# Test stack: a test HRFlow, the Support service and their database, beside production on the same PC.
+# Made-up data only. Nothing here shares a name, port, volume, network or image tag with hrflow-prod:
+#   project  hrflow-m1test          (production: hrflow-prod)
+#   images   hrflow-m1test-*        (production: hrflow-app, hrflow-web, hrflow-postgres)
+#   ports    127.0.0.1:58080-58081  (production: 80); the database has no host port
+# Start: deploy/test/up.sh    Stop: deploy/test/down.sh    (see deploy/test/README.md)
+name: hrflow-m1test
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${TEST_PG_SUPERUSER_PASSWORD:?run deploy/test/up.sh}
+      HRFLOW_DB_USER: hrflow_test
+      HRFLOW_DB_PASSWORD: ${TEST_HRFLOW_DB_PASSWORD:?run deploy/test/up.sh}
+      HRFLOW_DB_NAME: hrflow_test
+      SUPPORT_OWNER_USER: support_owner
+      SUPPORT_OWNER_PASSWORD: ${TEST_SUPPORT_OWNER_PASSWORD:?run deploy/test/up.sh}
+      SUPPORT_APP_USER: support_app
+      SUPPORT_APP_PASSWORD: ${TEST_SUPPORT_APP_PASSWORD:?run deploy/test/up.sh}
+      SUPPORT_DB_NAME: support
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d support"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+  hrflow:
+    image: hrflow-m1test-app:local
+    build:
+      context: ../..
+      dockerfile: deploy/prod/Dockerfile.app
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ENVIRONMENT: development
+      SECRET_KEY: ${TEST_HRFLOW_SECRET_KEY:?run deploy/test/up.sh}
+      TOKEN_ENCRYPTION_KEY: ${TEST_HRFLOW_TOKEN_KEY:?run deploy/test/up.sh}
+      GOOGLE_OAUTH_CLIENT_ID: test-not-a-real-client
+      GOOGLE_OAUTH_CLIENT_SECRET: test-not-a-real-secret
+      ALLOWED_WORKSPACE_DOMAIN: example.test
+      ALLOWED_ORIGINS: http://127.0.0.1:58080
+      STORAGE_ENGINE: sql
+      DB_TYPE: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: hrflow_test
+      POSTGRES_PASSWORD: ${TEST_HRFLOW_DB_PASSWORD}
+      POSTGRES_DB: hrflow_test
+      HRFLOW_FILES_ROOT: /tmp/documents
+      LOG_FILE_PATH: /tmp/hrflow.log
+    ports: ["127.0.0.1:58080:8000"]
+    networks: [internal]
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768m }
+
+  support-migrate:
+    # The separate migration step. It runs once and exits; the Support service never migrates itself.
+    image: hrflow-m1test-support:local
+    build:
+      context: ../..
+      dockerfile: support/Dockerfile
+    restart: "no"
+    command: ["python", "-m", "app.migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      SUPPORT_MIGRATION_DATABASE_URL: postgresql://support_owner:${TEST_SUPPORT_OWNER_PASSWORD}@db:5432/support
+      SUPPORT_APP_ROLE: support_app
+    networks: [internal]
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m }
+
+  support:
+    image: hrflow-m1test-support:local
+    restart: "no"
+    depends_on:
+      support-migrate: { condition: service_completed_successfully }
+    environment:
+      SUPPORT_ENV: test
+      SUPPORT_DATABASE_URL: postgresql://support_app:${TEST_SUPPORT_APP_PASSWORD}@db:5432/support
+    ports: ["127.0.0.1:58081:8000"]
+    networks: [internal]
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+networks:
+  internal: {}
+
+volumes:
+  db: {}

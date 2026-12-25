@@ -270,3 +270,6 @@ mcp_server/.mcp.pid
 
 # Spreadsheet exports at the repo root hold company data (audit 2026-11, L-7)
 /*.xlsx
+
+# Test stack passwords (deploy/test/up.sh)
+deploy/test/.env
