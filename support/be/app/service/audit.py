@@ -37,6 +37,7 @@ class Rule(str, enum.Enum):
 # Tables that are not audited, each with the reason. Everything else mapped on Base is audited.
 NOT_AUDITED = {
     "service.audit_log": "the audit trail itself",
+    "service.outbox": "delivery bookkeeping; the change that caused each message is audited itself",
 }
 
 AUDIT_REASON_KEY = "audit_reason"

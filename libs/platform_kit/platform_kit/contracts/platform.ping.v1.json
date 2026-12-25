@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "platform.ping.v1",
+  "title": "Connectivity check between the services (M1 demo). Changes nothing on the receiving side.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["note"],
+  "properties": {
+    "note": {"type": "string", "maxLength": 200}
+  }
+}
