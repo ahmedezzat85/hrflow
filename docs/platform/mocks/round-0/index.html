@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design round 0: home page, menus and app switching</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap">
+<style>
+/* Design Tokens & Themes */
+:root {
+  /* Brand & Accents */
+  --accent: #2056e8;
+  --accent2: #3a68ec;
+  --accent-soft: #e8eeff;
+  --accent-text: #2056e8; /* accent used as text colour (differs from --accent in dark) */
+
+  /* Semantic State Colors */
+  --success: #06703f;
+  --success-soft: rgba(14, 169, 102, .12);
+  --warning: #8f4a00;
+  --warning-soft: rgba(224, 125, 16, .12);
+  --danger: #b92424;
+  --danger-soft: rgba(214, 59, 59, .12);
+  --info: #3253d0;
+  --info-soft: rgba(79, 122, 248, .12);
+  --purple: #6d3fd0;
+  --purple-soft: rgba(139, 92, 246, .12);
+  --on-accent: #ffffff;
+
+  /* Surfaces, Backgrounds & Borders */
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --surface2: #fafbfd;
+  --border: rgba(30, 60, 140, .08);
+  --border2: rgba(30, 60, 140, .15);
+
+  /* Typography Colors */
+  --text: #141e30;
+  --text2: #556983;
+  --text3: #5f708a;
+
+  /* Spacing Scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-full: 9999px;
+  --radius: 18px; /* backward compatibility */
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(20, 50, 120, .05);
+  --shadow: 0 2px 12px rgba(20, 50, 120, .07);
+  --shadow-lg: 0 20px 60px rgba(20, 50, 120, .13);
+
+  /* Type scale */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 13.5px;
+  --fs-lg: 17px;
+  --fs-xl: 18px;
+  --fs-2xl: 28px;
+
+  /* Fonts */
+  --font-head: 'Sora', sans-serif;
+  --font-body: 'Inter', sans-serif;
+
+  /* Compatibility Token Aliases (Phase A1) */
+  --primary: var(--accent);
+  --text-muted: var(--text2);
+  --text-main: var(--text);
+  --text-primary: var(--text);
+  --bg-secondary: var(--surface2);
+  --border-color: var(--border);
+
+  /* Semantic, Surface & Component Aliases */
+  --color-primary: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --bg-card: var(--surface);
+  --bg-card-subtle: var(--surface2);
+  --bg-subtle: var(--surface2);
+  --bg2: var(--surface2);
+  --bg3: var(--border);
+  --surface-2: var(--surface2);
+  --surface3: var(--surface2);
+  --primary-soft: var(--accent-soft);
+  --warning-border: var(--warning);
+  --warning-bg: var(--warning-soft);
+  --warning-dark: var(--warning);
+  --warning-text: var(--warning);
+  --shadow-md: var(--shadow);
+  --trans: all .15s ease;
+
+  /* Module Rail tokens (Restyle v3) */
+  --rail-bg: #e9eefc;
+  --rail-border: rgba(32, 86, 232, .10);
+  --rail-idle: #4b5c92;
+  --rail-active-bg: #ffffff;
+  --rail-active-color: #1a46bd;
+  --rail-active-shadow: 0 1px 3px rgba(20, 50, 120, .10);
+
+  /* Finance UI restyle v2 (D-027): scoped by .fv in modules/finance-v2.css */
+  --ink-strong: #16245e;
+  --ink-body: #2b3a5c;
+  --ink-label: #4b5c92;
+  --ink-muted: #5d6b8f;
+  --ink-faint: #8f9cc2;
+  --fv-canvas: #f4f6fd;
+  --fv-surface: #ffffff;
+  --fv-surface-soft: #f7f9ff;
+  --fv-dialog-foot: #fbfcff;
+  --fv-line: rgba(32, 86, 232, .12);
+  --hv-card-line: rgba(32, 86, 232, .10);   /* dashboard chart cards (mock hairline) */
+  --hv-warn-line: rgba(214, 116, 43, .40);  /* warning card hairline (bank account missing) */
+  --fv-line-strong: rgba(32, 86, 232, .16);
+  --fv-line-row: rgba(32, 86, 232, .10);
+  --fv-input-border: rgba(32, 86, 232, .18);
+  --fv-outline: rgba(32, 86, 232, .22);
+  --brand: #2056e8;
+  --brand-ink: #1a46bd;
+  --brand-text: #2056e8;
+  --brand-tint: #e8eeff;
+  --brand-wash: rgba(32, 86, 232, .08);
+  --fv-scrim: rgba(22, 36, 94, .42);
+  --fv-shadow-card: 0 1px 3px rgba(20, 50, 120, .05);
+  --fv-shadow-dialog: 0 24px 60px rgba(16, 30, 80, .28);
+  --fv-shadow-pill: 0 2px 6px rgba(32, 86, 232, .25);
+  --fv-shadow-hero: 0 8px 22px -10px rgba(32, 86, 232, .65);
+  --brand-gradient: linear-gradient(155deg, #2a5df0 0%, #2056e8 38%, #1a2f9c 100%);
+  --fv-on-brand: #ffffff;
+  --fv-on-brand-wash: rgba(8, 22, 78, .32); /* darker capsule keeps white counts at 4.5:1 on the brand fill */
+  --fv-ink-keep: 78%; /* share of the identity ink kept in small text (the rest is darkened for 4.5:1) */
+  --fv-hero-tile: rgba(255, 255, 255, .18);
+  --fv-tint-pct: 14%;
+  --fv-part-ink: #0a6e62; /* teal status text a step darker than --id-teal-ink: 4.5:1 on the page canvas */
+  --fv-status-tint-pct: 10%; /* lighter tint keeps the teal/violet status text at 4.5:1 */
+  --fv-slate-tint: rgba(75, 92, 146, .12);
+  --fv-closed-bg: #eef1f8;
+  --id-blue: #2056e8;   --id-blue-ink: #1a46bd;
+  --id-orange: #e0701f; --id-orange-ink: #b2560f;
+  --id-teal: #0f9d8c;   --id-teal-ink: #0b7a6d;
+  --id-violet: #7c4ddb; --id-violet-ink: #6236c0;
+  --id-green: #3f9a3c;  --id-green-ink: #2f7a2d;
+  --id-pink: #d14d86;   --id-pink-ink: #ad3469;
+  --id-sky: #1b8fd0;    --id-sky-ink: #146fa3;
+  --id-ochre: #b98000;  --id-ochre-ink: #8a6000;
+
+  /* Dialog icon tile area tokens (D10 / S1.2) */
+  --fv-area-green-bg: #e3f5ec;
+  --fv-area-green-ink: var(--id-green-ink);
+  --fv-area-blue-bg: #e8eeff;
+  --fv-area-blue-ink: var(--id-blue-ink);
+  --fv-area-teal-bg: #e0f4f1;
+  --fv-area-teal-ink: var(--id-teal-ink);
+  --fv-area-ochre-bg: #f8eed6;
+  --fv-area-ochre-ink: var(--id-ochre-ink);
+  --fv-area-pink-bg: #fbe7f0;
+  --fv-area-pink-ink: var(--id-pink-ink);
+  --fv-area-violet-bg: #f1eafe;
+  --fv-area-violet-ink: var(--id-violet-ink);
+  --fv-area-orange-bg: #fdf0e1;
+  --fv-area-orange-ink: var(--id-orange-ink);
+  --fv-area-danger-bg: #fde8e8;
+  --fv-area-danger-ink: var(--danger);
+  --pink-soft: var(--fv-area-pink-bg);
+  --pink-text: var(--fv-area-pink-ink);
+  --violet-soft: var(--fv-area-violet-bg);
+  --violet-ink: var(--fv-area-violet-ink);
+}
+
+[data-theme="dark"] {
+  /* Brand & Accents (Dark) */
+  --accent: #3566ef;
+  --accent2: #3a6bf0;
+  --accent-text: #8fb0ff;
+  --accent-soft: rgba(53, 102, 239, .22);
+
+  /* Semantic State Colors (Dark) */
+  --success: #1fc27a;
+  --success-soft: rgba(31, 194, 122, .18);
+  --warning: #f09228;
+  --warning-soft: rgba(240, 146, 40, .18);
+  --danger: #f58585;
+  --danger-soft: rgba(226, 83, 83, .18);
+  --info: #86a6ff;
+  --info-soft: rgba(93, 134, 249, .18);
+  --purple: #b9a2ff;
+  --purple-soft: rgba(167, 139, 250, .18);
+
+  /* Surfaces, Backgrounds & Borders (Dark) - Approved Navy Palette (Restyle v3) */
+  --bg: #0b1634;
+  --surface: #101d44;
+  --surface2: #15275a;
+  --border: #26396f;
+  --border2: rgba(38, 57, 111, .5);
+  --bg-subtle: #1b2f66;
+  --bg-card-subtle: #1b2f66;
+
+  /* Rail tokens (Dark) */
+  --rail-bg: #0f1c42;
+  --rail-border: #26396f;
+  --rail-idle: #a9b6dc;
+  --rail-active-bg: #1c3068;
+  --rail-active-color: #9db8ff;
+  --rail-active-shadow: none;
+
+  /* Typography Colors (Dark) */
+  --text: #e9eeff;
+  --text2: #9fb0dc;
+  --text3: #7f90c0;
+
+  /* Shadows (Dark) */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, .5);
+
+  /* Finance & App-Wide UI restyle v3, navy values */
+  --ink-strong: #e9eeff;
+  --ink-body: #c9d2e8;
+  --ink-label: #7f90c0;
+  --ink-muted: #9fb0dc;
+  --ink-faint: #6b7891;
+  --fv-canvas: #0b1634;
+  --fv-surface: #101d44;
+  --fv-surface-soft: #15275a;
+  --fv-dialog-foot: #15275a;
+  --fv-line: #26396f;
+  --hv-card-line: var(--fv-line);
+  --hv-warn-line: rgba(214, 116, 43, .40);
+  --fv-line-strong: #26396f;
+  --fv-line-row: #26396f;
+  --fv-input-border: rgba(160, 180, 230, .22);
+  --fv-outline: rgba(143, 176, 255, .35);
+  --brand: #3566ef;
+  --brand-ink: #9db8ff;
+  --brand-text: #8fb0ff;
+  --brand-tint: rgba(53, 102, 239, .22);
+  --brand-wash: rgba(53, 102, 239, .14);
+  --fv-scrim: rgba(5, 8, 20, .6);
+  --fv-shadow-card: 0 1px 3px rgba(0, 0, 0, .3);
+  --fv-shadow-dialog: 0 10px 40px rgba(0, 0, 0, .55);
+  --fv-shadow-pill: none;
+  --fv-shadow-hero: none;
+  --brand-gradient: linear-gradient(155deg, #1f48c4 0%, #1a38a0 38%, #101b5c 100%);
+  --fv-tint-pct: 18%;
+  --fv-part-ink: #5fd0c0;
+  --fv-ink-keep: 100%;
+  --fv-status-tint-pct: 18%;
+  --fv-slate-tint: rgba(160, 176, 198, .15);
+  --fv-closed-bg: rgba(160, 176, 198, .15);
+  --id-blue: #4f80f2;   --id-blue-ink: #9db8ff;
+  --id-orange: #d6742b; --id-orange-ink: #f3a467;
+  --id-teal: #1f9d8e;   --id-teal-ink: #5fd0c0;
+  --id-violet: #8f6fe8; --id-violet-ink: #b9a2ff;
+  --id-green: #4fa24c;  --id-green-ink: #7ccf78;
+  --id-pink: #d55f92;   --id-pink-ink: #f394bc;
+  --id-sky: #3f98d0;    --id-sky-ink: #7cc6f2;
+  --id-ochre: #b98a22;  --id-ochre-ink: #e3bd5a;
+
+  /* Dialog icon tile area tokens (Dark, D10 assumption) */
+  --fv-area-green-bg: rgba(79, 162, 76, 0.22);
+  --fv-area-green-ink: var(--id-green-ink);
+  --fv-area-blue-bg: var(--brand-tint);
+  --fv-area-blue-ink: var(--id-blue-ink);
+  --fv-area-teal-bg: rgba(31, 157, 142, 0.22);
+  --fv-area-teal-ink: var(--id-teal-ink);
+  --fv-area-ochre-bg: rgba(185, 138, 34, 0.22);
+  --fv-area-ochre-ink: var(--id-ochre-ink);
+  --fv-area-pink-bg: rgba(213, 95, 146, 0.22);
+  --fv-area-pink-ink: var(--id-pink-ink);
+  --fv-area-violet-bg: rgba(143, 111, 232, 0.22);
+  --fv-area-violet-ink: var(--id-violet-ink);
+  --fv-area-orange-bg: rgba(214, 116, 43, 0.22);
+  --fv-area-orange-ink: var(--id-orange-ink);
+  --fv-area-danger-bg: var(--danger-soft);
+  --fv-area-danger-ink: var(--danger);
+  --pink-soft: var(--fv-area-pink-bg);
+  --pink-text: var(--fv-area-pink-ink);
+  --violet-soft: var(--fv-area-violet-bg);
+  --violet-ink: var(--fv-area-violet-ink);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--font-body),system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--ink-body);background:var(--fv-canvas);display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-head),sans-serif;color:var(--ink-strong);margin:0}
+
+/* review bar: not part of the design */
+.rv{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 16px;background:var(--ink-strong);color:var(--fv-surface);font-size:12.5px}
+[data-theme=dark] .rv{background:#050b1d;color:var(--ink-strong)}
+.rv b{font-weight:600}.rv label{display:flex;align-items:center;gap:7px}
+.seg{display:inline-flex;border:1px solid currentColor;border-radius:7px;overflow:hidden}
+.seg button{border:0;background:transparent;color:inherit;padding:4px 10px;font-size:12.5px}
+.seg button[aria-pressed=true]{background:var(--fv-surface);color:var(--ink-strong);font-weight:600}
+[data-theme=dark] .seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+.rv select{background:transparent;border:1px solid currentColor;border-radius:7px;padding:3px 6px;font-size:12.5px}
+.rv select option{color:#16245e;background:#fff}
+
+.app{flex:1;min-height:0;display:flex}
+.rail{width:76px;flex:none;padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--rail-bg);border-right:1px solid var(--rail-border);overflow-y:auto}
+.rail a{width:66px;min-height:52px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--rail-idle);font-size:10.5px;font-weight:600;position:relative;text-align:center;line-height:1.15}
+.rail a:hover{background:color-mix(in srgb,var(--rail-active-bg) 55%,transparent)}
+.rail a[aria-current=page]{background:var(--rail-active-bg);color:var(--rail-active-color);box-shadow:var(--rail-active-shadow)}
+.rail hr{width:36px;border:0;border-top:1px solid var(--fv-line-strong);margin:6px 0}
+.dot{position:absolute;top:3px;right:9px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--id-orange-ink);color:var(--fv-surface);font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--brand);color:#fff;font:700 14px var(--font-head),sans-serif;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.rail .logo{margin-bottom:8px}
+
+.side{width:236px;flex:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--fv-surface);border-right:1px solid var(--fv-line-row);overflow-y:auto}
+.side h2{font-size:17px;padding:0 8px}.side .sub{font-size:12px;color:var(--ink-muted);padding:0 8px 10px}
+.side a{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 8px;border-radius:9px;font-size:13.5px;font-weight:500}
+.side a:hover{background:var(--fv-surface-soft)}
+.side a[aria-current=page]{background:var(--brand-tint);color:var(--brand-ink);font-weight:600}
+.side .grp{padding:13px 10px 4px;font-size:11.5px;font-weight:600;color:var(--ink-muted)}
+.side .n{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ink-muted)}
+.side .n.hot{color:var(--danger)}
+.ic{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.blue{background:var(--fv-area-blue-bg);color:var(--fv-area-blue-ink)}.green{background:var(--fv-area-green-bg);color:var(--fv-area-green-ink)}.teal{background:var(--fv-area-teal-bg);color:var(--fv-area-teal-ink)}.ochre{background:var(--fv-area-ochre-bg);color:var(--fv-area-ochre-ink)}.pink{background:var(--fv-area-pink-bg);color:var(--fv-area-pink-ink)}.violet{background:var(--fv-area-violet-bg);color:var(--fv-area-violet-ink)}.orange{background:var(--fv-area-orange-bg);color:var(--fv-area-orange-ink)}.slate{background:var(--fv-slate-tint);color:var(--ink-label)}
+
+.btn{min-height:34px;padding:0 13px;border-radius:9px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--fv-outline);background:var(--fv-surface);color:var(--brand-ink);white-space:nowrap}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.side .btn{margin:0 2px 8px}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:54px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--fv-surface);border-bottom:1px solid var(--fv-line-row)}
+.top h1{font-size:16px;white-space:nowrap}.top .crumb{color:var(--ink-muted);font-size:12.5px;white-space:nowrap}
+.top .sp{flex:1}
+.find{display:flex;align-items:center;gap:8px;height:34px;width:min(320px,34vw);padding:0 10px;border:1px solid var(--fv-input-border);border-radius:9px;background:var(--fv-surface-soft);color:var(--ink-muted)}
+.find input{border:0;background:transparent;outline:0;width:100%;font-size:13px;color:var(--ink-body)}
+.find input::placeholder{color:var(--ink-muted)}
+.find:focus-within{outline:2px solid var(--brand)}
+.icb{width:34px;height:34px;border:1px solid var(--fv-line-strong);border-radius:9px;background:var(--fv-surface);color:var(--ink-label);display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none}
+.av{width:34px;height:34px;border-radius:50%;background:var(--brand-tint);color:var(--brand-ink);font-weight:600;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.body{flex:1;overflow:auto;padding:22px 28px 40px}
+.wrap{max-width:1180px;margin:0 auto}
+
+.hello{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.hello h1{font-size:22px}.hello p{margin:3px 0 0;color:var(--ink-muted)}
+.sec{font-size:13px;font-weight:600;color:var(--ink-muted);margin:22px 0 10px;font-family:var(--font-body),sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:14px}
+.card{background:var(--fv-surface);border:1px solid var(--fv-line-row);border-radius:14px;box-shadow:var(--fv-shadow-card)}
+a.card{padding:16px;display:flex;flex-direction:column;gap:10px;min-height:138px}
+a.card:hover{border-color:var(--brand)}
+a.card .hd{display:flex;align-items:center;gap:11px}
+a.card .ic{width:38px;height:38px;border-radius:11px}
+a.card h3{font-size:15.5px}a.card p{margin:0;color:var(--ink-muted);font-size:13px}
+.st{margin-top:auto;font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px}
+.st.att{color:var(--warning)}.st.ok{color:var(--ink-muted);font-weight:500}.st.off{color:var(--ink-muted);font-weight:500;font-style:italic}
+
+.tiles{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}
+.tiles a.card{display:flex;flex-direction:row;min-height:0;align-items:center;gap:9px;padding:8px 14px 8px 9px;border-radius:11px;font-weight:600;color:var(--ink-strong)}
+.tiles a.card .ic{width:30px;height:30px;border-radius:9px}
+.list .hd{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--fv-line-row)}
+.list .hd h2{font-size:15px}.list .hd span{color:var(--ink-muted);font-size:12.5px}
+.row{display:grid;grid-template-columns:34px 1fr 190px 120px;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--fv-line-row)}
+.row:last-child{border:0}.row:hover{background:var(--fv-surface-soft)}
+.row b{color:var(--ink-strong);font-weight:600;display:block}.row small{color:var(--ink-muted);font-size:12.5px}
+.row .ic{width:30px;height:30px}.due{font-size:12.5px;font-weight:600}.due.hot{color:var(--danger)}.due.soon{color:var(--warning)}
+.row .btn{justify-self:end}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--ink-label);text-align:left;padding:10px 14px;border-bottom:1px solid var(--fv-line-row);white-space:nowrap}
+[data-theme=dark] th{color:var(--ink-muted)}
+td{padding:11px 14px;border-bottom:1px solid var(--fv-line-row);vertical-align:middle}
+tr:last-child td{border:0}td b{color:var(--ink-strong);font-weight:600}td small{display:block;color:var(--ink-muted);font-size:12.5px}
+.tw{overflow-x:auto}
+.pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.g{background:var(--success-soft);color:var(--success)}.pill.w{background:var(--warning-soft);color:var(--warning)}.pill.r{background:var(--danger-soft);color:var(--danger)}.pill.b{background:var(--brand-tint);color:var(--brand-ink)}
+.note{border:1px dashed var(--fv-outline);border-radius:10px;padding:9px 13px;font-size:12.5px;color:var(--ink-muted);margin-bottom:16px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px}
+.kp .card{padding:14px 16px}.kp span{font-size:12.5px;color:var(--ink-muted);font-weight:600}.kp strong{display:block;font:700 24px var(--font-head),sans-serif;color:var(--ink-strong)}
+
+/* switcher */
+.sw{position:relative;margin:0 0 10px}
+.swb{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:1px solid var(--fv-line-strong);border-radius:11px;background:var(--fv-surface-soft);text-align:left}
+.swb .ic{width:32px;height:32px;border-radius:9px}
+.swb strong{font:700 14.5px var(--font-head),sans-serif;color:var(--ink-strong);display:block;line-height:1.2}.swb small{font-size:11.5px;color:var(--ink-muted)}
+.swb>svg{margin-left:auto}
+.pop{position:absolute;z-index:20;background:var(--fv-surface);border:1px solid var(--fv-line-strong);border-radius:13px;box-shadow:var(--fv-shadow-dialog);padding:8px}
+.sw .pop{top:calc(100% + 6px);left:0;width:300px}
+.sw .pop a{min-height:44px;border-radius:9px}
+.sw .pop .ic{width:30px;height:30px}
+.bell{right:0;top:42px;width:310px}.bell p{margin:0;padding:9px 10px;border-radius:9px;font-size:13px}.bell p+p{border-top:1px solid var(--fv-line-row)}.bell small{display:block;color:var(--ink-muted)}
+.menu{display:none}
+.side.popped{overflow:visible;position:relative;z-index:10}
+
+@media(max-width:820px){
+ .side{display:none}.side.open{display:flex;position:fixed;z-index:30;inset:0 auto 0 0;width:min(300px,86vw);box-shadow:var(--fv-shadow-dialog)}
+ .menu{display:inline-flex}.find,.top .crumb{display:none}.body{padding:16px 14px 90px}.top{padding:0 12px}
+ .rail{position:fixed;z-index:15;left:0;right:0;bottom:0;width:auto;height:64px;flex-direction:row;justify-content:flex-start;gap:0;padding:4px;border-right:0;border-top:1px solid var(--rail-border);overflow-x:auto}
+ .rail .logo,.rail hr{display:none}.rail a{flex:1 0 50px;width:auto;font-size:10px}.dot{right:2px}
+ .row{grid-template-columns:34px 1fr auto}.row .due{grid-column:2}.row .btn{grid-column:3;grid-row:1}
+ .hello h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="rv" role="region" aria-label="Review controls, not part of the design">
+  <b>Design round 0</b>
+  <label>Menu <span class="seg" data-k="nav"><button data-v="rail">A Side strip</button><button data-v="switch">B App switcher</button></span></label>
+  <label>Home <span class="seg" data-k="home"><button data-v="cards">1 Cards</button><button data-v="work">2 Work list</button></span></label>
+  <label>View as <select id="role"><option value="owner">Owner (everything)</option><option value="agent">Support agent</option><option value="contracts">Contracts officer</option></select></label>
+  <span class="seg" data-k="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  <label><input type="checkbox" id="off"> Support service offline</label>
+</div>
+<div class="app" id="app"></div>
+<script>
+const I={home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',hr:'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',finance:'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',payroll:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 10v4M18 10v4',system:'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z',contracts:'M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16l1.5 1.5L14 14',desk:'M4 13v-1a8 8 0 0 1 16 0v1M4 13h3v6H5a1 1 0 0 1-1-1zM20 13h-3v6h2a1 1 0 0 0 1-1zM17 19c0 1.5-2 2-4 2',grid:'M4 13h6V4H4zM14 20h6v-9h-6zM14 8h6V4h-6zM4 20h6v-3H4z',building:'M4 21V5l8-2v18M12 9h8v12M7 9h2M7 13h2M7 17h2M15 13h2M15 17h2M2 21h20',doc:'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',renew:'M20 7v5h-5M4 17v-5h5M19 12a7 7 0 0 0-12-4.5L4 10M5 12a7 7 0 0 0 12 4.5L20 14',money:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',box:'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',up:'M12 15V3M7 8l5-5 5 5M4 15v5h16v-5',inbox:'M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 20a8 8 0 0 1 16 0',server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',alert:'M12 4l9 16H3zM12 10v4M12 17h.01',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',tag:'M3 12V4h8l10 10-8 8zM7.5 8.5h.01',shield:'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM9 12l2 2 4-4',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0',plus:'M12 5v14M5 12h14',down:'M6 9l6 6 6-6',find:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-3.5-3.5',menu:'M4 6h16M4 12h16M4 18h16'};
+const ic=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const APPS={
+ hr:{n:'HR',d:'Employees, leave, insurance and documents',c:'teal',g:'Company',s:'3 requests to decide',k:3},
+ finance:{n:'Finance',d:'Bills, invoices, accounts and ledger',c:'blue',g:'Company',s:'2 drafts from Contracts to complete',k:2},
+ payroll:{n:'Payroll',d:'Monthly runs, tax and insurance',c:'violet',g:'Company',s:'December run not started',k:0,ok:1},
+ system:{n:'System',d:'Users, roles and access',c:'slate',g:'Company',s:'Nothing waiting',k:0,ok:1},
+ contracts:{n:'Contracts',d:'Client sites, support contracts and renewals',c:'green',g:'Clients',s:'4 renewals due in 60 days',k:4},
+ desk:{n:'Support Desk',d:'Tickets, installed systems and incidents',c:'orange',g:'Clients',s:'2 tickets close to their deadline',k:2}};
+const ROLES={owner:{n:'Ahmed',i:'AE',a:['hr','finance','payroll','system','contracts','desk']},agent:{n:'Mona',i:'MS',a:['hr','contracts','desk']},contracts:{n:'Karim',i:'KF',a:['hr','contracts','desk']}};
+const MENU={
+ contracts:[['',[['Dashboard','grid','green'],['Clients','building','green'],['Contracts','doc','green',38],['Renewals','renew','ochre',4,1],['Billing','money','blue',2]]],['Setup',[['SLA policies','clock','slate'],['Supported products','box','slate'],['Import','up','slate']]]],
+ desk:[['Tickets',[['My tickets','user','orange',6],['Unassigned','inbox','orange',3,1],['All open tickets','grid','orange',21],['Waiting for client','clock','ochre',5]]],['Client sites',[['Clients','building','teal'],['Installed systems','server','teal'],['Version report','tag','teal']]],['Manage',[['Decisions and unpaid','eye','violet',3],['Incidents','alert','pink',1],['Product versions','box','slate'],['Trusted clients','shield','slate']]]]};
+const LIVE={agent:x=>x[0]!=='Decisions and unpaid'&&x[0]!=='Trusted clients',contracts:()=>true,owner:()=>true};
+const WORK=[
+ ['desk','SUP-2026-0142 · Images do not open in the viewer','Blue Palm Hospital, Cairo','First reply due in 25 min','hot','Open'],
+ ['desk','SUP-2026-0139 · Upgrade the reporting module','مركز الياسمين للأشعة','Due today, 15:00','soon','Open'],
+ ['contracts','AGR-2026-0031 · Renewal to send','Lotus Imaging Center, 3 sites','Cover ends January 31','soon','Review'],
+ ['finance','DRAFT-18 · Complete an invoice from Contracts','Blue Palm Hospital','Since yesterday','','Complete'],
+ ['hr','Vacation request, 5 days','Omar Hassan','Since Monday','','Decide']];
+let S={nav:'rail',home:'cards',theme:'light',role:'owner',off:false,app:'home',page:'',pop:'',side:false};
+new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{if(k in S)S[k]=k==='off'||k==='side'?v==='1':v});
+const go=(app,page='')=>{S.app=app;S.page=page;S.pop='';S.side=false;draw()};
+const first=a=>MENU[a]?MENU[a][0][1][0][0]:'';
+const mine=k=>k==='hr'&&S.role!=='owner', nm=k=>mine(k)?'My HR':APPS[k].n, ct=k=>mine(k)||off(k)?0:APPS[k].k;
+const off=a=>S.off&&(a==='contracts'||a==='desk');
+const lnk=(app,page,inner,cur,cls='')=>`<a href="#" class="${cls}" data-go="${app}|${page||''}" ${cur?'aria-current="page"':''}>${inner}</a>`;
+function rail(){const a=ROLES[S.role].a,item=k=>lnk(k,first(k),`${ic(k,20)}<span>${nm(k)}</span>${ct(k)?`<span class="dot" aria-label="${ct(k)} waiting">${ct(k)}</span>`:''}`,S.app===k);
+ return `<nav class="rail" aria-label="Apps"><span class="logo" aria-hidden="true">HF</span>${lnk('home','',ic('home',20)+'<span>Home</span>',S.app==='home')}${a.filter(k=>APPS[k].g==='Company').map(item).join('')}<hr>${a.filter(k=>APPS[k].g==='Clients').map(item).join('')}</nav>`}
+function switcher(){const a=ROLES[S.role].a,p=APPS[S.app];
+ return `<div class="sw"><button class="swb" data-pop="sw" aria-expanded="${S.pop==='sw'}">${p?`<span class="ic ${p.c}">${ic(S.app,18)}</span>`:'<span class="logo" style="width:32px;height:32px;font-size:12px">HF</span>'}<span><strong>${p?p.n:'Home'}</strong><small>Switch app</small></span>${ic('down')}</button>${S.pop==='sw'?`<div class="pop">${lnk('home','',`<span class="ic slate">${ic('home')}</span>Home`,S.app==='home')}${a.map(k=>lnk(k,first(k),`<span class="ic ${APPS[k].c}">${ic(k)}</span>${nm(k)}${ct(k)?`<span class="n">${ct(k)}</span>`:''}`,S.app===k)).join('')}</div>`:''}</div>`}
+function side(){const m=MENU[S.app],p=APPS[S.app];if(!m&&S.nav==='rail')return'';
+ let h=S.nav==='switch'?switcher():`<h2>${p.n}</h2><div class="sub">${p.d}</div>`;
+ if(S.app==='desk')h+=`<button class="btn pri" data-go="desk|New ticket">${ic('plus')}New ticket</button>`;
+ if(m)h+=m.map(([g,l])=>{l=l.filter(LIVE[S.role]);return l.length?(g?`<div class="grp">${g}</div>`:'')+l.map(x=>lnk(S.app,x[0],`<span class="ic ${x[2]}">${ic(x[1],14)}</span>${x[0]}${x[3]?`<span class="n ${x[4]?'hot':''}">${x[3]}</span>`:''}`,S.page===x[0])).join(''):''}).join('');
+ else if(S.app!=='home')h+='<div class="sub" style="padding-top:8px">The HRFlow menu stays as it is today.</div>';
+ return `<nav class="side ${S.side?'open':''} ${S.pop==='sw'?'popped':''}" aria-label="Pages">${h}</nav>`}
+function topbar(){const p=APPS[S.app],hasSide=MENU[S.app]||S.nav==='switch';
+ return `<header class="top">${hasSide?`<button class="icb menu" data-side aria-label="Open menu">${ic('menu')}</button>`:''}<h1>${S.app==='home'?'Home':(S.page||p.n)}</h1>${p&&S.page?`<span class="crumb">${p.n}</span>`:''}<span class="sp"></span><label class="find">${ic('find',15)}<input placeholder="${S.app==='home'?'Find a client, ticket or contract':'Search in '+p.n}" aria-label="Search"></label><span style="position:relative"><button class="icb" data-pop="bell" aria-label="Notices, 2 new" aria-expanded="${S.pop==='bell'}">${ic('bell')}<span class="dot" style="top:-6px;right:-6px">2</span></button>${S.pop==='bell'?`<div class="pop bell"><p>SUP-2026-0142: first reply due in 25 minutes<small>Support Desk, just now</small></p><p>Invoice for Lotus Imaging Center was paid. Cover is active.<small>Contracts, 1 hour ago</small></p></div>`:''}</span><span class="av" aria-label="Signed in as ${ROLES[S.role].n}">${ROLES[S.role].i}</span></header>`}
+function status(k){const a=APPS[k];if(off(k))return`<span class="st off">Status not available right now</span>`;return `<span class="st ${a.ok?'ok':'att'}">${a.s}</span>`}
+function home(){const r=ROLES[S.role],a=r.a,w=WORK.filter(x=>a.includes(x[0])&&!(S.role!=='owner'&&x[0]==='hr')&&!off(x[0]));
+ const hello=`<div class="hello"><div><h1>Good morning, ${r.n}</h1><p>${w.length?`${w.length} things are waiting for you`:S.off?'':'Nothing is waiting for you'}${S.off?(w.length?'. ':'')+'Contracts and Support Desk cannot be checked right now.':''}</p></div></div>`;
+ if(S.home==='cards')return hello+['Clients','Company'].map(g=>{const l=a.filter(k=>APPS[k].g===g);return l.length?`<h2 class="sec">${g}</h2><div class="cards">${l.map(k=>lnk(k,first(k),`<span class="hd"><span class="ic ${APPS[k].c}">${ic(k,20)}</span><h3>${nm(k)}</h3></span><p>${mine(k)?'Your leave, medical claims and documents':APPS[k].d}</p>${mine(k)?'<span class="st ok">Nothing waiting</span>':status(k)}`,0,'card')).join('')}</div>`:''}).join('');
+ return hello+`<div class="tiles">${a.map(k=>lnk(k,first(k),`<span class="ic ${APPS[k].c}">${ic(k)}</span>${nm(k)}`,0,'card')).join('')}</div><section class="card list"><div class="hd"><h2>Waiting for you</h2><span>Most urgent first</span></div>${w.map(x=>`<div class="row"><span class="ic ${APPS[x[0]].c}">${ic(x[0])}</span><span><b>${x[1]}</b><small><bdi>${x[2]}</bdi> · ${APPS[x[0]].n}</small></span><span class="due ${x[4]}">${x[3]}</span><a class="btn" href="#" data-go="${x[0]}|${first(x[0])}">${x[5]}</a></div>`).join('')||`<div class="row"><span></span><span>${S.off?'Nothing else is waiting for you.':'Nothing is waiting for you.'}</span></div>`}</section>`}
+const T=(h,r)=>`<section class="card tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
+function content(){if(S.app==='home')return home();
+ if(off(S.app))return `<section class="card" style="padding:40px 24px;text-align:center"><h2 style="font-size:17px">${APPS[S.app].n} is not available</h2><p>HR, Finance and Payroll still work. Try again in a few minutes.</p><button class="btn" data-go="home|">Back to Home</button></section>`;
+ if(!MENU[S.app])return `<div class="note">HRFlow pages keep today's design. Only the way to reach the other apps changes.</div>`;
+ if(S.page==='Dashboard')return `<div class="note">Sample content to judge the menu and the space. This page is designed in round 1.</div><div class="kp"><div class="card"><span>Covered sites</span><strong>86</strong></div><div class="card"><span>Renewals in 60 days</span><strong>4</strong></div><div class="card"><span>Sent, not paid</span><strong>3</strong></div><div class="card"><span>Released before payment</span><strong>1</strong></div></div>`+T(['Contract','Client','Covers','Ends','Payment'],[['<b>AGR-2026-0031</b>','Lotus Imaging Center<small>3 sites</small>','Archive and Viewer, Reporting','January 31, 2027','<span class="pill g">Paid</span>'],['<b>AGR-2026-0028</b>','Blue Palm Hospital<small>Cairo</small>','Archive and Viewer','February 14, 2027','<span class="pill w">Part paid</span>'],['<b>AGR-2026-0024</b>','<bdi>مركز الياسمين للأشعة</bdi><small>Alexandria</small>','Acquisition Gateway for Multi-Modality Imaging','February 20, 2027','<span class="pill g">Paid</span>']]);
+ if(S.app==='desk'&&/tickets|Unassigned|Waiting/.test(S.page))return `<div class="note">Sample content to judge the menu and the space. This page is designed in round 4.</div>`+T(['Ticket','Client and site','Product','Cover','Deadline','Owner'],[['<b>SUP-2026-0142</b><small>Images do not open in the viewer</small>','Blue Palm Hospital<small>Cairo</small>','Archive and Viewer','<span class="pill g">Covered</span>','<span class="due hot">25 min left</span>','Mona'],['<b>SUP-2026-0139</b><small>Upgrade the reporting module</small>','<bdi>مركز الياسمين للأشعة</bdi><small>Alexandria</small>','Reporting','<span class="pill r">Not covered</span>','<span class="due soon">Today, 15:00</span>','Mona'],['<b>SUP-2026-0137</b><small>Slow search after the last update</small>','Lotus Imaging Center<small>Giza branch</small>','Archive and Viewer','<span class="pill w">To confirm</span>','<span class="due">Tomorrow, 11:00</span>','Omar']]);
+ return `<div class="note">"${S.page}" is designed in ${S.app==='contracts'?'round 1':/Clients/.test(S.page)?'round 1':/system|ersion/.test(S.page)?'round 3':'round 4'}. Its place in the menu is what to check now.</div>`}
+function draw(){document.documentElement.dataset.theme=S.theme;document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',S[g.dataset.k]===b.dataset.v)));
+ document.getElementById('role').value=S.role;document.getElementById('off').checked=S.off;
+ const showSide=MENU[S.app]||S.nav==='switch';
+ document.getElementById('app').innerHTML=(S.nav==='rail'?rail():'')+(showSide?side():'')+`<div class="main">${topbar()}<main class="body"><div class="wrap">${content()}</div></main></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-pop],[data-side],.seg button');
+ if(!t){if(S.pop&&!e.target.closest('.pop')||S.side&&!e.target.closest('.side')){S.pop='';S.side=false;draw()}return}
+ e.preventDefault();
+ if(t.dataset.go!==undefined)go(...t.dataset.go.split('|'));
+ else if(t.dataset.pop){S.pop=S.pop===t.dataset.pop?'':t.dataset.pop;draw();document.querySelector(`[data-pop=${t.dataset.pop}]`)?.focus()}
+ else if('side' in t.dataset){S.side=!S.side;draw()}
+ else{S[t.parentNode.dataset.k]=t.dataset.v;S.pop='';draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.pop||S.side)){S.pop='';S.side=false;draw()}});
+document.getElementById('role').onchange=e=>{S.role=e.target.value;if(S.app!=='home'&&!ROLES[S.role].a.includes(S.app))S.app='home';if(MENU[S.app]&&!MENU[S.app].some(g=>g[1].filter(LIVE[S.role]).some(x=>x[0]===S.page)))S.page=first(S.app);draw()};
+document.getElementById('off').onchange=e=>{S.off=e.target.checked;draw()};
+draw();
+</script>
+</body>
+</html>
