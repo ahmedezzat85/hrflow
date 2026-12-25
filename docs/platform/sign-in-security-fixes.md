@@ -25,7 +25,7 @@ The base is sound: authorization-code flow with PKCE, `HttpOnly` cookie, encrypt
 ## 2. Idle limit and recent sign-in
 
 - **Today:** a session lasts up to `SESSION_MAX_AGE_DAYS` (30) however long it is unused. Payroll approval needs nothing more than an open session.
-- **Fix, idle:** end a session unused for a set time (proposed: 12 hours). `auth_sessions.last_refreshed_at` can be used, but it moves only when a token is renewed, so it is accurate to about an hour.
+- **Fix, idle:** end a session unused for a set time (proposed: 12 hours). `auth_sessions.last_refreshed_at` can be used, but it moves only when a token is renewed, so it is accurate to about an hour. **Once the Support service exists,** its renewals must send the time of the user's last real action, and that time decides, not the renewal itself (architecture plan, "Idle limit").
 - **Fix, sensitive actions:** require a sign-in within the last 15 minutes (proposed) for payroll approval and payment, revealing bank details, and changing roles.
 - **Check first:** whether Google can be made to ask for the password or second step again. If not, this only proves a new trip through Google, and Workspace's own session-length setting is needed as well.
 - **Done when:** an idle session gets a 401 and the normal session-expired screen; a sensitive action with an old sign-in is refused by the backend, and work in progress is not lost.

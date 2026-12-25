@@ -1,4 +1,4 @@
-# Response to the two plan reviews
+# Response to the plan reviews
 
 **Date:** December 23, 2026. Review A is the short one, Review B the long one. Claims about HRFlow were checked against the code.
 
@@ -57,3 +57,26 @@
 - One report in HRFlow writes data on a GET request.
 
 Actions are in [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md), section 5, and in the architecture plan.
+
+## Third review (December 25, 2026)
+
+Each claim was checked against the code or the vendor's documentation. "Do now" items are in the deployment plan, section 5.
+
+| # | Comment | Verdict | What changed |
+|---|---|---|---|
+| 1 | Go-live needs tests from features not built yet | Correct | Tests are split by go-live |
+| 2 | Permissions and import come in the wrong order | Correct | Permissions come with sign-in (M2); import follows the contract tables (M5) |
+| 3 | Two product lists | Correct | HRFlow's catalogue is the only list. Support adds "we support this" and "invoice its support as", because a product and its support plan can be separate catalogue items |
+| 4 | Customer merge does not exist | Correct, no such code | Event dropped; duplicates are prevented at entry |
+| 5 | Idle limit conflicts with silent renewal | Correct | Renewal carries the time of the last real action |
+| 6 | `AGENTS.md` still forbids a framework | Correct | First story of M0; repository layout is fixed in the implementation plan |
+| 7 | Trusted-client credit can be used twice | Correct | Reserved under a lock, limit per currency |
+| 8 | A repeated request could recreate a voided invoice | Correct, a mistake in draft 3 | Permanent record per request; only Finance can reissue |
+| 9 | Store coverage decisions; separate agreement and cover status; different end dates | Correct | Added |
+| 10 | First contact time; resolution deadline counted from the wrong moment | Correct, draft 3 contradicted itself | SLA table corrected |
+| 11 | Private connection between Cloud Run and the VM | Correct | Designed. Draft 3 also said to switch off the `run.app` address, which would have cut off HRFlow; it is now closed to the internet instead |
+| 12 | Access removal must be immediate | Correct | Sent at once; the worker retries |
+| 13 | Separate storage for ticket attachments | Correct | Two buckets with different rules |
+| 14 | 14 days of recovery needs a dearer edition | Correct | 7 days plus nightly dumps |
+
+One remark was out of date: the plan is on `main` since pull request #261 merged.
