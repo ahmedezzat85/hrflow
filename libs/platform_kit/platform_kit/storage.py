@@ -3,7 +3,8 @@
 - `LocalFolderStore` keeps files in one folder under generated names. A user's file name is never used as a path.
   Other places (a cloud bucket) can come later behind the same four methods.
 - `check_upload` refuses files that are too big or whose content is not an allowed type. The type is read from the
-  first bytes, never from the name or the browser's claim. Medical images (DICOM) and programs are always refused.
+  first bytes, never from the name or the browser's claim. Medical images (DICOM), programs and scripts are always
+  refused, including web pages and other markup, which a browser could run.
 - Every new file starts `pending`. A `Scanner` marks it `clean` or `infected`, and only a clean file can be
   downloaded. `FakeScanner` is for tests; a ClamAV scanner comes with the deployment.
 """
@@ -49,6 +50,17 @@ def _is_program(data: bytes) -> bool:
     ) or data[:2] == b"#!"
 
 
+# Text that a browser or server would run rather than show: web pages, SVG, XML, PHP and embedded scripts.
+_MARKUP_START = re.compile(rb"^(?:\xef\xbb\xbf)?\s*<\s*[!?a-zA-Z]")
+_ACTIVE_CONTENT = re.compile(
+    rb"(?i)<\s*(?:script|html|svg|iframe|object|embed|body|meta|link|style|form|img|xml)\b|<\?|\bjavascript\s*:")
+
+
+def _is_markup_or_script(data: bytes) -> bool:
+    sample = data[:65536]
+    return bool(_MARKUP_START.match(sample) or _ACTIVE_CONTENT.search(sample))
+
+
 def _office_type(data: bytes) -> str | None:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -86,7 +98,7 @@ def detect_type(data: bytes) -> str | None:
         return JPEG
     if data[:4] == b"PK\x03\x04":
         return _office_type(data)
-    if data and _looks_like_text(data):
+    if data and _looks_like_text(data) and not _is_markup_or_script(data):
         return TEXT
     return None
 
@@ -108,6 +120,8 @@ def check_upload(data: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES,
         raise UploadRefused("medical images (DICOM) cannot be stored here")
     if _is_program(data):
         raise UploadRefused("programs and scripts cannot be stored here")
+    if data[:5] != b"%PDF-" and _looks_like_text(data) and _is_markup_or_script(data):
+        raise UploadRefused("web pages and scripts cannot be stored here")
     kind = detect_type(data)
     if kind is None or kind not in allowed:
         raise UploadRefused("this type of file is not accepted here")

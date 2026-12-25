@@ -9,7 +9,8 @@ Modules attach files to their own records through this api, never through the fi
 - Uploads are checked for size and real type (platform_kit.storage), and stored under a random key.
 - A new file is `pending` until scanned; only a `clean` file can be downloaded. If the scanner is unavailable at
   upload, the file stays pending and `scan_pending` checks it later.
-- Every download is recorded in the audit (who, which file), never the content.
+- Every download is recorded in the audit (who, which file), never the content, in its own transaction: the
+  bytes have been read, so the record stays even if the caller's transaction is rolled back.
 - Delete removes the bytes and keeps the row, so the audit trail still names the file.
 """
 import datetime as dt
@@ -19,6 +20,7 @@ import time
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from platform_kit import context
 from platform_kit.storage import (CLEAN, DEFAULT_ALLOWED, DEFAULT_MAX_BYTES, INFECTED, PENDING, FileStore, Scanner,
@@ -117,7 +119,9 @@ class Files:
         if hashlib.sha256(data).hexdigest() != row.sha256:
             log.error("stored file %s does not match its checksum", row.id, extra={"event": "file_corrupt"})
             raise FileRefused("the file is damaged; ask an administrator", 500)
-        audit.record_view(session, row, "storage_key")
+        with Session(bind=session.get_bind()) as own:
+            audit.record_view(own, row, "storage_key")
+            own.commit()
         return row, data
 
     def list_for(self, session, module: str, record_id: str) -> list[StoredFile]:
