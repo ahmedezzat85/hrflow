@@ -1,0 +1,36 @@
+"""Makes the test stack's service keys in the `keys` volume, once. Test only: never used for production.
+
+/keys/hrflow/hrflow.key      HRFlow's private key   (owner uid 10001, mode 600)
+/keys/support/support.key    Support's private key  (owner uid 10002, mode 600)
+/keys/trusted-by-hrflow.json   public key HRFlow trusts (Support's)
+/keys/trusted-by-support.json  public key Support trusts (HRFlow's)
+Key contents are never printed.
+"""
+import json
+import os
+import sys
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "/keys"
+SERVICES = {"hrflow": (10001, "support"), "support": (10002, "hrflow")}  # service: (uid, who trusts it)
+
+if os.path.exists(os.path.join(ROOT, "trusted-by-support.json")):
+    print("test keys already exist")
+    sys.exit(0)
+for service, (uid, truster) in SERVICES.items():
+    key = Ed25519PrivateKey.generate()
+    folder = os.path.join(ROOT, service)
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    path = os.path.join(folder, f"{service}.key")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                   serialization.NoEncryption()))
+    os.chown(folder, uid, uid)
+    os.chown(path, uid, uid)
+    public = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    with open(os.path.join(ROOT, f"trusted-by-{truster}.json"), "w", encoding="utf-8") as fh:
+        json.dump([{"kid": f"{service}-test-1", "service": service, "public_key_pem": public.decode()}], fh)
+print("made test keys for hrflow and support")

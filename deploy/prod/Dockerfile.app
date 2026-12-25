@@ -18,6 +18,9 @@ WORKDIR /app
 
 COPY be/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
+# Shared platform library (MSG-1d). Used only when PLATFORM_LINK_ENABLED is on; it adds packages, changes none.
+COPY libs/platform_kit /tmp/platform_kit
+RUN pip install /tmp/platform_kit && rm -rf /tmp/platform_kit
 
 COPY be/ ./
 COPY docs/templates /app/templates

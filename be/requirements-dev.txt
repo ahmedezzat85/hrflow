@@ -1,4 +1,6 @@
 # Packages for running the backend tests (pytest from be/). Not installed in the production image.
 -r requirements.txt
+# Shared platform library, for the platform link tests (the image installs it in deploy/prod/Dockerfile.app)
+-e ../libs/platform_kit
 pytest==8.3.2
 pytest-xdist==3.8.0

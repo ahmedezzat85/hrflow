@@ -182,6 +182,18 @@ class Config:
     # Deprecated fallback for backwards compatibility
     LOCAL_STORAGE_PATH = HRFLOW_FILES_ROOT
 
+    # ---- Link to the company's Support service (platform plan, MSG-1d) ----
+    # Off by default: HRFlow then works exactly as before and /internal/v1 does not exist.
+    # When on, other services call /internal/v1 with their own signed identity, never a user session.
+    PLATFORM_LINK_ENABLED = os.getenv("PLATFORM_LINK_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+    # JSON list of the public keys HRFlow trusts on /internal/v1 (public keys only; not secret).
+    PLATFORM_TRUSTED_KEYS_FILE = os.getenv("PLATFORM_TRUSTED_KEYS_FILE", "")
+    # HRFlow's own private signing key (a secret file, mounted read-only) and its key id.
+    PLATFORM_SIGNING_KEY_FILE = os.getenv("PLATFORM_SIGNING_KEY_FILE", "")
+    PLATFORM_SIGNING_KEY_ID = os.getenv("PLATFORM_SIGNING_KEY_ID", "")
+    # Where the delivery worker reaches the Support service, e.g. http://support:8000
+    PLATFORM_SUPPORT_URL = os.getenv("PLATFORM_SUPPORT_URL", "")
+
 
     @classmethod
     def validate(cls):
@@ -232,6 +244,9 @@ class Config:
             errors.append(
                 f"DB_TYPE is 'sqlite' but DATABASE_URL '{cls.DATABASE_URL}' does not start with sqlite"
             )
+
+        if cls.PLATFORM_LINK_ENABLED and not cls.PLATFORM_TRUSTED_KEYS_FILE:
+            errors.append("PLATFORM_LINK_ENABLED is on but PLATFORM_TRUSTED_KEYS_FILE is not set.")
 
         if cls.IS_PRODUCTION:
             if not cls.GOOGLE_OAUTH_CLIENT_SECRET:

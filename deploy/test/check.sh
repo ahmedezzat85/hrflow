@@ -22,6 +22,12 @@ dc exec -T db sh -c 'PGPASSWORD="$SUPPORT_APP_PASSWORD" psql -h 127.0.0.1 -U "$S
   || fail "the Support login cannot open its own database"
 echo "OK: the Support login reaches only its own database"
 
+# M1 demo: each service calls the other with its signed identity and sends it a message the worker delivers.
+dc exec -T hrflow python -m platform_link.ping --wait 30 || fail "HRFlow could not reach or message the Support service"
+echo "OK: HRFlow called the Support service and its message was delivered"
+dc exec -T support python -m app.ping --wait 30 || fail "the Support service could not reach or message HRFlow"
+echo "OK: the Support service called HRFlow and its message was delivered"
+
 limits=$(docker inspect --format '{{.Name}} {{.HostConfig.Memory}}' $(dc ps -q))
 echo "$limits" | awk '$2 == 0 { bad = 1; print "FAIL: no memory limit on " $1 } END { exit bad }' >&2 \
   || fail "every test container needs a memory limit"

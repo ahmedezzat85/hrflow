@@ -444,3 +444,6 @@ class EmployeeTaxMethodDB(Base):
 # Every YYYY-MM-DD text column is also checked by the database (finance/date_checks.py)
 from finance.date_checks import attach_date_checks  # noqa: E402
 attach_date_checks(Base.metadata)
+
+# Messages to and from other company services (MSG-1d); the tables exist even while the link is off
+from platform_link import models as _platform_link_models  # noqa: E402,F401
