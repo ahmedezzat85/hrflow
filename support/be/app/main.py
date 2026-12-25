@@ -6,14 +6,24 @@ from sqlalchemy.engine import Engine
 
 from platform_kit.db import make_engine
 from platform_kit.logs import configure_logging
+from platform_kit.service_auth import ServiceVerifier, load_trusted_keys
 from platform_kit.web import CorrelationMiddleware
 
 from app.config import Settings, load_settings
 from app.migrate import head_revision
+from app.service import internal
 from app.service.session import make_session_factory
 
 
-def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
+def build_verifier(settings: Settings) -> ServiceVerifier:
+    """With no trusted keys configured, every internal call is refused."""
+    trusted = load_trusted_keys(settings.trusted_keys_file) if settings.trusted_keys_file else {}
+    return ServiceVerifier("support", trusted, internal.ALLOWED)
+
+
+def create_app(
+    settings: Settings | None = None, engine: Engine | None = None, verifier: ServiceVerifier | None = None
+) -> FastAPI:
     settings = settings or load_settings()
     if engine is None:
         if not settings.database_url:
@@ -25,6 +35,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.add_middleware(CorrelationMiddleware)
     app.state.engine = engine
     app.state.sessions = make_session_factory(engine)
+    app.state.service_verifier = verifier or build_verifier(settings)
+    app.include_router(internal.router)
     expected = head_revision()
 
     @app.get("/api/health")

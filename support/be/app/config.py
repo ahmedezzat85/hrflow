@@ -13,6 +13,8 @@ class Settings:
     # Name of the runtime login, so migrations can grant it access to new tables.
     app_role: str
     log_level: str = "INFO"
+    # JSON list of the public keys of services that may call /internal/v1 (MSG-2)
+    trusted_keys_file: str = ""
 
 
 def load_settings() -> Settings:
@@ -22,4 +24,5 @@ def load_settings() -> Settings:
         migration_database_url=os.getenv("SUPPORT_MIGRATION_DATABASE_URL", ""),
         app_role=os.getenv("SUPPORT_APP_ROLE", "support_app"),
         log_level=os.getenv("SUPPORT_LOG_LEVEL", "INFO"),
+        trusted_keys_file=os.getenv("SUPPORT_TRUSTED_KEYS_FILE", ""),
     )
