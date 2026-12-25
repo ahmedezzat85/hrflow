@@ -32,7 +32,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M1 | MSG-1b Receiving: repeats and old versions change nothing (Support) | S | - | Planned | | |
 | M1 | MSG-1c Delivery worker: retry, park, alert, resend, clean-up | M | - | Planned | | |
 | M1 | MSG-1d The same in HRFlow, off by default | M | - | Planned | | |
-| M1 | MSG-2 Service identities | S | - | In review | MSG2_PR | 15 tests: missing, malformed, forged, expired, overlong, wrong-audience and person tokens refused (401); unlisted endpoint refused (403); two keys valid during a key change; the log names service and person and holds no token; every internal route is listed |
+| M1 | MSG-2 Service identities | S | - | In review | [#269](https://github.com/ahmedezzat85/hrflow/pull/269) | 15 tests: missing, malformed, forged, expired, overlong, wrong-audience and person tokens refused (401); unlisted endpoint refused (403); two keys valid during a key change; the log names service and person and holds no token; every internal route is listed |
 | M2 | SIGN-1 Permissions for the new apps | M | Existing page | Planned | | |
 | M2 | SIGN-2 HRFlow issues sign-in codes | L | - | Planned | | |
 | M2 | SIGN-3 Support session | M | 0 | Planned | | |
