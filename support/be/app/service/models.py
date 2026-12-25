@@ -5,6 +5,8 @@ from sqlalchemy import BigInteger, DateTime, Identity, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from platform_kit.messages import OutboxColumns
+
 from app.db import Base
 
 
@@ -25,3 +27,10 @@ class AuditLog(Base):
     changes: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     reason: Mapped[str | None] = mapped_column(Text)
     correlation_id: Mapped[str | None] = mapped_column(String(64))
+
+
+class Outbox(OutboxColumns, Base):
+    """Messages waiting to be delivered to HRFlow, written in the same transaction as the change (MSG-1)."""
+
+    __tablename__ = "outbox"
+    __outbox_schema__ = "service"
