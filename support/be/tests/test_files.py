@@ -56,6 +56,33 @@ def test_uploads_are_refused_with_a_reason(data, reason):
         check_upload(data, max_bytes=1024)
 
 
+@pytest.mark.parametrize("data", [
+    b"<html><body>made-up</body></html>", b"<!DOCTYPE html><p>made-up</p>", b"\xef\xbb\xbf  <svg onload=x></svg>",
+    b"<?xml version='1.0'?><made-up/>", b"<?php echo 'made-up';", b"Made-up note\n<script>alert(1)</script>",
+    b"see <IMG src=x onerror=y> made-up", b"click javascript:alert(1) made-up",
+])
+def test_web_pages_and_scripts_are_refused(data):
+    assert detect_type(data) is None
+    with pytest.raises(UploadRefused, match="web pages and scripts"):
+        check_upload(data)
+
+
+@pytest.mark.parametrize("data", [b"Made-up note: 3 < 5 and 7 > 2", b"<3 made-up thanks", b"onboarding = done, on time"])
+def test_plain_text_with_angle_brackets_is_still_text(data):
+    assert check_upload(data).content_type == storage.TEXT
+
+
+def test_a_download_is_recorded_even_if_the_caller_does_not_save(sessions, store):
+    files = Files(store, FakeScanner())
+    row = _upload(files, sessions)
+    with sessions() as s:
+        files.download(s, row.id, may_read=_yes)
+        s.rollback()
+    with sessions() as s:
+        trail = s.scalars(select(AuditLog).where(AuditLog.entity_id == row.id).order_by(AuditLog.id)).all()
+    assert [a.action for a in trail] == ["insert", "view"] and trail[1].actor_person_id == "u-7"
+
+
 def test_a_pdf_renamed_or_a_program_named_pdf_is_judged_by_content():
     assert check_upload(PDF).content_type == storage.PDF
     with pytest.raises(UploadRefused):
