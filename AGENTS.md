@@ -32,7 +32,7 @@ A second service will run two apps, Contracts and Support Desk. The approved bas
 
 - **Do not start:** a coding milestone without the owner's go-ahead, a screen without an approved design, or a large (L) story before it is split.
 - **Folders:** `support/be` (FastAPI, modules `clients`, `contracts`, `desk`), `support/fe` (Vue 3, TypeScript, Tailwind mapped to `fe/src/styles/tokens.css`), `libs/platform_kit` (shared code without business rules).
-- **Module rule:** a module reads and writes only its own tables and calls others through their functions. `desk` may call `contracts`; `contracts` never calls `desk`; both may call `clients`.
+- **Module rule:** a module reads and writes only its own tables and calls others through their functions. `desk` may call `contracts`; `contracts` never calls `desk`; both may call `clients`; `clients` calls neither. Across modules, import only `app.<module>.api`. `python -m tools.check_boundaries` (in `support/be`) enforces this in CI.
 - **Service rule:** HRFlow and Support never read each other's database. They use `/internal/v1` calls and outbox messages. Support never creates ledger, payment or invoice records itself; it sends billing requests to Finance.
 - **Never** put ticket text, connection details, file contents or tokens in logs or audit rows, and never put real client data in tests, mock-ups or the repository, which is public.
 - **Tests:** `cd support/be && pip install -r requirements-dev.txt`, then `pytest` with `SUPPORT_TEST_ADMIN_URL` pointing at a throwaway PostgreSQL server (each run creates and drops its own logins and databases). `deploy/test/up.sh` starts the test stack beside production (project `hrflow-m1test`, ports `127.0.0.1:58080-58081`); never point it at `hrflow-prod`.

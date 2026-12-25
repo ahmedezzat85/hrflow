@@ -5,6 +5,9 @@ from alembic import context
 from sqlalchemy import create_engine, pool, text
 
 from app.db import Base
+from app.registry import load_all_models
+
+load_all_models()
 
 config = context.config
 target_metadata = Base.metadata
