@@ -1,4 +1,5 @@
 """Who is acting and which request this is, for logs and audit rows. Set per request or job, read anywhere."""
+import contextlib
 import contextvars
 import re
 import uuid
@@ -47,6 +48,17 @@ def reset_correlation_id(token: contextvars.Token) -> None:
 
 def correlation_id() -> str:
     return _CORRELATION_ID.get()
+
+
+@contextlib.contextmanager
+def continuing(value: str | None):
+    """Uses a received message's correlation id inside the block, so the receiver's logs and audit rows can be
+    matched with the sender's. A malformed id is replaced, as for request headers."""
+    token = _CORRELATION_ID.set(accept_correlation_id(value))
+    try:
+        yield
+    finally:
+        _CORRELATION_ID.reset(token)
 
 
 def set_actor(actor: Actor | None) -> contextvars.Token:

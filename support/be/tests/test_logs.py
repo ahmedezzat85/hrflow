@@ -92,3 +92,32 @@ def test_log_lines_name_the_actor():
         context.reset_actor(token)
     line = _lines(stream)[-1]
     assert line["actor"] == {"kind": "service", "person_id": "u-7", "service": "hrflow"}
+
+
+def test_redact_hides_query_strings_and_longer_secret_names():
+    cases = {
+        "GET https://hr.example/cb?code=SIGNIN1234&state=xyz done": "SIGNIN1234",
+        "/auth/callback?access_token=abc123xyz end": "abc123xyz",
+        "refresh_token=r-token-1 end": "r-token-1",
+        'payload {"client_secret": "cs-value-9"} end': "cs-value-9",
+        "X-Api-Key: k-value-7 end": "k-value-7",
+        "one_time_code=482913 end": "482913",
+    }
+    for text, secret in cases.items():
+        out = redact(text)
+        assert secret not in out and ("end" in out or "done" in out), (text, out)
+
+
+def test_errors_keep_their_type_and_place_but_not_their_message():
+    stream = _capture()
+    try:
+        try:
+            raise KeyError("Jane Example")
+        except KeyError as first:
+            raise RuntimeError("could not save the note for Jane Example") from first
+    except RuntimeError:
+        logging.getLogger("app.example").exception("saving failed")
+    entry = _lines(stream)[-1]
+    assert "Jane Example" not in stream.getvalue()
+    assert "RuntimeError: [message hidden]" in entry["error"] and "KeyError: [message hidden]" in entry["error"]
+    assert "test_logs.py" in entry["error"]

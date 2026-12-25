@@ -6,7 +6,10 @@ an unfinished attempt simply stays pending.
 
 - Delivered: kept as `delivered`, deleted after 90 days by `cleanup`.
 - Failed (network, timeout, 5xx, 429): retried with growing waits (10 s doubling, at most 15 min, with jitter).
-- Refused by the receiver (4xx), or still failing 24 hours after it was written: `parked`, with an alert.
+- Set-up problems (401, 403, 404, 405, no address): retried the same way, with a warning each time, because they
+  are fixed by correcting keys or settings, not by changing the message.
+- Refused by the receiver as invalid (other 4xx), or still failing 24 hours after it was written: `parked`, with
+  an alert.
 - A parked message is sent again with `resend`. The screen for this comes with MSG-3.
 """
 import datetime as dt
@@ -148,6 +151,7 @@ class HttpSender:
     """Posts a message to the receiving service's /internal/v1/messages with this service's identity."""
 
     RETRY_STATUSES = {408, 425, 429}
+    SETUP_STATUSES = {401, 403, 404, 405}
 
     def __init__(self, urls: dict[str, str], signer, client=None, timeout: float = 10.0):
         import httpx
@@ -160,7 +164,7 @@ class HttpSender:
 
         base = self.urls.get(destination)
         if not base:
-            return Refused(f"no address for {destination}")
+            return self._setup_problem(destination, f"no address for {destination}")
         try:
             r = self.client.post(f"{base.rstrip('/')}/internal/v1/messages", json=envelope,
                                  headers=self.signer.headers(destination))
@@ -172,4 +176,12 @@ class HttpSender:
             return Delivered()
         if r.status_code in self.RETRY_STATUSES or r.status_code >= 500:
             return Failed(f"HTTP {r.status_code}")
+        if r.status_code in self.SETUP_STATUSES:
+            return self._setup_problem(destination, f"HTTP {r.status_code}")
         return Refused(f"HTTP {r.status_code}")
+
+    @staticmethod
+    def _setup_problem(destination: str, reason: str) -> Failed:
+        log.warning("delivery to %s failed with %s: check the keys, the address and that the link is on there",
+                    destination, reason, extra={"event": "delivery_setup_problem"})
+        return Failed(f"{reason} (set-up)")

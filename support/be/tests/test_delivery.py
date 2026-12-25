@@ -217,9 +217,10 @@ def _keys():
     )
 
 
-@pytest.mark.parametrize("status,kind", [(200, Delivered), (202, Delivered), (400, Refused), (401, Refused),
-                                         (403, Refused), (422, Refused), (408, Failed), (429, Failed),
-                                         (500, Failed), (503, Failed)])
+@pytest.mark.parametrize("status,kind", [(200, Delivered), (202, Delivered), (400, Refused), (409, Refused),
+                                         (422, Refused), (401, Failed), (403, Failed), (404, Failed),
+                                         (405, Failed), (408, Failed), (429, Failed), (500, Failed),
+                                         (503, Failed)])
 def test_http_answers_map_to_delivered_retry_or_refused(status, kind):
     key, _ = _keys()
     seen = []
@@ -237,7 +238,7 @@ def test_http_answers_map_to_delivered_retry_or_refused(status, kind):
     assert seen[0].headers["authorization"].startswith("Bearer ")
 
 
-def test_network_errors_and_timeouts_are_retried_and_unknown_destinations_refused():
+def test_network_errors_timeouts_and_missing_addresses_are_retried():
     key, _ = _keys()
 
     def boom(request):
@@ -252,7 +253,7 @@ def test_network_errors_and_timeouts_are_retried_and_unknown_destinations_refuse
 
     sender.client = httpx.Client(transport=httpx.MockTransport(down))
     assert sender({"id": "x"}, "hrflow") == Failed("ConnectError")
-    assert isinstance(sender({"id": "x"}, "elsewhere"), Refused)
+    assert sender({"id": "x"}, "elsewhere") == Failed("no address for elsewhere (set-up)")
 
 
 def test_end_to_end_a_signed_message_reaches_the_receiver_once(sessions, app_engine):
@@ -292,3 +293,33 @@ def test_the_worker_command_runs_once_resends_and_cleans_up(sessions, app_engine
     assert worker_cli.main(["--cleanup"], settings, app_engine) == 0
     with pytest.raises(SystemExit, match="SUPPORT_HRFLOW_INTERNAL_URL"):
         worker_cli.main(["--once"], settings, app_engine)
+
+
+def test_the_worker_command_uses_its_log_level_and_name(app_engine, migrated):
+    import logging
+
+    settings = Settings(environment="test", database_url=migrated.app_url, migration_database_url="", app_role="x",
+                        log_level="WARNING")
+    root = logging.getLogger()
+    before = root.level
+    try:
+        assert worker_cli.main(["--cleanup"], settings, app_engine) == 0
+        handler = next(h for h in root.handlers if getattr(h, "_platform_kit", False))
+        assert root.level == logging.WARNING and handler.formatter.service == "support-worker"
+    finally:
+        root.setLevel(before)
+
+
+def test_a_set_up_problem_is_retried_with_a_warning_not_parked(sessions, caplog):
+    """A wrong key or a link that is off answers 401, 403 or 404: fixing the settings must be enough."""
+    clock, alerts = Clock(), []
+    mid = _queue(sessions)
+    key, _ = _keys()
+    sender = HttpSender({"hrflow": "http://hrflow.test"}, ServiceSigner("support", "support-1", key),
+                        client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404))))
+    with caplog.at_level("WARNING", logger="platform_kit.delivery"):
+        report = _worker(sessions, sender, clock, alerts).run_once()
+    row = _row(sessions, mid)
+    assert report.failed == 1 and row.state == "pending" and alerts == []
+    assert row.last_error == "HTTP 404 (set-up)"
+    assert any(r.__dict__.get("event") == "delivery_setup_problem" for r in caplog.records)

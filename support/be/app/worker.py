@@ -46,7 +46,7 @@ def main(argv=None, settings: Settings | None = None, engine=None, sender=None) 
     args = parser.parse_args(argv)
 
     settings = settings or load_settings()
-    configure_logging(settings.log_level)
+    configure_logging("support-worker", settings.log_level)
     engine = engine or make_engine(settings.database_url, application_name="support-worker")
     context.set_actor(context.Actor(kind="system", service=PRODUCER))
     sessions = make_session_factory(engine)
