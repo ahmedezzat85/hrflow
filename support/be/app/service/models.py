@@ -1,13 +1,14 @@
 """Tables shared by the whole service. Only the `service` module defines tables in the `service` schema."""
 import datetime as dt
 
-from sqlalchemy import BigInteger, DateTime, Identity, String, Text, func
+from sqlalchemy import BigInteger, DateTime, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from platform_kit.messages import InboxColumns, OutboxColumns, RecordVersionColumns
 
 from app.db import Base
+from app.service.audit import Rule
 
 
 class AuditLog(Base):
@@ -48,3 +49,29 @@ class RecordVersion(RecordVersionColumns, Base):
 
     __tablename__ = "record_version"
     __outbox_schema__ = "service"
+
+
+class StoredFile(Base):
+    """A file uploaded to the service (BASE-5). The bytes live in the file store under `storage_key`; this row says
+    what the file is, who uploaded it, whether the scan found it clean, and to which record it belongs."""
+
+    __tablename__ = "stored_file"
+    __table_args__ = (
+        Index("ix_stored_file_record", "module", "record_id"),
+        Index("ix_stored_file_pending", "scan_status", "created_at"),
+        {"schema": "service"},
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, info={"audit": Rule.KEY})
+    module: Mapped[str] = mapped_column(String(32), nullable=False, info={"audit": Rule.VALUE})
+    record_id: Mapped[str] = mapped_column(String(100), nullable=False, info={"audit": Rule.VALUE})
+    display_name: Mapped[str] = mapped_column(String(200), nullable=False, info={"audit": Rule.TEXT})
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False, info={"audit": Rule.VALUE})
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, info={"audit": Rule.VALUE})
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False, info={"audit": Rule.VALUE})
+    storage_key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, info={"audit": Rule.FILE})
+    scan_status: Mapped[str] = mapped_column(String(16), nullable=False, info={"audit": Rule.VALUE})
+    scanned_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), info={"audit": Rule.VALUE})
+    uploaded_by: Mapped[str | None] = mapped_column(String(64), info={"audit": Rule.VALUE})
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), info={"audit": Rule.VALUE})

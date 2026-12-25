@@ -132,7 +132,8 @@ services:
       SUPPORT_SIGNING_KEY_FILE: /keys/support/support.key
       SUPPORT_SIGNING_KEY_ID: support-test-1
       SUPPORT_HRFLOW_INTERNAL_URL: http://hrflow:8000
-    volumes: ["keys:/keys:ro"]
+      SUPPORT_FILES_ROOT: /data/files
+    volumes: ["keys:/keys:ro", "support-files:/data/files"]
     ports: ["127.0.0.1:58081:8000"]
     networks: [internal]
     <<: *hardening
@@ -177,3 +178,4 @@ networks:
 volumes:
   db: {}
   keys: {}
+  support-files: {}

@@ -14,7 +14,8 @@ COPY support/be/app ./app
 COPY support/be/migrations ./migrations
 COPY support/be/alembic.ini ./alembic.ini
 
-RUN useradd --system --uid 10002 --home-dir /app support && chown -R support:support /app
+RUN useradd --system --uid 10002 --home-dir /app support && mkdir -p /data/files \
+    && chown -R support:support /app /data
 USER support
 EXPOSE 8000
 

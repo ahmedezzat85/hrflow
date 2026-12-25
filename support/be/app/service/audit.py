@@ -208,11 +208,13 @@ class reason:
 
 
 def record_view(session: Session, obj, field: str) -> None:
-    """Records that a person viewed a SECRET field (connection details), never its content."""
+    """Records that a person viewed a SECRET field (connection details) or downloaded a FILE, never the content."""
     state = inspect(obj)
     column = state.mapper.local_table.columns[field]
-    if rule_of(column) is not Rule.SECRET:
-        raise AuditError(f"{field} is not a SECRET field; only views of connection details are recorded")
+    rule = rule_of(column)
+    if rule not in (Rule.SECRET, Rule.FILE):
+        raise AuditError(f"{field} is not a SECRET or FILE field; only views of connection details and file "
+                         "downloads are recorded")
     from app.service.models import AuditLog
 
     session.flush()
@@ -224,7 +226,7 @@ def record_view(session: Session, obj, field: str) -> None:
                 "action": "view",
                 "entity": state.mapper.local_table.fullname,
                 "entity_id": _entity_id(obj),
-                "changes": {field: {"viewed": True}},
+                "changes": {field: {"viewed": True} if rule is Rule.SECRET else {"downloaded": True}},
                 "reason": None,
                 "correlation_id": context.correlation_id() or None,
             }
