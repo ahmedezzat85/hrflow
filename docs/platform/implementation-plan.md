@@ -1,0 +1,354 @@
+# Implementation plan: Contracts and Support Desk
+
+**Status:** Draft for owner review, December 25, 2026. No code is written yet.
+**Based on:** [architecture-plan.md](architecture-plan.md) (rules), [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md) (where it runs), [ux-design-phase.md](ux-design-phase.md) (screens).
+
+## 1. The path
+
+```mermaid
+flowchart LR
+  P[Planning: you approve this plan] --> D[Design phase: you approve the screens]
+  D --> B[Build base: M1 to M4]
+  B --> C[Contracts: M5, M6]
+  C --> G1[Cloud and Contracts go-live: M7]
+  G1 --> S[Support Desk: M8 to M10]
+  S --> G2[Support Desk go-live: M11]
+```
+
+**No screen is built before its design is approved.** M0 and M1 have no screens, so they can run beside the design phase if you want; by default they wait too.
+
+| # | Milestone | You can then | Stories | Needs |
+|---|---|---|---|---|
+| M0 | Ready to start | Be sure agents follow the right rules and production is safe | 3 | This plan approved |
+| D | UI/UX design | Click through every screen before it exists | see design plan | This plan approved |
+| M1 | Service skeleton | See an empty Support service pass its checks | 4 | M0 |
+| M2 | Sign-in and permissions | Sign in once and open both (empty) apps | 6 | M1, design round 0 |
+| M3 | Clients and sites | Manage client sites, with clients coming from Finance | 7 | M2, design round 1 |
+| M4 | Laptop test | Use it from your phone, outside the office | 4 | M3 |
+| M5 | Contracts | Enter contracts, see what is covered, renew | 9 | M3, design round 1 |
+| M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 6 | M5, design round 2 |
+| M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M6 |
+| M8 | Installed systems | See what runs at each site, and which version | 5 | M5, design round 3 |
+| M9 | Tickets | Log and work every request, with cover checked | 8 | M8, design round 4 |
+| M10 | Deadlines and paid work | Track SLAs, sessions and incidents; charge for on-demand work | 7 | M9, M6 |
+| M11 | Support Desk go-live | Run support from the system every day | 3 | M7, M10 |
+
+M8 to M10 can be built while M7 is prepared, because M7 is mostly infrastructure work.
+
+## 2. How we work
+
+- **One story, one pull request.** Large stories (L) are split before they start.
+- **Sizes:** S = a few files; M = one feature with its tests; L = several parts, to be split. They compare stories; they are not dates.
+- **Your review points:** the plan, each design round, and a demo at the end of each milestone, using made-up data. The next milestone starts after you accept the demo.
+- **Changes after approval** are fine. They are written into the story first, and into the design if the screen changes.
+- **A story is done when:** its acceptance points pass as automated tests; permissions are checked on the backend; the screen matches the approved design in light and dark; checks are green; documents are updated.
+- **Pull requests that touch sign-in, money or permissions** follow the High-Risk steps in `AGENTS.md`.
+
+### Where the code lives
+
+```text
+support/be/            the Support service
+  app/clients/         module: customers, products, sites, contacts
+  app/contracts/       module: agreements, cover, billing requests
+  app/desk/            module: tickets, systems, sessions
+  app/service/         sign-in session, messages, audit
+  migrations/  tests/
+support/fe/            one Vue project, two entry pages: contracts, desk
+libs/platform_kit/     shared Python code used by HRFlow and Support
+be/, fe/               HRFlow, as today
+deploy/                Compose files for test, laptop and cloud
+```
+
+`support/fe` reads the design tokens from `fe/src/styles/tokens.css`, so colours have one source. CI runs only the checks of the parts a pull request touches, plus the message contract tests for both.
+
+## 3. Stories
+
+"Accepted when" lists the points to test. Roles are those in the architecture plan, section 5.
+
+### M0 Ready to start
+
+**PREP-1 Update the agent rules (S).** As the owner, I want `AGENTS.md` to describe the new service, so that agents build the agreed design.
+- Vue, Tailwind and TypeScript are allowed in `support/fe` only; the no-framework rule stays for `fe/`.
+- The folders above, the module rules and the test commands are described.
+
+**PREP-2 Record the decisions (S).** As the owner, I want the platform decisions in the decision log, so that nobody reopens them by accident.
+- One entry covers the two services, the merge of Contracts and Support, sign-in, hostnames, cover per product, and trusted clients.
+- `02-architecture-and-domain-boundaries.md` and the roadmap point to these plans.
+
+**PREP-3 Make production safe (S, owner).** As the owner, I want the two open risks closed before development starts on the production PC.
+- GitHub requires approval for all external contributors, or the repository is private.
+- HRFlow listens on `127.0.0.1` only, or uses HTTPS.
+- One backup was restored to a test container, and the time is written down.
+
+### M1 Service skeleton
+
+**BASE-1 Empty Support service (M).** As a developer, I want a service that starts, reports its health and has its own PostgreSQL database.
+- One command starts a test HRFlow, the Support service and their databases beside production, with resource limits.
+- Its database login cannot connect to the HRFlow database.
+- Migrations run as a separate step, not at start.
+
+**BASE-2 Module boundaries (S).** As the owner, I want the modules kept apart automatically, so that a later split stays possible.
+- CI fails if a module imports another module's tables, or if contracts calls desk.
+- Each module has its own database schema.
+
+**BASE-3 Pipeline (M).** As a developer, I want checks for the new service on every pull request.
+- Tests run on PostgreSQL. Dependencies, secrets and the image are scanned. A documentation-only change skips them.
+
+**BASE-4 Audit and logs (S).** As the owner, I want every change recorded from day one.
+- Each change stores who, what, when, and the old and new value. The service's login cannot edit or delete audit rows.
+- Logs carry a correlation id, and a test proves they hold no tokens or personal details.
+
+### M2 Sign-in and permissions
+
+**SIGN-1 Permissions for the new apps (M).** As an administrator, I want to give staff access to Contracts and Support Desk on the existing Access page.
+- New keys exist for both apps, including: waive charges, release early, set trusted clients, view connection details, purge files.
+- Suggested roles exist: Support agent, Support manager, Contracts officer, Viewer. Nobody receives a new permission automatically.
+
+**SIGN-2 HRFlow issues sign-in codes (L).** As a staff member, I want one sign-in for every app.
+- The standard code flow with `state` and PKCE. Codes work once, expire within a minute, and go only to listed addresses.
+- Tokens name one service, last 1 hour and are signed with a private key. Two keys can be valid at once.
+- HRFlow and any other service refuse them.
+
+**SIGN-3 Support session (M).** As a staff member, I want to stay signed in while I work.
+- The browser holds only a random session id, never a token.
+- Renewal is silent and sends the time of the last real action. Background refreshes do not count.
+- When HRFlow is down, work continues until the token expires, then a clear message appears.
+
+**SIGN-4 Access removal and sign-out (M).** As an administrator, I want removed access to end at once.
+- An archived user is refused within a minute, and a changed role applies within a minute.
+- "Sign out everywhere" ends both services' sessions.
+
+**SIGN-5 Cross-site protection (S).** As the owner, I want a problem in one app to stay there.
+- A browser test proves that a page on the Support hostname cannot change or read HRFlow data, and the reverse.
+- Writes without the exact own `Origin` are refused.
+
+**SIGN-6 Home page and app shell (M).** As a staff member, I want one home page with a card for each app I may use.
+- Only permitted cards appear. With a single app, HRFlow opens as today.
+- Both Vue apps share one shell: name, menu, app switcher, light and dark.
+
+### M3 Clients and sites
+
+**MSG-1 Reliable messages (L).** As the owner, I want nothing lost when a service is down.
+- A message is stored with the change that caused it. Repeats and late messages change nothing.
+- Failed messages are retried, then parked with an alert, and can be resent from a screen.
+
+**MSG-2 Service identities (S).** As the owner, I want each service to call only what it needs.
+- A call without a valid identity, or to an unlisted endpoint, is refused. The log shows the service and the person.
+
+**MSG-3 Staff, client, product and holiday copies (M).** As a contracts officer, I want clients from Finance to appear without typing them again.
+- A change in HRFlow appears within a minute. "Send everything" fills an empty copy and repairs a damaged one.
+- Only name, email and active state are copied for staff.
+
+**CLI-1 Client page (M).** As a contracts officer, I want one page for a client with its sites and contacts.
+- Search finds clients by name, including Arabic names. Finance details are shown read-only.
+
+**CLI-2 Sites and contacts (M).** As a contracts officer, I want to add and edit a client's sites and contacts.
+- A site has a time zone (Cairo by default). Two people editing the same site get a warning.
+- Archiving keeps the history.
+
+**CLI-3 New client (M).** As a contracts officer, I want to add a client without waiting for Finance.
+- Similar names and tax numbers are shown first. Finance sees the client as "needs review" in HRFlow.
+- No invoice can be sent for it before that review.
+
+**CLI-4 Supported products (S).** As a contracts officer, I want to mark which products we support.
+- Products come from HRFlow. I set "we support this" and "invoice its support as".
+
+### M4 Laptop test
+
+**LAP-1 Laptop installation (M).** As the owner, I want the system on the old laptop with written steps.
+- A fresh laptop reaches a working system using only the document. It holds made-up data and its own secrets.
+
+**LAP-2 Remote access (M).** As a staff member, I want to use it from any network.
+- Company accounts get in; a Gmail account and `/internal` are refused. No router port is open.
+- Two users get separate rate limits (sign-in fix 1).
+
+**LAP-3 Failure tests (M).** As the owner, I want proof that it recovers by itself.
+- Every item in the deployment plan's stage 2 list passes, and the results are written down.
+
+**LAP-4 Backups and alerts (S).** As the owner, I want to know when something breaks.
+- Nightly encrypted backups are restored on another machine. Switching the laptop off sends an alert to a phone.
+
+### M5 Contracts
+
+**CON-1 Record a deal (M).** As a contracts officer, I want to record a proposed contract, so that nothing is agreed only by email.
+- It holds client, sites, products, amounts, owner, follow-up date and signed file.
+- Its status moves only along the allowed steps. "Lost" needs a reason.
+
+**CON-2 Price lines (M).** As a contracts officer, I want a price per product and site, or one total for all.
+- A total is split into lines that add up exactly.
+
+**CON-3 Cover (L).** As a support agent, I want to know if a product at a site is covered today.
+- Cover comes from entitlements, with start and end dates included.
+- The database refuses overlapping annual cover for the same product and site.
+- Every answer is stored with its reason.
+
+**CON-4 Several contracts and mid-year additions (M).** As a contracts officer, I want separate contracts for different products at one site, and to add a site or product during the year.
+- Each line has its own dates. Adding one leaves the others unchanged.
+
+**CON-5 Early release and grace (S).** As a support manager, I want to start cover before payment, or keep it for up to 30 days after expiry.
+- Both need a reason and appear in the monthly list. Nobody else can do it.
+
+**CON-6 Renewals (M).** As a contracts officer, I want a reminder 60 days before cover ends, with the renewal prepared.
+- One renewal is created, never two. It starts the day after the old one ends, even if paid late.
+
+**CON-7 SLA policies (S).** As a support manager, I want default response and resolution targets, and special ones for a contract.
+- Targets are set per priority and marked "not confirmed" until I confirm them.
+
+**CON-8 Contracts dashboard (M).** As a contracts officer, I want to see what needs attention.
+- Expiring soon, follow-ups due, unpaid but released, not invoiced.
+
+**CON-9 Import (M).** As a contracts officer, I want to load current contracts from a spreadsheet.
+- One row per site and product. A preview lists every error, and nothing is saved until I confirm.
+- Importing the same file twice creates nothing new.
+- Imported contracts can be marked "already invoiced", so Finance does not bill them again.
+
+### M6 Billing through Finance
+
+**BIL-1 Request an invoice (L).** As a contracts officer, I want an agreed contract to reach Finance as a draft invoice.
+- One draft appears in HRFlow, even after a crash or a repeated request, and even if that invoice was voided.
+- It has the right lines, currency, period and catalogue items.
+
+**BIL-2 Finance completes the draft (M).** As an accountant, I want to check a draft from Contracts before sending it.
+- It is marked with its source and contract number. It cannot be sent with a `DRAFT-` number or an unreviewed client.
+- I can refuse it with a reason, which Contracts sees.
+
+**BIL-3 Payment status (M).** As a contracts officer, I want to see payment without asking Finance.
+- Sent, part paid, paid, reversed and voided appear within a minute. Full payment starts cover.
+- A reversed payment alerts a manager and does not stop cover.
+
+**BIL-4 Instalments (M).** As a contracts officer, I want to bill a contract in parts.
+- Each part has its own date and request, and they add up to the contract. Overdue parts alert a manager.
+
+**BIL-5 Reissue (S).** As an accountant, I want to replace a voided invoice.
+- Only Finance can do it. The new invoice is linked to the same request, and Contracts shows the new one.
+
+**BIL-6 Daily check (M).** As an accountant, I want to know when the two systems disagree.
+- Differences appear in a list and stay until resolved. A test creates each kind of difference and finds it.
+
+### M7 Cloud and Contracts go-live
+
+**CLD-1 Cloud base (L).** As the owner, I want staging and production built from code, separate from each other.
+- An empty environment is created from the repository. The database and `/internal` cannot be reached from the internet.
+- The private connection works in both directions.
+
+**CLD-2 Release pipeline (M).** As the owner, I want one image tested, approved by me, then released.
+- The same image goes from staging to production. A bad release is rolled back.
+
+**CLD-3 Sign-in fixes 2 to 5 (L).** As the owner, I want the known sign-in gaps closed before real data moves.
+- Each fix meets its own "done when" in [sign-in-security-fixes.md](sign-in-security-fixes.md). One pull request each.
+
+**CLD-4 Backups and restore (M).** As the owner, I want proof that we can recover.
+- One full and one single-service restore, both inside 4 hours. One copy cannot be deleted from production.
+
+**CLD-5 Alerts (S).** As the owner, I want every alert in the deployment plan tested once.
+- Each one is triggered on purpose and reaches a phone.
+
+**CLD-6 Move HRFlow (L).** As the owner, I want HRFlow moved with nothing lost.
+- A rehearsal comes first. Row counts, ledger totals and file counts match. The old PC stays read-only for 30 days.
+
+**CLD-7 Contracts go-live (M).** As a contracts officer, I want the real contracts loaded.
+- Tests 1 to 12 and the go-live checklist pass. The import matches the source spreadsheet, and you confirm a sample.
+
+### M8 Installed systems
+
+**SYS-1 Product versions (S).** As a support manager, I want a list of released versions for each product.
+- Versions sort correctly (2.10 after 2.9).
+
+**SYS-2 Systems at a site (M).** As a support agent, I want to see what is installed at a site.
+- Product, environment, current version, cover and last check. A site can have several.
+
+**SYS-3 Version history (M).** As a support agent, I want each install, upgrade, rollback or correction recorded.
+- The current version is calculated, never typed. Past records can be added with their real date.
+
+**SYS-4 Connection details (S).** As a support manager, I want access details protected.
+- Hidden until opened, need a permission, and each view is logged. The form warns against entering passwords.
+
+**SYS-5 Import and version report (M).** As a support manager, I want to load current systems and see which sites run an old version.
+- Same preview rules as CON-9. The report filters by product and version.
+
+### M9 Tickets
+
+**TKT-1 Open a ticket (M).** As a support agent, I want to log a request in under a minute.
+- Client, site, product, type, priority, how it arrived, and when the client first contacted us.
+- Missing details are allowed and marked "to confirm".
+
+**TKT-2 Cover check (M).** As a support agent, I want to know at once whether I may start.
+- The result and its reason are shown. Changing the product checks again and keeps both answers.
+
+**TKT-3 Queue (M).** As a support agent, I want my work in order of urgency.
+- Views: mine, unassigned, team, waiting, overdue. Search covers number, client and text.
+
+**TKT-4 Work a ticket (M).** As a support agent, I want one page with everything about the ticket.
+- Status, owner, priority, history, client and site details, installed systems, earlier tickets.
+
+**TKT-5 Messages (M).** As a support agent, I want internal notes kept apart from what the client was told.
+- The two look clearly different. "Copy reply" adds the ticket number, and I record when it was sent.
+
+**TKT-6 Attachments (L).** As a support agent, I want to attach files safely.
+- Size and type limits, DICOM refused, scanned before opening, and a patient-data confirmation.
+- A manager can purge a file for good.
+
+**TKT-7 Notices (M).** As a support agent, I want to know when something needs me.
+- New, assigned, deadline near, deadline missed, answer due. An open screen updates by itself.
+
+**TKT-8 Tickets inside Contracts (S).** As a contracts officer, I want to see and open tickets from the client page.
+- The list shows only with ticket permission. A new ticket starts with the client filled in.
+
+### M10 Deadlines and paid work
+
+**SLA-1 Clocks (L).** As a support manager, I want deadlines measured fairly.
+- Every row of the SLA table in the architecture plan is a test, including holidays, weekends and reopening.
+
+**SLA-2 Pauses (S).** As a support agent, I want the clock to stop while we wait for the client.
+- A reason is required. The history shows every pause.
+
+**OPS-1 Remote sessions and time (M).** As a support agent, I want to record a session with its time and result.
+- A running timer or typed times. The ticket shows the total.
+
+**OPS-2 Install and upgrade tickets (S).** As a support agent, I want an upgrade to update the site's version.
+- The ticket cannot close without a version record.
+
+**OPS-3 Incidents (M).** As a support manager, I want a report for each critical incident, and one record for a fault that affects many clients.
+- A critical ticket cannot close without its report. No client's report names another client.
+
+**PAY-1 On-demand price (L).** As a support agent, I want to price uncovered work and start when it is allowed.
+- Price, client answer, billing request, payment, start. Extra hours need a new acceptance and get their own invoice.
+
+**PAY-2 Trusted clients, waivers and critical starts (M).** As a support manager, I want exceptions controlled and visible.
+- Trusted limits are per currency and hold when two jobs start together. Waivers need a reason.
+- Work started before payment appears in one list with an owner and a date.
+
+### M11 Support Desk go-live
+
+**LIVE-1 Trial (M).** As the support team, we want to use it beside today's method for two weeks.
+- Real requests are logged in both. Every problem found is fixed or accepted by you.
+
+**LIVE-2 Import (S).** As a support manager, I want current systems and open requests loaded.
+- The preview has no errors, and I confirm a sample against the source.
+
+**LIVE-3 Go-live (S).** As the owner, I want the switch to be deliberate.
+- Tests 13 to 18 and the checklist pass. The team has a one-page guide, and the paper procedure exists.
+
+## 4. Later, not planned in detail
+
+Email from the platform, upgrade planning, checklists, PDF site report, time reports, client portal, live chat, HRFlow's move to Vue. Each gets its own stories and design round.
+
+## 5. Main risks
+
+| Risk | What we do |
+|---|---|
+| Sign-in is the hardest part, and a mistake affects payroll | Built early (M2), standard library, own tests, security review before real data |
+| Staff do not log tickets because it is extra work | TKT-1 must take under a minute; tested in the design phase and the M11 trial |
+| SLA and billing rules turn out different in practice | You walk through real examples in the design phase, before any code |
+| The cloud move delays Contracts | M8 to M10 continue meanwhile. The current PC is the fallback for early use |
+| Development harms production on the same PC | PREP-3, separate stack, resource limits |
+
+## 6. What I need from you
+
+| # | Decision | Default | Needed by |
+|---|---|---|---|
+| 1 | Is the order right: Contracts first, then installed systems, then tickets? | Yes | Now |
+| 2 | May M0 and M1 (no screens) run beside the design phase? | No, everything waits for the design | Now |
+| 3 | Who will be Support manager, and who will test? | You | Design round 1 |
+| 4 | Real SLA targets | Placeholders | M10 |
+| 5 | Cloud region, domain and budget | None | M7 |

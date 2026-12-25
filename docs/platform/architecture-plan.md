@@ -1,8 +1,9 @@
 # Company platform: architecture plan
 
-**Status:** Draft 3 for owner review. Nothing here is built yet.
-**Last reviewed:** December 23, 2026. Contracts and Support are now one service. Revised after two external reviews; what was accepted, changed or refused is in [plan-review-response.md](plan-review-response.md).
+**Status:** Draft 4 for owner review. Nothing here is built yet.
+**Last reviewed:** December 25, 2026. Corrected after a third external review; what was accepted, changed or refused is in [plan-review-response.md](plan-review-response.md).
 **Where and how it runs** (same PC, old laptop, cloud, security, backups) is a separate document: [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md).
+**What gets built, in which order:** [implementation-plan.md](implementation-plan.md). **Screens:** [ux-design-phase.md](ux-design-phase.md).
 
 ## 1. Decisions taken
 
@@ -45,7 +46,7 @@ flowchart TB
 | Service | Module | Owns |
 |---|---|---|
 | hrflow (exists) | | Sign-in, users, roles, employees, customers, invoices, ledger, payroll |
-| support (new) | clients | Local copy of customers, plus their sites and contacts, and the list of products |
+| support (new) | clients | Local copies of customers and products, plus the clients' sites and contacts |
 | support | contracts | The commercial side: agreements, entitlements, billing requests, SLA policies |
 | support | desk | The technical side: tickets, incidents, SLA clocks, remote sessions, installed systems and versions, service history, later chat |
 
@@ -79,7 +80,7 @@ Draft 2 kept them apart. The owner agreed to merge them on December 23, 2026, be
 3. **References, not foreign keys, across services.** The Support service stores `customer_id` plus a local copy of the name.
 4. **No shared state in process memory or on local disk.** Files go through a storage driver (local folder in development, object storage in the cloud); state goes to the database.
 5. **Own migrations, image, tests and pipeline per service.** Each migration must work with the previous version of the code, so a release can be rolled back: add first, remove in a later release.
-6. **Shared code is a small library** (`libs/platform`: sessions, token check, permission dependency, logging, outbox, storage). No business logic, no tables.
+6. **Shared code is a small library** (`libs/platform_kit`; the plain name `platform` belongs to Python itself: sessions, token check, permission dependency, logging, outbox, storage). No business logic, no tables.
 7. **Every record a service shares has a permanent public id** (UUID). HRFlow keeps its integer customer ids and gains a UUID beside them.
 
 ### Sign-in across services
@@ -101,7 +102,8 @@ Today every HRFlow request looks up the session, user and roles in the HRFlow da
 | Token | Signed with a private key, checked with a public key that HRFlow publishes. Names one service; carries user id, name and that user's permissions in Contracts and Support Desk. HRFlow and Google do not accept it |
 | Key change | Two public keys can be valid at once, so keys are replaced without signing people out |
 | Lifetime | 1 hour (owner's choice). The backend renews it silently, and only while the HRFlow session is still valid |
-| Fast removal | When a user is archived, loses a role or has a session ended, HRFlow sends `access.changed` and the Support service ends or refreshes that session. If the event is lost, 1 hour is the limit |
+| Idle limit | Work in Support must count as activity in HRFlow, and an open but unused screen must not. The Support service records the time of the last real user action; background refreshes are marked and do not count. Each renewal sends that time, and HRFlow uses the latest one for its idle limit |
+| Fast removal | When a user is archived, loses a role or has a session ended, HRFlow saves `access.changed` in the outbox and **sends it at once**, right after the change is stored; the worker only retries. The Support service then ends or refreshes that session. If every attempt fails, 1 hour is the limit |
 | Sign out | From Contracts or Support Desk: ends the session for both. "Sign out everywhere": ends the HRFlow session too |
 | Service to service | Each service has its own identity, valid for named endpoints only. When a person caused the call, the log records both the service and the person |
 | `/internal` | Never reachable through the gateway. A deployment test proves it |
@@ -174,11 +176,11 @@ No screen in the Support service waits for an answer from HRFlow, except at sign
 
 | Flow | Kind | Until it arrives |
 |---|---|---|
-| Customer or staff member added, renamed, archived or merged: hrflow to support | Event | Local copy is used |
+| Customer, staff member or product added, renamed or archived: hrflow to support | Event | Local copy is used |
 | Public holidays changed: hrflow to support, for SLA clocks | Event | Last known holidays are used |
 | Access changed: hrflow to support | Event | Token expires within 1 hour |
 | New client: support to hrflow, creates a customer marked "needs Finance review" | Command, one customer per request. The Support service creates the client's UUID, so it never waits for one | The Support service uses it at once; invoices wait |
-| Billing request: support to hrflow, creates a draft invoice | Command, one live invoice per billing request | Shown as "waiting for Finance" |
+| Billing request: support to hrflow, creates a draft invoice | Command, one invoice per billing request | Shown as "waiting for Finance" |
 | Billing request refused by Finance, with a reason | Event | Same |
 | Invoice sent, paid, reversed or voided: hrflow to support | Event with the current state | Last known state is shown |
 
@@ -189,11 +191,11 @@ Each command and event has a contract test that runs in both pipelines.
 ### What HRFlow must change
 
 - An outbox and worker (it has neither today).
-- An internal "create draft invoice" endpoint. The current `Idempotency-Key` registry lives in memory for 24 hours, so it cannot be used. The invoice stores `source_app` and `billing_request_id` with a unique rule covering invoices that are not void, so a voided invoice can be replaced.
+- An internal "create draft invoice" endpoint. The current `Idempotency-Key` registry lives in memory for 24 hours, so it cannot be used. HRFlow keeps a permanent record of every billing request it received, unique by source and request id, with a link to its invoice. **A repeated request always returns the same answer, even if that invoice was voided since.** Only a person in Finance can replace a voided invoice, with a "reissue" action that links the new one to the same request.
 - **Draft numbers.** HRFlow requires a unique invoice number even on a draft and never generates one. A draft from the Support service gets `DRAFT-<n>`, and sending is refused until Finance sets the official number.
 - A customer request path. Staff in Contracts often lack `finance.customer.write`, so a new client is created as "needs Finance review", and Finance completes the billing details before the first invoice is sent.
-- Service tokens and identities, new permissions, and a customer UUID.
-- The "send me everything" endpoint for customers, staff, holidays and invoice states.
+- Service tokens and identities, new permissions, and UUIDs for customers and products.
+- The "send me everything" endpoint for customers, staff, products, holidays and invoice states.
 - The home page with app cards.
 - Migrations moved out of container start into a release step.
 
@@ -241,16 +243,19 @@ The first draft put the deal, the cover and the invoice in one agreement record.
 | Usual billing | One request, with a line per product and site | One request, plus one per approved extension |
 | Ends | On the end date | When the ticket closes |
 
-**Agreement status:** `proposed -> agreed -> active -> ended`, or `lost` / `cancelled`.
+**Agreement status** says where the deal stands: `proposed -> agreed -> active -> ended`, or `lost` / `cancelled`.
+
+**Entitlement status** says whether one product at one site is covered: `waiting -> active -> ended`, or `cancelled`. Lines in one agreement can start and end on different dates, so cover is always read from the entitlement, never from the agreement. An agreement ends when its last entitlement ends, and renewal reminders follow each entitlement's end date.
 
 **Billing is shown as two facts,** copied from Finance: the invoice (`none`, `draft`, `sent`, `void`) and its settlement (`unpaid`, `part paid`, `paid`). Tax withheld by the client counts as settled in Finance.
 
 Rules:
 
-- An agreement becomes `active` when the agreed amount is fully paid, or when a manager releases it early with a reason. Instalment contracts always start by early release. After that, instalments do not switch cover on or off; an overdue one alerts a manager.
+- An agreement and the entitlements it was sold with become `active` when the agreed amount is fully paid, or when a manager releases it early with a reason. Instalment contracts always start by early release. After that, instalments do not switch cover on or off; an overdue one alerts a manager.
 - **A product is covered at a site when there is an active entitlement for that product and site, and today is inside its dates.** The database refuses two active annual entitlements for the same product and site that overlap.
 - **One site can have several contracts,** each with its own products, dates, price, included work and SLA. They renew separately.
 - **A contract for "everything at this site"** is entered by ticking all its products. Each becomes its own entitlement. A product installed later is not covered until someone adds it; the system reminds them when the installation is recorded.
+- **One product list, owned by HRFlow.** Its catalogue already classifies invoice lines, so the Support service receives a copy and adds two settings to each product: "we support this", and "invoice its support as" (another catalogue item if needed, otherwise the same one).
 - **Cover is for the product, not each installation.** Test and production copies of one product at a site share the same cover.
 - **A site or product added later** gets its own billing request and entitlement. It is covered once that request is paid or a manager releases it; the rest of the agreement is not affected.
 - **Renewal** starts the day after the old entitlement ends, even if it is paid late, so the anniversary never moves.
@@ -277,14 +282,14 @@ Four separate facts sit on the ticket. Mixing them is what makes "started but no
 3. **Not covered:** staff send a price. The client accepts, Contracts creates an on-demand agreement and billing request, and payment authorises the work. If the client declines, the ticket closes as "declined".
 4. **To confirm** (the client, site or product is not known yet): work can start, so a covered client is not delayed by missing details. The default SLA applies until it is confirmed.
 
-**Paying before one hour of work can take days.** So a manager can mark a client as **trusted**, with a money limit (accepted by the owner). On-demand work for that client starts on acceptance and is invoiced afterwards, as long as the unpaid total, including the new job, stays within the limit. Above it, the client pays first or a manager releases that job early. New clients still pay first.
+**Paying before one hour of work can take days.** So a manager can mark a client as **trusted**, with a money limit (accepted by the owner). On-demand work for that client starts on acceptance and is invoiced afterwards, as long as the unpaid total, including the new job, stays within the limit. The limit is set per currency, and amounts are never converted. Accepting a job **reserves** its amount while the client's credit row is locked, so two jobs accepted at the same moment cannot both use the last of the limit. The reservation is released when the job is paid, cancelled or waived. Above it, the client pays first or a manager releases that job early. New clients still pay first.
 
 **Critical incident on an uncovered product:** the agent on duty starts at once and it is charged afterwards.
 
 **Work started before payment or confirmation is always tracked.** Each case has a reason, an owner and a settle-by date (next working day for "to confirm", 7 days for the rest). Overdue ones go to the Support Manager, and one screen lists all released work still unpaid.
 
-- Coverage is judged on the day the ticket was opened and kept on the ticket. Buying a contract later does not make an old ticket free unless a manager waives it.
-- **If the fault turns out to be in another product,** staff change the product on the ticket and cover is checked again for the day it was opened. The old and new answers stay in the history, and the SLA is recalculated from the opening time.
+- Coverage is judged for the day the client first contacted us. Every answer is stored as a **coverage decision**: the question, the result, the entitlement used, when, and by whom or by which rule. The ticket points to the latest one. Buying a contract later does not make an old ticket free unless a manager waives it.
+- **If the fault turns out to be in another product,** staff change the product on the ticket and cover is checked again for the same day. The old and new decisions stay in the history.
 - **One product per ticket.** Work on a second product gets its own linked ticket, because its cover may differ.
 - Waivers and early releases are logged with a reason.
 
@@ -292,12 +297,14 @@ Four separate facts sit on the ticket. Mixing them is what makes "started but no
 
 | Situation | First response | Resolution |
 |---|---|---|
-| Ticket opened | Starts | Starts when work is authorised |
+| Client contacts us | Starts at that time, even if the ticket is typed in later | Not started |
+| Work is authorised | No effect | Starts |
 | Outside support hours | Paused | Paused |
 | Waiting for the client, or for remote access | Runs | Paused; the reason is recorded |
-| Priority changed | Recalculated from the opening time, both targets kept in history | Same |
+| Priority or product changed | New target, counted from the first contact | New target, counted from the authorisation, minus paused time. Old targets stay in the history |
 | Ticket reopened | Not restarted | Continues from the time already used |
 
+- A ticket stores three times: first contact (typed by staff, never in the future), ticket created, and work authorised.
 - Hours are counted on a named calendar with a time zone. Each site has a time zone; the default is Cairo.
 - A later change to holidays or policy does not change closed tickets. A ticket keeps a copy of the targets it was opened under.
 - Holidays come from HRFlow.
@@ -357,7 +364,7 @@ Rule: **no active agreement in the system, no coverage.** This makes staff enter
 
 ### Customers
 
-HRFlow Finance owns the customer: legal name, tax details, billing address, invoices. The Support service owns the customer's sites and contacts, and what is installed at each site. If Finance merges two duplicate customers, an event tells the Support service to move its records to the one that remains.
+HRFlow Finance owns the customer: legal name, tax details, billing address, invoices. The Support service owns the customer's sites and contacts, and what is installed at each site. HRFlow cannot merge duplicate customers today, and this plan does not add it. Duplicates are prevented instead: creating a client first shows similar names and tax numbers. If one slips through, a manager moves its sites and agreements to the right client in the Support service, and Finance archives the duplicate.
 
 ## 5. Who can do what
 
@@ -367,7 +374,7 @@ First version, for staff. The backend enforces every line.
 |---|---|---|
 | Support agent | Open and work tickets, record sessions and versions, start critical work | Waive charges, release early, see prices beyond the ticket |
 | Support manager | All of the above; waive, release early, set trusted clients and grace, view the unpaid list, purge files | Edit invoices |
-| Contracts officer | Sites, contacts, the product list, agreements, billing requests | Waive charges, edit invoices |
+| Contracts officer | Sites, contacts, product support settings, agreements, billing requests | Waive charges, edit invoices |
 | Finance | Complete and send invoices, record payments (in HRFlow) | Edit tickets |
 | Viewer | Read tickets and agreements | See connection details |
 
@@ -377,8 +384,8 @@ First version, for staff. The backend enforces every line.
 
 ## 6. Core data model (first pass)
 
-- **clients:** `customer_ref` (copy from HRFlow, with the version received), `client_site` (with time zone), `client_contact`, `product`.
-- **contracts:** `agreement`, `agreement_line` (site, product and amount), `entitlement` (site, product, kind, work included, dates, status), `billing_request`, `billing_request_line`, `invoice_ref` (state copied from Finance), `sla_policy`, `sla_target`, `business_calendar`.
+- **clients:** `customer_ref` (copy from HRFlow, with the version received), `product_ref` (copy from HRFlow, plus the two support settings), `client_site` (with time zone), `client_contact`.
+- **contracts:** `agreement`, `agreement_line` (site, product and amount), `entitlement` (site, product, kind, work included, dates, status), `coverage_decision`, `client_credit` (limit per currency), `credit_reservation`, `billing_request`, `billing_request_line`, `invoice_ref` (state copied from Finance), `sla_policy`, `sla_target`, `business_calendar`.
 - **desk:** `ticket` (site and product), `ticket_message` (public or internal), `attachment`, `ticket_event`, `sla_clock` and its pauses, `product_release`, `site_system`, `version_record`, `configuration_change`, `remote_session`, `time_entry`, `incident_report`, `major_incident`, `checklist_template`, later `conversation`.
 - **shared by the service:** `staff_ref`, `app_session`, `outbox`, `inbox`, `audit_log`.
 
@@ -395,7 +402,7 @@ Choices that are cheap now and costly later:
 ## 7. Frontend
 
 - The home page is served by HRFlow. Contracts and Support are one Vue project with two entry pages, so each loads only its own screens and both share components. Shared tokens, components and shell move to `fe/shared/`.
-- **Framework:** Vue 3, TypeScript, Vite, Vue Router, Pinia, and an API client generated from the FastAPI OpenAPI schema. `AGENTS.md` still says no framework and one HTML file; update it in phase 1.
+- **Framework:** Vue 3, TypeScript, Vite, Vue Router, Pinia, and an API client generated from the FastAPI OpenAPI schema. `AGENTS.md` still says no framework and one HTML file; updating it is the first story (M0).
 - **Styling:** Tailwind in the new apps, with its theme mapped to `tokens.css` and its default palette turned off. Repeated UI is a Vue component, not a copied class list.
 - Ticket text is untrusted. Vue escapes it by default; `v-html` is banned by lint.
 - English first; all text in translation files and layout direction-neutral, so Arabic can be added.
@@ -412,16 +419,19 @@ Measured December 22, 2026: 35,138 lines of screen JavaScript, 10,986 of API cli
 
 Phases say **what** is built. Where it runs (PC, laptop, cloud) is in the [deployment plan](deployment-and-cloud-plan.md): all phases are built and tested on local machines with made-up data first, and real client data waits for its go-live checklist.
 
-| # | Phase | Done when |
-|---|---|---|
-| 1a | Platform base: the Support service with its module checks, sign-in through HRFlow, service identities, outbox and worker, customer and staff events, home page cards, Vue shell, with one simple screen (sites) | Staff sign in once and open Contracts and Support Desk; removing a user ends their session there; stopping either service loses no message |
-| 1b | Sign-in fixes 4 and 5, permissions, import tool | A trial import of a sample contract list, with names changed, is clean |
-| 2 | Contracts: agreements, entitlements, billing requests, renewals, SLA policies | A renewal, a mid-year site, an instalment plan and a site with two contracts each go from deal to paid invoice |
-| 3a | Site systems and version records | Every supported site shows its products, their current versions, and whether each is covered |
-| 3b | Tickets, sessions, incident reports, coverage, SLA clocks, on-demand charging | One covered, one on-demand and one critical request are completed end to end |
-| 4 | Email from the platform, upgrade planning, checklists, PDF site report, time reports | One product release is rolled out to all its sites from the system |
-| 5 | Client portal | Separate security review passed |
-| 6 | Live chat, if clients use the portal and ask for it | Someone is on duty to answer |
+| # | Phase | Milestones | Done when |
+|---|---|---|---|
+| 1 | Platform base: the Support service, sign-in with permissions, messages, home page, clients and sites | M1 to M4 | Staff sign in once and open both apps from the home page on the test laptop; stopping either service loses no message |
+| 2 | Contracts: agreements, cover, renewals, SLA policies, import, billing through Finance | M5, M6 | A renewal, a mid-year site, an instalment plan and a site with two contracts each go from deal to paid invoice |
+| | **Cloud move and Contracts go-live** | M7 | HRFlow and Contracts run in the cloud with real data |
+| 3a | Site systems and version records | M8 | Every supported site shows its products, their current versions, and whether each is covered |
+| 3b | Tickets, cover checks, SLA clocks, sessions, incidents, on-demand charging | M9, M10 | One covered, one on-demand and one critical request are completed end to end |
+| | **Support Desk go-live** | M11 | The team works from it every day |
+| 4 | Email from the platform, upgrade planning, checklists, PDF site report, time reports | Later | One product release is rolled out to all its sites from the system |
+| 5 | Client portal | Later | Separate security review passed |
+| 6 | Live chat, if clients use the portal and ask for it | Later | Someone is on duty to answer |
+
+The milestones and their user stories are in [implementation-plan.md](implementation-plan.md). Feature work starts only after its screens are agreed ([ux-design-phase.md](ux-design-phase.md)).
 
 - **The move to the cloud falls between building phase 2 and using it for real.** After that, each phase is built locally and then released. The final import of real contracts and versions happens there.
 - **3a comes before tickets** because knowing what is installed where is useful on its own and needs little else. It can start alongside phase 2 if you want results sooner.
@@ -430,20 +440,31 @@ Phases say **what** is built. Where it runs (PC, laptop, cloud) is in the [deplo
 
 ### Tests that must pass before real use
 
+Each go-live needs only the tests for what it switches on, plus all earlier ones.
+
+**Contracts go-live (M7)**
+
 1. The Support service crashes right after an agreement is accepted: one draft invoice still appears, never two.
-2. The same event arrives twice, and an old one arrives late: nothing changes.
-3. HRFlow is down: signed-in staff can still open a ticket, check cover and request an invoice, which arrives once HRFlow is back.
-4. A site or product joins mid-year, a client pays in instalments, extra hours are sold: each has its own invoice.
+2. The same message arrives twice, and an old one arrives late: nothing changes. This holds even if the invoice was voided in between.
+3. HRFlow is down: signed-in staff can still work on agreements and request an invoice, which arrives once HRFlow is back.
+4. A site or product joins mid-year and a client pays in instalments: each has its own invoice.
 5. A renewal is paid late after grace: the anniversary does not move and no days are counted twice.
 6. A payment is reversed: a manager is alerted and cover continues.
-7. A user is archived: the Support service refuses them within a minute, or within 1 hour if events are down.
+7. A user is archived: the Support service refuses them within a minute, or within 1 hour if every message fails.
 8. A page on the Support service hostname cannot read or change HRFlow.
-9. A token for the Support service is refused by HRFlow, and a user with only Support Desk permissions is refused by the Contracts API.
+9. A token for the Support service is refused by HRFlow, and a user without Contracts permissions is refused by the Contracts API.
 10. `/internal` cannot be reached from outside.
-11. A user without the permission cannot see connection details, prices or another role's actions through the API.
-12. A DICOM file and a renamed program are refused; a purged file cannot be opened.
-13. One service's database is restored from yesterday: after the repair steps, the daily check is clean.
-14. A site has contracts for product A only: a ticket for A is covered, one for B is chargeable, and changing the ticket from A to B checks cover again.
+11. A user working only in Support is not signed out for being idle in HRFlow; an unused open screen is.
+12. One service's database is restored from yesterday: after the repair steps, the daily check is clean.
+
+**Support Desk go-live (M11)**
+
+13. A site has a contract for product A only: a ticket for A is covered, one for B is chargeable, and changing the ticket from A to B checks cover again.
+14. Two jobs for a trusted client are accepted at the same moment and only one fits the limit: only one starts.
+15. Extra hours are sold on an on-demand job: they get their own invoice.
+16. A ticket is typed in three hours after the client called: the first-response time counts from the call.
+17. A user without the permission cannot see connection details, prices or another role's actions through the API.
+18. A DICOM file and a renamed program are refused; a purged file cannot be opened.
 
 ## 9. Rules and defaults
 

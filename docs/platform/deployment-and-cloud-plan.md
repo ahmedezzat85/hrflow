@@ -103,9 +103,9 @@ flowchart TB
 |---|---|---|
 | HRFlow | One VM with the existing Compose stack | It keeps payroll previews and repeat-request protection in memory, so it can run only one process |
 | Support service (both apps) | Cloud Run, one service holding pages and API | Not on HRFlow's VM: containers on one VM share its cloud identity and fail together with payroll. On Cloud Run the Support service has its own identity and limits |
-| Workers | A scheduled job every minute on Cloud Run; a container on the VM for HRFlow | Cloud Run stops idle services, so a background loop there is not reliable |
+| Workers | A scheduled job every minute on Cloud Run; a container on the VM for HRFlow | Cloud Run stops idle services, so a background loop there is not reliable. Urgent messages (access removal) are sent at once and only retried by the worker |
 | Database | One Cloud SQL PostgreSQL, one database and login per service, no public address | Patching, encryption and point-in-time recovery are included |
-| Support service's files | One private bucket, with contracts and tickets in separate folders | HRFlow's files stay out of the Support service's reach |
+| Support service's files | Two private buckets: signed contracts, and ticket attachments | Contracts must be kept; ticket files must be erasable. Different rules for versions and deletion need different buckets |
 | HRFlow's files | Moved to a private bucket soon after the move | Then the VM holds nothing that cannot be rebuilt |
 | Front door | Google load balancer with Identity-Aware Proxy | Same idea as Access in stage 2: only company accounts reach the apps |
 | Environments | Separate Google projects for staging and production | A mistake in staging cannot touch production |
@@ -138,10 +138,21 @@ What happens to a request to `support.domain.ai`:
 
 - **The Support service is one image** holding the API and the built pages, so the two always match. Files with a version in their name are cached for a long time; the page itself never is. A content delivery network can be added later by path, without a new hostname.
 - **HRFlow keeps its current layout:** nginx serves the page and passes `/api` to the backend.
-- **Internal calls** use a private address, not these hostnames. On Cloud Run, switch off the automatic `run.app` address, or people can go around the front door.
+- **Internal calls** use a private address, not these hostnames. See "Private connection" below.
 - **`domain.ai` is shared with other systems such as VPAX.** Browsers treat all its subdomains as one site, so remove DNS records that point to services you no longer use: someone could claim one and publish a page there. If anyone outside the company controls any subdomain, use a separate domain for these internal apps.
 - **Reserve `help.domain.ai`** for the client portal. Until it exists, do not point it anywhere.
 - **Google sign-in:** only HRFlow's address is registered with Google. The Support service signs in through HRFlow.
+
+### Private connection between the two services
+
+| Direction | How | Protection |
+|---|---|---|
+| Support service (Cloud Run) to HRFlow (VM) | Cloud Run sends its traffic into the private network; HRFlow listens for `/internal` on its private address, on its own port | A firewall rule admits only the Support service's network range, and the call carries its identity |
+| HRFlow (VM) to Support service | The service's own `run.app` address, called from inside the private network | Cloud Run accepts traffic only from the private network and the load balancer, so the same address is dead from the internet. The call carries HRFlow's identity |
+
+- The front door never routes `/internal`.
+- Prove both directions, and that the internet cannot use either, before moving any data.
+- In stages 1 and 2 both services share one Docker network, and the same identity checks apply.
 
 ### Security
 
@@ -166,9 +177,9 @@ What happens to a request to `support.domain.ai`:
 | Data we may lose | 15 minutes | 15 minutes |
 | Time to be back | 4 hours | 4 hours |
 
-- Point-in-time recovery for 14 days, plus a nightly dump **per database**, because recovery restores the whole server and not one service.
+- Point-in-time recovery for 7 days (the [most that Cloud SQL's standard Enterprise edition allows](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/configure-pitr); more needs the dearer Enterprise Plus), plus a nightly dump **per database**, because recovery restores the whole server and not one service.
 - **A copy the attacker cannot delete:** nightly dumps also go to a bucket in another project, with a lock that prevents deletion for 30 days. Whoever takes over production cannot destroy it.
-- Files are versioned for 30 days. The attachment "purge" also removes versions, so purged data survives only in backups, for 30 days at most.
+- Signed contracts are versioned for 30 days and copied to the locked bucket. **Ticket attachments are not copied there**; they are versioned for 30 days in their own bucket, and a purge removes every version at once. After a restore, the list of purged files is applied again before anyone can open files.
 - The encryption passphrase and recovery steps are kept outside the cloud account.
 - **Rehearse every 3 months:** once for everything, once for a single service, including the repair steps in the architecture plan.
 - **When everything is down:** a one-page paper procedure. Who answers clients, a weekly export of covered sites, products and phone numbers, and a form for work done, typed in afterwards.
@@ -217,10 +228,10 @@ These concern HRFlow production as it runs now and do not wait for the cloud.
 
 ## 6. Go-live checklist
 
-Real data may enter an environment only when every line is true.
+Used twice: when Contracts goes live and when Support Desk goes live. Real data may enter an environment only when every line is true.
 
 - [ ] Sign-in fixes 1 to 5 are live ([sign-in-security-fixes.md](sign-in-security-fixes.md)) and 2-step verification is required for all staff.
-- [ ] Every test in the architecture plan, section 8, passes in this environment.
+- [ ] The tests for this go-live (architecture plan, section 8) pass in this environment.
 - [ ] `/internal`, the database and SSH are unreachable from outside.
 - [ ] Each service's identity is refused by the other service's database, files and secrets.
 - [ ] A full restore and a single-service restore have been done, inside the target times.
@@ -237,8 +248,9 @@ Real data may enter an environment only when every line is true.
 | When | Do |
 |---|---|
 | Now | Section 5, items 1 and 2 |
-| With phase 1a | Stage 1, then stage 2 as soon as sign-in works across the two services. Sign-in fix 1 comes with stage 2 |
-| Before phase 2 ends | Choose region, domain and budget; staging project as code |
-| Before any real contract is entered | HRFlow moved to the cloud and the go-live checklist passed |
+| Milestones M1 to M3 | Stage 1 |
+| Milestone M4 | Stage 2, with sign-in fix 1 |
+| Before M7 starts | Choose region, domain and budget |
+| Milestone M7 | Staging, HRFlow's move, the go-live checklist, then real contracts |
 
 **What waits:** if you want to use Contracts or Support for real before the cloud is ready, the current PC beside HRFlow is the better place, not the laptop. It already holds production data and has backups. The lines of the checklist about cloud services would not apply; the rest would.
