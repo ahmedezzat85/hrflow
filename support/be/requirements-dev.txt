@@ -1,0 +1,5 @@
+# Test-only packages; not installed in the image.
+-r requirements.txt
+-e ../../libs/platform_kit
+pytest==8.3.2
+httpx==0.27.2

@@ -1,0 +1,55 @@
+"""Support service API. Pages for Contracts and Support Desk come later (screens are designed separately)."""
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from platform_kit.db import make_engine
+
+from app.config import Settings, load_settings
+from app.migrate import head_revision
+
+
+def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    if engine is None:
+        if not settings.database_url:
+            raise RuntimeError("SUPPORT_DATABASE_URL is not set")
+        engine = make_engine(settings.database_url, application_name="support")
+
+    app = FastAPI(title="Support service", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.engine = engine
+    expected = head_revision()
+
+    @app.get("/api/health")
+    def health() -> dict:
+        """The process is up. Says nothing about the database."""
+        return {"status": "ok", "service": "support"}
+
+    @app.get("/api/health/ready")
+    def ready():
+        """Ready only when the database answers and its schema matches this code. The service never migrates
+        itself: a pending migration keeps it not-ready until the separate migration step has run."""
+        try:
+            with engine.connect() as conn:
+                exists = conn.execute(text("SELECT to_regclass('service.alembic_version')")).scalar()
+                current = (
+                    conn.execute(text("SELECT version_num FROM service.alembic_version")).scalar() if exists else None
+                )
+        except Exception:
+            return JSONResponse({"status": "not ready", "reason": "database unavailable"}, status_code=503)
+        if current != expected:
+            return JSONResponse({"status": "not ready", "reason": "migrations pending"}, status_code=503)
+        return {"status": "ready", "schema": current}
+
+    return app
+
+
+def app_factory() -> FastAPI:
+    return create_app()
+
+
+if __name__ == "__main__":  # pragma: no cover
+    import uvicorn
+
+    uvicorn.run(app_factory(), host="0.0.0.0", port=8000)
