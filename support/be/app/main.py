@@ -5,9 +5,12 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from platform_kit.db import make_engine
+from platform_kit.logs import configure_logging
+from platform_kit.web import CorrelationMiddleware
 
 from app.config import Settings, load_settings
 from app.migrate import head_revision
+from app.service.session import make_session_factory
 
 
 def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
@@ -17,8 +20,11 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             raise RuntimeError("SUPPORT_DATABASE_URL is not set")
         engine = make_engine(settings.database_url, application_name="support")
 
+    configure_logging("support", settings.log_level)
     app = FastAPI(title="Support service", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(CorrelationMiddleware)
     app.state.engine = engine
+    app.state.sessions = make_session_factory(engine)
     expected = head_revision()
 
     @app.get("/api/health")

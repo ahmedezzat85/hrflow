@@ -26,7 +26,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M1 | BASE-1 Empty Support service | M | - | In review | [#265](https://github.com/ahmedezzat85/hrflow/pull/265) | 13 tests on PostgreSQL 16/18 (health, readiness, login isolation, schema rights, migrations); test stack checked in CI |
 | M1 | BASE-2 Module boundaries | S | - | In review | [#266](https://github.com/ahmedezzat85/hrflow/pull/266) | `tools/check_boundaries.py` runs in CI; 5 tests prove it catches each kind of breach and that tables sit in their module's schema |
 | M1 | BASE-3 Pipeline | M | - | In review | [#267](https://github.com/ahmedezzat85/hrflow/pull/267) | `support-ci.yml`: tests on PostgreSQL 16, boundary check, pip-audit, gitleaks on new commits, Trivy image scan, test stack; docs-only changes skip; 7 tests on the skip rule and that every job uses GitHub-hosted runners |
-| M1 | BASE-4 Audit and logs | S | - | Planned | | |
+| M1 | BASE-4 Audit and logs | S | - | In review | [#268](https://github.com/ahmedezzat85/hrflow/pull/268) | 15 tests: each field rule, decisions need a person and a reason, no change without an actor, add-only for the runtime login and (by trigger) the owner, a field without a rule fails; logs carry a correlation id and hold no tokens, emails, phone numbers or passwords |
 | M1 | BASE-5 File storage | M | - | Planned | | |
 | M1 | MSG-1a Outbox and message format (Support) | S | - | Planned | | |
 | M1 | MSG-1b Receiving: repeats and old versions change nothing (Support) | S | - | Planned | | |

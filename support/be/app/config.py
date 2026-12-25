@@ -12,6 +12,7 @@ class Settings:
     migration_database_url: str
     # Name of the runtime login, so migrations can grant it access to new tables.
     app_role: str
+    log_level: str = "INFO"
 
 
 def load_settings() -> Settings:
@@ -20,4 +21,5 @@ def load_settings() -> Settings:
         database_url=os.getenv("SUPPORT_DATABASE_URL", ""),
         migration_database_url=os.getenv("SUPPORT_MIGRATION_DATABASE_URL", ""),
         app_role=os.getenv("SUPPORT_APP_ROLE", "support_app"),
+        log_level=os.getenv("SUPPORT_LOG_LEVEL", "INFO"),
     )
