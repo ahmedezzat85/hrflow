@@ -15,6 +15,10 @@ class Settings:
     log_level: str = "INFO"
     # JSON list of the public keys of services that may call /internal/v1 (MSG-2)
     trusted_keys_file: str = ""
+    # Delivering messages to HRFlow (MSG-1c): its address and this service's private signing key
+    hrflow_internal_url: str = ""
+    signing_key_file: str = ""
+    signing_key_id: str = ""
 
 
 def load_settings() -> Settings:
@@ -25,4 +29,7 @@ def load_settings() -> Settings:
         app_role=os.getenv("SUPPORT_APP_ROLE", "support_app"),
         log_level=os.getenv("SUPPORT_LOG_LEVEL", "INFO"),
         trusted_keys_file=os.getenv("SUPPORT_TRUSTED_KEYS_FILE", ""),
+        hrflow_internal_url=os.getenv("SUPPORT_HRFLOW_INTERNAL_URL", ""),
+        signing_key_file=os.getenv("SUPPORT_SIGNING_KEY_FILE", ""),
+        signing_key_id=os.getenv("SUPPORT_SIGNING_KEY_ID", ""),
     )
