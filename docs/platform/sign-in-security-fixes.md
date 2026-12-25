@@ -1,7 +1,7 @@
 # Sign-in security fixes
 
 **Status:** Deferred by the owner, December 23, 2026. Nothing here is implemented.
-**Deadline:** fixes 1 to 3 before HRFlow moves to the cloud; 4 and 5 before the first new app goes live.
+**Deadline:** fix 1 when the test laptop is opened to the internet; 2 and 3 before HRFlow moves to the cloud; 4 and 5 before the first new app holds real data. See [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md).
 **Source:** review of `be/auth.py`, `be/google_oauth.py`, `be/routers/auth.py`, `be/core/permissions.py` and `deploy/prod/nginx/` on December 23, 2026. The 30 tests in `be/tests/test_oauth_sessions.py` passed.
 
 The base is sound: authorization-code flow with PKCE, `HttpOnly` cookie, encrypted refresh tokens, cross-site write check, and permissions read from the database on every request.
