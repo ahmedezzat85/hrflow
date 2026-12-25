@@ -25,7 +25,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M0 | PREP-3 Make production safe | S | - | Planned: the owner moved these changes to the deployment phase (2026-12-25); M1 coding goes ahead without touching the running system | | |
 | M1 | BASE-1 Empty Support service | M | - | In review | [#265](https://github.com/ahmedezzat85/hrflow/pull/265) | 13 tests on PostgreSQL 16/18 (health, readiness, login isolation, schema rights, migrations); test stack checked in CI |
 | M1 | BASE-2 Module boundaries | S | - | In review | [#266](https://github.com/ahmedezzat85/hrflow/pull/266) | `tools/check_boundaries.py` runs in CI; 5 tests prove it catches each kind of breach and that tables sit in their module's schema |
-| M1 | BASE-3 Pipeline | M | - | Planned | | |
+| M1 | BASE-3 Pipeline | M | - | In review | BASE3_PR | `support-ci.yml`: tests on PostgreSQL 16, boundary check, pip-audit, gitleaks on new commits, Trivy image scan, test stack; docs-only changes skip; 7 tests on the skip rule and that every job uses GitHub-hosted runners |
 | M1 | BASE-4 Audit and logs | S | - | Planned | | |
 | M1 | BASE-5 File storage | M | - | Planned | | |
 | M1 | MSG-1a Outbox and message format (Support) | S | - | Planned | | |
