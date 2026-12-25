@@ -1,0 +1,94 @@
+# Implementation status
+
+One row per story of the [implementation plan](implementation-plan.md). Update it in the same pull request as the work. Check the code before trusting a row.
+
+**States:** Planned, In progress, In review, Merged, Accepted. *Merged* means the code is on `main` with its tests passing. *Accepted* means the owner saw it work and agreed; only the owner sets it.
+
+## Design rounds
+
+| Round | State | Approved on |
+|---|---|---|
+| 0 Foundations | In progress | |
+| 1 Clients and Contracts | Planned | |
+| 2 Finance side | Planned | |
+| 3 Installed systems | Planned | |
+| 4 Support Desk | Planned | |
+
+## Stories
+
+Large stories (L) are split into rows such as `SIGN-2a` before they start.
+
+| Milestone | Story | Size | Design round | State | Pull request | Test evidence |
+|---|---|---|---|---|---|---|
+| M0 | PREP-1 Update the agent rules | S | - | In review | | |
+| M0 | PREP-2 Record the decisions | S | - | In review | | |
+| M0 | PREP-3 Make production safe | S | - | Planned | | |
+| M1 | BASE-1 Empty Support service | M | - | Planned | | |
+| M1 | BASE-2 Module boundaries | S | - | Planned | | |
+| M1 | BASE-3 Pipeline | M | - | Planned | | |
+| M1 | BASE-4 Audit and logs | S | - | Planned | | |
+| M1 | BASE-5 File storage | M | - | Planned | | |
+| M1 | MSG-1 Reliable messages | L | - | Planned | | |
+| M1 | MSG-2 Service identities | S | - | Planned | | |
+| M2 | SIGN-1 Permissions for the new apps | M | Existing page | Planned | | |
+| M2 | SIGN-2 HRFlow issues sign-in codes | L | - | Planned | | |
+| M2 | SIGN-3 Support session | M | 0 | Planned | | |
+| M2 | SIGN-4 Access removal and sign-out | M | - | Planned | | |
+| M2 | SIGN-5 Cross-site protection | S | - | Planned | | |
+| M2 | SIGN-6 Home page and app shell | M | 0 | Planned | | |
+| M3 | MSG-3 Staff, client, product and holiday copies | M | 0 | Planned | | |
+| M3 | CLI-1 Client page | M | 1 | Planned | | |
+| M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
+| M3 | CLI-3 New client | M | 1, 2 | Planned | | |
+| M3 | CLI-4 Supported products | S | 1 | Planned | | |
+| M4 | LAP-1 Laptop installation | M | - | Planned | | |
+| M4 | LAP-2 Remote access | M | - | Planned | | |
+| M4 | LAP-3 Failure tests | M | - | Planned | | |
+| M4 | LAP-4 Backups and alerts | S | - | Planned | | |
+| M5 | CON-1 Record a deal | M | 1 | Planned | | |
+| M5 | CON-2 Price lines | M | 1 | Planned | | |
+| M5 | CON-3 Cover | L | 1 | Planned | | |
+| M5 | CON-4 Several contracts and mid-year additions | M | 1 | Planned | | |
+| M5 | CON-5 Early release and grace | S | 1 | Planned | | |
+| M5 | CON-6 Renewals | M | 1 | Planned | | |
+| M5 | CON-7 SLA policies | S | 1 | Planned | | |
+| M5 | CON-8 Contracts dashboard | M | 1 | Planned | | |
+| M5 | CON-9 Import | M | 1 | Planned | | |
+| M5 | CON-10 Contract documents | S | 1 | Planned | | |
+| M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
+| M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
+| M6 | BIL-3 Payment status | M | 1 | Planned | | |
+| M6 | BIL-4 Instalments | M | 1 | Planned | | |
+| M6 | BIL-5 Reissue | S | 2 | Planned | | |
+| M6 | BIL-6 Daily check | M | 2 | Planned | | |
+| M7 | CLD-1 Cloud base | L | - | Planned | | |
+| M7 | CLD-2 Release pipeline | M | - | Planned | | |
+| M7 | CLD-3 Sign-in fixes 2 to 5 | L | - | Planned | | |
+| M7 | CLD-4 Backups and restore | M | - | Planned | | |
+| M7 | CLD-5 Alerts | S | - | Planned | | |
+| M7 | CLD-6 Move HRFlow | L | - | Planned | | |
+| M7 | CLD-7 Contracts go-live | M | - | Planned | | |
+| M8 | SYS-1 Product versions | S | 3 | Planned | | |
+| M8 | SYS-2 Systems at a site | M | 3 | Planned | | |
+| M8 | SYS-3 Version history | M | 3 | Planned | | |
+| M8 | SYS-4 Connection details | S | 3 | Planned | | |
+| M8 | SYS-5 Import and version report | M | 3 | Planned | | |
+| M9 | TKT-1 Open a ticket | M | 4 | Planned | | |
+| M9 | TKT-2 Cover check | M | 4 | Planned | | |
+| M9 | TKT-3 Queue | M | 4 | Planned | | |
+| M9 | TKT-4 Work a ticket | M | 4 | Planned | | |
+| M9 | TKT-5 Messages | M | 4 | Planned | | |
+| M9 | TKT-6 Attachments | L | 4 | Planned | | |
+| M9 | TKT-7 Notices | M | 4 | Planned | | |
+| M9 | TKT-8 Tickets inside Contracts | S | 4 | Planned | | |
+| M10 | SLA-1 Clocks | L | 4 | Planned | | |
+| M10 | SLA-2 Pauses | S | 4 | Planned | | |
+| M10 | OPS-1 Remote sessions and time | M | 4 | Planned | | |
+| M10 | OPS-2 Install and upgrade tickets | S | 4 | Planned | | |
+| M10 | OPS-3 Incidents | M | 4 | Planned | | |
+| M10 | PAY-1 On-demand price | L | 4 | Planned | | |
+| M10 | PAY-2 Trusted clients, waivers and critical starts | M | 4 | Planned | | |
+| M11 | LIVE-1 Checks first | M | - | Planned | | |
+| M11 | LIVE-2 Import | S | - | Planned | | |
+| M11 | LIVE-3 Two-week trial | M | - | Planned | | |
+| M11 | LIVE-4 Switch | S | - | Planned | | |

@@ -1,6 +1,6 @@
 # UI/UX design phase: Contracts and Support Desk
 
-**Status:** Draft for owner review, December 25, 2026. Starts after [implementation-plan.md](implementation-plan.md) is approved.
+**Status:** Started December 25, 2026, with round 0.
 
 **Goal:** you click through every screen, with realistic made-up data, and agree it before anyone builds it.
 
@@ -14,7 +14,7 @@
 | 3 Installed systems | Systems, versions, connection details, version report | M8 |
 | 4 Support Desk | Tickets, cover, deadlines, sessions, incidents, on-demand charging | M9, M10 |
 
-Rounds run in this order. **Feature work starts when all five are approved.** If you prefer results sooner, building can follow each approved round, but a later round may then force changes to finished screens.
+Rounds run in this order. **A screen is built only after its round is approved.** Building may follow each approved round, with one limit: step 1 (the work flow) of **all five rounds** is agreed before M5 starts, so a surprise in tickets cannot force changes to finished contracts.
 
 ## 2. What happens in a round
 
@@ -97,6 +97,13 @@ The ticket page and the queue are the most important screens of the project, so 
 | 8 | Which sites still run the old version? | Two clicks |
 | 9 | Finance receives a draft for a new client | The accountant knows what to complete |
 | 10 | One fault hits five clients | One incident, five tickets, no names mixed |
+| 11 | The ticket has the wrong product; correct it after work started | The change of cover is clear and the first answer is kept |
+| 12 | Finance reverses a payment after work started | The manager sees what happened and what to decide |
+| 13 | Paid hours run out in the middle of a session | The engineer sees it coming and asks the client |
+| 14 | An imported contract has one unpaid part | Cover and open balance are both clear |
+| 15 | A request comes for a site we have not registered | The ticket opens at once and is linked later, without a duplicate |
+
+Screens are tried with difficult data: long product names, Arabic names, many installations at one site and several years of history.
 
 ## 5. Design rules
 
@@ -121,7 +128,7 @@ The ticket page and the queue are the most important screens of the project, so 
 
 ## 7. The phase is complete when
 
-- [ ] All five rounds are approved in writing (a comment on the pull request is enough).
+- [ ] All five rounds are approved by you, and the date is in [implementation-status.md](implementation-status.md).
 - [ ] Every story with a screen in the implementation plan points to its approved design.
 - [ ] Rules that changed during design are updated in the architecture plan.
 - [ ] The scenarios were done by you and at least one other person.

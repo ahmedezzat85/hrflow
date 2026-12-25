@@ -19,6 +19,7 @@ Before initiating architectural changes, writing code, or making design assumpti
 | Architecture/boundaries | [02-architecture-and-domain-boundaries.md](02-architecture-and-domain-boundaries.md) |
 | Approved decisions | [04-decision-log.md](04-decision-log.md) |
 | Recommended sequence | [05-roadmap-and-next-slices.md](05-roadmap-and-next-slices.md) |
+| Planned Support service (Contracts, Support Desk) | [../platform/architecture-plan.md](../platform/architecture-plan.md), [../platform/implementation-plan.md](../platform/implementation-plan.md) |
 | Unresolved owner choices | [06-open-questions.md](06-open-questions.md) |
 | RBAC design, role matrix, and delivery plan | [rbac/technical-spec.md](rbac/technical-spec.md), [rbac/permission-matrix.md](rbac/permission-matrix.md), [rbac/implementation-plan.md](rbac/implementation-plan.md) |
 | Finance history/design context | [00-architecture-blueprint.md](../finance-module/00-architecture-blueprint.md) and [01-implementation-plan.md](../finance-module/01-implementation-plan.md) |
