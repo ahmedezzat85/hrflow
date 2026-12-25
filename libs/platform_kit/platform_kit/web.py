@@ -23,6 +23,7 @@ class CorrelationMiddleware:
         incoming = dict(scope.get("headers") or []).get(HEADER, b"").decode("latin-1")
         cid = context.accept_correlation_id(incoming)
         token = context.set_correlation_id(cid)
+        actor_token = context.set_actor(None)  # each request starts with nobody; auth sets who it is
         started = time.monotonic()
         status = {"code": 500}
 
@@ -46,4 +47,5 @@ class CorrelationMiddleware:
                     "duration_ms": round((time.monotonic() - started) * 1000, 1),
                 },
             )
+            context.reset_actor(actor_token)
             context.reset_correlation_id(token)

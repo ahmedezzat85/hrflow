@@ -10,6 +10,10 @@ curl -fsS http://127.0.0.1:58080/api/health >/dev/null || fail "test HRFlow is n
 curl -fsS http://127.0.0.1:58081/api/health/ready >/dev/null || fail "Support service is not ready"
 echo "OK: test HRFlow and Support service are up"
 
+code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:58081/internal/v1/ping)
+[ "$code" = 401 ] || fail "an internal call without a service identity got $code, not 401"
+echo "OK: internal calls without a service identity are refused"
+
 # Passwords are passed through the container environment, never printed.
 if dc exec -T db sh -c 'PGPASSWORD="$SUPPORT_APP_PASSWORD" psql -h 127.0.0.1 -U "$SUPPORT_APP_USER" -d "$HRFLOW_DB_NAME" -c "select 1"' >/dev/null 2>&1; then
   fail "the Support login could open the HRFlow database"
