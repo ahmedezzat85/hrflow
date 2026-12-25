@@ -17,6 +17,8 @@ This document serves as the durable architecture anchor and domain boundary refe
 
 ## 2. Architecture at a Glance
 
+> **Planned (D-076, not built):** a second service, Support, will sit beside HRFlow with its own database and a Vue frontend. This document describes HRFlow as it is today; the plan is in [../platform/architecture-plan.md](../platform/architecture-plan.md).
+
 HRFlow is a single-deployment **modular monolith** with three core tiers:
 
 - **Backend:** FastAPI application ([be/main.py](../../be/main.py)) structured into routers ([be/routers/](../../be/routers/), [be/finance/routers/](../../be/finance/routers/)), services ([be/services/](../../be/services/), [be/finance/services/](../../be/finance/services/)), and repositories ([be/repositories/sql/](../../be/repositories/sql/), [be/finance/repositories/](../../be/finance/repositories/)).

@@ -16,13 +16,26 @@ HRFlow is an internal HR and finance management system for one company (Voyance 
 
 ## Stack and Boundaries
 
+This section describes HRFlow (`be/`, `fe/`). The planned Support service has its own rules, below.
+
 - **Backend:** `be/` — Python, FastAPI, `uvicorn`.
 - **Data store:** relational SQL through SQLAlchemy and Alembic (SQLite for local development and tests, PostgreSQL for staging and production). `Config` rejects any `STORAGE_ENGINE` other than `sql`. Google Sheets is an export destination only (`be/sheets_client.py`, `be/services/export.py`).
 - **File storage:** `StorageClient` (`be/storage.py`) with a Google Drive driver owned by the service account (`be/drive_client.py`) and a local filesystem driver. Employee documents use employee subfolders; shared documents use the Company Documents folder.
 - **Authentication:** Google OAuth authorization-code flow (D-050). The backend exchanges the sign-in code, keeps the Google refresh token encrypted in `auth_sessions`, and issues HRFlow's own short-lived JWT (`PyJWT`) in an `HttpOnly` cookie (`hrflow_session`); the server renews the JWT from Google while the session lives (30 days at most).
 - **Frontend:** `fe/` — vanilla HTML/CSS/JavaScript, bundled with Vite and `vite-plugin-singlefile` into a single deployable HTML artifact (`fe/dist/index.html`). Source of truth is `fe/src/`.
-- **No React:** do not introduce React or another frontend framework unless explicitly approved.
+- **No framework in `fe/`:** do not introduce React, Vue or another frontend framework there unless explicitly approved. `support/fe` uses Vue (D-076).
 - **Configuration:** the backend reads environment variables only. For local development the repo-root `.env` (template `.env.example`) is loaded; production uses a host `.env` (template `.env.prod.example`) that `deploy/prod/docker-compose.yml` passes through explicitly, with no hidden values. Secret files (Google service account key) live in `secrets/` (gitignored) and are mounted read-only in containers. The browser config is `fe/config.js` (gitignored, template `config-example.js`) in development and is generated from container env at start in production. A new `os.getenv` in `be/` must be added to both templates and to compose (`be/tests/test_env_contract.py` enforces this). Never commit secrets or environment-specific configuration.
+
+## Support Service (planned, D-076)
+
+A second service will run two apps, Contracts and Support Desk. The approved baseline is in `docs/platform/`: `architecture-plan.md` (rules), `implementation-plan.md` (stories), `implementation-status.md` (progress), `ux-design-phase.md` (screens). Do not reopen its decisions unless the code proves one impossible; then stop and ask the owner.
+
+- **Do not start:** a coding milestone without the owner's go-ahead, a screen without an approved design, or a large (L) story before it is split.
+- **Folders:** `support/be` (FastAPI, modules `clients`, `contracts`, `desk`), `support/fe` (Vue 3, TypeScript, Tailwind mapped to `fe/src/styles/tokens.css`), `libs/platform_kit` (shared code without business rules).
+- **Module rule:** a module reads and writes only its own tables and calls others through their functions. `desk` may call `contracts`; `contracts` never calls `desk`; both may call `clients`.
+- **Service rule:** HRFlow and Support never read each other's database. They use `/internal/v1` calls and outbox messages. Support never creates ledger, payment or invoice records itself; it sends billing requests to Finance.
+- **Never** put ticket text, connection details, file contents or tokens in logs or audit rows, and never put real client data in tests, mock-ups or the repository, which is public.
+- **Status:** update `implementation-status.md` in the same pull request as the story. Only the owner sets a story to Accepted.
 
 ## Non-Negotiables
 

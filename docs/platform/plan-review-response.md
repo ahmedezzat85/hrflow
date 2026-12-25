@@ -80,3 +80,16 @@ Each claim was checked against the code or the vendor's documentation. "Do now" 
 | 14 | 14 days of recovery needs a dearer edition | Correct | 7 days plus nightly dumps |
 
 One remark was out of date: the plan is on `main` since pull request #261 merged.
+
+## Final review (December 25, 2026)
+
+All seven findings were accepted: stronger production safety, messaging before sign-in, one storage base, billing states for imported contracts, renewals per product and site, checks before the support trial, and an audit rule per kind of data. Changed on the way:
+
+| Comment | What we do |
+|---|---|
+| Remove the GitHub runner from production now | Stop it between releases; it goes with the cloud move, which replaces the release method anyway |
+| Import fields for billing history | Shorter: link to the HRFlow invoice where one exists, instead of typing amounts again |
+| Run design and coding side by side | Yes, with two limits: all work flows agreed before M5, and at most one design round and one milestone waiting for the owner |
+| Status document with seven states | Five states |
+
+No further plan reviews are planned. The next ones look at working software after M2, M6 and at M7.

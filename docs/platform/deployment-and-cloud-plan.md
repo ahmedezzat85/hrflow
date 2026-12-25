@@ -1,6 +1,6 @@
 # Deployment and cloud plan
 
-**Status:** Draft for owner review. Nothing here is built yet.
+**Status:** Baseline approved by the owner, December 25, 2026. Nothing here is built yet.
 **Last reviewed:** December 23, 2026
 **Covers:** where the platform runs, how it is protected, backed up, watched and updated. What the apps do is in [architecture-plan.md](architecture-plan.md).
 
@@ -221,7 +221,7 @@ These concern HRFlow production as it runs now and do not wait for the cloud.
 
 | # | Finding | Action |
 |---|---|---|
-| 1 | The repository is public and the production PC is a GitHub runner. The deploy workflow itself is safe (release tags and manual starts only), but a pull request can add its own workflow asking for that machine. GitHub advises against this combination | In GitHub: Settings, Actions, General, require approval for **all external contributors**, and read workflow changes before approving. Better: make the repository private, or replace the runner with a script on the PC that checks for new releases |
+| 1 | The repository is public and the production PC is a GitHub runner. The deploy workflow itself is safe (release tags and manual starts only), but a pull request can add its own workflow asking for that machine. GitHub advises against this combination | In GitHub: Settings, Actions, General, require approval for **all external contributors**, and read workflow changes before approving. Until the cloud move, **stop the runner and start it only for a release**. Better still: make the repository private, after checking what the GitHub plan then limits (auto-merge, branch rules, test minutes) |
 | 2 | The web container listens on port 80 on every network interface of the PC, without HTTPS | If nobody uses it from another computer, set `HRFLOW_HTTP_PORT=127.0.0.1:80` in the host `.env`. Otherwise add HTTPS |
 | 3 | Dumps go to a local folder and, if set, a Drive-synced folder. Anyone controlling the PC could delete both | Keep one copy that the PC cannot delete, such as a disk that is unplugged after each weekly copy |
 | 4 | Restore is documented; no rehearsal is recorded | Restore once to a test container and write down the time it took |
@@ -250,6 +250,7 @@ Used twice: when Contracts goes live and when Support Desk goes live. Real data 
 | Now | Section 5, items 1 and 2 |
 | Milestones M1 to M3 | Stage 1 |
 | Milestone M4 | Stage 2, with sign-in fix 1 |
+| Before M5 starts | Cost estimate for the cloud |
 | Before M7 starts | Choose region, domain and budget |
 | Milestone M7 | Staging, HRFlow's move, the go-live checklist, then real contracts |
 

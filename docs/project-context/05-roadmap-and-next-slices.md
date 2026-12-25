@@ -403,6 +403,10 @@ Phases in `docs/finance-module/analytics-page-plan.md`. Phases 1 (page and Reven
 
 Analytics hub (D-069) and Egypt income report (D-070): built (H1 to H4, December 6, 2026). Plans: `docs/finance-module/analytics-hub-plan.md` and `docs/finance-module/income-report-plan.md`. Later: card previews on the gallery, server-side preferences, more reports switched on from the shelf.
 
+## 3T. Platform and Support Service (D-076 accepted December 25, 2026; design started, no code)
+
+Milestones, stories and progress are kept in [../platform/implementation-plan.md](../platform/implementation-plan.md) and [../platform/implementation-status.md](../platform/implementation-status.md), not here.
+
 ## 4. Deferred Until Decision
 
 The following initiatives remain on hold until formally decided in [04-decision-log.md](04-decision-log.md):

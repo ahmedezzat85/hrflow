@@ -1,6 +1,6 @@
 # Company platform: architecture plan
 
-**Status:** Draft 4 for owner review. Nothing here is built yet.
+**Status:** Baseline approved by the owner, December 25, 2026. Nothing here is built yet.
 **Last reviewed:** December 25, 2026. Corrected after a third external review; what was accepted, changed or refused is in [plan-review-response.md](plan-review-response.md).
 **Where and how it runs** (same PC, old laptop, cloud, security, backups) is a separate document: [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md).
 **What gets built, in which order:** [implementation-plan.md](implementation-plan.md). **Screens:** [ux-design-phase.md](ux-design-phase.md).
@@ -360,7 +360,7 @@ Rules:
 
 The system records the deal, not the conversation. A `proposed` agreement holds only client, sites, products, expected amount, owner, next follow-up date and the signed file.
 
-Rule: **no active agreement in the system, no coverage.** This makes staff enter every deal without turning the app into a CRM. Renewals create a `proposed` agreement 60 days before the end date, once per agreement and year.
+Rule: **no active agreement in the system, no coverage.** This makes staff enter every deal without turning the app into a CRM. Sixty days before an entitlement ends, a renewal is prepared for that product and site. Items of one client that end close together can be grouped into one `proposed` agreement. An entitlement is renewed at most once.
 
 ### Customers
 
@@ -380,7 +380,7 @@ First version, for staff. The backend enforces every line.
 
 - Any manager action that costs money (waiver, early release, trusted limit) is logged and appears in a monthly list.
 - The Support service receives only a staff member's id, name, company email and active state. Never salary, bank or HR data.
-- Audit rows can only be added: the service's database login has no right to change or delete them.
+- Audit rows can only be added: the service's database login has no right to change or delete them. They keep old values for money, dates and statuses, but never the text of tickets, messages or connection details, because a mistake there would be kept forever.
 
 ## 6. Core data model (first pass)
 
