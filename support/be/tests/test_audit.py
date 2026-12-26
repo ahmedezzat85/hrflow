@@ -3,7 +3,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import Boolean, Numeric, String, Text, create_engine, delete, select, text, update
+from sqlalchemy import Boolean, Numeric, String, Text, create_engine, delete, insert, select, text, update
 from sqlalchemy.orm import load_only
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -175,6 +175,43 @@ def test_bulk_changes_to_audited_tables_are_refused(sessions, person):
                 s.execute(stmt)
             s.rollback()
         assert s.get(Demo, d.id).price == Decimal("100")
+
+
+def test_every_other_way_of_writing_audited_rows_is_refused(sessions, person):
+    with sessions() as s:
+        d = Demo(price=Decimal("100"), status="open")
+        s.add(d)
+        s.commit()
+        count = lambda: s.scalar(select(text("count(*)")).select_from(Demo))  # noqa: E731
+        before = count()
+        attempts = [
+            lambda: s.execute(insert(Demo).values(id=uuid.uuid4(), price=Decimal("1"))),
+            lambda: s.execute(insert(Demo), [{"id": uuid.uuid4(), "price": Decimal("2")}]),
+            lambda: s.bulk_save_objects([Demo(id=uuid.uuid4(), price=Decimal("3"))]),
+            lambda: s.bulk_insert_mappings(Demo, [{"id": uuid.uuid4(), "price": Decimal("4")}]),
+            lambda: s.bulk_update_mappings(Demo, [{"id": d.id, "price": Decimal("5")}]),
+            lambda: s.connection().execute(update(Demo.__table__).where(Demo.__table__.c.id == d.id)
+                                           .values(price=Decimal("6"))),
+            lambda: s.connection().execute(insert(Demo.__table__).values(id=uuid.uuid4(), price=Decimal("7"))),
+            lambda: s.connection().execute(delete(Demo.__table__).where(Demo.__table__.c.id == d.id)),
+        ]
+        for attempt in attempts:
+            with pytest.raises(audit.AuditError, match="bulk changes to service.audit_demo are not audited"):
+                attempt()
+            s.rollback()
+        assert count() == before and s.get(Demo, d.id).price == Decimal("100")
+        # The audited way still works and is still recorded.
+        d = s.get(Demo, d.id)
+        d.price = Decimal("150")
+        s.commit()
+        assert [r.action for r in _rows(s, d.id)] == ["insert", "update"]
+
+
+def test_audited_sessions_must_use_the_audited_session_class(app_engine):
+    from sqlalchemy.orm import sessionmaker
+
+    with pytest.raises(audit.AuditError, match="AuditedSession"):
+        audit.install(sessionmaker(bind=app_engine))
 
 
 def test_a_decision_by_a_service_is_refused(sessions):

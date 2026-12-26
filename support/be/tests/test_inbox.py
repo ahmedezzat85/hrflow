@@ -192,3 +192,28 @@ def test_two_copies_at_the_same_moment_apply_once(app_engine, demo_table):
         t.join(10)
     assert sorted(outcomes) == [APPLIED, DUPLICATE]
     assert _copy(app_engine, env.record_id).applied == 1
+
+
+@pytest.mark.parametrize("payload, field, rule", [
+    ({"note": "jane.doe-refused-value " * 20}, "note", "maxLength"),
+    ({"note": ["jane.doe-refused-value"]}, "note", "type"),
+    ({"note": "ok", "extra": "jane.doe-refused-value"}, "(root)", "additionalProperties"),
+])
+def test_a_refused_message_logs_the_rule_but_never_the_value(client, caplog, payload, field, rule):
+    body = _env("r", 1, "x").to_dict() | {"payload": payload}
+    with caplog.at_level("WARNING"):
+        r = client.post("/internal/v1/messages", json=body, headers=hrflow.headers("support"))
+    assert r.status_code == 422
+    assert "jane.doe-refused-value" not in r.text
+    logged = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "jane.doe-refused-value" not in logged
+    assert f"contract platform.ping.v1, field {field}, rule {rule}" in logged
+
+
+def test_an_envelope_with_unknown_fields_logs_no_value(client, caplog):
+    body = _env("r", 1, "x").to_dict() | {"jane.doe-refused-key": "jane.doe-refused-value"}
+    with caplog.at_level("WARNING"):
+        assert client.post("/internal/v1/messages", json=body, headers=hrflow.headers("support")).status_code == 422
+    logged = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "jane.doe-refused" not in logged
+    assert "contract envelope.v1, field (root), rule additionalProperties" in logged

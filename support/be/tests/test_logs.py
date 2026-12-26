@@ -121,3 +121,18 @@ def test_errors_keep_their_type_and_place_but_not_their_message():
     assert "Jane Example" not in stream.getvalue()
     assert "RuntimeError: [message hidden]" in entry["error"] and "KeyError: [message hidden]" in entry["error"]
     assert "test_logs.py" in entry["error"]
+
+
+def test_status_codes_error_codes_and_entity_keys_stay_readable():
+    for line in ("status_code=503", "error code: E-42", "entity_key=contract-0007", "Error code=E42",
+                 '{"status_code": 404}', "http status code 404"):
+        assert redact(line) == line, line
+
+
+def test_sign_in_codes_and_secret_keys_stay_hidden():
+    for line in ("code=482913", '{"code": "482913"}', "one_time_code=482913", "signin_code=482913",
+                 "auth_code=482913", "verification_code=482913", "otp=482913", "api_key=k-value-7",
+                 "X-Api-Key: k-value-7", "secret_key=k-value-7", "private_key=k-value-7", "access_key=k-value-7",
+                 "/auth/callback?code=482913&state=s"):
+        out = redact(line)
+        assert "482913" not in out and "k-value-7" not in out, out

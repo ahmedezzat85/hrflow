@@ -2,6 +2,7 @@
 once. Made-up data only."""
 import contextlib
 import datetime as dt
+import logging
 import uuid
 
 import pytest
@@ -214,3 +215,22 @@ def test_migration_adds_the_three_tables_and_nothing_else(tmp_path, monkeypatch)
     assert set(inspect(engine).get_table_names()) == before
     command.upgrade(cfg, "head")
     engine.dispose()
+
+
+def test_a_refused_message_logs_the_rule_but_never_the_value(receiver):
+    h = support.headers("hrflow")
+    body = dict(_env().to_dict(), payload={"note": "jane.doe-refused-value " * 20})
+    records = []
+    catch = logging.Handler()
+    catch.emit = records.append
+    link.log.addHandler(catch)  # HRFlow's loggers do not pass records up to the root logger
+    was_disabled, link.log.disabled = link.log.disabled, False  # the migration test's alembic log set-up turns it off
+    try:
+        r = receiver.post("/internal/v1/messages", json=body, headers=h)
+    finally:
+        link.log.removeHandler(catch)
+        link.log.disabled = was_disabled
+    assert r.status_code == 422 and "jane.doe-refused-value" not in r.text
+    logged = "\n".join(rec.getMessage() for rec in records)
+    assert "jane.doe-refused-value" not in logged
+    assert "contract platform.ping.v1, field note, rule maxLength" in logged

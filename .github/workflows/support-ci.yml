@@ -58,6 +58,8 @@ jobs:
         working-directory: support/be
       - run: python -m tools.check_boundaries
         working-directory: support/be
+      - run: python -m tools.check_raw_sql
+        working-directory: support/be
 
   tests:
     name: Support tests (PostgreSQL 16)
