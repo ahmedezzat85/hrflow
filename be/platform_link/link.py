@@ -83,8 +83,9 @@ def build_router(verifier: ServiceVerifier, session_context) -> APIRouter:
             raise HTTPException(status_code=422, detail="message is not JSON")
         try:
             envelope = Envelope.from_dict(body)
-        except (ContractError, TypeError) as bad:
-            log.warning("message refused: %s", str(bad)[:200])
+        except ContractError as bad:  # contract, field and rule only: never the refused value
+            log.warning("message refused: contract %s, field %s, rule %s", bad.contract, bad.field, bad.rule,
+                        extra={"event": "message_refused"})
             raise HTTPException(status_code=422, detail="message does not match its contract")
         if envelope.producer != caller.service:
             raise HTTPException(status_code=403, detail="producer does not match the calling service")

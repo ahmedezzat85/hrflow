@@ -13,12 +13,13 @@ tests/test_audit.py, so nobody can add a field and forget to decide.
 | NEVER    | passwords and tokens                                | nothing at all                          |
 | KEY      | ids, created/updated times, row versions            | nothing extra: the row already says it  |
 """
+import contextvars
 import datetime as dt
 import decimal
 import enum
 import uuid
 
-from sqlalchemy import event, inspect, insert
+from sqlalchemy import Delete, Insert, Update, event, inspect, insert
 from sqlalchemy.orm import Mapper, Session
 
 from platform_kit import context
@@ -54,10 +55,21 @@ def rule_of(column) -> Rule | None:
     return Rule(value) if value is not None else None
 
 
+# Tables whose columns carry audit rules, filled in as models are mapped.
+AUDITED_TABLES: set[str] = set()
+
+# True while a session flushes: the only time rows of audited tables may be written, because the flush is what the
+# audit sees.
+_FLUSHING = contextvars.ContextVar("audit_flushing", default=False)
+
+
 @event.listens_for(Mapper, "mapper_configured")
 def _keep_old_values(mapper, class_) -> None:
     """VALUE and DECISION fields load their saved value before a change, so the audit always knows the old value,
     even when the field was not loaded or was refreshed just before the change."""
+    table = mapper.local_table
+    if table.fullname not in NOT_AUDITED and any(rule_of(c) is not None for c in table.columns):
+        AUDITED_TABLES.add(table.fullname)
     for column in mapper.local_table.columns:
         if rule_of(column) in (Rule.VALUE, Rule.DECISION):
             prop = mapper.get_property_by_column(column)
@@ -162,31 +174,36 @@ def _require_actor() -> context.Actor:
     return actor
 
 
+class AuditedSession(Session):
+    """Marks its flushes, so writes made any other way can be told apart and refused."""
+
+    def flush(self, objects=None) -> None:
+        token = _FLUSHING.set(True)
+        try:
+            super().flush(objects)
+        finally:
+            _FLUSHING.reset(token)
+
+
 def install(session_factory) -> None:
-    """Hooks the audit writer into every session the factory makes, and refuses bulk changes it cannot see."""
+    """Hooks the audit writer into every session the factory makes, and refuses writes to audited tables that the
+    audit would not see: session.execute(insert/update/delete(...)), bulk_save_objects, bulk_insert_mappings,
+    bulk_update_mappings and session.connection() writes. Raw SQL text is kept out by tools/check_raw_sql.py."""
+    if not issubclass(session_factory.class_, AuditedSession):
+        raise AuditError("audited sessions must be made with class_=AuditedSession")
     event.listen(session_factory, "after_flush", _after_flush)
-    event.listen(session_factory, "do_orm_execute", _refuse_bulk_changes)
+    engine = session_factory.kw.get("bind")
+    if engine is not None and not event.contains(engine, "before_execute", _refuse_unaudited_writes):
+        event.listen(engine, "before_execute", _refuse_unaudited_writes)
 
 
-def _refuse_bulk_changes(state) -> None:
-    """`session.execute(update(...))` and `delete(...)` change rows without loading them, so the audit would never
-    see them. On audited tables they are refused: load the rows and change them instead."""
-    if not (state.is_update or state.is_delete):
+def _refuse_unaudited_writes(conn, statement, *args) -> None:
+    if _FLUSHING.get() or not isinstance(statement, (Insert, Update, Delete)):
         return
-    for target in (state.bind_mapper, *(m for m in state.all_mappers)):
-        if target is not None and target.local_table.fullname not in NOT_AUDITED:
-            raise AuditError(f"bulk changes to {target.local_table.fullname} are not audited: load the rows and "
-                             "change them one by one")
-    table = getattr(state.statement, "table", None)
-    if table is not None and getattr(table, "fullname", None) and table.fullname not in NOT_AUDITED \
-            and table.fullname in _audited_tables():
-        raise AuditError(f"bulk changes to {table.fullname} are not audited: load the rows and change them one by one")
-
-
-def _audited_tables() -> set[str]:
-    from app.db import Base
-
-    return {m.local_table.fullname for m in Base.registry.mappers} - set(NOT_AUDITED)
+    name = getattr(statement.table, "fullname", None)
+    if name in AUDITED_TABLES:
+        raise AuditError(f"bulk changes to {name} are not audited: add, change and delete its rows through the "
+                         "session, one object at a time")
 
 
 def _audited(obj) -> bool:

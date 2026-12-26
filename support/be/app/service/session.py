@@ -6,6 +6,6 @@ from app.service import audit
 
 
 def make_session_factory(engine: Engine) -> sessionmaker:
-    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, class_=audit.AuditedSession, autoflush=False, expire_on_commit=False)
     audit.install(factory)
     return factory

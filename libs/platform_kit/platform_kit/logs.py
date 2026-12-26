@@ -21,11 +21,18 @@ _RULES = [
     (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 " + REDACTED),
     # The whole query string of a web address: sign-in codes and tokens travel there
     (re.compile(r"\?[^\s?#=&]+=[^\s#]*"), "?" + REDACTED),
-    # key=value or "key": "value" for secret-looking keys, also inside longer names such as access_token
+    # key=value or "key": "value" for secret-looking names, also inside longer names such as access_token.
+    # Plain "code" and "...key" names stay readable (status_code, error code, entity_key); sign-in codes and secret
+    # keys do not.
     (
         re.compile(
-            r"(?i)([\"']?\b(?:[a-z0-9]+[_-])*(?:password|passwd|pwd|secret|token|api[_-]?key|key|authorization|"
-            r"cookie|session|code|otp|signature)(?:[_-][a-z0-9]+)*\b[\"']?\s*[:=]\s*)"
+            r"(?i)([\"']?\b(?:"
+            r"(?:[a-z0-9]+[_-])*(?:password|passwd|pwd|secret|token|authorization|cookie|session|otp|signature)"
+            r"(?:[_-][a-z0-9]+)*"
+            r"|(?:[a-z0-9]+[_-])?(?:api|secret|private|signing|access|session|encryption)[_-]?key"
+            r"|(?:auth|authorization|sign[_-]?in|login|verification|one[_-]time|otp|magic|reset)[_-]code"
+            r"|(?<![A-Za-z] )code"
+            r")\b[\"']?\s*[:=]\s*)"
             r"(\"[^\"]*\"|'[^']*'|[^\s,;&]+)"
         ),
         r"\1" + REDACTED,
@@ -118,8 +125,15 @@ def make_handler(service: str, stream=None) -> logging.Handler:
     return handler
 
 
+# Servers that set up their own loggers, which would otherwise write past the redacting handler.
+SERVER_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.asgi")
+# Their access logs print the full address, query string included. CorrelationMiddleware logs requests instead.
+SERVER_ACCESS_LOGGERS = ("uvicorn.access",)
+
+
 def configure_logging(service: str, level: str = "INFO", stream=None) -> logging.Handler:
-    """Sends every log record through one redacting JSON handler on the root logger."""
+    """Sends every log record through one redacting JSON handler on the root logger, including the server's own
+    loggers, and turns the server's access log off."""
     root = logging.getLogger()
     for existing in list(root.handlers):
         if getattr(existing, "_platform_kit", False):
@@ -128,4 +142,15 @@ def configure_logging(service: str, level: str = "INFO", stream=None) -> logging
     handler._platform_kit = True  # type: ignore[attr-defined]
     root.addHandler(handler)
     root.setLevel(level)
+    for name in SERVER_LOGGERS:
+        server_log = logging.getLogger(name)
+        for existing in list(server_log.handlers):
+            server_log.removeHandler(existing)
+        server_log.propagate = True
+    for name in SERVER_ACCESS_LOGGERS:
+        access = logging.getLogger(name)
+        for existing in list(access.handlers):
+            access.removeHandler(existing)
+        access.propagate = False
+        access.disabled = True
     return handler

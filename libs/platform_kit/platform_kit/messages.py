@@ -24,14 +24,20 @@ PENDING, DELIVERED, PARKED = "pending", "delivered", "parked"
 
 
 class ContractError(ValueError):
-    """The message does not match its contract. The receiver refuses it; the producer never sends it."""
+    """The message does not match its contract. The receiver refuses it; the producer never sends it.
+
+    It names the contract, the field and the rule that failed, never the refused value, so it is safe to log."""
+
+    def __init__(self, contract: str, field: str, rule: str):
+        self.contract, self.field, self.rule = contract, field, rule
+        super().__init__(f"{contract}: {field}: {rule}")
 
 
 @lru_cache(maxsize=None)
 def _validator(name: str) -> Draft202012Validator:
     path = os.path.join(CONTRACTS_DIR, f"{name}.json")
     if not os.path.exists(path):
-        raise ContractError(f"no contract {name}")
+        raise ContractError("(none)", "type", "no contract for this type and version")
     with open(path, encoding="utf-8") as fh:
         schema = json.load(fh)
     Draft202012Validator.check_schema(schema)
@@ -47,7 +53,11 @@ def _check(name: str, data: dict) -> None:
     if errors:
         first = errors[0]
         where = "/".join(str(p) for p in first.path) or "(root)"
-        raise ContractError(f"{name}: {where}: {first.message[:200]}")
+        if first.validator == "required" and isinstance(first.instance, dict):
+            # The missing names come from the contract, not from the message
+            missing = [k for k in first.validator_value if k not in first.instance]
+            where = "/".join([*(str(p) for p in first.path), missing[0]]) if missing else where
+        raise ContractError(name, where, str(first.validator))
 
 
 def _utcnow() -> dt.datetime:
@@ -78,9 +88,13 @@ class Envelope:
     @classmethod
     def from_dict(cls, data: dict) -> "Envelope":
         if not isinstance(data, dict):
-            raise ContractError("a message must be a JSON object")
+            raise ContractError("envelope.v1", "(root)", "type")
         _check("envelope.v1", data)
-        return cls(**data).validate()
+        try:
+            envelope = cls(**data)
+        except TypeError:  # the contract allows fields this code does not know: refuse, without naming them
+            raise ContractError("envelope.v1", "(root)", "additionalProperties") from None
+        return envelope.validate()
 
 
 class OutboxColumns:
