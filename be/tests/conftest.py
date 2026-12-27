@@ -401,3 +401,25 @@ def employee_cookies(app_client):
 @pytest.fixture
 def other_employee_cookies(app_client):
     return _login_cookie_for(app_client, "employee3@hrflow.test")
+
+
+@pytest.fixture(autouse=True)
+def _keep_loggers_on():
+    """A test that runs Alembic in this process loads alembic.ini's logging set-up, which turns off every logger that
+    already exists and replaces the root logger's level and handlers. Later tests on the same worker would then see
+    no records, so each test turns back on the loggers it found on and puts the root logger back. Other levels are
+    left alone: modules set some at import (oauthlib's, for one)."""
+    import logging
+
+    def loggers():
+        return [lg for lg in logging.Logger.manager.loggerDict.values() if isinstance(lg, logging.Logger)]
+
+    root = logging.getLogger()
+    root_level, root_handlers = root.level, list(root.handlers)
+    on_before = {id(lg) for lg in loggers() if not lg.disabled}
+    yield
+    for lg in loggers():
+        if lg.disabled and id(lg) in on_before:
+            lg.disabled = False
+    root.setLevel(root_level)
+    root.handlers[:] = root_handlers
