@@ -51,7 +51,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-4b Sign-out | M | 0 (buttons) | Planned | | |
 | M2 | SIGN-5a Support request checks | S | - | Planned | | |
 | M2 | SIGN-5b HRFlow read checks and browser proof | M | - | Planned | | |
-| M2 | SIGN-6a Vue project base | M | - | Planned | | |
+| M2 | SIGN-6a Vue project base | M | - | In review | [#289](https://github.com/ahmedezzat85/hrflow/pull/289) | `support/fe` builds, type checks and lints in CI; 15 lint rule tests (v-html, `<style>` and colour values outside `tokens.css` fail); `api:check` fails on an outdated client; 12 tests on serving the pages next to the API; 180 Support tests pass |
 | M2 | SIGN-6b App shell | M | 0 | Planned | | |
 | M2 | SIGN-6c Home page and app cards | M | 0 | Planned | | |
 | M2 | SIGN-6d Apps on HRFlow's left strip | S | 0 | Planned | | |
