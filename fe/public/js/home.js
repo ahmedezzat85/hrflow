@@ -22,11 +22,13 @@ const HomePage = (() => {
   // What a count means and where it opens. tone: the colour of the line (warning for money, info for people).
   const WAITING = {
     bills_to_approve: { one: 'bill to approve', many: 'bills to approve', href: '#/finance/bills', tone: 'warning' },
-    payment_details_to_verify: { one: 'vendor payment detail to verify', many: 'vendor payment details to verify', href: '#/finance/bills', tone: 'warning' },
+    payment_details_to_verify: { one: 'vendor payment detail to verify', many: 'vendor payment details to verify', href: '#/finance/bills/vendors', tone: 'warning' },
     payroll_runs_to_approve: { one: 'payroll run to approve', many: 'payroll runs to approve', href: '#/payroll/payroll-runs', tone: 'warning' },
     requests_to_approve: { one: 'request to approve', many: 'requests to approve', href: '#/hr/requests', tone: 'info' },
   };
-  let waiting = null;        // null while asking; else { area: { state: 'ok' | 'failed', items: [{ id, count }] } }
+  // null while asking; else { none: true } (403: nothing waits for this person), { failed: true } (no usable answer),
+  // or { cards } with the server's { area: { state: 'ok' | 'failed', items: [{ id, count }] } }.
+  let waiting = null;
   let waitingSeq = 0;        // the newest ask; an older answer is dropped
   let mockWaiting = null;    // ?mock=home3 / home3down: the answer to use instead of the server
   let retryFocus = null;     // the card whose Try again was pressed; focus stays on that card
@@ -101,10 +103,11 @@ const HomePage = (() => {
     return box;
   }
 
+  // A line for one counted item, or null for a count of 0 or an id this page does not know (a newer server).
   function waitingLine(item) {
     const w = WAITING[item.id];
-    const n = Number(item.count);
-    if (!w || !Number.isInteger(n) || n <= 0) return null;
+    const n = item.count;
+    if (!w || n === 0) return null;
     const a = document.createElement('a');
     a.className = 'home-wait__item home-wait__item--' + w.tone;
     a.href = w.href;
@@ -129,6 +132,21 @@ const HomePage = (() => {
     return p;
   }
 
+  const isItem = (i) => !!i && typeof i === 'object' && typeof i.id === 'string' && Number.isInteger(i.count) && i.count >= 0;
+
+  // What one card shows, from the last answer: { failed, items }. A card missing from a 200 answer, or not in the
+  // expected shape, cannot be checked; its well-formed siblings still show.
+  function cardOf(area) {
+    if (waiting.none) return { failed: false, items: [] };
+    if (waiting.failed) return { failed: true, items: [] };
+    const card = waiting.cards[area];
+    if (!card || typeof card !== 'object' || !['ok', 'failed'].includes(card.state) || !Array.isArray(card.items)) {
+      return { failed: true, items: [] };
+    }
+    const items = card.items.filter(isItem);
+    return { failed: card.state === 'failed' || items.length !== card.items.length, items };
+  }
+
   // The waiting part of one HRFlow card, from the last answer.
   function fillWaiting(el, area) {
     if (waiting === null) {
@@ -136,10 +154,10 @@ const HomePage = (() => {
       el.replaceChildren(note('home-wait__note', 'Checking what is waiting...'));
       return;
     }
-    const card = waiting[area] || { state: 'ok', items: [] };
-    const lines = (Array.isArray(card.items) ? card.items : []).map(waitingLine).filter(Boolean);
+    const card = cardOf(area);
+    const lines = card.items.map(waitingLine).filter(Boolean);
     const out = [...lines];
-    if (card.state === 'failed') {
+    if (card.failed) {
       el.dataset.state = 'failed';
       const badge = document.createElement('span');
       badge.className = 'home-wait__badge';
@@ -164,21 +182,14 @@ const HomePage = (() => {
     document.querySelectorAll('#homeCards [data-waiting]').forEach((el) => fillWaiting(el, el.dataset.waiting));
   }
 
-  // Every area card shown, failed: the counts could not be read at all.
-  function allFailed() {
-    const out = {};
-    AREAS.forEach((area) => { out[area] = { state: 'failed', items: [] }; });
-    return out;
-  }
-
   async function askWaiting() {
-    if (mockWaiting) return mockWaiting;
-    if (typeof Api === 'undefined' || typeof Api.getHomeWaiting !== 'function') return allFailed();
+    if (mockWaiting) return { cards: mockWaiting };
+    if (typeof Api === 'undefined' || typeof Api.getHomeWaiting !== 'function') return { failed: true };
     const { status, data } = await Api.getHomeWaiting();
     // 403: the person holds no key that approves anything, so nothing waits for them.
-    if (status === 403) return {};
-    if (status === 200 && data && data.cards && typeof data.cards === 'object') return data.cards;
-    return allFailed();
+    if (status === 403) return { none: true };
+    const cardsOk = status === 200 && data && data.cards && typeof data.cards === 'object' && !Array.isArray(data.cards);
+    return cardsOk ? { cards: data.cards } : { failed: true };
   }
 
   // Asks for the counts when at least one HRFlow card shows. A newer ask wins over an older one.
@@ -188,7 +199,7 @@ const HomePage = (() => {
     waiting = null;
     renderWaiting();
     let answer;
-    try { answer = await askWaiting(); } catch (_) { answer = allFailed(); }
+    try { answer = await askWaiting(); } catch (_) { answer = { failed: true }; }
     if (seq !== waitingSeq) return;
     waiting = answer;
     renderWaiting();

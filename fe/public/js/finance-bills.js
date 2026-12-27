@@ -2170,6 +2170,12 @@ async function confirmReverseBillPayment(billId, paymentId, amount) {
   }
 }
 
+// SIGN-6e: set by the router for #/finance/bills/vendors; the next Bills page load opens the Vendors tab instead of
+// loading bills (finance-nav.js), once.
+let _billsOpenOnVendors = false;
+function openBillsOnVendors() { _billsOpenOnVendors = true; }
+function takeBillsOpenOnVendors() { const v = _billsOpenOnVendors; _billsOpenOnVendors = false; return v; }
+
 function switchBillSubTab(subTab) {
   const tabBill = document.getElementById("tabFinanceBills");
   const tabVend = document.getElementById("tabFinanceVendors");

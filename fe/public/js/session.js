@@ -110,7 +110,12 @@ async function loadAdminPortalFromHome(){
     if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
     if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
     if (mayReadHrData()) await loadAdminData();
-    else fillAccountIdentity('admin', { name: SessionInfo.getName() || '', role: '' });
+    else {
+      fillAccountIdentity('admin', { name: SessionInfo.getName() || '', role: '' });
+      // SIGN-6e: a person who may act on requests but not read the employee list (Home's "requests to approve")
+      // gets the request list alone.
+      if (SessionInfo.hasPermission('hr.request.read')) await loadRequestsOnly();
+    }
   } catch(err){
     toast(err.message, 'fa-solid fa-triangle-exclamation');
   } finally {
@@ -516,7 +521,7 @@ function setLoginNotice(visible){
 async function logout(){
   setLoginNotice(false);
   await Api.logout();
-  employees = []; requests = []; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
+  employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
@@ -538,7 +543,7 @@ async function logout(){
 // return the user to the Sign-In screen without a hard reload.
 window.addEventListener('hrflow:session-expired', (e) => {
   e.preventDefault();
-  employees = []; requests = []; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
+  employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');

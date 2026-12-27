@@ -18,11 +18,18 @@ const person = (areas, extra = {}) => ({
 const ok = (...items) => ({ state: 'ok', items: items.map(([id, count]) => ({ id, count })) });
 
 // Answers /api/auth/me with the session and /api/home/waiting with the given answers in turn (the last one repeats);
-// every other call gets an empty list. Returns the waiting calls seen.
-async function serve(page, session, answers) {
+// a path in `data` gets that body; every other call gets an empty list. Returns the waiting calls seen, with every
+// path asked for in waits.paths.
+async function serve(page, session, answers, data = {}) {
   const waits = [];
+  Object.defineProperty(waits, 'paths', { value: [] });  // not enumerable: waits still equals ['GET', ...]
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
+    waits.paths.push(url.pathname);
+    if (url.pathname in data) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data[url.pathname]) });
+      return;
+    }
     if (url.pathname === '/api/auth/me') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session) });
       return;
@@ -92,9 +99,28 @@ test('A person who approves nothing (403) sees "Nothing is waiting for you" on e
 
 test('Lines the page does not know, or with no count, are not shown', async ({ page }) => {
   await serve(page, person(['hr']), [{ body: { cards: { hr: { state: 'ok', items: [
-    { id: 'made_up_count', count: 4 }, { id: 'requests_to_approve', count: 0 }, { id: 'requests_to_approve', count: '<b>2</b>' },
+    { id: 'made_up_count', count: 4 }, { id: 'requests_to_approve', count: 0 },
   ] } } } }]);
+  await expect(waitOf(page, 'hr')).toHaveAttribute('data-state', 'none');
   await expect(waitOf(page, 'hr')).toHaveText('Nothing is waiting for you');
+});
+
+test('A malformed or missing card cannot be checked; its well-formed siblings still show', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serve(page, person(['finance', 'hr', 'payroll', 'system']), [{ body: { cards: {
+    finance: ok(['bills_to_approve', 2]),
+    hr: { state: 'ok', items: [null, { id: 'requests_to_approve', count: '<b>2</b>' }] },
+    payroll: null,
+    // system is missing: the server always answers every card shown
+  } } }]);
+  await expect(linesOf(page, 'finance').locator('.home-wait__label')).toHaveText(['2 bills to approve']);
+  await expect(waitOf(page, 'finance')).toHaveAttribute('data-state', 'waiting');
+  for (const area of ['hr', 'payroll', 'system']) {
+    await expect(waitOf(page, area)).toHaveAttribute('data-state', 'failed');
+    await expect(waitOf(page, area).locator('.home-wait__badge')).toHaveText('Cannot be checked');
+    await expect(waitOf(page, area)).not.toContainText('Nothing is waiting');
+  }
+  expect(errors).toEqual([]);
 });
 
 test('One count that fails: that card cannot be checked, the others still show, and Try again asks again', async ({ page }) => {
@@ -126,7 +152,8 @@ test('One count that fails: that card cannot be checked, the others still show, 
 });
 
 for (const [why, answer] of [['the server fails', { status: 500, body: { detail: 'made-up failure' } }],
-  ['the answer is not the expected shape', { body: [] }]]) {
+  ['the answer is not the expected shape', { body: [] }], ['the cards are empty', { body: { cards: {} } }],
+  ['the cards are a list', { body: { cards: [] } }], ['the cards are missing', { body: {} }]]) {
   test(`When ${why}, every HRFlow card cannot be checked and the app cards are unchanged`, async ({ page }) => {
     await serve(page, person(['finance', 'payroll']), [answer]);
     for (const area of ['finance', 'payroll']) {
@@ -150,6 +177,48 @@ test('A line opens its HRFlow page, and Home asks again when it opens next', asy
   await expect(page.locator('#home-screen')).toBeVisible();
   await expect.poll(() => waits.length).toBe(2);
   await expect(linesOf(page, 'payroll')).toHaveCount(1);
+});
+
+test('A vendor payment verifier opens the Vendors tab from Home, and no bills are asked for', async ({ page }) => {
+  const errors = collectErrors(page);
+  const waits = await serve(page, person(['finance'], { permissions: ['finance.vendor.read', 'finance.vendor_payment.verify'] }),
+    [{ body: { cards: { finance: ok(['payment_details_to_verify', 1]) } } }],
+    { '/api/finance/vendors': [{ id: 7, name: 'Made-up Supplies', is_active: true }] });
+  const line = linesOf(page, 'finance');
+  await expect(line).toHaveAttribute('href', '#/finance/bills/vendors');
+  await line.click();
+  await expect(page.locator('#home-screen')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(page.locator('#tabFinanceVendors')).toHaveClass(/active/);
+  await expect(page.locator('#financeVendorsContainer')).toBeVisible();
+  await expect(page.locator('#financeVendorsTableBody')).toContainText('Made-up Supplies');
+  expect(waits.paths.filter((p) => p.startsWith('/api/finance/bills'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('An external request approver sees the pending requests from Home, without other HR calls', async ({ page }) => {
+  const errors = collectErrors(page);
+  const waits = await serve(page, person(['hr'], { permissions: ['hr.request.read', 'hr.request.write'] }),
+    [{ body: { cards: { hr: ok(['requests_to_approve', 2]) } } }],
+    { '/api/requests': [
+      { id: 501, employee_name: 'Mona Farid', type: 'Vacation', date: '2026-12-20', status: 'Pending', details: 'Made-up trip' },
+      { id: 502, employee_name: 'Karim Adel', type: 'Sick Leave', date: '2026-12-21', status: 'Pending', details: 'Made-up' },
+    ] });
+  await linesOf(page, 'hr').click();
+  await expect(page.locator('#home-screen')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('#a-requests')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(page.locator('#requestsTableBody tr')).toHaveCount(2);
+  await expect(page.locator('#requestsTableBody')).toContainText('Mona Farid');
+  await expect(page.locator('#requestsTableBody')).toContainText('Karim Adel');
+  // Approving reloads the request list only.
+  const asked = waits.paths.filter((p) => p === '/api/requests').length;
+  await page.locator('#requestsTableBody tr').first().getByRole('button', { name: /Approve/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve request' }).click();
+  await expect.poll(() => waits.paths.filter((p) => p === '/api/requests').length).toBe(asked + 1);
+  expect(waits.paths.filter((p) => /^\/api\/requests\/50[12]\/action$/.test(p))).toHaveLength(1);
+  const hr = waits.paths.filter((p) => p !== '/api/requests' && /^\/api\/(employees|insurance|salary|claims|vacation)/.test(p));
+  expect(hr).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('A person with apps only, or with the link off, is not asked for counts', async ({ page }) => {

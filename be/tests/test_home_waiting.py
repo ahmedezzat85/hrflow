@@ -2,7 +2,7 @@
 be/tests/test_home_waiting.py
 SIGN-6e: GET /api/home/waiting, what waits for this person on each HRFlow card (docs/platform/m2-story-plans.md).
 
-- with the link off it answers 404 and nothing is counted;
+- with the link off the route is not mounted (main.py mounts it in the link block) and nothing is counted;
 - each card counts only what this person may act on, with the rule of the button that acts on it;
 - a person without the permission gets no count (403 with none of the keys; no item on a card they see);
 - one count that fails marks its card "failed" and the other cards still answer;
@@ -10,8 +10,13 @@ SIGN-6e: GET /api/home/waiting, what waits for this person on each HRFlow card (
 All people and data are made up.
 """
 import logging
+import os
+import subprocess
+import sys
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from config import Config
 from core.permission_catalog import closure
@@ -33,9 +38,18 @@ HR_READER = {"hr.employee.read", "hr.request.read"}
 SYSTEM = {"system.users.manage"}
 
 
+BE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 @pytest.fixture
-def link(monkeypatch):
+def home_on(app_client, monkeypatch):
+    """The home router as main.py mounts it with the link on, over the test database of app_client."""
+    from routers import home
+
     monkeypatch.setattr(Config, "PLATFORM_LINK_ENABLED", True)
+    app = FastAPI()
+    app.include_router(home.router)
+    return TestClient(app)
 
 
 def _clear():
@@ -91,34 +105,44 @@ def _waiting(client, cookies):
     return client.get("/api/home/waiting", cookies=cookies)
 
 
-def test_link_off_answers_404_and_counts_nothing(app_client, monkeypatch):
-    monkeypatch.setattr(Config, "PLATFORM_LINK_ENABLED", False)
+def test_link_off_the_route_is_not_mounted_and_counts_nothing(app_client, tmp_path):
+    import main
+
+    assert Config.PLATFORM_LINK_ENABLED is False
+    assert not [r for r in main.app.routes if getattr(r, "path", "").startswith("/api/home")]
     _clear()
     _seed(bills=[("pending_approval", OTHER)])
     for keys in (FINANCE_APPROVER, set()):
         assert _waiting(app_client, _person(app_client, keys)).status_code == 404
     assert _waiting(app_client, _person(app_client, set(), super_admin=True)).status_code == 404
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PLATFORM_")}
+    env.update(PLATFORM_LINK_ENABLED="false", DATABASE_URL=f"sqlite:///{tmp_path / 'off.db'}")
+    probe = ("import sys, main; "
+             "paths = [getattr(r, 'path', '') for r in main.app.routes]; "
+             "assert not [p for p in paths if p.startswith('/api/home')], paths; "
+             "assert 'routers.home' not in sys.modules, 'routers.home was imported'")
+    done = subprocess.run([sys.executable, "-c", probe], cwd=BE, env=env, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-2000:]
 
 
-def test_signed_out_is_refused(app_client, link):
-    app_client.cookies.clear()
-    assert app_client.get("/api/home/waiting").status_code == 401
+def test_signed_out_is_refused(home_on):
+    assert home_on.get("/api/home/waiting").status_code == 401
 
 
-def test_finance_approver_counts_bills_to_approve_but_not_their_own_and_details_to_verify(app_client, link):
+def test_finance_approver_counts_bills_to_approve_but_not_their_own_and_details_to_verify(home_on):
     _clear()
     _seed(bills=[("pending_approval", OTHER), ("pending_approval", OTHER), ("pending_approval", f" {ME.upper()} "),
                  ("draft", OTHER), ("approved", OTHER), ("pending_approval", None)],
           instructions=[("unverified", True), ("unverified", False), ("verified", True), ("rejected", True)])
-    body = _waiting(app_client, _person(app_client, FINANCE_APPROVER)).json()
+    body = _waiting(home_on, _person(home_on, FINANCE_APPROVER)).json()
     assert body == {"cards": {"finance": {"state": "ok", "items": [
         {"id": "bills_to_approve", "count": 3}, {"id": "payment_details_to_verify", "count": 1}]}}}
 
 
-def test_super_admin_may_approve_their_own_bill_and_sees_every_card(app_client, link):
+def test_super_admin_may_approve_their_own_bill_and_sees_every_card(home_on):
     _clear()
     _seed(bills=[("pending_approval", ME)], runs=[("submitted", ME, ME)], requests=["Pending"])
-    body = _waiting(app_client, _person(app_client, set(), super_admin=True)).json()
+    body = _waiting(home_on, _person(home_on, set(), super_admin=True)).json()
     assert body["cards"]["finance"]["items"] == [{"id": "bills_to_approve", "count": 1}]
     assert body["cards"]["payroll"]["items"] == [{"id": "payroll_runs_to_approve", "count": 1}]
     assert body["cards"]["hr"]["items"] == [{"id": "requests_to_approve", "count": 1}]
@@ -126,70 +150,70 @@ def test_super_admin_may_approve_their_own_bill_and_sees_every_card(app_client, 
     assert all(card["state"] == "ok" for card in body["cards"].values())
 
 
-def test_payroll_checker_counts_submitted_runs_prepared_by_someone_else(app_client, link):
+def test_payroll_checker_counts_submitted_runs_prepared_by_someone_else(home_on):
     _clear()
     _seed(runs=[("submitted", OTHER, ME), ("submitted", ME, OTHER), ("submitted", "", ME), ("submitted", None, OTHER),
                 ("draft", OTHER, OTHER), ("approved", OTHER, OTHER)])
-    body = _waiting(app_client, _person(app_client, PAYROLL_CHECKER)).json()
+    body = _waiting(home_on, _person(home_on, PAYROLL_CHECKER)).json()
     # Mine: submitted by me, and the one with no submitter that I created (approve_run's maker rule).
     assert body == {"cards": {"payroll": {"state": "ok", "items": [{"id": "payroll_runs_to_approve", "count": 2}]}}}
 
 
-def test_payroll_maker_checker_may_approve_their_own_run(app_client, link):
+def test_payroll_maker_checker_may_approve_their_own_run(home_on):
     _clear()
     _seed(runs=[("submitted", ME, ME), ("submitted", OTHER, OTHER)])
-    body = _waiting(app_client, _person(app_client, PAYROLL_MAKER_CHECKER)).json()
+    body = _waiting(home_on, _person(home_on, PAYROLL_MAKER_CHECKER)).json()
     assert body["cards"]["payroll"]["items"] == [{"id": "payroll_runs_to_approve", "count": 2}]
 
 
-def test_maker_checker_off_counts_every_submitted_run(app_client, link, monkeypatch):
+def test_maker_checker_off_counts_every_submitted_run(home_on, monkeypatch):
     monkeypatch.setenv("ENFORCE_MAKER_CHECKER", "false")
     _clear()
     _seed(runs=[("submitted", ME, ME), ("submitted", OTHER, OTHER)])
-    body = _waiting(app_client, _person(app_client, PAYROLL_CHECKER)).json()
+    body = _waiting(home_on, _person(home_on, PAYROLL_CHECKER)).json()
     assert body["cards"]["payroll"]["items"] == [{"id": "payroll_runs_to_approve", "count": 2}]
 
 
-def test_hr_approver_counts_pending_requests(app_client, link):
+def test_hr_approver_counts_pending_requests(home_on):
     _clear()
     _seed(requests=["Pending", "Pending", None, "Approved", "Rejected"])
-    body = _waiting(app_client, _person(app_client, HR_APPROVER)).json()
+    body = _waiting(home_on, _person(home_on, HR_APPROVER)).json()
     assert body == {"cards": {"hr": {"state": "ok", "items": [{"id": "requests_to_approve", "count": 3}]}}}
 
 
-def test_nothing_waiting_gives_ok_cards_with_no_items(app_client, link):
+def test_nothing_waiting_gives_ok_cards_with_no_items(home_on):
     _clear()
-    body = _waiting(app_client, _person(app_client, FINANCE_APPROVER | HR_APPROVER | PAYROLL_CHECKER | SYSTEM)).json()
+    body = _waiting(home_on, _person(home_on, FINANCE_APPROVER | HR_APPROVER | PAYROLL_CHECKER | SYSTEM)).json()
     assert body == {"cards": {area: {"state": "ok", "items": []} for area in ("finance", "hr", "payroll", "system")}}
 
 
 @pytest.mark.parametrize("keys", [FINANCE_READER, HR_READER, SYSTEM, {"desk.ticket.read"}, set()],
                          ids=["finance-reader", "hr-reader", "system", "app-only", "none"])
-def test_a_person_without_an_approving_key_gets_no_count(app_client, link, keys):
+def test_a_person_without_an_approving_key_gets_no_count(home_on, keys):
     _clear()
     _seed(bills=[("pending_approval", OTHER)], runs=[("submitted", OTHER, OTHER)], requests=["Pending"])
-    assert _waiting(app_client, _person(app_client, keys)).status_code == 403
+    assert _waiting(home_on, _person(home_on, keys)).status_code == 403
 
 
-def test_a_card_counts_only_the_keys_held(app_client, link):
+def test_a_card_counts_only_the_keys_held(home_on):
     """Finance reader with HR approval: the Finance card shows, but its counts need keys this person lacks."""
     _clear()
     _seed(bills=[("pending_approval", OTHER)], requests=["Pending"])
-    body = _waiting(app_client, _person(app_client, FINANCE_READER | HR_APPROVER)).json()
+    body = _waiting(home_on, _person(home_on, FINANCE_READER | HR_APPROVER)).json()
     assert body == {"cards": {"finance": {"state": "ok", "items": []},
                               "hr": {"state": "ok", "items": [{"id": "requests_to_approve", "count": 1}]}}}
 
 
-def test_an_employee_portal_person_gets_no_cards(app_client, link):
+def test_an_employee_portal_person_gets_no_cards(home_on):
     """An employee with the employee portal only holds self.* keys, none of which approves anything: 403."""
     _clear()
     with get_db_context() as db:
         uid = add_test_user(db, "emp@example.test", employee_id=42)
     cookies = {Config.SESSION_COOKIE_NAME: session_token_for(uid, "emp@example.test", employee_id=42)}
-    assert _waiting(app_client, cookies).status_code == 403
+    assert _waiting(home_on, cookies).status_code == 403
 
 
-def test_one_failing_count_does_not_stop_the_others(app_client, link, monkeypatch, caplog):
+def test_one_failing_count_does_not_stop_the_others(home_on, monkeypatch, caplog):
     from finance import waiting as finance_waiting
 
     def broken(*args, **kwargs):
@@ -198,12 +222,12 @@ def test_one_failing_count_does_not_stop_the_others(app_client, link, monkeypatc
     monkeypatch.setattr(finance_waiting, "bills_to_approve", broken)
     _clear()
     _seed(instructions=[("unverified", True)], runs=[("submitted", OTHER, OTHER)], requests=["Pending"])
-    cookies = _person(app_client, FINANCE_APPROVER | PAYROLL_CHECKER | HR_APPROVER)
+    cookies = _person(home_on, FINANCE_APPROVER | PAYROLL_CHECKER | HR_APPROVER)
     caplog.set_level(logging.WARNING)
     hrflow = logging.getLogger("hrflow")
     hrflow.addHandler(caplog.handler)
     try:
-        body = _waiting(app_client, cookies).json()
+        body = _waiting(home_on, cookies).json()
     finally:
         hrflow.removeHandler(caplog.handler)
     assert body["cards"]["finance"] == {"state": "failed", "items": [{"id": "payment_details_to_verify", "count": 1}]}
@@ -214,7 +238,7 @@ def test_one_failing_count_does_not_stop_the_others(app_client, link, monkeypatc
     assert ME not in logged and "secret-ish" not in logged
 
 
-def test_a_failing_query_leaves_the_session_usable(app_client, link, monkeypatch):
+def test_a_failing_query_leaves_the_session_usable(home_on, monkeypatch):
     """A count whose SQL fails rolls back only its own savepoint, so the next counts still read the database."""
     from sqlalchemy import text
 
@@ -224,15 +248,15 @@ def test_a_failing_query_leaves_the_session_usable(app_client, link, monkeypatch
                         lambda db, *a: db.execute(text("SELECT count(*) FROM no_such_table")).scalar())
     _clear()
     _seed(requests=["Pending"], instructions=[("unverified", True)])
-    body = _waiting(app_client, _person(app_client, FINANCE_APPROVER | HR_APPROVER)).json()
+    body = _waiting(home_on, _person(home_on, FINANCE_APPROVER | HR_APPROVER)).json()
     assert body["cards"]["finance"] == {"state": "failed", "items": [{"id": "payment_details_to_verify", "count": 1}]}
     assert body["cards"]["hr"] == {"state": "ok", "items": [{"id": "requests_to_approve", "count": 1}]}
 
 
-def test_the_answer_holds_only_ids_and_counts(app_client, link):
+def test_the_answer_holds_only_ids_and_counts(home_on):
     _clear()
     _seed(bills=[("pending_approval", OTHER)], requests=["Pending"])
-    raw = _waiting(app_client, _person(app_client, FINANCE_APPROVER | HR_APPROVER)).text
+    raw = _waiting(home_on, _person(home_on, FINANCE_APPROVER | HR_APPROVER)).text
     assert OTHER not in raw and "Made Up" not in raw and "Vacation" not in raw
 
 
@@ -240,3 +264,12 @@ def test_the_guard_keys_are_the_counted_keys():
     from routers.home import COUNT_KEYS
     assert set(COUNT_KEYS) == {"finance.bill.approve", "finance.vendor_payment.verify", "finance.payroll.approve",
                                "hr.request.write"}
+
+
+def test_the_route_is_guarded_by_the_counted_keys():
+    """main.app.routes (test_rbac's guard check) has no /api/home route with the link off, so check it here."""
+    from routers import home
+
+    (route,) = [r for r in home.router.routes if r.path == "/api/home/waiting"]
+    marked = [getattr(d.call, "hrflow_permission_any", None) for d in route.dependant.dependencies]
+    assert sorted(home.COUNT_KEYS) in [sorted(m) for m in marked if m]

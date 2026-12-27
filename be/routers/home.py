@@ -2,7 +2,7 @@
 be/routers/home.py
 SIGN-6e: GET /api/home/waiting, what waits for this person on each HRFlow card of the home page (SIGN-6c).
 
-- Only while PLATFORM_LINK_ENABLED is on; otherwise 404, as there is no home page with cards. That check runs first.
+- Mounted only while PLATFORM_LINK_ENABLED is on (main.py, the link block); off, the route does not exist.
 - Guarded by the keys that act on a counted item; a person with none of them gets 403, and the page then shows
   "Nothing is waiting for you" on each HRFlow card, which is true for them.
 - Only the cards this person sees (hrflow_areas, admin portal), and in each only the counts whose key they hold. The
@@ -14,10 +14,9 @@ SIGN-6e: GET /api/home/waiting, what waits for this person on each HRFlow card o
 Answer: {"cards": {"finance": {"state": "ok" | "failed", "items": [{"id": "bills_to_approve", "count": 2}]}, ...}}.
 Items with a count of 0 are left out, so an "ok" card with no items has nothing waiting.
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from config import Config
 from core.permissions import AccessContext, hrflow_areas, require_any_permission, resolve_access
 from db import get_db
 from finance import waiting as finance_waiting
@@ -77,12 +76,7 @@ def waiting_for(db: Session, ctx: AccessContext) -> dict:
 COUNT_KEYS = tuple(sorted({key for counts in _COUNTS.values() for _, key, _ in counts}))
 
 
-def _link_on():
-    if not Config.PLATFORM_LINK_ENABLED:
-        raise HTTPException(status_code=404, detail="Not Found")
-
-
-@router.get("/waiting", dependencies=[Depends(_link_on)])
+@router.get("/waiting")
 def api_home_waiting(
     request: Request,
     current_user: dict = Depends(require_any_permission(*COUNT_KEYS)),

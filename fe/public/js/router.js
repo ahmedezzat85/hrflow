@@ -168,6 +168,9 @@ const Router = (() => {
     const pageId = resolvePage(route.module, route.page);
     if (!pageId) return fallback('unknown');
     if (portal !== activePortal || !canSee(route.module)) return fallback('forbidden');
+    // SIGN-6e: #/finance/bills/vendors opens the Vendors tab; the page then loads vendors only, not bills, so a
+    // person who may verify vendor payment details but not read bills (Home's line) gets a page they can use.
+    if (pageId === 'a-finance-bills' && route.params[0] === 'vendors' && typeof openBillsOnVendors === 'function') openBillsOnVendors();
     state.applying = true;
     try {
       const loaded = navigate(pageId, portal);

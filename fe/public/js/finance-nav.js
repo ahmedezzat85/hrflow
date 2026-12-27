@@ -257,6 +257,9 @@ function runFinanceLoader(pageId) {
     loading = loadFinanceDashboard();
   } else if (pageId === "a-finance-sales" || pageId === "a-finance-invoices") {
     loading = loadFinanceInvoices();
+  } else if (pageId === "a-finance-bills" && typeof takeBillsOpenOnVendors === "function" && takeBillsOpenOnVendors()) {
+    switchBillSubTab("vendors");  // SIGN-6e: #/finance/bills/vendors (Home's "payment details to verify")
+    loading = Promise.resolve();
   } else if (pageId === "a-finance-spend" || pageId === "a-finance-bills") {
     loading = loadFinanceBills();
   } else if (pageId === "a-finance-payroll" || pageId === "a-finance-payroll-runs") {
