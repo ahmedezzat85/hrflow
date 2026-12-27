@@ -30,13 +30,14 @@ from app.main import create_app
 from app.service import sign_in as si
 from app.service.models import AppSession, AuditLog
 
-SUPPORT = "https://support.demo.localhost"
-HRFLOW = "https://hrflow.demo.localhost"
+# The test stack's front door origins (SIGN-2a).
+SUPPORT = "https://support.demo.localhost:58443"
+HRFLOW = "https://hrflow.demo.localhost:58443"
 RETURN_URL = f"{SUPPORT}/api/session/callback"
 MONA = dict(public_id="5f0c1d2e-0000-4000-8000-00000000abcd", name="Mona Example",
-            permissions=["contracts.view", "desk.tickets.reply", "hr.employees.view"])
+            permissions=["contracts.agreement.read", "desk.ticket.read", "hr.employee.read"])
 DESK_ONLY = dict(public_id="5f0c1d2e-0000-4000-8000-00000000beef", name="Karim Example",
-                 permissions=["desk.tickets.reply"])
+                 permissions=["desk.ticket.read"])
 
 
 def _private_pem(key: Ed25519PrivateKey) -> bytes:
@@ -67,6 +68,7 @@ class FakeHRFlow:
         self.token_status: int | None = None
         self.raise_error: Exception | None = None
         self.audience = "support"
+        self.answer_override: dict | None = None
 
     def approve(self, authorize_url: str, person: dict) -> dict:
         q = {k: v[0] for k, v in parse_qs(urlparse(authorize_url).query).items()}
@@ -97,6 +99,9 @@ class FakeHRFlow:
                                                       access_version=7, **person),
                   "token_type": "Bearer", "expires_in": 3600, "refresh_token": secrets.token_urlsafe(32),
                   "scope": "apps"}
+        if self.answer_override is not None:
+            answer.update(self.answer_override)
+            answer = {k: v for k, v in answer.items() if v is not ...}
         self.issued.append(answer)
         return httpx.Response(200, json=answer)
 
@@ -126,7 +131,7 @@ def _contracts_router() -> APIRouter:
     known = {"c-1"}
 
     @router.get("/items/{contract_id}")
-    def item(contract_id: str, who: si.SignedIn = Depends(si.require_permission("contracts.view"))):
+    def item(contract_id: str, who: si.SignedIn = Depends(si.require_permission("contracts.agreement.read"))):
         if contract_id not in known:
             return JSONResponse({"detail": "not found"}, status_code=404)
         return {"id": contract_id}
@@ -177,7 +182,7 @@ def test_sign_in_makes_a_session_and_opens_the_wanted_page(app, hrflow):
 
     me = browser.get("/api/session")
     assert me.status_code == 200
-    assert me.json() == {"name": "Mona Example", "permissions": ["contracts.view", "desk.tickets.reply"]}
+    assert me.json() == {"name": "Mona Example", "permissions": ["contracts.agreement.read", "desk.ticket.read"]}
     assert browser.get("/api/contracts/items/c-1").json() == {"id": "c-1"}
 
 
@@ -286,8 +291,22 @@ def test_a_failed_exchange_makes_no_session(app, hrflow, app_engine, setup, stat
     assert done.status_code == status and si.SESSION_COOKIE not in _set_cookies(done)
 
 
+@pytest.mark.parametrize("override", [
+    {"refresh_token": 12345}, {"refresh_token": ""}, {"refresh_token": "   "}, {"refresh_token": ...},
+    {"refresh_token": None}, {"access_token": ["a"]}, {"access_token": ""}, {"refresh_token": {"x": "y"}},
+], ids=["number", "empty", "blank", "missing", "null", "list-token", "empty-token", "object"])
+def test_an_inconsistent_answer_from_hrflow_is_unavailable_and_makes_no_session(app, hrflow, app_engine, override):
+    hrflow.answer_override = override
+    _, done = _sign_in(_browser(app), hrflow, person=dict(MONA, public_id="5f0c1d2e-0000-4000-8000-00000000a0a0"))
+    assert done.status_code == 503 and done.json() == {"detail": "sign-in unavailable"}
+    assert si.SESSION_COOKIE not in _set_cookies(done)
+    with app_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM service.app_session WHERE person_id = :p"),
+                         {"p": "5f0c1d2e-0000-4000-8000-00000000a0a0"}).scalar() == 0
+
+
 def test_a_person_without_app_permissions_gets_no_session(app, hrflow):
-    _, done = _sign_in(_browser(app), hrflow, person=dict(MONA, permissions=["hr.employees.view"]))
+    _, done = _sign_in(_browser(app), hrflow, person=dict(MONA, permissions=["hr.employee.read"]))
     assert done.status_code == 403 and si.SESSION_COOKIE not in _set_cookies(done)
 
 
@@ -308,6 +327,22 @@ def test_sign_in_is_unavailable_when_not_set_up(app_engine):
     assert browser.get("/api/session").status_code == 401
 
 
+def test_an_existing_session_is_signed_out_when_sign_in_is_no_longer_set_up(app, hrflow, app_engine, monkeypatch):
+    browser = _browser(app)
+    _sign_in(browser, hrflow)
+    assert browser.get("/api/session").status_code == 200
+    restarted = create_app(_settings(), app_engine)  # same database, sign-in settings removed
+    restarted.include_router(_contracts_router())
+    after = _browser(restarted)
+    after.cookies = browser.cookies
+    browser = after
+    calls = []
+    monkeypatch.setattr(si, "_load_session", lambda *a: calls.append(a))
+    assert browser.get("/api/session").status_code == 401
+    assert browser.get("/api/contracts/items/c-1").status_code == 401
+    assert calls == []  # refused before the database is asked
+
+
 # ---- failing safely ---------------------------------------------------------------------------------------------
 
 
@@ -320,7 +355,7 @@ def test_no_session_gives_401_and_no_permission_403_without_saying_what_exists(a
 
     karim = _browser(app)
     _sign_in(karim, hrflow, person=DESK_ONLY, wanted="/desk")
-    assert karim.get("/api/session").json()["permissions"] == ["desk.tickets.reply"]
+    assert karim.get("/api/session").json()["permissions"] == ["desk.ticket.read"]
     known, unknown = karim.get("/api/contracts/items/c-1"), karim.get("/api/contracts/items/c-404")
     assert known.status_code == unknown.status_code == 403
     assert known.json() == unknown.json() == {"detail": "no access"}
@@ -329,7 +364,7 @@ def test_no_session_gives_401_and_no_permission_403_without_saying_what_exists(a
 def test_a_route_permission_is_checked_too(app, hrflow):
     """Any Contracts permission passes the router; the route still needs its own."""
     browser = _browser(app)
-    _sign_in(browser, hrflow, person=dict(MONA, permissions=["contracts.edit"]))
+    _sign_in(browser, hrflow, person=dict(MONA, permissions=["contracts.client.read"]))
     assert browser.get("/api/contracts/items/c-1").status_code == 403
 
 
@@ -434,6 +469,32 @@ def test_every_route_needs_a_permission_unless_it_is_public(app):
     assert si.unguarded_routes(app) == []
 
 
+def _add_built_pages(app, folder):
+    """The same routes and mount SIGN-6a's app/pages.py adds when the pages are built."""
+    from starlette.staticfiles import StaticFiles
+
+    (folder / "assets").mkdir()
+    (folder / "assets" / "app-1234.js").write_text("// made-up build")
+
+    def page():
+        return {}
+
+    for name in ("contracts", "desk"):
+        app.add_api_route(f"/{name}", page, methods=["GET"], include_in_schema=False)
+        app.add_api_route(f"/{name}/{{path:path}}", page, methods=["GET"], include_in_schema=False)
+    app.mount("/assets", StaticFiles(directory=folder / "assets"), name="assets")
+
+
+def test_the_built_pages_and_their_assets_are_classified(app_engine, sign_in, tmp_path):
+    app = create_app(_settings(), app_engine, sign_in=sign_in)
+    _add_built_pages(app, tmp_path)
+    assert si.unguarded_routes(app) == []
+    from starlette.staticfiles import StaticFiles
+
+    app.mount("/uploads", StaticFiles(directory=tmp_path), name="uploads")
+    assert si.unguarded_routes(app) == ["* /uploads"]
+
+
 def test_a_route_on_neither_list_fails_the_check(app_engine, sign_in):
     app = create_app(_settings(), app_engine, sign_in=sign_in)
 
@@ -446,7 +507,7 @@ def test_a_route_on_neither_list_fails_the_check(app_engine, sign_in):
         return {}
 
     @app.get("/api/desk/guarded")
-    def guarded(who=Depends(si.require_permission("desk.tickets.view"))):
+    def guarded(who=Depends(si.require_permission("desk.ticket.read"))):
         return {}
 
     assert si.unguarded_routes(app) == ["GET /api/contracts/forgotten", "GET /internal/v1/unchecked"]
@@ -469,9 +530,19 @@ def test_every_support_setting_is_in_the_env_templates(template):
     assert _support_variables() - listed == set()
 
 
-def test_the_test_stack_sets_up_sign_in():
+def test_the_test_stack_sets_up_sign_in_through_the_front_door():
     with open(os.path.join(REPO, "deploy", "test", "compose.yml"), encoding="utf-8") as f:
-        block = f.read().split("\n  support:\n", 1)[1].split("\n  support-worker:", 1)[0]
-    for name in ("SUPPORT_HRFLOW_PUBLIC_URL", "SUPPORT_SIGN_IN_RETURN_URL", "SUPPORT_SESSION_KEY_FILE"):
-        assert f"{name}:" in block
-    assert f"SUPPORT_SIGN_IN_RETURN_URL: {RETURN_URL}" in block
+        compose = f.read()
+    support = compose.split("\n  support:\n", 1)[1].split("\n  support-worker:", 1)[0]
+    hrflow = compose.split("\n  hrflow:\n", 1)[1].split("\n  support-migrate:", 1)[0]
+
+    def setting(block, name):
+        match = re.search(rf"^\s+{name}: (\S+)", block, flags=re.MULTILINE)
+        assert match, name
+        return match.group(1)
+
+    assert setting(support, "SUPPORT_HRFLOW_PUBLIC_URL") == HRFLOW
+    assert setting(support, "SUPPORT_SIGN_IN_RETURN_URL") == RETURN_URL
+    assert setting(support, "SUPPORT_SESSION_KEY_FILE").startswith("/keys/")
+    # Exactly the address HRFlow returns codes to.
+    assert setting(hrflow, "PLATFORM_SUPPORT_RETURN_URLS").split(",") == [RETURN_URL]

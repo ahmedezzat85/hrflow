@@ -28,8 +28,9 @@ from urllib.parse import urlencode
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
@@ -58,6 +59,16 @@ PUBLIC_ROUTES = {
     ("GET", "/api/session/start"),
     ("GET", "/api/session/callback"),
 }
+# The built Contracts and Support Desk pages (SIGN-6a, app/pages.py): static files with no data in them. The screen
+# then asks /api/session and starts the sign-in on 401.
+PAGE_ROUTES = {
+    ("GET", "/contracts"),
+    ("GET", "/contracts/{path:path}"),
+    ("GET", "/desk"),
+    ("GET", "/desk/{path:path}"),
+}
+# Mounted static folders: the built scripts and styles of those pages.
+PUBLIC_MOUNTS = {"/assets"}
 # Routes that need a session but no particular permission.
 SIGNED_IN_ROUTES = {
     ("GET", "/api/session"),
@@ -161,7 +172,8 @@ class HRFlowSignIn:
                 body = r.json()
             except ValueError:
                 raise SignInFailed("unavailable", "HRFlow answered with something other than JSON")
-            if not isinstance(body, dict) or not body.get("access_token") or not body.get("refresh_token"):
+            if not isinstance(body, dict) or not all(isinstance(body.get(k), str) and body[k].strip()
+                                                     for k in ("access_token", "refresh_token")):
                 raise SignInFailed("unavailable", "HRFlow's answer lacks the token or the renewal credential")
             return body
         if r.status_code == 400:
@@ -226,8 +238,7 @@ def _no_store(response):
 
 
 def _load_session(request: Request, raw: str) -> SignedIn | None:
-    sign_in: SignIn | None = request.app.state.sign_in
-    now = sign_in.clock() if sign_in else dt.datetime.now(dt.timezone.utc)
+    now = request.app.state.sign_in.clock()
     with request.app.state.sessions() as s:
         row = s.scalars(select(AppSession).where(AppSession.session_hash == session_hash(raw),
                                                  AppSession.ended_at.is_(None))).first()
@@ -239,7 +250,7 @@ def _load_session(request: Request, raw: str) -> SignedIn | None:
 async def current_session(request: Request) -> SignedIn:
     """The signed-in person, or 401. Async on purpose: the person it sets as actor reaches the request log."""
     raw = request.cookies.get(SESSION_COOKIE)
-    if not raw or len(raw) > 200:
+    if request.app.state.sign_in is None or not raw or len(raw) > 200:
         raise HTTPException(status_code=401, detail="signed out")
     signed_in = await run_in_threadpool(_load_session, request, raw)
     if signed_in is None:
@@ -296,10 +307,14 @@ def unguarded_routes(app) -> list[str]:
         path = getattr(route, "path", repr(route))
         dependant = getattr(route, "dependant", None)
         calls = list(_calls(dependant)) if dependant is not None else []
+        if dependant is None and getattr(route, "methods", None) is None:
+            if path not in PUBLIC_MOUNTS:
+                problems.append(f"* {path}")
+            continue
         for method in methods:
             if path.startswith("/internal/"):
                 ok = service_caller in calls
-            elif (method, path) in PUBLIC_ROUTES:
+            elif (method, path) in PUBLIC_ROUTES or (method, path) in PAGE_ROUTES:
                 ok = True
             elif (method, path) in SIGNED_IN_ROUTES:
                 ok = current_session in calls
@@ -326,7 +341,7 @@ def _unavailable() -> JSONResponse:
     return _no_store(JSONResponse({"detail": "sign-in unavailable"}, status_code=503))
 
 
-@router.get("/start")
+@router.get("/start", include_in_schema=False)
 def start(request: Request, next: str | None = None):
     """Sends the browser to HRFlow to sign in, remembering the wanted page in a short encrypted cookie."""
     sign_in: SignIn | None = request.app.state.sign_in
@@ -344,7 +359,7 @@ def start(request: Request, next: str | None = None):
     return _no_store(response)
 
 
-@router.get("/callback")
+@router.get("/callback", include_in_schema=False)
 def callback(request: Request, state: str | None = None, code: str | None = None, error: str | None = None):
     """Checks that this browser started the sign-in and that `state` is unchanged, exchanges the code, checks the
     token and makes the session. Neither the token nor the renewal credential reaches the browser."""
@@ -385,7 +400,7 @@ def callback(request: Request, state: str | None = None, code: str | None = None
         s.add(AppSession(
             id=str(uuid.uuid4()), session_hash=session_hash(raw), person_id=person.public_id,
             person_name=person.name[:200], permissions=sorted(person.permissions), grant_id=person.grant_id,
-            renewal_credential=sign_in.crypto.seal_credential(str(answer["refresh_token"])),
+            renewal_credential=sign_in.crypto.seal_credential(answer["refresh_token"]),
             token_expires_at=dt.datetime.fromtimestamp(person.expires_at, dt.timezone.utc),
             access_version=person.access_version, last_action_at=now, created_at=now,
         ))
@@ -398,7 +413,13 @@ def callback(request: Request, state: str | None = None, code: str | None = None
     return _no_store(response)
 
 
-@router.get("")
-async def who(signed_in: SignedIn = Depends(current_session)):
+class SessionInfo(BaseModel):
+    name: str
+    permissions: list[str]
+
+
+@router.get("", response_model=SessionInfo)
+async def session_info(response: Response, signed_in: SignedIn = Depends(current_session)) -> SessionInfo:
     """The person's name and app permissions, for the screens."""
-    return _no_store(JSONResponse({"name": signed_in.name, "permissions": sorted(signed_in.permissions)}))
+    response.headers["Cache-Control"] = "no-store"
+    return SessionInfo(name=signed_in.name, permissions=sorted(signed_in.permissions))
