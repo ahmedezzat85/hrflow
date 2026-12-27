@@ -406,9 +406,9 @@ First version, for staff. The backend enforces every line.
 
 | Role | Can | Cannot |
 |---|---|---|
-| Support agent | Open and work tickets, record sessions and versions, start critical work, price extra work on a ticket and ask for its invoice. Read contracts with their amounts | Waive charges, release early |
+| Support agent | Open and work tickets, record sessions and versions, start critical work, price extra work on a ticket and ask for its invoice. Everything the contracts officer can do | Waive charges, release early, edit invoices |
 | Support manager | All of the above; waive, release early, set trusted clients and grace, view the unpaid list, purge files | Edit invoices |
-| Contracts officer | Sites, contacts, product support settings, agreements, billing requests | Waive charges, edit invoices |
+| Contracts officer (for someone who does not work on tickets) | Sites, contacts, product support settings, agreements, billing requests | Waive charges, edit invoices |
 | Finance | Complete and send invoices, record payments (in HRFlow) | Edit tickets |
 | Viewer | Read tickets and agreements | See connection details |
 

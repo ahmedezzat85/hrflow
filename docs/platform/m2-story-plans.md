@@ -65,10 +65,10 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 | Key | Allows | Agent | Manager | Officer | Viewer |
 |---|---|---|---|---|---|
 | `contracts.client.read` | See clients, sites and contacts | Yes | Yes | Yes | Yes |
-| `contracts.client.write` | Edit sites, contacts and product support settings | - | - | Yes | - |
+| `contracts.client.write` | Edit sites, contacts and product support settings | Yes | Yes | Yes | - |
 | `contracts.agreement.read` | See agreements and cover, with prices | Yes | Yes | Yes | Yes |
-| `contracts.agreement.write` | Record and change agreements | - | - | Yes | - |
-| `contracts.billing.request` | Ask Finance for an invoice | - | - | Yes | - |
+| `contracts.agreement.write` | Record and change agreements | Yes | Yes | Yes | - |
+| `contracts.billing.request` | Ask Finance for an invoice | Yes | Yes | Yes | - |
 | `contracts.cover.release` | Release early, give grace | - | Yes | - | - |
 | `contracts.trusted_client.manage` | Set trusted clients and their limits | - | Yes | - | - |
 | `contracts.unpaid.read` | See the unpaid list | - | Yes | - | - |
@@ -81,7 +81,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 | `desk.charge.waive` | Waive charges | - | Yes | - | - |
 | `desk.file.purge` | Delete a file for good | - | Yes | - | - |
 
-  `write` includes `read` of the same item. The Officer's `desk.ticket.read` is for the tickets shown inside Contracts (TKT-8). Agents see both apps, with amounts (D-079). `contracts.billing.request` is for contracts; `desk.charge.price` covers only the extra work on a ticket. A person without `contracts.agreement.read` still sees whether a ticket is covered, but not what a contract costs or owes.
+  `write` includes `read` of the same item. The Officer's `desk.ticket.read` is for the tickets shown inside Contracts (TKT-8). Agents and managers work in both apps, with amounts, and can do everything the Officer can (D-079). `contracts.billing.request` is for contracts; `desk.charge.price` covers only the extra work on a ticket. A person without `contracts.agreement.read` still sees whether a ticket is covered, but not what a contract costs or owes.
 - **Changes:** `be/core/permission_catalog.py`; `has_admin_surface` in `be/core/permissions.py`; the mock catalog in `fe/public/js/system-access.js`.
 - **The admin portal:** `has_admin_surface` counts every permission outside self-service, so one Support Desk permission would open HRFlow's admin portal. Keys starting with `contracts.` or `desk.` must not count.
 - **A person with app permissions only,** with no employee record, would land in the employee portal, which fails to load without one and shows an error and empty pages. They get a plain page that says HRFlow has nothing for them and links to their apps. SIGN-6c replaces it.

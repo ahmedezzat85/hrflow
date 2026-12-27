@@ -6,7 +6,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - Cards: Contracts, Support Desk, Finance, Payroll, HR, System. Each says what is waiting for the person, or that it cannot be checked.
 - **Account menu** (initials, top right): light and dark, sign out, sign out everywhere. "Sign-in unavailable" keeps what was typed on the screen.
 - The account menu, the sign-out screens and the two sign-in screens were drawn later and are approved too (D-079).
-- **Differs from the plan, and the plan wins:** in "Sign-in unavailable", the buttons that save something ("Start session", "Wait", "Resolve") look usable; the built screen switches them off. In "People and access", a support agent may also read contracts with their amounts, and price extra work.
+- **Differs from the plan, and the plan wins:** in "Sign-in unavailable", the buttons that save something ("Start session", "Wait", "Resolve") look usable; the built screen switches them off. In "People and access", a support agent may also do everything the contracts officer can, see amounts, and price extra work.
 
 ## Start: home, app switching and menus
 
