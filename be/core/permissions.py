@@ -40,6 +40,27 @@ def has_admin_surface(permissions: Set[str]) -> bool:
     return False
 
 
+def hrflow_areas(permissions: Set[str]) -> List[str]:
+    """
+    The areas of HRFlow's strip the person may open: names from finance, payroll, hr, system, sorted. The same
+    rule as the strip (fe/public/js/admin-nav.js canSeeModule), which only shows in the admin portal; a test runs
+    both on every permission and role so they cannot disagree. Used for the person token's hrflow_areas.
+    """
+    perms = set(permissions)
+    if not has_admin_surface(perms):
+        return []
+    areas = []
+    if any(p.startswith("finance.") and not p.startswith(("finance.payroll.", "finance.payroll_tax.")) for p in perms):
+        areas.append("finance")
+    if any(p.startswith("hr.") for p in perms):
+        areas.append("hr")
+    if any(p.startswith(("finance.payroll.", "finance.payroll_tax.")) for p in perms):
+        areas.append("payroll")
+    if "system.roles.manage" in perms or "system.users.manage" in perms:
+        areas.append("system")
+    return areas
+
+
 def resolve_access(db: Session, session_payload: dict) -> AccessContext:
     """
     Resolves the AccessContext for a given session payload:

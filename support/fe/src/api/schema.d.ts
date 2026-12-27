@@ -54,7 +54,7 @@ export interface paths {
         };
         /**
          * Session Info
-         * @description The person's name and app permissions, for the screens.
+         * @description The person's name, app permissions and HRFlow areas, for the screens.
          */
         get: operations["session_info_api_session_get"];
         put?: never;
@@ -71,6 +71,8 @@ export interface components {
     schemas: {
         /** SessionInfo */
         SessionInfo: {
+            /** Hrflow Areas */
+            hrflow_areas: string[];
             /** Name */
             name: string;
             /** Permissions */

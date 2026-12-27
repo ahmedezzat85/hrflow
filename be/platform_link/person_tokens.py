@@ -1,13 +1,14 @@
 """Person tokens for the Support service (SIGN-2b). Imported only when the link is on.
 
 HRFlow signs a 1-hour token for a person with its person key, which is separate from its service key. The token
-names the person by `users.public_id` and carries only their Contracts and Support Desk permissions. The public
+names the person by `users.public_id` and carries only their Contracts and Support Desk permissions, plus the names
+of the HRFlow areas they may open (core.permissions.hrflow_areas), never HRFlow permission keys. The public
 keys are published at GET /internal/v1/sign-in/keys (see link.build_router).
 """
 from platform_kit.person_auth import PersonSigner, app_permissions, key_set, load_public_keys
 
 from config import Config
-from core.permissions import get_user_permissions
+from core.permissions import get_user_permissions, hrflow_areas
 from models_db import UserDB
 
 AUDIENCES = {"support"}
@@ -33,6 +34,7 @@ def person_token(db, signer: PersonSigner, user: UserDB, *, grant_id: str, audie
         raise ValueError(f"unknown audience {audience!r}")
     if user.archived_at is not None:
         raise PermissionError("archived users get no person token")
-    permissions = app_permissions(get_user_permissions(user.id, db))
-    return signer.token(audience=audience, public_id=user.public_id, name=user.name or "", permissions=permissions,
+    held = get_user_permissions(user.id, db)
+    return signer.token(audience=audience, public_id=user.public_id, name=user.name or "",
+                        permissions=app_permissions(held), hrflow_areas=hrflow_areas(held),
                         grant_id=grant_id, access_version=user.access_version or 0)
