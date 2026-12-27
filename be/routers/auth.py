@@ -35,7 +35,8 @@ from models import LoginResponse
 from repositories.interfaces import UserRepository
 from repositories.deps import get_user_repo
 from db import get_db
-from core.permissions import resolve_access, AccessContext
+from core.permission_catalog import is_app_key
+from core.permissions import AccessContext, hrflow_areas, resolve_access
 
 logger = get_logger("main")
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
@@ -201,6 +202,7 @@ def api_get_current_session(
         name=current_user.get("name"),
         permissions=sorted(list(ctx.permissions)),
         app_links=_app_links(ctx.permissions),
+        **_home(ctx),
     )
 
 
@@ -220,6 +222,38 @@ def _app_links(permissions):
         for app, name, prefix in _APP_PAGES
         if any(p.startswith(prefix) for p in permissions)
     ]
+
+
+def _home(ctx):
+    """The home page fields of /api/auth/me (SIGN-6c), worked out here so the page only follows them.
+
+    - HRFlow is one app for a person with the admin portal or an employee record, however many areas they see.
+    - Employee-portal people keep the employee portal ("portal"); they reach the apps from its side menu (6d).
+    - A person with HRFlow and an app they can open gets "home"; otherwise "portal" (no change for today's users).
+    - A person with apps only (no HRFlow) opens their one app directly when its address is set ("app"), else
+      sees the home page; with the link off, the home page has no cards.
+    """
+    perms = set(ctx.permissions)
+    has_hrflow = ctx.portal == "admin" or ctx.employee_id is not None
+    has_app = any(is_app_key(p) for p in perms)
+    if not Config.PLATFORM_LINK_ENABLED:
+        return {"apps": [], "hrflow_areas": [], "landing": "portal" if has_hrflow or not has_app else "home"}
+    base = support_public_url(Config.PLATFORM_SUPPORT_PUBLIC_URL)
+    apps = [{"id": "hrflow", "name": "HRFlow", "url": None}] if has_hrflow else []
+    apps += [
+        {"id": app, "name": name, "url": f"{base}/{app}" if base else None}
+        for app, name, prefix in _APP_PAGES
+        if any(p.startswith(prefix) for p in perms)
+    ]
+    # An app without its address cannot be opened from here, so it does not count towards the home page.
+    can_open = [a for a in apps if a["id"] == "hrflow" or a["url"]]
+    if ctx.portal != "admin" and ctx.employee_id is not None:
+        landing = "portal"
+    elif not has_hrflow:
+        landing = "app" if len(can_open) == 1 else ("home" if apps else "portal")
+    else:
+        landing = "home" if len(can_open) > 1 else "portal"
+    return {"apps": apps, "hrflow_areas": hrflow_areas(perms) if ctx.portal == "admin" else [], "landing": landing}
 
 
 @router.post("/logout")

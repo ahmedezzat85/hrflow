@@ -22,7 +22,7 @@ const Router = (() => {
   const state = { applying: false, current: { pageId: null, portal: null, params: [] }, seq: 0, lastHash: '' };
   // The address the page was opened with, before any data load writes its own page: the first boot opens it, so a
   // saved link survives a load that shows another page first (for example the Finance overview for a person without
-  // HR).
+  // HR), and only a link the person opened counts as saved for the home page (SIGN-6c).
   let entryHash = location.hash;
 
   function moduleOfPage(pageId, portal) {
@@ -141,8 +141,18 @@ const Router = (() => {
 
   // Restore the page described by a hash. Returns false when the hash is not an app route.
   async function restore(hash) {
+    // SIGN-6c: a person without HRFlow has only the home page, so no route applies.
+    if (window.HomePage && HomePage.isAppsOnly()) return false;
+    // SIGN-6c: #/home is the home page, for people who have one (window.HomePage); for others it is no route.
+    if (hash === '#/home') {
+      if (!window.HomePage || !HomePage.available()) return false;
+      HomePage.show();
+      state.lastHash = location.hash;
+      return true;
+    }
     const route = parse(hash);
     if (!route) return false;
+    if (window.HomePage) HomePage.hide();
     const portal = route.module === 'me' ? 'employee' : 'admin';
     const activePortal = typeof currentPortal !== 'undefined' ? currentPortal : portal;
     const pageId = resolvePage(route.module, route.page);
@@ -162,8 +172,14 @@ const Router = (() => {
 
   // First route after sign-in or reload, once data is loaded.
   async function boot() {
+    // A saved link opens its page as today; without one, a person whose landing is the home page gets it.
     const opened = entryHash !== null ? entryHash : location.hash;
     entryHash = null;
+    if (!parse(opened) && window.HomePage && HomePage.available()) {
+      write('#/home', 'replace');
+      HomePage.show();
+      return;
+    }
     if (parse(opened) && opened !== location.hash) write(opened, 'replace');
     const handled = await restore(location.hash);
     if (!handled) {

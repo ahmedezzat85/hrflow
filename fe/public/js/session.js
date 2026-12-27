@@ -67,64 +67,38 @@ const MOCK_PERMISSIONS_ALL = [
   ...MOCK_PERMISSIONS_APPS,
 ];
 
-// SIGN-1a: a person whose only permissions are for the Contracts or Support Desk apps and who has no employee
-// record would land in an employee portal that cannot load. They get a plain page naming their apps instead.
-const APP_NAMES = [
-  { prefix: 'contracts.', name: 'Contracts' },
-  { prefix: 'desk.', name: 'Support Desk' },
-];
-
-function appsOfPermissions(perms){
-  const list = Array.isArray(perms) ? perms : [];
-  return APP_NAMES.filter(a => list.some(p => typeof p === 'string' && p.startsWith(a.prefix))).map(a => a.name);
-}
+// A person whose only permissions are for the Contracts or Support Desk apps and who has no employee record (SIGN-1a)
+// would land in an employee portal that cannot load. Since SIGN-6c they open their one app or the home page instead.
+const APP_KEY_PREFIXES = ['contracts.', 'desk.'];
 
 function isAppsOnlySession(data){
   if (!data || (data.portal || 'employee') !== 'employee') return false;
   if (data.employee_id !== null && data.employee_id !== undefined) return false;
-  return appsOfPermissions(data.permissions).length > 0;
+  const perms = Array.isArray(data.permissions) ? data.permissions : [];
+  return perms.some(p => typeof p === 'string' && APP_KEY_PREFIXES.some(prefix => p.startsWith(prefix)));
 }
 
-function showAppsOnlyScreen(data){
-  const list = document.getElementById('appsOnlyList');
-  if (list) {
-    // Links come from the server only when the Support browser address is configured.
-    const links = Array.isArray(data.app_links) ? data.app_links : [];
-    list.replaceChildren(...appsOfPermissions(data.permissions).map(name => {
-      const li = document.createElement('li');
-      const link = links.find(l => l && l.name === name && typeof l.url === 'string' && l.url.startsWith('https://'));
-      if (link) {
-        const a = document.createElement('a');
-        a.href = link.url;
-        a.rel = 'noopener';
-        a.textContent = name;
-        li.appendChild(a);
-      } else {
-        li.textContent = name;
-      }
-      return li;
-    }));
+// SIGN-6c: hands the session to the home page, then sends an app-only person to their one app, or shows the home
+// page (no cards while the link is off). Returns true when the portals are not loaded.
+function openAppsOnlyLanding(data){
+  if (window.HomePage) HomePage.setSession(data);
+  if (!isAppsOnlySession(data)) return false;
+  const app = window.HomePage ? HomePage.directApp() : null;
+  if (app) {
+    showAppLoader('Opening ' + app.name, 'Taking you to your app...');
+    window.location.assign(app.url);
+    return true;
   }
-  const hint = document.getElementById('appsOnlyHint');
-  if (hint) {
-    hint.textContent = (list && list.querySelector('a'))
-      ? 'Select an app to open it.'
-      : 'Open them from the address your administrator gave you.';
-  }
-  const screen = document.getElementById('apps-only-screen');
-  if (screen) screen.hidden = false;
-}
-
-function hideAppsOnlyScreen(){
-  const screen = document.getElementById('apps-only-screen');
-  if (screen) screen.hidden = true;
+  hideAppLoader();
+  if (window.HomePage) HomePage.show({ appsOnly: true });
+  return true;
 }
 
 async function handleLoginSuccess(data){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
-  if (isAppsOnlySession(data)) { hideAppLoader(); showAppsOnlyScreen(data); return; }
+  if (openAppsOnlyLanding(data)) return;
   showAppLoader('Signing you in', 'Loading your HR workspace...');
   try{
     const portal = data.portal || 'employee';
@@ -388,6 +362,37 @@ async function bootstrapAppFromSession(){
       if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
       if (window.Router) Router.boot();
       return;
+    } else if (/^home[0-3]$/.test(mockParam)) {
+      // SIGN-6c mock: the home page with 0 to 3 apps (home0: link off, no cards; home3: HRFlow with every area).
+      // The mock always shows the page, also for one app, which a real sign-in opens directly.
+      const n = Number(mockParam.slice(4));
+      const apps = [
+        { id: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk' },
+        { id: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts' },
+      ].slice(0, n === 0 ? 0 : Math.min(n, 2)).reverse();
+      hideAppLoader();
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('loginThemeToggle').style.display = 'none';
+      if (n === 3) {
+        const mock = { portal: 'admin', roles: ['Super-Admin'], employee_id: 1, name: 'Sarah Connor', permissions: MOCK_PERMISSIONS_ALL,
+          apps: [{ id: 'hrflow', name: 'HRFlow', url: null }, ...apps], hrflow_areas: ['finance', 'hr', 'payroll', 'system'], landing: 'home' };
+        SessionInfo.set(mock);
+        HomePage.setSession(mock);
+        document.getElementById('admin-app').classList.add('active');
+        currentPortal = 'admin';
+        initMockAdminData();
+        if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
+        if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
+        if (window.Router) Router.boot();
+      } else {
+        const perms = n === 0 ? ['desk.ticket.read', 'contracts.agreement.read'] : MOCK_PERMISSIONS_APPS;
+        const mock = { portal: 'employee', roles: [], employee_id: null, name: 'Dana Field', permissions: perms,
+          apps, hrflow_areas: [], landing: 'home' };
+        SessionInfo.set(mock);
+        HomePage.setSession(mock);
+        HomePage.show({ appsOnly: true });
+      }
+      return;
     } else if (mockParam === 'employee') {
       SessionInfo.set({ portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE });
       hideAppLoader();
@@ -415,7 +420,7 @@ async function bootstrapAppFromSession(){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
-  if (isAppsOnlySession(session)) { hideAppLoader(); showAppsOnlyScreen(session); return; }
+  if (openAppsOnlyLanding(session)) return;
   try{
     const portal = session.portal || 'employee';
     if(portal === 'admin'){
@@ -463,7 +468,7 @@ async function logout(){
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
   document.getElementById('employee-app').classList.remove('active');
-  hideAppsOnlyScreen();
+  if (window.HomePage) HomePage.reset();
   hideAppLoader();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';
@@ -485,7 +490,7 @@ window.addEventListener('hrflow:session-expired', (e) => {
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
   document.getElementById('employee-app').classList.remove('active');
-  hideAppsOnlyScreen();
+  if (window.HomePage) HomePage.reset();
   hideAppLoader();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';

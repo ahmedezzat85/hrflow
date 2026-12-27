@@ -1,0 +1,140 @@
+/*
+ * public/js/home.js
+ * SIGN-6c: the home page. It shows one card per app the person may use: Contracts and Support Desk (on the Support
+ * site) and, for HRFlow, one card per area of the strip. The server decides who gets it (/api/auth/me landing, apps,
+ * hrflow_areas); this file only follows that. With the link off the server sends no apps, so no cards show.
+ * Router: #/home opens it (HomePage.available), and any HRFlow route closes it (router.js).
+ */
+const HomePage = (() => {
+  const CARDS = {
+    contracts: { title: 'Contracts', sub: 'Client sites, support contracts, renewals', icon: 'fa-file-lines' },
+    desk: { title: 'Support Desk', sub: 'Tickets and shared faults', icon: 'fa-headset' },
+    finance: { title: 'Finance', sub: 'Invoices, bills and accounts', icon: 'fa-building-columns', href: '#/finance' },
+    payroll: { title: 'Payroll', sub: 'Monthly salaries', icon: 'fa-money-bill-wave', href: '#/payroll' },
+    hr: { title: 'HR', sub: 'Employees, leave and documents', icon: 'fa-user-group', href: '#/hr' },
+    system: { title: 'System', sub: 'Users and access', icon: 'fa-shield-halved', href: '#/system' },
+  };
+  const ORDER = ['contracts', 'desk', 'finance', 'payroll', 'hr', 'system'];
+  let session = null;
+  let appsOnly = false;
+
+  function setSession(data) { session = data || null; }
+  function landing() { return (session && session.landing) || 'portal'; }
+  // The server's landing: the home page is the sign-in page, and #/home opens it, only for "home".
+  function available() { return landing() === 'home'; }
+
+  function safeUrl(url) { return typeof url === 'string' && url.startsWith('https://') ? url : null; }
+
+  // The one app of an "app" landing, when its address is a safe https address.
+  function directApp() {
+    if (landing() !== 'app') return null;
+    const app = (session.apps || []).find((a) => a && safeUrl(a.url));
+    return app ? { name: app.name, url: app.url } : null;
+  }
+
+  function cards() {
+    const out = [];
+    for (const app of (session && session.apps) || []) {
+      if (app && CARDS[app.id] && safeUrl(app.url)) out.push({ id: app.id, href: app.url });
+    }
+    const areas = (session && session.hrflow_areas) || [];
+    for (const area of areas) if (CARDS[area] && CARDS[area].href) out.push({ id: area, href: CARDS[area].href });
+    return out.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  }
+
+  function card({ id, href }) {
+    const c = CARDS[id];
+    const a = document.createElement('a');
+    a.className = 'home-card';
+    a.href = href;
+    a.dataset.app = id;
+    if (!href.startsWith('#')) a.rel = 'noopener';
+    const tile = document.createElement('span');
+    tile.className = 'home-card__tile';
+    tile.setAttribute('aria-hidden', 'true');
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid ' + c.icon;
+    tile.appendChild(icon);
+    const text = document.createElement('span');
+    text.className = 'home-card__text';
+    const title = document.createElement('span');
+    title.className = 'home-card__title';
+    title.textContent = c.title;
+    const sub = document.createElement('span');
+    sub.className = 'home-card__sub';
+    sub.textContent = c.sub;
+    text.append(title, sub);
+    const open = document.createElement('span');
+    open.className = 'home-card__open';
+    open.setAttribute('aria-hidden', 'true');
+    open.textContent = 'Open';
+    a.append(tile, text, open);
+    return a;
+  }
+
+  function greeting(now) {
+    const h = now.getHours();
+    return h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
+  }
+
+  function dateLine(now) {
+    const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+    return `${day.replace(',', '')} · ${time}`;
+  }
+
+  function render() {
+    const now = new Date();
+    const name = (session && session.name) || '';
+    const first = name.trim().split(/\s+/)[0] || '';
+    document.getElementById('homeDate').textContent = dateLine(now);
+    document.getElementById('homeUserName').textContent = name;
+    document.querySelectorAll('[data-account-initials="home"]').forEach((el) => {
+      el.textContent = typeof getInitials === 'function' ? getInitials(name) : '--';
+    });
+    document.getElementById('homeGreeting').textContent = first ? `${greeting(now)}, ${first}` : greeting(now);
+    const list = cards();
+    document.getElementById('homeCards').replaceChildren(...list.map(card));
+    document.getElementById('homeCards').hidden = list.length === 0;
+    document.getElementById('homeLead').hidden = list.length === 0;
+    document.getElementById('homeEmpty').hidden = list.length > 0;
+  }
+
+  // The portals stay loaded under the home page; they are inert while it shows.
+  function setPortalsInert(on) {
+    ['admin-app', 'employee-app'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.inert = on;
+    });
+  }
+
+  // opts.appsOnly: true for a person without HRFlow; no HRFlow route closes the page for them.
+  function show(opts) {
+    if (opts && opts.appsOnly) appsOnly = true;
+    render();
+    const screen = document.getElementById('home-screen');
+    if (!screen.hidden) return;
+    screen.hidden = false;
+    setPortalsInert(true);
+  }
+
+  function hide() {
+    if (appsOnly) return;
+    const screen = document.getElementById('home-screen');
+    if (!screen || screen.hidden) return;
+    screen.hidden = true;
+    setPortalsInert(false);
+    if (typeof closeTopbarPopovers === 'function') closeTopbarPopovers();
+  }
+
+  function reset() {
+    appsOnly = false;
+    hide();
+    session = null;
+  }
+
+  if (typeof initTopbarPopover === 'function') initTopbarPopover('homeAccountBtn', 'homeAccountPanel');
+
+  return { setSession, available, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
+})();
+window.HomePage = HomePage;
