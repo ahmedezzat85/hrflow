@@ -539,4 +539,4 @@ Each go-live needs only the tests for what it switches on, plus all earlier ones
 | Instalments: one request per part (as above), or part payments on one invoice (simpler, proposed)? | One request per part | M6 |
 | After Finance refuses a request, "send again" needs a new request, because a repeated one returns the same answer | A new request linked to the refused one (proposed) | M6 |
 | Who fills in a new client's billing details? | The accountant, on the draft invoice | M6 |
-| How does the home page, served by HRFlow, learn what waits in Contracts and Support Desk? | HRFlow's backend asks Support, with a short timeout; if that fails the card says it cannot check (proposed) | M2 (SIGN-6c) |
+| How does the home page, served by HRFlow, learn what waits in Contracts and Support Desk? | HRFlow's backend asks Support, with a short timeout; if that fails the card says it cannot check (proposed) | The first story that creates Contracts or Support work |

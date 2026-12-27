@@ -4,7 +4,8 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 - Home is used only to choose an app. After that, apps are switched from the strip on the left, which also appears on HRFlow pages.
 - Cards: Contracts, Support Desk, Finance, Payroll, HR, System. Each says what is waiting for the person, or that it cannot be checked.
-- **Not drawn:** the account menu (sign out, sign out everywhere, light and dark) and the "sign-in unavailable" message.
+- **Account menu** (initials, top right): light and dark, sign out, sign out everywhere. "Sign-in unavailable" keeps what was typed on the screen.
+- **Drawn after the design was accepted, so not yet reviewed by the owner:** the account menu, the sign-out screens and the two sign-in screens.
 
 ## Start: home, app switching and menus
 
@@ -28,3 +29,19 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 | Screen | Id | Stories |
 |---|---|---|
 | [People and access](screens/Access.webp) | `Access` | SIGN-1b |
+
+## Account menu, signing out, and sign-in unavailable
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Account menu in Contracts](screens/AccountMenu.webp) | `AccountMenu` | SIGN-4b |
+| [Account menu in Support Desk](screens/AccountDesk.webp) | `AccountDesk` | SIGN-4b |
+| [Account menu on Home](screens/HomeAccount.webp) | `HomeAccount` | SIGN-4b |
+| [Account menu on a phone](screens/PhoneAccount.webp) | `PhoneAccount` | SIGN-4b |
+| [Confirm: sign out everywhere](screens/SignOutAll.webp) | `SignOutAll` | SIGN-4b |
+| [Signed out of Contracts and Support](screens/SignedOutApps.webp) | `SignedOutApps` | SIGN-4b |
+| [Signed out of HRFlow](screens/SignedOutHome.webp) | `SignedOutHome` | SIGN-4b |
+| [Signed out everywhere](screens/SignedOutAll.webp) | `SignedOutAll` | SIGN-4b |
+| [Signed out here only](screens/SignOutPartial.webp) | `SignOutPartial` | SIGN-4b |
+| [Sign-in unavailable: what you typed stays](screens/SigninDown.webp) | `SigninDown` | SIGN-3c |
+| [Sign-in is back](screens/SigninBack.webp) | `SigninBack` | SIGN-3c |

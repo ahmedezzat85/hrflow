@@ -6,7 +6,7 @@ Open [prototype.html](prototype.html) in a browser (download it first; GitHub sh
 
 | Round | Screens | State |
 |---|---|---|
-| [0: Foundations](round-0/README.md) | 8 | Accepted |
+| [0: Foundations](round-0/README.md) | 19 | Accepted; account menu and sign-in screens not yet reviewed |
 | [1: Clients and Contracts](round-1/README.md) | 53 | Accepted |
 | [2: Finance side, in HRFlow](round-2/README.md) | 7 | Accepted in part |
 | [3: Installed systems](round-3/README.md) | 49 | Accepted |

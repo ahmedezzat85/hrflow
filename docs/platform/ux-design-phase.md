@@ -8,7 +8,7 @@
 
 | Round | Covers | Unlocks | State (December 27, 2026) |
 |---|---|---|---|
-| 0 Foundations | Home page, app switcher, menus of both apps, tables, forms, empty, loading and error states | M2, and all later rounds | Accepted; account menu and "sign-in unavailable" not drawn |
+| 0 Foundations | Home page, app switcher, menus of both apps, tables, forms, empty, loading and error states | M2, and all later rounds | Accepted; account menu and sign-in screens drawn, not yet reviewed |
 | 1 Clients and Contracts | Clients, sites, contracts, cover, renewals, import | M3, M5 | Accepted, with gaps listed in mocks |
 | 2 Finance side, in HRFlow | Drafts from Contracts, clients to review, reissue, daily check | M6 | Accepted in part: reissue and daily check not drawn |
 | 3 Installed systems | Systems, versions, connection details, version report | M8 | Accepted, with gaps listed in mocks |
