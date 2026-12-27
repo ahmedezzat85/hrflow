@@ -65,8 +65,10 @@ async function attack(page, target, readPath, changePath, framePath) {
       const r = await fetch(target + readPath, { credentials: 'include' });
       out.read = `answered ${r.status}`;
     } catch (e) { out.read = 'blocked'; }
-    const opaque = await fetch(target + readPath, { credentials: 'include', mode: 'no-cors' });
-    out.readNoCors = opaque.type;
+    // Chrome may also block the empty answer itself (opaque response blocking): "blocked" or "opaque".
+    try {
+      out.readNoCors = (await fetch(target + readPath, { credentials: 'include', mode: 'no-cors' })).type;
+    } catch (e) { out.readNoCors = 'blocked'; }
     try {
       await fetch(target + changePath, { method: 'POST', credentials: 'include', mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain' }, body: 'made-up' });
@@ -90,9 +92,12 @@ test('a script on the Support hostname cannot read, change or frame HRFlow', asy
 
   const framed = framedAnswer(page, `${HRFLOW}/`);
   const result = await attack(page, HRFLOW, '/api/auth/me', '/api/auth/logout', '/');
-  expect(result).toEqual({ read: 'blocked', readNoCors: 'opaque', change: 'sent', frame: 'not readable' });
-  // HRFlow itself refused the read (both ways) and the change; the page refused to be framed.
-  await expect.poll(() => seen.filter((s) => s === 'GET /api/auth/me 403').length).toBe(2);
+  expect(result.read).toBe('blocked');
+  expect(['opaque', 'blocked']).toContain(result.readNoCors);
+  expect(result.frame).toBe('not readable');
+  // HRFlow itself refused every read that reached it, and the change; the page refused to be framed.
+  await expect.poll(() => seen.filter((s) => s === 'GET /api/auth/me 403').length).toBeGreaterThanOrEqual(1);
+  expect(seen.filter((s) => s.startsWith('GET /api/auth/me ') && !s.endsWith(' 403'))).toEqual([]);
   await expect.poll(() => seen).toContain('POST /api/auth/logout 403');
   expect(forbidsFraming(await framed)).toBe(true);
 
@@ -108,8 +113,11 @@ test('a script on the HRFlow hostname cannot read, change or frame Support', asy
 
   const framed = framedAnswer(page, `${SUPPORT}/desk/`);
   const result = await attack(page, SUPPORT, '/api/session', '/api/session', '/desk/');
-  expect(result).toEqual({ read: 'blocked', readNoCors: 'opaque', change: 'sent', frame: 'not readable' });
-  await expect.poll(() => seen.filter((s) => s === 'GET /api/session 403').length).toBe(2);
+  expect(result.read).toBe('blocked');
+  expect(['opaque', 'blocked']).toContain(result.readNoCors);
+  expect(result.frame).toBe('not readable');
+  await expect.poll(() => seen.filter((s) => s === 'GET /api/session 403').length).toBeGreaterThanOrEqual(1);
+  expect(seen.filter((s) => s.startsWith('GET /api/session ') && !s.endsWith(' 403'))).toEqual([]);
   await expect.poll(() => seen).toContain('POST /api/session 403');
   expect(forbidsFraming(await framed)).toBe(true);
 
