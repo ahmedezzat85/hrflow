@@ -5,6 +5,7 @@
 **Branch intake:** `feature/rbac` at `c236b00cb6fea09cb3474cb8d5fbda66eb23135e` (equal to `main` / `origin/main`). Alembic head on this branch: `0023_payroll_income_tax_settings`.  
 **Governing decisions:** D-011, D-012, D-013 in `../04-decision-log.md`. Role grants: `permission-matrix.md`. Route mapping: `route-guard-inventory.csv`.  
 **Amended October 3, 2026 (D-011/D-012 amendments):** one assigned role per user; the Employee baseline stays derived. Sections 6, 9, 10 and 12 below reflect this.  
+**Amended December 2026 (D-077 decision 1, SIGN-1b):** one HRFlow role plus one optional Contracts and Support Desk role per user. This replaces the single-role rule of the October 3 amendment for the new apps. Sections 6, 9, 10 and 12 below reflect this.  
 **Risk class:** High-risk change under `AGENTS.md` (permissions, authentication, migrations, data lifecycle). This document is the "Feature Specification & Ingestion" step; the plan is in `implementation-plan.md`.  
 **Status labels used below:** implemented · partial · planned · open · unknown.
 
@@ -130,7 +131,7 @@ def resolve_access(db, session_payload) -> AccessContext:
 - **Token:** add a `uid` claim at login. Tokens without it fall back to email lookup. The `role` claim is no longer written (removed in F7) and is ignored if an old cookie still carries it; extra or missing claims never invalidate existing cookies.
 - **Portal:** `has_admin_surface(perms)` is true when the user holds any permission outside `self.*`, `hr.company_document.read` and the Contracts and Support Desk keys (`contracts.*`, `desk.*`, SIGN-1a). A person with app keys only and no employee record sees a plain page naming their apps instead of the employee portal. `/api/auth/login` and `/api/auth/me` return `permissions`, `portal`, `roles` (names, excluding the baseline).
 - **Baseline derivation is by `employee_id`:** deleting or detaching the employee removes the baseline automatically.
-- **One assigned role (amended October 3, 2026):** `user_roles` holds at most one row per user. The only union is that role plus the derived Employee baseline.
+- **Role areas (D-077, SIGN-1b; replaces "one assigned role" of October 3, 2026):** every role has an `area`: `hrflow` (HRFlow keys) or `apps` (Contracts and Support Desk keys, `contracts.*` and `desk.*`). `user_roles` holds at most one row per user and area (`uq_user_roles_user_area`), and `user_roles.area` always equals the role's area (composite key `fk_user_roles_role_area`). Effective access is the union of the HRFlow role, the app role and the derived Employee baseline. The locked Super-Admin is an `hrflow` role and still holds every key. Migration `0095_role_area` set every existing row to `hrflow` (a custom role holding only app keys became `apps`); its downgrade refuses while anyone holds two roles.
 
 ## 7. Scope resolution (own vs all)
 
@@ -166,12 +167,12 @@ New module `be/core/access_service.py`, called by the access routes and by HR em
 |---|---|---|
 | R1 | An actor cannot delete, archive, or revoke the access of their own user (including removing their own roles). | 409 |
 | R2 | The last active Super-Admin cannot be revoked, archived or deleted. | 409 |
-| R3 | A user holds at most one assigned role. A user without a linked employee must always have exactly one: it can be changed but not cleared; the user is archived instead. A user with a linked employee may have none (baseline only). The Employee role itself cannot be assigned (422). | 409 |
+| R3 | A user holds at most one HRFlow role and at most one app role (D-077). A user without a linked employee must always keep at least one role of either area: the last one can be changed but not cleared; the user is archived instead. A user with a linked employee may have none (baseline only). The Employee role itself cannot be assigned (422). | 409 |
 | R4 | Deleting an employee is rejected while the linked user holds any assigned role other than the baseline. The message tells the Super-Admin to revoke on the Users page first. | 409 |
 | R5 | Deleting a baseline-only employee also deletes the linked user in the same transaction. | — |
 | R6 | A locked role cannot be edited, renamed or deleted. | 409 |
 | R7 | A role that is assigned to any user cannot be deleted. | 409 |
-| R8 | Saving a role normalizes the key set to its closure, rejects unknown keys and non-assignable keys, and returns the keys that were auto-added. | 422 |
+| R8 | Saving a role normalizes the key set to its closure, rejects unknown keys, non-assignable keys and keys of the other area (D-077), and returns the keys that were auto-added. The area is chosen at creation and cannot change. | 422 |
 | R9 | Only the Super-Admin (via `system.users.manage`) can assign roles; assigning Super-Admin is allowed to any Super-Admin. | 403 |
 | R10 | Archiving sets `archived_at` and `archived_by`; roles stay on the record. All access is refused at login and on the next request. | — |
 | R11 | Archived users cannot have roles changed. Restore is **not built** until Q-006 is decided. | 409 |
@@ -185,14 +186,14 @@ Prefix `/api/access`. Roles and catalog endpoints require `system.roles.manage`;
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/catalog` | Catalog grouped by `group`: key, description, implies, assignable. |
-| GET | `/roles` | Roles with id, name, description, `system_key`, `is_locked`, permission keys, `user_count`. |
-| POST | `/roles` | `{name, description, permissions[]}` → closure applied, `implied_added[]` returned. |
-| PUT | `/roles/{id}` | Same body; rejected for locked roles. |
+| GET | `/catalog` | Catalog grouped by `group`: key, description, implies, assignable, `area`. |
+| GET | `/roles` | Roles with id, name, description, `system_key`, `is_locked`, `area`, permission keys, `user_count`. |
+| POST | `/roles` | `{name, description, permissions[], area}` (`area` `hrflow` by default, or `apps`) → closure applied, `implied_added[]` returned. |
+| PUT | `/roles/{id}` | `{name, description, permissions[]}`; the area stays as created. Rejected for locked roles. |
 | DELETE | `/roles/{id}` | Rejected for locked or assigned roles. |
-| GET | `/users` | `?search=&filter=all\|employees\|external\|archived`. Row: id, email, name, `employee_id`, `employee_name`, `is_external`, `role` (the single assigned role or null; baseline never listed), `archived_at`. |
-| POST | `/users` | Create external user: `{email, name, role_id}` (exactly one role). |
-| PUT | `/users/{id}/role` | Set the single assigned role: `{role_id}`; `null` is allowed only for a linked employee (rules R1–R3, R9). |
+| GET | `/users` | `?search=&filter=all\|employees\|external\|archived`. Row: id, email, name, `employee_id`, `employee_name`, `is_external`, `role` (the HRFlow role or null; baseline never listed), `app_role` (the Contracts and Support Desk role or null), `archived_at`. |
+| POST | `/users` | Create external user: `{email, name, role_id}` (one role of either area). |
+| PUT | `/users/{id}/role` | Set one role: `{role_id, area?}`. With a role, the role's area picks the slot and only that slot is replaced (`area`, if sent, must match: 422). `role_id: null` clears the slot of `area` (default `hrflow`). Rules R1–R3, R9, R11. |
 | POST | `/users/{id}/archive` | Rules R1, R2, R10. |
 | POST | `/users/{id}/restore` | Not built until Q-006. |
 
@@ -218,8 +219,8 @@ Vanilla JS, no framework (per `AGENTS.md`); run `npm run build` in `fe/` after a
   - System (new rail entry): `system.roles.manage` or `system.users.manage`, with pages `a-system-roles` and `a-system-users`.
   - The default active module becomes the first visible module (today it is hard-coded to HR). Landing page for a Payroll-Maker is the Payroll module. Legacy page-to-module routing (`financeParentMap`) is unchanged.
 - **Per-control gating:** admin controls (add/delete employee, salary raise, approve, pay, statutory create, reveal buttons) are hidden unless the key is present. Backend remains the authority.
-- **Roles page:** role list with user counts; permission editor grouped by catalog `group`; ticking a key also ticks everything it implies; unticking a key also unticks everything that implies it; non-assignable keys never shown for unlocked roles; the Super-Admin role is read-only with a banner; create/rename/delete with the R6/R7 messages.
-- **Users page:** filters (All, Employees, External, Archived); columns: name/email, linked employee or an **External** badge, the assigned role (Employee never shown), status; actions: set role (single choice; "No additional role" offered only for linked employees), add external user (email, name, exactly one role), archive. The signed-in user's own row has its destructive actions disabled with an explanation (R1). Server rule errors are shown verbatim.
+- **Roles page:** role list with user counts and each role's area; a new role picks its area (HRFlow, or Contracts and Support Desk), fixed afterwards, and the editor shows only that area's keys; permission editor grouped by catalog `group`; ticking a key also ticks everything it implies; unticking a key also unticks everything that implies it; non-assignable keys never shown for unlocked roles; the Super-Admin role is read-only with a banner; create/rename/delete with the R6/R7 messages.
+- **Users page:** filters (All, Employees, External, Archived); columns: name/email, linked employee or an **External** badge, the HRFlow role with the optional app role under it (Employee never shown), status; actions: change role (one choice for the HRFlow role, with "No additional role" for linked employees or "No HRFlow role" for external users, and one choice for the Contracts and Support Desk role, with "No app role"; an external user keeps at least one), add external user (email, name, one role of either area), archive. The signed-in user's own row has its destructive actions disabled with an explanation (R1). Server rule errors are shown verbatim.
 - **Employees page:** delete shows the server's R4 message when blocked.
 - **Mock mode (`?mock=...`):** add mock sessions for each seeded role and mock handlers for `/api/access/*`, so Playwright can cover navigation visibility and both pages without a backend.
 

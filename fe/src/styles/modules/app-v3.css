@@ -1044,6 +1044,17 @@
   padding: 10px 12px !important;
   color: var(--ink-strong);
 }
+/* Access: HRFlow role and the optional Contracts and Support Desk role (SIGN-1b, D-077) */
+.access-role-area-title { font-size: 13px; font-weight: 700; color: var(--ink-strong); margin: 0 0 8px; }
+.access-app-role-section { margin-top: 16px; }
+.access-app-role-section .access-role-area-title { margin-bottom: 4px; }
+.access-role-area-note { font-size: 12px; color: var(--ink-muted); margin: 0 0 10px; }
+.access-role-area-note[hidden] { display: none; }
+.access-role-choices { display: flex; flex-direction: column; gap: 8px; }
+.access-role-area-field { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
+.access-role-area-field .access-role-area-note { margin: 0; }
+.access-role-area-select { height: 36px; padding: 0 10px; border: 1px solid var(--fv-input-border); border-radius: 9px; font-size: 14px; background: var(--fv-surface); color: var(--ink-strong); }
+.access-role-area-select:disabled { color: var(--ink-muted); background: var(--fv-surface-soft); }
 /* Tall dialogs (Pay plan, Employee) scroll inside; header and footer stay visible */
 .fv-dialog .modal { max-height: 90vh; }
 .fv-dialog .modal .modal-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }

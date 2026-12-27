@@ -5,7 +5,7 @@ Guards:
 - Catalog and Roles endpoints: system.roles.manage
 - Users endpoints: system.users.manage
 """
-from typing import List, Optional
+from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, Query, Path, status, HTTPException
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
@@ -29,6 +29,7 @@ class CatalogPermissionItem(BaseModel):
     description: Optional[str] = None
     implies: List[str] = []
     assignable: bool = True
+    area: Literal["hrflow", "apps"] = "hrflow"
 
 
 class CatalogGroupResponse(BaseModel):
@@ -42,6 +43,7 @@ class RoleResponse(BaseModel):
     description: Optional[str] = None
     system_key: Optional[str] = None
     is_locked: bool
+    area: Literal["hrflow", "apps"] = "hrflow"
     permissions: List[str]
     user_count: int
     implied_added: Optional[List[str]] = None
@@ -51,6 +53,8 @@ class RoleCreateRequest(BaseModel):
     name: str
     description: Optional[str] = ""
     permissions: List[str] = []
+    # D-077: "hrflow" roles hold HRFlow keys, "apps" roles hold Contracts and Support Desk keys. Fixed after creation.
+    area: Literal["hrflow", "apps"] = "hrflow"
 
 
 class RoleUpdateRequest(BaseModel):
@@ -63,6 +67,7 @@ class RoleSummary(BaseModel):
     id: int
     name: str
     system_key: Optional[str] = None
+    area: Literal["hrflow", "apps"] = "hrflow"
 
 
 class UserAccessRowResponse(BaseModel):
@@ -73,6 +78,7 @@ class UserAccessRowResponse(BaseModel):
     employee_name: Optional[str] = None
     is_external: bool
     role: Optional[RoleSummary] = None
+    app_role: Optional[RoleSummary] = None
     archived_at: Optional[str] = None
     is_self: bool = False
 
@@ -84,8 +90,10 @@ class UserCreateExternalRequest(BaseModel):
 
 
 class UserRoleUpdateRequest(BaseModel):
-    # None clears the assigned role; allowed only for a user with a linked employee.
+    # With a role, the role's area picks the slot (D-077); `area`, if given, must match it.
+    # None clears the slot of `area` (default "hrflow"). A user without a linked employee keeps at least one role.
     role_id: Optional[int] = None
+    area: Optional[Literal["hrflow", "apps"]] = None
 
 
 # -----------------------------------------------------------------------------
@@ -138,6 +146,7 @@ def create_role(
         description=payload.description,
         permissions=payload.permissions,
         actor_email=actor_email,
+        area=payload.area,
     )
 
 
@@ -209,11 +218,12 @@ def set_user_role(
     service: AccessService = Depends(get_access_service),
     current_user: dict = Depends(require_permission("system.users.manage")),
 ):
-    """Sets the user's single assigned role (rules R1, R2, R3, R9, R11). The Employee baseline is derived, never assigned."""
+    """Sets the user's HRFlow role or app role (D-077; rules R1, R2, R3, R9, R11). The Employee baseline is derived, never assigned."""
     return service.set_user_role(
         user_id=user_id,
         role_id=payload.role_id,
         actor_user=current_user,
+        area=payload.area,
     )
 
 

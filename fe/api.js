@@ -806,8 +806,11 @@ const Api = {
   },
   createExternalUser(payload) { return apiRequest("POST", "/api/access/users", payload); },
   // One assigned role per user. roleId null clears it (linked employees only; Employee access is derived).
-  setUserRole(userId, roleId) {
-    return apiRequest("PUT", `/api/access/users/${encodeURIComponent(userId)}/role`, { role_id: roleId ?? null });
+  // area: "hrflow" or "apps" (D-077). With a role the role's own area is used; null clears that area's role.
+  setUserRole(userId, roleId, area) {
+    const body = { role_id: roleId ?? null };
+    if (area) body.area = area;
+    return apiRequest("PUT", `/api/access/users/${encodeURIComponent(userId)}/role`, body);
   },
   archiveUser(userId) { return apiRequest("POST", `/api/access/users/${encodeURIComponent(userId)}/archive`); },
 

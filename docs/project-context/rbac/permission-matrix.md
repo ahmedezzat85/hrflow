@@ -15,7 +15,7 @@
 - **Scope rule:** `self.*` keys mean *own records only*; `hr.*` keys mean *all records*. A user holding both sees everything. Company-wide resources (`hr.company_document.read`) have no employee scope.
 - **Assignable flag:** `system.*` keys are never assignable to any role except the locked Super-Admin role.
 - **Employee baseline:** the Employee role is derived from a linked employee record. It is not shown or assigned on the Users page, and it is never listed under the admin roles below.
-- **One assigned role per user (amended October 3, 2026):** a user holds at most one of the roles below (or one custom role). Effective access is that role plus the Employee baseline when an employee is linked.
+- **One HRFlow role plus one optional app role per user (D-077 decision 1, SIGN-1b; replaces the October 3, 2026 single-role rule):** a user holds at most one HRFlow-area role (the roles below or a custom one) and at most one Contracts and Support Desk role (area `apps`, holding only `contracts.*` and `desk.*` keys). A role holds keys of its own area only; Super-Admin is the exception and holds every key. Effective access is the union of both roles plus the Employee baseline when an employee is linked.
 
 ## 2. The five initial roles
 
@@ -188,7 +188,7 @@ Catalog size: **63 keys** = 35 existing kept, 25 new, 3 replacing `finance.payro
 
 ### Contracts and Support Desk (added December 2026, SIGN-1a)
 
-The Support service checks these keys; HRFlow only holds them in roles. Only the Super-Admin holds them by default (D-077 decision 2). They never open the admin portal and no API token scope includes them. Which suggested role gets which key is in `docs/platform/m2-story-plans.md` (SIGN-1a, SIGN-1c).
+The Support service checks these keys; HRFlow only holds them in roles. Only the Super-Admin holds them by default (D-077 decision 2). They never open the admin portal and no API token scope includes them. Other people get them through an app role (area `apps`, SIGN-1b), held next to their HRFlow role. Which suggested role gets which key is in `docs/platform/m2-story-plans.md` (SIGN-1a, SIGN-1c).
 
 | Key | Super | HR-Adm | Fin-Adm | Pay-Mkr | Emp | Note |
 |---|---|---|---|---|---|---|

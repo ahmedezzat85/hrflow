@@ -13,8 +13,17 @@
       <div class="modal-body" style="padding: 14px 22px; max-height: 60vh; overflow-y: auto;">
         <div class="form-section">
           <p id="assignRoleNote" style="font-size:12px; color:var(--ink-muted); margin:0 0 10px;"></p>
-          <div id="assignRolesChecklist" role="radiogroup" aria-labelledby="assignRolesModalTitle" style="display:flex; flex-direction:column; gap:8px;">
-            <!-- One role per user: radio buttons rendered dynamically -->
+          <p id="assignHrflowRoleTitle" class="access-role-area-title">HRFlow role</p>
+          <div id="assignRolesChecklist" role="radiogroup" aria-labelledby="assignHrflowRoleTitle" style="display:flex; flex-direction:column; gap:8px;">
+            <!-- One HRFlow role per user: radio buttons rendered dynamically -->
+          </div>
+        </div>
+        <div class="form-section access-app-role-section" id="assignAppRoleSection">
+          <p id="assignAppRoleTitle" class="access-role-area-title">Contracts and Support Desk role</p>
+          <p class="access-role-area-note">Optional. Kept next to the HRFlow role above.</p>
+          <p id="assignAppRoleEmpty" class="access-role-area-note" hidden>No app roles yet. Create one on the Roles page with the area Contracts and Support Desk.</p>
+          <div id="assignAppRoleChecklist" class="access-role-choices" role="radiogroup" aria-labelledby="assignAppRoleTitle">
+            <!-- One optional app role per user (D-077): radio buttons rendered dynamically -->
           </div>
         </div>
       </div>

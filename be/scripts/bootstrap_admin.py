@@ -38,9 +38,14 @@ def main() -> int:
             db.add(user)
             db.flush()
         user.archived_at = None
-        link = db.query(UserRoleDB).filter(UserRoleDB.user_id == user.id).first()
+        # Only the HRFlow-area slot changes; an app role (D-077) stays as it is.
+        link = (
+            db.query(UserRoleDB)
+            .filter(UserRoleDB.user_id == user.id, UserRoleDB.area == "hrflow")
+            .first()
+        )
         if link is None:
-            db.add(UserRoleDB(user_id=user.id, role_id=role.id))
+            db.add(UserRoleDB(user_id=user.id, role_id=role.id, area="hrflow"))
         else:
             link.role_id = role.id
     print(f"Super-Admin ready: {email}")

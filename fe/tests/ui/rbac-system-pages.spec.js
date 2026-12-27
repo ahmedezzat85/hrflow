@@ -21,9 +21,10 @@ test.describe('RBAC Slice 7b: Roles and Users Management Pages', () => {
     await page.click('#systemNavRoles');
     await expect(page.locator('#a-system-roles')).toBeVisible();
 
-    // Five seeded roles, each with the System badge (is_locked / system_key come from the API shape)
+    // Five seeded roles, each with the System badge (is_locked / system_key come from the API shape),
+    // plus two custom app roles in the mock data (SIGN-1b, D-077)
     const tbody = page.locator('#rolesTableBody');
-    await expect(tbody.locator('tr')).toHaveCount(5);
+    await expect(tbody.locator('tr')).toHaveCount(7);
     await expect(tbody.locator('.badge:has-text("System")')).toHaveCount(5);
 
     // Super-Admin: locked. Edit opens a read-only view with the banner; delete is disabled.
