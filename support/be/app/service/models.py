@@ -1,7 +1,7 @@
 """Tables shared by the whole service. Only the `service` module defines tables in the `service` schema."""
 import datetime as dt
 
-from sqlalchemy import BigInteger, DateTime, Identity, Index, String, Text, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, Identity, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -75,3 +75,31 @@ class StoredFile(Base):
     uploaded_by: Mapped[str | None] = mapped_column(String(64), info={"audit": Rule.VALUE})
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
     deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), info={"audit": Rule.VALUE})
+
+
+class AppSession(Base):
+    """A person's session in this service (SIGN-3a). The browser holds only a random id; this row keeps its hash.
+    The person token is checked at sign-in and not kept; the renewal credential is kept encrypted, for SIGN-3b."""
+
+    __tablename__ = "app_session"
+    __table_args__ = (
+        Index("ix_app_session_person_id", "person_id"),
+        CheckConstraint("length(session_hash) = 64", name="session_hash"),
+        {"schema": "service"},
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, info={"audit": Rule.KEY})
+    session_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, info={"audit": Rule.NEVER})
+    person_id: Mapped[str] = mapped_column(String(64), nullable=False, info={"audit": Rule.VALUE})
+    person_name: Mapped[str] = mapped_column(String(200), nullable=False, info={"audit": Rule.TEXT})
+    permissions: Mapped[list] = mapped_column(JSONB, nullable=False, info={"audit": Rule.VALUE})
+    grant_id: Mapped[str] = mapped_column(String(64), nullable=False, info={"audit": Rule.VALUE})
+    renewal_credential: Mapped[str] = mapped_column(Text, nullable=False, info={"audit": Rule.SECRET})
+    token_expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+                                                          info={"audit": Rule.KEY})
+    access_version: Mapped[int] = mapped_column(Integer, nullable=False, info={"audit": Rule.VALUE})
+    last_action_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+                                                        info={"audit": Rule.KEY})
+    must_renew_version: Mapped[int | None] = mapped_column(Integer, info={"audit": Rule.VALUE})
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
+    ended_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), info={"audit": Rule.VALUE})

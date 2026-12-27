@@ -21,6 +21,12 @@ class Settings:
     signing_key_id: str = ""
     # Folder for uploaded files (BASE-5), on its own volume
     files_root: str = ""
+    # Sign-in through HRFlow (SIGN-3a): HRFlow's address as the browser sees it, this service's callback address
+    # (exactly as listed in HRFlow's PLATFORM_SUPPORT_RETURN_URLS), and a secret key file used to encrypt the
+    # renewal credential and the short sign-in cookie
+    hrflow_public_url: str = ""
+    sign_in_return_url: str = ""
+    session_key_file: str = ""
 
 
 def load_settings() -> Settings:
@@ -35,4 +41,7 @@ def load_settings() -> Settings:
         signing_key_file=os.getenv("SUPPORT_SIGNING_KEY_FILE", ""),
         signing_key_id=os.getenv("SUPPORT_SIGNING_KEY_ID", ""),
         files_root=os.getenv("SUPPORT_FILES_ROOT", ""),
+        hrflow_public_url=os.getenv("SUPPORT_HRFLOW_PUBLIC_URL", ""),
+        sign_in_return_url=os.getenv("SUPPORT_SIGN_IN_RETURN_URL", ""),
+        session_key_file=os.getenv("SUPPORT_SESSION_KEY_FILE", ""),
     )

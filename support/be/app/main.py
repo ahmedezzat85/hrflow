@@ -15,7 +15,7 @@ from app.config import Settings, load_settings
 from app.migrate import head_revision
 from app.pages import add_pages
 from app.service import inbox as _inbox  # noqa: F401  (adds POST /internal/v1/messages)
-from app.service import internal
+from app.service import internal, sign_in as sign_in_module
 from app.service.session import make_session_factory
 
 
@@ -30,6 +30,7 @@ def create_app(
     engine: Engine | None = None,
     verifier: ServiceVerifier | None = None,
     pages_dir: Path | None = None,
+    sign_in: "sign_in_module.SignIn | None" = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     if engine is None:
@@ -43,7 +44,9 @@ def create_app(
     app.state.engine = engine
     app.state.sessions = make_session_factory(engine)
     app.state.service_verifier = verifier or build_verifier(settings)
+    app.state.sign_in = sign_in or sign_in_module.build_sign_in(settings)
     app.include_router(internal.router)
+    app.include_router(sign_in_module.router)
     expected = head_revision()
 
     @app.get("/api/health")

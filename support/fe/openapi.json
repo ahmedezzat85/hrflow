@@ -1,4 +1,29 @@
 {
+  "components": {
+    "schemas": {
+      "SessionInfo": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "title": "SessionInfo",
+        "type": "object"
+      }
+    }
+  },
   "info": {
     "title": "Support service",
     "version": "0.1.0"
@@ -41,6 +66,25 @@
           }
         },
         "summary": "Ready"
+      }
+    },
+    "/api/session": {
+      "get": {
+        "description": "The person's name and app permissions, for the screens.",
+        "operationId": "session_info_api_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Session Info"
       }
     }
   }
