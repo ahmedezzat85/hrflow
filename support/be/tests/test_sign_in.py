@@ -76,6 +76,7 @@ class FakeHRFlow:
         self.renewals: list[dict] = []
         self.renew_answer = "token"
         self.renew_permissions: list[str] | None = None
+        self.renew_areas: list[str] | None = None
         self.renew_delay = 0.0
         self.access_version = 7
 
@@ -134,10 +135,13 @@ class FakeHRFlow:
             return httpx.Response(503, json={"error": "temporarily_unavailable"})
         if self.renew_permissions is not None:
             person = dict(person, permissions=self.renew_permissions)
-        return httpx.Response(200, json={
-            "access_token": person_signer.token(audience=self.audience, grant_id=grant_id,
-                                                access_version=self.access_version, **person),
-            "token_type": "Bearer", "expires_in": 3600, "refresh_token": form["refresh_token"], "scope": "apps"})
+        if self.renew_areas is not None:
+            person = dict(person, hrflow_areas=self.renew_areas)
+        answer = {"access_token": person_signer.token(audience=self.audience, grant_id=grant_id,
+                                                      access_version=self.access_version, **person),
+                  "token_type": "Bearer", "expires_in": 3600, "refresh_token": form["refresh_token"], "scope": "apps"}
+        self.issued.append(answer)
+        return httpx.Response(200, json=answer)
 
 
 SESSION_SECRET = secrets.token_bytes(32)

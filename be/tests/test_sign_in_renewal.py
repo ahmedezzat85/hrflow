@@ -271,6 +271,29 @@ def test_hrflow_keeps_the_latest_last_action_and_ignores_older_future_and_bad_ti
     assert _session(sid)["last_action_at"] == datetime.utcfromtimestamp(now - 5)
 
 
+def test_a_late_report_never_replaces_a_newer_last_action(link_on, google):
+    """The row was read before a newer time was stored by another renewal; the older report must not win."""
+    from db import get_db_context
+    from models_db import AuthSessionDB
+    from platform_link.sign_in import SignInValidator
+
+    _, sid, first = _signed_in(link_on)
+    now = int(time.time())
+    with get_db_context() as db:
+        stale = db.get(AuthSessionDB, sid)
+        db.expunge(stale)
+    assert stale.last_action_at is None
+    assert _renew(link_on, first["refresh_token"], last_action_at=str(now - 10)).status_code == 200
+
+    class Report:
+        last_action_at = str(now - 300)
+
+    with get_db_context() as db:
+        SignInValidator(db)._note_last_action(stale, Report())
+        db.commit()
+    assert _session(sid)["last_action_at"] == datetime.utcfromtimestamp(now - 10)
+
+
 # ---- one function for both renewals -----------------------------------------------------------------------------
 
 def test_hrflow_s_own_renewal_and_the_service_renewal_use_the_same_session_check(link_on, google, monkeypatch):
@@ -304,7 +327,8 @@ def test_hrflow_s_own_renewal_and_the_service_renewal_use_the_same_session_check
 
 # ---- secrets, link off, allowed list, migration -----------------------------------------------------------------
 
-def test_credentials_and_tokens_never_reach_the_logs_or_an_error(link_on, google, caplog):
+def test_credentials_and_tokens_never_reach_the_logs_or_an_error(link_on, google, caplog, monkeypatch):
+    monkeypatch.setattr(logging.getLogger("hrflow"), "propagate", True)  # HRFlow's logger does not pass to caplog
     caplog.set_level(logging.DEBUG)
     _, sid, first = _signed_in(link_on)
     ok = _renew(link_on, first["refresh_token"]).json()
@@ -314,6 +338,9 @@ def test_credentials_and_tokens_never_reach_the_logs_or_an_error(link_on, google
     google.state["answer"] = "refused"
     refused = _renew(link_on, first["refresh_token"]).text
     logs = "\n".join(r.getMessage() + str(r.args) for r in caplog.records)
+    # positive control: the renewal's own log lines are captured
+    assert "person token renewed for support" in logs and "renewal not possible now: Google unreachable" in logs
+    assert "HRFlow session ended; grant ended" in logs
     for secret in (first["refresh_token"], first["access_token"], ok["access_token"], "test-refresh-token"):
         assert secret not in logs
         assert secret not in down and secret not in refused
@@ -328,10 +355,15 @@ def test_credentials_and_tokens_never_reach_the_logs_or_an_error(link_on, google
 
 def test_off_the_renewal_route_does_not_exist_and_nothing_is_written(app_client):
     from config import Config
+    from test_sign_in_codes import _rows
 
     assert Config.PLATFORM_LINK_ENABLED is False
-    r = app_client.post(RENEW, content="grant_type=refresh_token&refresh_token=x", headers=support.headers("hrflow"))
+    _, _, sid = _person()
+    form = urlencode({"grant_type": "refresh_token", "refresh_token": "made-up", "last_action_at": int(time.time())})
+    r = app_client.post(RENEW, content=form, headers={"Content-Type": "application/x-www-form-urlencoded",
+                                                      **support.headers("hrflow")})
     assert r.status_code == 404
+    assert _session(sid)["last_action_at"] is None and _rows() == ([], [])
 
 
 def test_the_renewal_route_is_on_support_s_allowed_list():

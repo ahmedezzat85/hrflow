@@ -294,8 +294,11 @@ class SignInValidator(RequestValidator):
             at = None
         if at is None or at > _now():
             return  # missing, not a time or in the future: ignored
-        if session.last_action_at is None or at > session.last_action_at:
-            session.last_action_at = at
+        # One conditional update, so a late report never replaces a newer time sent at the same moment.
+        self.db.execute(update(AuthSessionDB).where(AuthSessionDB.id == session.id,
+                                                    (AuthSessionDB.last_action_at.is_(None))
+                                                    | (AuthSessionDB.last_action_at < at))
+                        .values(last_action_at=at).execution_options(synchronize_session=False))
 
     def _end(self, grant: AppGrant, why: str) -> None:
         if grant.ended_at is None:

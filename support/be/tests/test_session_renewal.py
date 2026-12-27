@@ -70,7 +70,11 @@ def test_a_token_with_under_5_minutes_left_is_renewed_and_the_new_permissions_ap
     hrflow.access_version = 8
     me = browser.get("/api/session")
     assert me.status_code == 200
-    assert me.json() == {"name": "Mona Example", "permissions": ["contracts.client.read"]}
+    assert me.json() == {
+        "name": "Mona Example",
+        "permissions": ["contracts.client.read"],
+        "hrflow_areas": ["finance", "hr"],
+    }
     assert len(hrflow.renewals) == 1
     after = _row(app)
     assert after.token_expires_at > _now() + dt.timedelta(minutes=55)
@@ -78,6 +82,15 @@ def test_a_token_with_under_5_minutes_left_is_renewed_and_the_new_permissions_ap
     assert after.renewal_credential == before.renewal_credential  # the credential is not replaced
     assert browser.get("/api/contracts/items/c-1").status_code == 403  # the old Contracts permission is gone
     assert len(hrflow.renewals) == 1  # the new token is good for an hour
+
+
+def test_changed_hrflow_areas_arrive_with_a_renewal(app, hrflow):
+    browser = _signed_in(app, hrflow)
+    assert browser.get("/api/session").json()["hrflow_areas"] == ["finance", "hr"]
+    _due(app)
+    hrflow.renew_areas = ["hr", "payroll"]
+    assert browser.get("/api/session").json()["hrflow_areas"] == ["hr", "payroll"]
+    assert _row(app).hrflow_areas == ["hr", "payroll"] and len(hrflow.renewals) == 1
 
 
 def test_a_token_that_has_run_out_is_renewed_instead_of_signing_out(app, hrflow):
@@ -142,6 +155,29 @@ def test_hrflow_unavailable_continues_until_the_token_runs_out_then_503_and_the_
     assert browser.get("/api/contracts/items/c-1").json() == {"id": "c-1"}  # continues once HRFlow is back
 
 
+def test_a_token_that_runs_out_while_hrflow_is_asked_gives_503_and_the_session_is_kept(app, hrflow, sign_in):
+    browser = _signed_in(app, hrflow)
+    expires = _now() + dt.timedelta(minutes=1)
+    _change(app, token_expires_at=expires)
+    hrflow.renew_answer = "unavailable"
+    calls = iter([expires - dt.timedelta(seconds=5)])  # before the call; every later reading is past the expiry
+    app.state.sign_in = dataclasses.replace(sign_in, clock=lambda: next(calls, expires + dt.timedelta(seconds=1)))
+    r = browser.get("/api/session")
+    assert r.status_code == 503 and r.json() == {"detail": "sign-in unavailable"}
+    assert len(hrflow.renewals) == 1 and _row(app).ended_at is None
+
+
+def test_a_session_marked_must_renew_gets_503_while_hrflow_is_unavailable(app, hrflow):
+    browser = _signed_in(app, hrflow)
+    _change(app, must_renew_version=8)  # the token itself is good for almost an hour
+    hrflow.renew_answer = "unavailable"
+    r = browser.get("/api/session")
+    assert r.status_code == 503 and r.json() == {"detail": "sign-in unavailable"}
+    assert _row(app).ended_at is None and _row(app).must_renew_version == 8
+    hrflow.renew_answer, hrflow.access_version = "token", 8
+    assert browser.get("/api/session").status_code == 200 and _row(app).must_renew_version is None
+
+
 def test_a_renewed_token_for_another_grant_ends_the_session(app, hrflow):
     browser = _signed_in(app, hrflow)
     _change(app, grant_id="g-someone-else")
@@ -186,12 +222,28 @@ def test_20_requests_at_once_cause_one_renewal(app, hrflow):
     assert len(hrflow.renewals) == 1
 
 
+@pytest.mark.parametrize("left", [dt.timedelta(minutes=4), -dt.timedelta(seconds=1)])
+def test_20_requests_at_once_while_hrflow_is_unavailable_make_one_attempt_and_the_next_request_recovers(
+        app, hrflow, left):
+    browser = _signed_in(app, hrflow)
+    _due(app, left)
+    hrflow.renew_answer, hrflow.renew_delay = "unavailable", 0.3
+    expected = 200 if left > dt.timedelta(0) else 503
+    assert _together(app, browser) == [expected] * 20
+    assert len(hrflow.renewals) == 1
+    assert si._flights == {}  # nothing is kept per session after a renewal
+    hrflow.renew_answer, hrflow.renew_delay = "token", 0
+    assert browser.get("/api/session").status_code == 200
+    assert len(hrflow.renewals) == 2 and _row(app).token_expires_at > _now() + dt.timedelta(minutes=55)
+
+
 def test_one_renewal_also_between_processes(app, hrflow, monkeypatch):
-    """Each request gets its own lock here, as if each ran in another process: the row lock still lets one renew."""
+    """Each request leads its own renewal here, as if each ran in another process: the row lock still lets one
+    renew."""
     browser = _signed_in(app, hrflow)
     _due(app)
     hrflow.renew_delay = 0.3
-    monkeypatch.setattr(si, "_renew_lock", lambda row_id: threading.Lock())
+    monkeypatch.setattr(si, "_join_flight", lambda row_id: (si._Flight(), True))
     assert _together(app, browser, n=5) == [200] * 5
     assert len(hrflow.renewals) == 1
 
@@ -213,6 +265,26 @@ def test_the_last_action_is_saved_at_most_once_a_minute_and_a_background_refresh
     assert _row(app).last_action_at == start  # a background refresh is not an action
     assert browser.get("/api/session").status_code == 200
     assert _row(app).last_action_at == start + dt.timedelta(seconds=90)
+
+
+def test_20_requests_at_once_save_the_last_action_once(app, hrflow, app_engine):
+    from sqlalchemy import event
+
+    browser = _signed_in(app, hrflow)
+    _change(app, last_action_at=_now() - dt.timedelta(minutes=5))
+    writes = []
+
+    def count(conn, cursor, statement, *args):
+        if statement.lstrip().upper().startswith("UPDATE SERVICE.APP_SESSION"):
+            writes.append(statement)
+
+    event.listen(app_engine, "before_cursor_execute", count)
+    try:
+        assert _together(app, browser) == [200] * 20
+    finally:
+        event.remove(app_engine, "before_cursor_execute", count)
+    assert len(writes) == 1 and hrflow.renewals == []
+    assert _now() - _row(app).last_action_at < dt.timedelta(seconds=30)
 
 
 def test_each_renewal_sends_the_last_action_and_a_background_renewal_does_not_move_it(app, hrflow, sign_in):
@@ -243,7 +315,7 @@ def test_20_background_requests_at_once_renew_once_and_do_not_move_the_last_acti
 
 def test_the_renewal_credential_and_tokens_never_reach_the_browser_or_the_log(app, hrflow, sign_in):
     stream = io.StringIO()
-    configure_logging("support", level="DEBUG", stream=stream)
+    configure_logging("support-test", "DEBUG", stream)
     browser = _signed_in(app, hrflow)
     replies = []
     for answer in ("token", "unavailable", "ended"):
@@ -251,9 +323,13 @@ def test_the_renewal_credential_and_tokens_never_reach_the_browser_or_the_log(ap
         hrflow.renew_answer = answer
         r = browser.get("/api/session")
         replies.append(r.text + json.dumps(dict(r.headers)))
-    credential = hrflow.issued[-1]["refresh_token"]
-    tokens = [hrflow.issued[-1]["access_token"]]
-    assert hrflow.renewals[0]["refresh_token"] == credential
+    first, renewed = hrflow.issued
+    credential = first["refresh_token"]
+    tokens = [first["access_token"], renewed["access_token"]]
+    assert renewed["refresh_token"] == credential and hrflow.renewals[0]["refresh_token"] == credential
+    logs = stream.getvalue()
+    # positive control: the renewal's own log lines are there
+    assert '"session_renewed"' in logs and '"renewal_unavailable"' in logs and '"session_end"' in logs
     for secret in [credential, *tokens]:
         assert secret not in stream.getvalue()
         assert all(secret not in reply for reply in replies)

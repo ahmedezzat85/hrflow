@@ -11,7 +11,8 @@ neither, and a test fails on it.
 
 Renewal (SIGN-3b): on a request, when the token has under 5 minutes left (or has run out) or the session is marked
 "must renew", this backend asks HRFlow's /internal/v1/sign-in/renew for a new token with the kept renewal credential.
-One request renews and the others wait for it: a lock in this process, then a row lock for other processes.
+One request renews and the others in this process wait and share its outcome; a row lock does the same between
+processes. The next request after a failed renewal tries again.
 
 | HRFlow answers         | Support does                                                                      |
 |------------------------|-----------------------------------------------------------------------------------|
@@ -19,6 +20,7 @@ One request renews and the others wait for it: a lock in this process, then a ro
 | session ended          | ends its session: 401 "signed out"                                                |
 | no app permission left | ends its session: 403 "no access"                                                 |
 | unavailable            | continues until the token expires, then 503 "sign-in unavailable"; session kept |
+|                        | (503 at once for a session marked "must renew")                                 |
 
 Last action: a request is a real action unless the screen sends `X-Background-Refresh: 1`. Its time is saved at most
 once a minute and sent with each renewal, for HRFlow's idle limit.
@@ -308,20 +310,23 @@ def _renewal_due(row: AppSession, now: dt.datetime) -> bool:
     return row.must_renew_version is not None or row.token_expires_at - now < RENEW_BEFORE
 
 
-def _note_action(row: AppSession, now: dt.datetime, background: bool) -> None:
-    if not background and now - row.last_action_at >= ACTION_EVERY:
-        row.last_action_at = now
+def _action_due(row: AppSession, now: dt.datetime, background: bool) -> bool:
+    return not background and now - row.last_action_at >= ACTION_EVERY
 
 
-# One lock per session in this process, so concurrent requests wait for one renewal without holding a database
-# connection each. The row lock below does the same between processes.
-_renew_locks: dict[str, threading.Lock] = {}
-_renew_locks_guard = threading.Lock()
+def _locked(s, row_id: str) -> AppSession | None:
+    """The live session row, locked until the end of the transaction: other processes wait for it."""
+    return s.scalars(select(AppSession).where(AppSession.id == row_id, AppSession.ended_at.is_(None))
+                     .with_for_update()).first()
 
 
-def _renew_lock(row_id: str) -> threading.Lock:
-    with _renew_locks_guard:
-        return _renew_locks.setdefault(row_id, threading.Lock())
+def _record_action(sessions, row_id: str, now: dt.datetime) -> None:
+    """Saves the last action, checked again under the row lock, so concurrent requests write it once a minute."""
+    with sessions() as s:
+        row = _locked(s, row_id)
+        if row is not None and _action_due(row, now, False):
+            row.last_action_at = now
+        s.commit()
 
 
 class _Refused(Exception):
@@ -329,9 +334,47 @@ class _Refused(Exception):
         self.status, self.detail = status, detail
 
 
+class _Flight:
+    """One renewal of one session in this process. Requests that arrive while it runs wait and share its outcome
+    (a SignedIn or a _Refused). It is forgotten when it ends, so the next request after it may try again."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.outcome: SignedIn | _Refused | None = None
+
+
+_flights: dict[str, _Flight] = {}
+_flights_guard = threading.Lock()
+FLIGHT_WAIT = 30  # seconds a request waits for another one's renewal
+
+
+def _join_flight(row_id: str) -> tuple[_Flight, bool]:
+    """The running renewal of this session and False, or a new one and True (this request then renews)."""
+    with _flights_guard:
+        flight = _flights.get(row_id)
+        if flight is not None:
+            return flight, False
+        flight = _flights[row_id] = _Flight()
+        return flight, True
+
+
+def _land(row_id: str, flight: _Flight, outcome) -> None:
+    flight.outcome = outcome
+    with _flights_guard:
+        if _flights.get(row_id) is flight:
+            del _flights[row_id]
+    flight.done.set()
+
+
+def _unavailable_now(row: AppSession, sign_in: "SignIn") -> bool:
+    """Whether a request must stop when HRFlow cannot renew: the token has run out (the clock is read again, as the
+    call may have taken a while), or the session is marked "must renew" (its permissions may be out of date)."""
+    return row.must_renew_version is not None or row.token_expires_at <= sign_in.clock()
+
+
 def _renew(s, row: AppSession, sign_in: SignIn, now: dt.datetime) -> None:
-    """Asks HRFlow for a new token and applies the answer. Raises _Refused after ending the session, or when the token
-    has run out and HRFlow cannot answer (the session is then kept)."""
+    """Asks HRFlow for a new token and applies the answer. Raises _Refused after ending the session, or when HRFlow
+    cannot answer and the session cannot go on with what it has (the session is then kept)."""
     try:
         answer = sign_in.hrflow.renew(sign_in.crypto.open_credential(row.renewal_credential), row.last_action_at,
                                       row.person_id)
@@ -363,9 +406,24 @@ def _renew(s, row: AppSession, sign_in: SignIn, now: dt.datetime) -> None:
         log.info("session renewed", extra={"event": "session_renewed"})
         return
     log.warning("renewal not possible now: %s", reason, extra={"event": "renewal_unavailable"})
-    if row.token_expires_at <= now:
+    if _unavailable_now(row, sign_in):
         s.commit()  # the last action, if it moved
         raise _Refused(503, "sign-in unavailable")
+
+
+def _renew_leading(request: Request, row_id: str, background: bool) -> SignedIn:
+    sign_in: SignIn = request.app.state.sign_in
+    with request.app.state.sessions() as s:
+        row = _locked(s, row_id)
+        if row is None:
+            raise _Refused(401, "signed out")
+        now = sign_in.clock()
+        if _action_due(row, now, background):
+            row.last_action_at = now
+        if _renewal_due(row, now):  # another process may have renewed it while this one waited for the lock
+            _renew(s, row, sign_in, now)
+        s.commit()
+        return _signed_in(row)
 
 
 def _load_session(request: Request, raw: str, background: bool) -> SignedIn:
@@ -379,23 +437,32 @@ def _load_session(request: Request, raw: str, background: bool) -> SignedIn:
         if row is None:
             raise _Refused(401, "signed out")
         context.set_actor(context.Actor(kind="person", person_id=row.person_id))
-        if not _renewal_due(row, now):
-            if not background and now - row.last_action_at >= ACTION_EVERY:
-                _note_action(row, now, background)
-                s.commit()
-            return _signed_in(row)
-        row_id = row.id
-    with _renew_lock(row_id):
-        with sessions() as s:
-            row = s.scalars(select(AppSession).where(AppSession.id == row_id).with_for_update()).first()
-            if row is None or row.ended_at is not None:
-                raise _Refused(401, "signed out")
-            now = sign_in.clock()
-            _note_action(row, now, background)
-            if _renewal_due(row, now):  # another request may have renewed it while this one waited
-                _renew(s, row, sign_in, now)
-            s.commit()
-            return _signed_in(row)
+        row_id, due, acted = row.id, _renewal_due(row, now), _action_due(row, now, background)
+        signed_in = _signed_in(row)
+    if not due:
+        if acted:
+            _record_action(sessions, row_id, now)
+        return signed_in
+
+    flight, leading = _join_flight(row_id)
+    if leading:
+        try:
+            outcome = _renew_leading(request, row_id, background)
+        except _Refused as refused:
+            _land(row_id, flight, refused)
+            raise
+        except BaseException:
+            _land(row_id, flight, _Refused(503, "sign-in unavailable"))
+            raise
+        _land(row_id, flight, outcome)
+        return outcome
+    if not flight.done.wait(FLIGHT_WAIT):
+        raise _Refused(503, "sign-in unavailable")
+    if isinstance(flight.outcome, _Refused):
+        raise flight.outcome
+    if acted:
+        _record_action(sessions, row_id, sign_in.clock())
+    return flight.outcome
 
 
 async def current_session(request: Request) -> SignedIn:
