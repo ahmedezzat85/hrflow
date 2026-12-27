@@ -21,6 +21,7 @@ from app.main import create_app
 from app.service import internal, messages as support_messages
 from app.service.models import Inbox, Outbox
 from app.service.session import make_session_factory
+from tests.origins import TEST_ORIGIN
 
 
 class Clock:
@@ -261,7 +262,7 @@ def test_end_to_end_a_signed_message_reaches_the_receiver_once(sessions, app_eng
     Here the Support service receives its own outbox, posing as HRFlow (the only allowed sender)."""
     key, pub = _keys()
     receiver = TestClient(create_app(
-        Settings(environment="test", database_url="unused", migration_database_url="", app_role="x"),
+        Settings(environment="test", public_origin=TEST_ORIGIN, database_url="unused", migration_database_url="", app_role="x"),
         app_engine, ServiceVerifier("support", {"hrflow-1": ("hrflow", pub)}, internal.ALLOWED)))
     with sessions() as s:
         env = Envelope(type="platform.ping", schema_version=1, producer="hrflow", record_id=str(uuid.uuid4()),
@@ -283,7 +284,7 @@ def test_end_to_end_a_signed_message_reaches_the_receiver_once(sessions, app_eng
 
 def test_the_worker_command_runs_once_resends_and_cleans_up(sessions, app_engine, migrated, caplog):
     mid = _queue(sessions)
-    settings = Settings(environment="test", database_url=migrated.app_url, migration_database_url="", app_role="x")
+    settings = Settings(environment="test", public_origin=TEST_ORIGIN, database_url=migrated.app_url, migration_database_url="", app_role="x")
     assert worker_cli.main(["--once"], settings, app_engine, FakeSender(Refused("HTTP 422"))) == 0
     assert _row(sessions, mid).state == "parked"
     assert worker_cli.main(["--resend", mid], settings, app_engine) == 0
@@ -298,7 +299,7 @@ def test_the_worker_command_runs_once_resends_and_cleans_up(sessions, app_engine
 def test_the_worker_command_uses_its_log_level_and_name(app_engine, migrated):
     import logging
 
-    settings = Settings(environment="test", database_url=migrated.app_url, migration_database_url="", app_role="x",
+    settings = Settings(environment="test", public_origin=TEST_ORIGIN, database_url=migrated.app_url, migration_database_url="", app_role="x",
                         log_level="WARNING")
     root = logging.getLogger()
     before = root.level

@@ -14,6 +14,7 @@ from platform_kit.service_auth import ServiceSigner, ServiceVerifier
 from app.config import Settings
 from app.main import create_app
 from app.service import internal
+from tests.origins import TEST_ORIGIN
 
 
 def _keypair():
@@ -41,7 +42,7 @@ def client(app_engine, migrated):
         {"hrflow-old": ("hrflow", HR_OLD_PUB), "hrflow-new": ("hrflow", HR_NEW_PUB), "reports-1": ("reports", OTHER_PUB)},
         internal.ALLOWED,
     )
-    settings = Settings(environment="test", database_url="unused", migration_database_url="", app_role="x")
+    settings = Settings(environment="test", public_origin=TEST_ORIGIN, database_url="unused", migration_database_url="", app_role="x")
     return TestClient(create_app(settings, app_engine, verifier))
 
 
@@ -102,7 +103,7 @@ def test_a_known_service_calling_an_unlisted_endpoint_is_refused(client):
 
 
 def test_with_no_trusted_keys_every_internal_call_is_refused(app_engine):
-    settings = Settings(environment="test", database_url="unused", migration_database_url="", app_role="x")
+    settings = Settings(environment="test", public_origin=TEST_ORIGIN, database_url="unused", migration_database_url="", app_role="x")
     c = TestClient(create_app(settings, app_engine))
     assert _ping(c, hrflow_new.headers("support")).status_code == 401
 
