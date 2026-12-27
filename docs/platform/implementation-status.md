@@ -40,7 +40,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-1a App permissions | M | - | Planned | | |
 | M2 | SIGN-1b App role on the Access page | M | Existing page | Planned | | |
 | M2 | SIGN-1c Suggested roles | S | - | Planned | | |
-| M2 | SIGN-2a Test sign-in stack | M | - | Planned | | |
+| M2 | SIGN-2a Test sign-in stack | M | - | In review | [#288](https://github.com/ahmedezzat85/hrflow/pull/288) | Fake Google, test-only start script and HTTPS front door in `deploy/test/`. 5 browser tests in CI on the test stack (sign-in, unknown person, cancel, Google refusing, Google unavailable); `check.sh`: `/internal` is 404 on both names, production images hold no test-only files; 14 pipeline rule tests |
 | M2 | SIGN-2b Person tokens and keys | M | - | In review | [#291](https://github.com/ahmedezzat85/hrflow/pull/291) | 16 HRFlow tests and 44 platform_kit tests: wrong or several audiences, malformed claims, issuer, type, key and algorithm refused, and expired, overlong, altered or other-app tokens; service and person tokens never accepted for each other; HRFlow's API refuses a person token; both keys work during a change; keys refreshed after 5 minutes and asked again at most once a minute; no usable key, no token. Link off: no keys endpoint, platform_kit not imported; link on without a person key: HRFlow does not start. Migration 0095 gives every user their own public id, on SQLite and a throwaway PostgreSQL. Full HRFlow suite and 189 Support tests pass |
 | M2 | SIGN-2c Sign-in codes | M | - | Planned | | |
 | M2 | SIGN-2d Waiting sign-in survives Google | S | - | Planned | | |
