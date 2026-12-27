@@ -20,8 +20,8 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 | Milestone | Story | Size | Design round | State | Pull request | Test evidence |
 |---|---|---|---|---|---|---|
-| M0 | PREP-1 Update the agent rules | S | - | In review | | |
-| M0 | PREP-2 Record the decisions | S | - | In review | | |
+| M0 | PREP-1 Update the agent rules | S | - | Merged | [#263](https://github.com/ahmedezzat85/hrflow/pull/263) | Documents only |
+| M0 | PREP-2 Record the decisions | S | - | Merged | [#263](https://github.com/ahmedezzat85/hrflow/pull/263) | Documents only (D-076) |
 | M0 | PREP-3 Make production safe | S | - | Planned: the owner moved these changes to the deployment phase (2026-12-25); M1 coding goes ahead without touching the running system | | |
 | M1 | BASE-1 Empty Support service | M | - | Merged | [#265](https://github.com/ahmedezzat85/hrflow/pull/265) | 13 tests on PostgreSQL 16/18 (health, readiness, login isolation, schema rights, migrations); test stack checked in CI |
 | M1 | BASE-2 Module boundaries | S | - | Merged | [#266](https://github.com/ahmedezzat85/hrflow/pull/266) | `tools/check_boundaries.py` runs in CI; 5 tests prove it catches each kind of breach and that tables sit in their module's schema |
@@ -33,9 +33,9 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M1 | MSG-1c Delivery worker: retry, park, alert, resend, clean-up | M | - | Merged | [#272](https://github.com/ahmedezzat85/hrflow/pull/272) | 24 tests: delivered once; failures retried with growing waits, at most 15 min; refused as invalid (4xx) parked at once; set-up answers (401, 403, 404, 405, no address) retried with a warning (review fixes) and anything still failing after 24 h parked, with an ERROR alert that leaves out the payload; resend; 90-day clean-up keeps parked and pending; three workers at once never send the same message twice; HTTP answer mapping; end to end, a signed call reaches the receiver and a repeat changes nothing; `python -m app.worker` |
 | M1 | MSG-1d The same in HRFlow, off by default | M | - | Merged | [#273](https://github.com/ahmedezzat85/hrflow/pull/273) | `PLATFORM_LINK_ENABLED=false` by default: no `/internal` routes, nothing imported, and the worker refuses to run. Migration 0094 adds three empty tables. 13 new HRFlow tests (tables match platform_kit, off by default, signed calls, once-only receiving, worker, migration up and down); settings contract, schema drift and 119 existing tests in the affected areas pass. The test stack turns the link on and `check.sh` pings in both directions |
 | M1 | MSG-2 Service identities | S | - | Merged | [#269](https://github.com/ahmedezzat85/hrflow/pull/269) | 15 tests: missing, malformed, forged, expired, overlong, wrong-audience and person tokens refused (401); unlisted endpoint refused (403); two keys valid during a key change; the log names service and person and holds no token; every internal route is listed |
-| M1 | M1 review fixes (audit, logs, delivery, receiving) | S | - | In review | [#275](https://github.com/ahmedezzat85/hrflow/pull/275) | 12 new tests, each failing before the fix: bulk changes to audited tables refused; old value right when it was not loaded; a new record with no decision needs no reason; query strings, longer secret names and error messages kept out of logs; set-up answers retried, not parked; the receiver keeps the sender's tracking id; worker log level and name; only the audit writes through the raw connection. Message database work runs off the event loop in both services. 141 Support tests and the HRFlow link tests pass |
-| M1 | BASE-5 review fixes (file types, download record) | S | - | In review | [#276](https://github.com/ahmedezzat85/hrflow/pull/276) | 12 new tests, each failing before the fix: web pages, SVG, XML, PHP and embedded scripts refused, plain text with angle brackets still accepted; a download is recorded even if the caller does not save. 153 Support tests pass |
-| M1 | M1 review fixes 2 (server logs, audit writes, contract errors, redaction) | S | - | In review | [#277](https://github.com/ahmedezzat85/hrflow/pull/277) | 9 new tests that fail before the fix: a real uvicorn process logs only redacted JSON, with no access log; every other way of writing audited rows is refused; audited sessions must use the audited session class; refused messages log the contract, field and rule but never the value (Support and HRFlow); status codes, error codes and entity keys stay readable. Plus a guard test that sign-in codes and secret keys stay hidden, and a new CI check that forbids raw SQL writes in Support code. 165 Support tests and 14 HRFlow link tests pass |
+| M1 | M1 review fixes (audit, logs, delivery, receiving) | S | - | Merged | [#275](https://github.com/ahmedezzat85/hrflow/pull/275) | 12 new tests, each failing before the fix: bulk changes to audited tables refused; old value right when it was not loaded; a new record with no decision needs no reason; query strings, longer secret names and error messages kept out of logs; set-up answers retried, not parked; the receiver keeps the sender's tracking id; worker log level and name; only the audit writes through the raw connection. Message database work runs off the event loop in both services. 141 Support tests and the HRFlow link tests pass |
+| M1 | BASE-5 review fixes (file types, download record) | S | - | Merged | [#276](https://github.com/ahmedezzat85/hrflow/pull/276) | 12 new tests, each failing before the fix: web pages, SVG, XML, PHP and embedded scripts refused, plain text with angle brackets still accepted; a download is recorded even if the caller does not save. 153 Support tests pass |
+| M1 | M1 review fixes 2 (server logs, audit writes, contract errors, redaction) | S | - | Merged | [#277](https://github.com/ahmedezzat85/hrflow/pull/277) | 9 new tests that fail before the fix: a real uvicorn process logs only redacted JSON, with no access log; every other way of writing audited rows is refused; audited sessions must use the audited session class; refused messages log the contract, field and rule but never the value (Support and HRFlow); status codes, error codes and entity keys stay readable. Plus a guard test that sign-in codes and secret keys stay hidden, and a new CI check that forbids raw SQL writes in Support code. 165 Support tests and 14 HRFlow link tests pass |
 | M2 | SIGN-1 Permissions for the new apps | M | Existing page | Planned | | |
 | M2 | SIGN-2 HRFlow issues sign-in codes | L | - | Planned | | |
 | M2 | SIGN-3 Support session | M | 0 | Planned | | |
@@ -98,3 +98,25 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M11 | LIVE-2 Import | S | - | Planned | | |
 | M11 | LIVE-3 Two-week trial | M | - | Planned | | |
 | M11 | LIVE-4 Switch | S | - | Planned | | |
+
+## Notes for M2
+
+From the reviews of M1. M2 has not started; it needs the owner's go-ahead. The detailed M2 story plans are not in the repository yet.
+
+**Small fixes to include**
+
+- Hide `code_verifier` in logs.
+- Add the tracking id to the server's own error lines.
+- `tools/check_raw_sql.py` does not catch every form of raw SQL write. Reviewers check for the rest.
+
+**Points the story plans must cover**
+
+| Story | Point |
+|---|---|
+| SIGN-1 | A permission for Contracts or Support Desk must not open HRFlow's admin portal. `has_admin_surface` counts every permission outside `self.*` except `hr.company_document.read` |
+| SIGN-1 | Super Admins receive every new permission automatically today; the story says nobody does. The owner decides |
+| SIGN-2 | A Support sign-in that is waiting must survive the trip through Google, which returns only to HRFlow's front page today |
+| SIGN-3 | HRFlow has no idle limit yet (fix 2 in [sign-in-security-fixes.md](sign-in-security-fixes.md), planned as CLD-3). Say which story stores the last real action and which enforces the limit |
+| SIGN-3 | A renewal from Support makes the same session and Google checks as HRFlow's own renewal |
+| SIGN-4 | Ending all of a user's sessions also cancels their API tokens. Say what "Sign out everywhere" does with them |
+| SIGN-5 | The Support address is never added to HRFlow's `ALLOWED_ORIGINS` |

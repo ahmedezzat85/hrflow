@@ -1,6 +1,6 @@
 # Company platform: architecture plan
 
-**Status:** Baseline approved by the owner, December 25, 2026. Nothing here is built yet.
+**Status:** Baseline approved by the owner, December 25, 2026. The base (M1) is built and merged; nothing is deployed. Progress: [implementation-status.md](implementation-status.md).
 **Last reviewed:** December 25, 2026. Corrected after a third external review; what was accepted, changed or refused is in [plan-review-response.md](plan-review-response.md).
 **Where and how it runs** (same PC, old laptop, cloud, security, backups) is a separate document: [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md).
 **What gets built, in which order:** [implementation-plan.md](implementation-plan.md). **Screens:** [ux-design-phase.md](ux-design-phase.md).
@@ -402,7 +402,7 @@ Choices that are cheap now and costly later:
 ## 7. Frontend
 
 - The home page is served by HRFlow. Contracts and Support are one Vue project with two entry pages, so each loads only its own screens and both share components. Shared tokens, components and shell move to `fe/shared/`.
-- **Framework:** Vue 3, TypeScript, Vite, Vue Router, Pinia, and an API client generated from the FastAPI OpenAPI schema. `AGENTS.md` still says no framework and one HTML file; updating it is the first story (M0).
+- **Framework:** Vue 3, TypeScript, Vite, Vue Router, Pinia, and an API client generated from the FastAPI OpenAPI schema. `AGENTS.md` allows this in `support/fe` only (PREP-1, done).
 - **Styling:** Tailwind in the new apps, with its theme mapped to `tokens.css` and its default palette turned off. Repeated UI is a Vue component, not a copied class list.
 - Ticket text is untrusted. Vue escapes it by default; `v-html` is banned by lint.
 - English first; all text in translation files and layout direction-neutral, so Arabic can be added.

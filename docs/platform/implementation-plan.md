@@ -1,6 +1,6 @@
 # Implementation plan: Contracts and Support Desk
 
-**Status:** Order and stages approved by the owner, December 25, 2026. Corrected after the final review. No code is written yet. Progress: [implementation-status.md](implementation-status.md).
+**Status:** Order and stages approved by the owner, December 25, 2026. Corrected after the final review. M1 is written and merged, and waits for the owner's acceptance. Progress: [implementation-status.md](implementation-status.md).
 **Based on:** [architecture-plan.md](architecture-plan.md) (rules), [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md) (where it runs), [ux-design-phase.md](ux-design-phase.md) (screens).
 
 ## 1. The path
@@ -77,7 +77,10 @@ deploy/                Compose files for test, laptop and cloud
 - One entry covers the two services, the merge of Contracts and Support, sign-in, hostnames, cover per product, and trusted clients.
 - `02-architecture-and-domain-boundaries.md` and the roadmap point to these plans.
 
-**PREP-3 Make production safe (S, owner).** As the owner, I want the open risks closed before coding starts on the production PC.
+**PREP-3 Make production safe (S, owner).** As the owner, I want the open risks closed before anything new is deployed.
+
+The owner moved this story from before M1 to the deployment phase (December 25, 2026). Until it is done, new work does not touch the running system.
+
 - GitHub requires approval for all external contributors, or the repository is private.
 - The GitHub runner on the production PC is stopped, and started only for a release. The cloud move (M7) removes it.
 - The keys that audit finding C-1 could have exposed were replaced, or it is confirmed that nobody could use it.
@@ -388,7 +391,7 @@ Email from the platform, upgrade planning, checklists, PDF site report, time rep
 |---|---|---|---|
 | 1 | Order: Contracts, then installed systems, then tickets | Approved December 25, 2026 | Done |
 | 2 | M0 beside the design phase | Approved December 25, 2026 | Done |
-| 3 | Start coding (M1) while design continues? | Open. Recommended: yes, it has no screens | End of M0 |
+| 3 | Start coding (M1) while design continues? | Yes. M1 was coded while design continued | Done |
 | 4 | Who is Support manager, and which support engineer will test? | Open. Default: you, plus one engineer | Design round 1 |
 | 5 | Real SLA targets | Open. First version in design round 4 | M10 |
 | 6 | Cloud cost | I prepare an estimate | Before M5 |

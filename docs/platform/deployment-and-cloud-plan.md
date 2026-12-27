@@ -1,6 +1,6 @@
 # Deployment and cloud plan
 
-**Status:** Baseline approved by the owner, December 25, 2026. Nothing here is built yet.
+**Status:** Baseline approved by the owner, December 25, 2026. The Support service (M1) has a test stack only; no deployment or cloud work here has started. Progress: [implementation-status.md](implementation-status.md).
 **Last reviewed:** December 23, 2026
 **Covers:** where the platform runs, how it is protected, backed up, watched and updated. What the apps do is in [architecture-plan.md](architecture-plan.md).
 

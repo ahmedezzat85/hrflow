@@ -17,7 +17,7 @@ This document serves as the durable architecture anchor and domain boundary refe
 
 ## 2. Architecture at a Glance
 
-> **Planned (D-076, not built):** a second service, Support, will sit beside HRFlow with its own database and a Vue frontend. This document describes HRFlow as it is today; the plan is in [../platform/architecture-plan.md](../platform/architecture-plan.md).
+> **Planned (D-076, base built, not deployed):** a second service, Support, will sit beside HRFlow with its own database and a Vue frontend. Its base is in `support/be` and `libs/platform_kit`; HRFlow's side of the link (`be/platform_link`) is off by default. This document describes HRFlow as it is today; the plan is in [../platform/architecture-plan.md](../platform/architecture-plan.md).
 
 HRFlow is a single-deployment **modular monolith** with three core tiers:
 
