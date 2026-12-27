@@ -98,3 +98,22 @@ def test_validate_passes_with_local_storage_backend(monkeypatch, tmp_path):
     Config.validate()
     assert os.path.isdir(local_path)
 
+
+
+# SIGN-1a: optional browser address of the Support service.
+@pytest.mark.parametrize("value", ["", "https://support.example.test", "https://support.example.test/",
+                                   "https://support.example.test:8443"])
+def test_support_public_url_accepts_empty_or_a_bare_https_origin(monkeypatch, value):
+    Config = _fresh_config(monkeypatch, SECRET_KEY="a-real-random-secret-value", PLATFORM_SUPPORT_PUBLIC_URL=value)
+    Config.validate()
+
+
+@pytest.mark.parametrize("value", [
+    "http://support.example.test", "support.example.test", "https://", "https://support.example.test/desk",
+    "https://support.example.test/?a=1", "https://support.example.test/#x", "https://user:pw@support.example.test",
+    "https://user@support.example.test", "javascript:alert(1)", "https://support.example.test:notaport",
+])
+def test_support_public_url_refuses_to_start_when_malformed(monkeypatch, value):
+    Config = _fresh_config(monkeypatch, SECRET_KEY="a-real-random-secret-value", PLATFORM_SUPPORT_PUBLIC_URL=value)
+    with pytest.raises(RuntimeError, match="PLATFORM_SUPPORT_PUBLIC_URL"):
+        Config.validate()

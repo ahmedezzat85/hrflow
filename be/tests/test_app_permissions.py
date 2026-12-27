@@ -113,6 +113,31 @@ def test_app_only_external_user_signs_in_without_error(app_client, monkeypatch):
     assert data["portal"] == "employee"
     assert data["employee_id"] is None
     assert set(data["permissions"]) == {"desk.ticket.write", "desk.ticket.read", "contracts.client.read"}
+    assert data["app_links"] == []  # no Support browser address configured
+
+
+@pytest.mark.parametrize("value", ["https://support.demo.localhost", "https://support.demo.localhost/"])
+def test_me_links_only_the_apps_the_person_has_when_the_support_address_is_set(app_client, monkeypatch, value):
+    with get_db_context() as db:
+        sync_catalog(db)
+        _external_user(db, "desk.only@example.test", _role_with(db, "Desk link test", {"desk.ticket.read"}))
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_SUPPORT_PUBLIC_URL", value)
+
+    from oauth_helpers import fake_google, google_sign_in
+    fake_google(monkeypatch, {"email": "desk.only@example.test", "name": "Dana Desk", "email_verified": True})
+    google_sign_in(app_client)
+    data = app_client.get("/api/auth/me").json()
+    assert data["app_links"] == [
+        {"app": "desk", "name": "Support Desk", "url": "https://support.demo.localhost/desk"},
+    ]
+
+
+def test_me_has_no_links_for_a_person_without_app_keys(app_client, monkeypatch):
+    from conftest import create_test_user
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_SUPPORT_PUBLIC_URL", "https://support.demo.localhost")
+    cookies = create_test_user("plain.employee@example.test", role_key="hr_admin")
+    data = app_client.get("/api/auth/me", cookies=cookies).json()
+    assert data["app_links"] == []
 
 
 # ---------------------------------------------------------------------------

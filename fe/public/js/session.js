@@ -88,11 +88,28 @@ function isAppsOnlySession(data){
 function showAppsOnlyScreen(data){
   const list = document.getElementById('appsOnlyList');
   if (list) {
+    // Links come from the server only when the Support browser address is configured.
+    const links = Array.isArray(data.app_links) ? data.app_links : [];
     list.replaceChildren(...appsOfPermissions(data.permissions).map(name => {
       const li = document.createElement('li');
-      li.textContent = name;
+      const link = links.find(l => l && l.name === name && typeof l.url === 'string' && l.url.startsWith('https://'));
+      if (link) {
+        const a = document.createElement('a');
+        a.href = link.url;
+        a.rel = 'noopener';
+        a.textContent = name;
+        li.appendChild(a);
+      } else {
+        li.textContent = name;
+      }
       return li;
     }));
+  }
+  const hint = document.getElementById('appsOnlyHint');
+  if (hint) {
+    hint.textContent = (list && list.querySelector('a'))
+      ? 'Select an app to open it.'
+      : 'Open them from the address your administrator gave you.';
   }
   const screen = document.getElementById('apps-only-screen');
   if (screen) screen.hidden = false;
@@ -370,14 +387,6 @@ async function bootstrapAppFromSession(){
       if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
       if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
       if (window.Router) Router.boot();
-      return;
-    } else if (mockParam === 'apps') {
-      const appsSession = { portal: 'employee', roles: ['Support agent'], employee_id: null, name: 'Sam Field', permissions: MOCK_PERMISSIONS_APPS };
-      SessionInfo.set(appsSession);
-      hideAppLoader();
-      document.getElementById('login-screen').style.display = 'none';
-      document.getElementById('loginThemeToggle').style.display = 'none';
-      showAppsOnlyScreen(appsSession);
       return;
     } else if (mockParam === 'employee') {
       SessionInfo.set({ portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE });

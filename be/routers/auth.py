@@ -25,7 +25,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 import google_oauth
-from config import Config
+from config import Config, support_public_url
 from logging_config import get_logger
 from auth import (
     clear_session_cookie, decode_session_token, get_current_user, revoke_session, set_session_cookie,
@@ -200,7 +200,24 @@ def api_get_current_session(
         employee_id=ctx.employee_id,
         name=current_user.get("name"),
         permissions=sorted(list(ctx.permissions)),
+        app_links=_app_links(ctx.permissions),
     )
+
+
+# Contracts and Support Desk pages on the Support service, by key prefix (SIGN-1a).
+_APP_PAGES = (("contracts", "Contracts", "contracts."), ("desk", "Support Desk", "desk."))
+
+
+def _app_links(permissions):
+    """Links to the apps the person has, only when PLATFORM_SUPPORT_PUBLIC_URL is set."""
+    base = support_public_url(Config.PLATFORM_SUPPORT_PUBLIC_URL)
+    if not base:
+        return []
+    return [
+        {"app": app, "name": name, "url": f"{base}/{app}"}
+        for app, name, prefix in _APP_PAGES
+        if any(p.startswith(prefix) for p in permissions)
+    ]
 
 
 @router.post("/logout")
