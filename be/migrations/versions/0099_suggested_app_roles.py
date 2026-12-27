@@ -1,20 +1,25 @@
-"""0098_suggested_app_roles
+"""0099_suggested_app_roles
 
 Platform plan, SIGN-1c. Adds four suggested app roles (area "apps") with the
 permissions of the table in docs/platform/m2-story-plans.md (SIGN-1a): Support
-agent, Support manager, Contracts officer and Viewer. They are unlocked, have no
-system key and are assigned to nobody, so an administrator can change or delete
-them. Nothing re-creates them at start (sync_catalog only touches Super-Admin).
+agent, Support manager, Contracts officer and Viewer. They are unlocked and
+assigned to nobody, so an administrator can change or delete them. Like the
+seeded HR-Admin, each carries a system key, which marks it as made by this
+migration. Nothing re-creates them at start (sync_catalog only touches Super-Admin).
 
-A role that already has one of these names is left alone, whatever it holds.
-Missing permission rows for the keys are added (startup would add them too).
+A role whose name matches one of these in any letter case, or that already has
+the system key, is left alone. Missing permission rows for the keys are added
+(startup would add them too).
 
-The downgrade removes only suggested roles that are still as this migration made
-them and that nobody holds; any other role stays.
+The downgrade removes the roles this migration made (found by system key) while
+they are unchanged and held by nobody. If one of them was changed or is held, it
+stops with a message and changes nothing. Roles it did not make are never touched.
 
-Revision ID: 0098_suggested_app_roles
-Revises: 0097_role_area
+Revision ID: 0099_suggested_app_roles
+Revises: 0098_auth_session_last_action
 Create Date: 2026-12-27
+
+Numbered 0099 after SIGN-3b (0098).
 """
 from datetime import datetime
 from typing import Sequence, Union
@@ -22,8 +27,8 @@ from typing import Sequence, Union
 from alembic import op
 from sqlalchemy import text
 
-revision: str = '0098_suggested_app_roles'
-down_revision: Union[str, None] = '0097_role_area'
+revision: str = '0099_suggested_app_roles'
+down_revision: Union[str, None] = '0098_auth_session_last_action'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -57,21 +62,25 @@ _AGENT = _OFFICER + (
     "desk.ticket.write", "desk.charge.price", "desk.connection.read",
 )
 
-# name -> (description, keys). Every list is already closed under "write includes read".
+# name -> (system key, description, keys). Every list is already closed under "write includes read".
 SUGGESTED_ROLES = {
     "Support agent": (
+        "support_agent",
         "Suggested: works tickets and contracts, with amounts",
         _AGENT,
     ),
     "Support manager": (
+        "support_manager",
         "Suggested: everything in Contracts and Support Desk",
         tuple(KEY_DESCRIPTIONS),
     ),
     "Contracts officer": (
+        "contracts_officer",
         "Suggested: records clients and agreements, sees their tickets",
         _OFFICER,
     ),
     "Viewer": (
+        "apps_viewer",
         "Suggested: sees clients, agreements and tickets",
         ("contracts.client.read", "contracts.agreement.read", "desk.ticket.read"),
     ),
@@ -93,18 +102,21 @@ def _permission_ids(bind):
 
 def upgrade() -> None:
     bind = op.get_bind()
-    existing_names = {n for (n,) in bind.execute(text("SELECT name FROM roles")).fetchall()}
+    rows = bind.execute(text("SELECT name, system_key FROM roles")).fetchall()
+    # Role names are unique without regard to case (AccessService R13).
+    taken_names = {(n or "").strip().lower() for n, _k in rows}
+    taken_keys = {k for _n, k in rows if k}
     perm_ids = _permission_ids(bind)
     now = datetime.utcnow()
-    for name, (desc, keys) in SUGGESTED_ROLES.items():
-        if name in existing_names:
+    for name, (system_key, desc, keys) in SUGGESTED_ROLES.items():
+        if name.lower() in taken_names or system_key in taken_keys:
             continue
         bind.execute(
             text("INSERT INTO roles (name, system_key, is_locked, description, area, created_at) "
-                 "VALUES (:n, NULL, :locked, :d, 'apps', :now)"),
-            {"n": name, "locked": False, "d": desc, "now": now},
+                 "VALUES (:n, :sk, :locked, :d, 'apps', :now)"),
+            {"n": name, "sk": system_key, "locked": False, "d": desc, "now": now},
         )
-        role_id = bind.execute(text("SELECT id FROM roles WHERE name = :n"), {"n": name}).scalar()
+        role_id = bind.execute(text("SELECT id FROM roles WHERE system_key = :sk"), {"sk": system_key}).scalar()
         for key in keys:
             bind.execute(
                 text("INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (:r, :p, :now)"),
@@ -114,21 +126,30 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
-    for name, (desc, keys) in SUGGESTED_ROLES.items():
+    remove, kept = [], []
+    for name, (system_key, desc, keys) in SUGGESTED_ROLES.items():
         row = bind.execute(
-            text("SELECT id, description, area, is_locked, system_key FROM roles WHERE name = :n"), {"n": name},
+            text("SELECT id, name, description, area, is_locked FROM roles WHERE system_key = :sk"), {"sk": system_key},
         ).fetchone()
         if row is None:
-            continue
-        role_id, role_desc, area, is_locked, system_key = row
-        if role_desc != desc or area != 'apps' or is_locked or system_key is not None:
-            continue
+            continue  # never made here, or deleted by an administrator
+        role_id, role_name, role_desc, area, is_locked = row
         held = {k for (k,) in bind.execute(text(
             "SELECT p.key FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = :r"
         ), {"r": role_id}).fetchall()}
-        if held != set(keys):
-            continue
-        if bind.execute(text("SELECT COUNT(*) FROM user_roles WHERE role_id = :r"), {"r": role_id}).scalar():
-            continue
+        assigned = bind.execute(text("SELECT COUNT(*) FROM user_roles WHERE role_id = :r"), {"r": role_id}).scalar()
+        unchanged = (role_name, role_desc, area, bool(is_locked), held) == (name, desc, 'apps', False, set(keys))
+        if unchanged and not assigned:
+            remove.append(role_id)
+        else:
+            kept.append(role_name)
+    if kept:
+        raise RuntimeError(
+            "0099_suggested_app_roles downgrade stopped: the suggested role(s) "
+            + ", ".join(f"'{n}'" for n in sorted(kept))
+            + " were changed or are held by someone. Remove them from every user and delete them, then run it "
+            "again. Nothing was changed."
+        )
+    for role_id in remove:
         bind.execute(text("DELETE FROM role_permissions WHERE role_id = :r"), {"r": role_id})
         bind.execute(text("DELETE FROM roles WHERE id = :r"), {"r": role_id})
