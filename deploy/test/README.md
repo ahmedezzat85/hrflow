@@ -44,13 +44,14 @@ three test-only parts, all mounted from this folder and never built into an imag
 |---|---|---|
 | Fake Google | `fake-google/` | Sign-in page (type a made-up email, then Continue or Cancel), token endpoint with PKCE, keys (`/oauth2/v1/certs`, `/oauth2/v3/certs`). `POST http://127.0.0.1:58082/_test/mode` with `mode=refused` or `mode=unavailable` makes the token endpoint answer 400 or 503; `mode=normal` resets it |
 | Start script | `hrflow-start/start.py` | Starts the test HRFlow like the production entrypoint (migrate, one uvicorn worker) after pointing its Google calls at the fake Google, in that process only |
-| Front door | `frontdoor/` | nginx from HRFlow's web image, with this folder's settings mounted over its own. HTTPS with a certificate made again at every start (`certs` container, never committed). Routes pages and `/api/` only; `/internal` answers 404 |
+| Front door | `frontdoor/` | nginx from HRFlow's web image, with this folder's settings mounted over its own. HTTPS with a certificate made again at every start (`certs` container, never committed). HRFlow: its pages and `/api/`. Support: `/`, `/contracts`, `/desk`, `/assets/` and `/api/`. Anything else, `/internal` included, answers 404 |
 
 Open [https://hrflow.demo.localhost:58443](https://hrflow.demo.localhost:58443) (Support: `https://support.demo.localhost:58443`).
 Both names reach `127.0.0.1` only. The browser warns about the throwaway certificate; that is expected.
 
 `deploy/test/browser.sh` adds the made-up person `test.admin@example.test`, then runs the browser tests in
-`browser/` (sign-in, unknown person, cancel, Google refusing, Google unavailable). `check.sh` also checks `/internal`
+`browser/` (sign-in, unknown person, cancel, Google refusing, Google unavailable), then checks that no log line
+of the stack holds a sign-in code or state. `check.sh` also checks `/internal`
 on both names and that the images built from the production Dockerfiles hold none of these test-only files.
 
 To add a name to the front door, copy one `server` block in `frontdoor/nginx.conf` and add the name to

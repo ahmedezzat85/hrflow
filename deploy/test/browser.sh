@@ -10,3 +10,13 @@ cd browser
 [ -d node_modules ] || npm ci --no-audit --no-fund
 npx playwright install ${PLAYWRIGHT_INSTALL_ARGS:-chromium}
 npx playwright test "$@"
+cd ..
+
+# The sign-ins above passed codes and state in addresses. No log line of the test stack may hold them; only the
+# number of such lines is printed, never the lines.
+logs=$(docker compose -f compose.yml --env-file .env logs --no-color hrflow fake-google frontdoor) \
+  || { echo "FAIL: could not read the test stack logs" >&2; exit 1; }
+grep -q "points at the fake Google" <<<"$logs" || { echo "FAIL: the HRFlow log is missing" >&2; exit 1; }
+leaks=$(grep -cE '[?&](code|state|code_challenge)=' <<<"$logs" || true)
+[ "$leaks" = 0 ] || { echo "FAIL: $leaks log lines hold sign-in codes or state" >&2; exit 1; }
+echo "OK: no log line holds a sign-in code or state"

@@ -49,8 +49,9 @@ def main() -> None:
     point_at_fake_google()
     import uvicorn
     print("[test-start] Starting HRFlow API...", flush=True)
+    # No access log: its request lines would carry the sign-in codes and state of the Google callback.
     uvicorn.run("main:app", host="0.0.0.0", port=8000, proxy_headers=True, forwarded_allow_ips="*",
-                server_header=False, workers=1)
+                server_header=False, workers=1, access_log=False)
 
 
 if __name__ == "__main__":

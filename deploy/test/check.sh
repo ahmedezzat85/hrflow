@@ -42,6 +42,11 @@ for name in hrflow.demo.localhost support.demo.localhost; do
   done
 done
 echo "OK: /internal answers 404 through the front door on both names"
+# Support's name routes only its pages (/, /contracts, /desk), /assets/ and /api/; anything else stops at the door.
+for path in /docs /openapi.json /health /contractsx /desk-old /other/page; do
+  code=$(door support.demo.localhost "$path"); [ "$code" = 404 ] || fail "support.demo.localhost$path answered $code, not 404"
+done
+echo "OK: the front door routes only Support's pages, files and API"
 [ "$(door hrflow.demo.localhost /api/health)" = 200 ] || fail "HRFlow's API is not reachable through the front door"
 [ "$(door hrflow.demo.localhost /)" = 200 ] || fail "HRFlow's pages are not served through the front door"
 [ "$(door support.demo.localhost /api/health/ready)" = 200 ] || fail "Support is not reachable through the front door"
@@ -49,14 +54,25 @@ echo "OK: the front door serves HRFlow's pages and API, and Support, over HTTPS"
 curl -fsS http://127.0.0.1:58082/_test/health >/dev/null || fail "the fake Google is not up"
 echo "OK: the fake Google is up"
 
-# The images built from the production Dockerfiles hold none of the test-only files.
-for image in hrflow-m1test-app:local hrflow-m1test-web:local; do
-  found=$(docker run --rm --network none --entrypoint sh "$image" -c '
-    find / -xdev \( -path /proc -o -path /sys \) -prune -o \( -name fake-google -o -name hrflow-start \
-      -o -name make_cert.py -o -name test-proxy.conf -o -path "*/test-boot*" \) -print 2>/dev/null
-    grep -rIl HRFLOW-TEST-STACK-ONLY /app /etc/nginx /usr/share/nginx /docker-entrypoint.d /entrypoint.sh \
-      /usr/local/lib 2>/dev/null' || true)
-  [ -z "$found" ] || fail "$image holds test-only files: $found"
+# The images built from the production Dockerfiles hold none of the test-only files. The scan must run to its end
+# (SCAN-DONE) and must find the folder it expects; only "no match" counts as clean.
+scan='set -u
+  expected=$1; shift
+  [ -e "$expected" ] || { echo "SCAN-ERROR: $expected missing"; exit 2; }
+  paths=""; for p in "$@"; do [ -e "$p" ] && paths="$paths $p"; done
+  find / -xdev \( -path /proc -o -path /sys \) -prune -o \( -name fake-google -o -name hrflow-start \
+    -o -name make_cert.py -o -name test-proxy.conf -o -name "test-boot*" \) -print || { echo "SCAN-ERROR: find"; exit 3; }
+  grep -rIl HRFLOW-TEST-STACK-ONLY $paths; rc=$?
+  [ "$rc" -le 1 ] || { echo "SCAN-ERROR: grep $rc"; exit 4; }
+  echo SCAN-DONE'
+for spec in "hrflow-m1test-app:local /app" "hrflow-m1test-web:local /etc/nginx"; do
+  set -- $spec
+  out=$(docker run --rm --user 0 --network none --entrypoint sh "$1" -c "$scan" scan "$2" \
+        /app /etc/nginx /usr/share/nginx /docker-entrypoint.d /entrypoint.sh /usr/local/lib) \
+    || fail "could not inspect $1: $out"
+  [ "$(printf '%s\n' "$out" | tail -n 1)" = SCAN-DONE ] || fail "the inspection of $1 did not finish: $out"
+  found=$(printf '%s\n' "$out" | sed '$d')
+  [ -z "$found" ] || fail "$1 holds test-only files: $found"
 done
 echo "OK: the production images hold no fake Google, start script or front door settings"
 
