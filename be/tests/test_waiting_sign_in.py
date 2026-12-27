@@ -30,7 +30,7 @@ def waiting_on(link_on, monkeypatch):  # noqa: F811
     return link_on
 
 
-def _made_up_person(permissions=("desk.madeup.reply", "contracts.madeup.view")):
+def _made_up_person(permissions=("desk.ticket.read", "contracts.client.read")):
     """A made-up user with app permissions and no session yet. Returns their email."""
     from core.rbac_models import PermissionDB, RoleDB, RolePermissionDB, UserRoleDB
     from db import get_db_context
