@@ -3,7 +3,7 @@
 import type { IconName } from "./nav";
 
 const PATHS: Record<IconName | "chevron" | "warning" | "lock" | "inbox" | "sun" | "moon" | "signOut" | "devices"
-  | "menu" | "close", string> = {
+  | "menu" | "close" | "check", string> = {
   contracts: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6",
   desk: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z",
   finance: "M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18",
@@ -31,6 +31,7 @@ const PATHS: Record<IconName | "chevron" | "warning" | "lock" | "inbox" | "sun" 
   devices: "M3 5h14v9H3zM7 18h6M21 9v10h-5V9z",
   menu: "M4 6h16M4 12h16M4 18h16",
   close: "M6 6l12 12M18 6 6 18",
+  check: "M5 12l5 5 9-10",
 };
 
 defineProps<{ name: keyof typeof PATHS }>();

@@ -9,7 +9,7 @@ import vueParser from "vue-eslint-parser";
 import local from "./eslint/colours.js";
 
 export default [
-  { ignores: ["dist/", "node_modules/", "src/api/schema.d.ts"] },
+  { ignores: ["dist/", "dist-ui-test/", "node_modules/", "src/api/schema.d.ts"] },
   ...tseslint.configs.recommended.map((c) => ({ ...c, files: ["**/*.{ts,js,vue}"] })),
   ...pluginVue.configs["flat/recommended"].map((c) => ({ ...c, files: c.files ?? ["**/*.vue"] })),
   {

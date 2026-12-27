@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:ui-test": "SUPPORT_UI_TEST_PAGE=1 vite build",
+    "check:build": "node scripts/check-build.mjs",
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && vue-tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.ui.json",
     "lint": "eslint --max-warnings 0 .",
     "test:lint-rules": "node --test tests/lint-rules.test.mjs",

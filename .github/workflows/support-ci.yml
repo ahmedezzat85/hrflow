@@ -113,6 +113,10 @@ jobs:
       - run: npm run test:lint-rules
       - run: npm run typecheck
       - run: npm run build
+      # The normal build has only the two app pages and no trace of the test-only page (tests/ui/page/).
+      - run: npm run check:build
+      # The test-only page, into dist-ui-test/ (never into dist/ or the image).
+      - run: npm run build:ui-test
       # The app shell in a real browser, against the built pages; GET /api/session is answered by the tests.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
