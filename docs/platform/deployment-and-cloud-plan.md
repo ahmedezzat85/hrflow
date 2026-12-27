@@ -2,6 +2,7 @@
 
 **Status:** Baseline approved by the owner, December 25, 2026. The Support service (M1) has a test stack only; no deployment or cloud work here has started. Progress: [implementation-status.md](implementation-status.md).
 **Last reviewed:** December 23, 2026
+**Mandatory phases and gates:** [deployment-phases.md](deployment-phases.md) (D-082). Its BETA environment in the cloud replaces stage 2 below, the old laptop.
 **Covers:** where the platform runs, how it is protected, backed up, watched and updated. What the apps do is in [architecture-plan.md](architecture-plan.md).
 
 ## 1. Three stages
@@ -207,7 +208,7 @@ What happens to a request to `support.domain.ai`:
 4. Order: back up, migrate, deploy, health check, smoke test, roll back on failure.
 5. GitHub signs in to Google Cloud with short-lived identity, no stored key.
 6. Third-party build steps are pinned to an exact version.
-7. The cloud setup is written as code (Terraform), so a lost environment can be rebuilt and changes are reviewed.
+7. The cloud setup is written as code (small scripts first; Terraform is optional), so a lost environment can be rebuilt and changes are reviewed.
 
 Staging uses made-up data. If a real copy is ever needed to investigate a fault, names, salaries, national ids, bank details and client contacts are masked **before** it leaves production.
 

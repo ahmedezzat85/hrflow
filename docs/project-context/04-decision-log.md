@@ -827,6 +827,12 @@ The following items are established architectural baseline rules or future roadm
 - **Consequence:** No real use of the new apps before M10 is accepted. HRFlow's own releases and backups are not part of this delay.
 - **Related References:** `docs/platform/implementation-plan.md` (sections 1 and 2a), `docs/platform/deployment-and-cloud-plan.md` (section 7), `AGENTS.md` (delivery rules).
 
+### D-082 — Two Deployment Phases With Mandatory Gates
+- **Status:** Phases chosen by the owner, December 27, 2026. Not implemented.
+- **Decision:** (1) Phase 1 makes HRFlow's releases, backups, settings and tests safe on the current setup, beside the development milestones. Phase 2 is the live cloud and comes after M10, as D-081 says. (2) Each phase has a gate that only the owner marks as passed, and no live data enters the cloud before gate 2. (3) The environments are a local test copy on demand, BETA and PROD. BETA is created in the cloud with the same setup as PROD and replaces the laptop in M4. (4) PostgreSQL becomes the only database; SQLite is retired in phase 1. (5) One registry in the repository names every setting. TEST keeps its values in a local `.env`; the secrets of BETA and PROD go to Google Secret Manager (owner, December 28, 2026).
+- **Open:** cloud provider, layout, region and budget (CLOUD-1).
+- **Related References:** `docs/platform/deployment-phases.md`, `docs/platform/implementation-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.
+
 ### D-083 — Clients and Payers Are Separate, and Cover Belongs to Each Product
 - **Status:** Accepted by the owner, December 28, 2026. Not implemented. Replaces points 1 and 2 of D-080.
 - **Decision:** (1) A client (who we serve) belongs to the Support service; a customer (who we invoice) belongs to HRFlow Finance. Neither list is copied to the other. (2) Finance matches a payer to a customer once, at its first billing request. (3) Hospitals, clinics and distributors are one client list. (4) Cover belongs to each product at a site, not to the client. Its reason is annual support, on-demand work, free first year, cloud subscription, free by our decision, or grace. (5) "Bought through" is recorded on each product a client uses. (6) Contracts opens on clients with a contract or deal, Support Desk on tickets, and other clients are found by search. A new client needs only a name.
