@@ -18,7 +18,7 @@ HRFlow is an internal operations platform combining Human Resources Management a
 - **Data Persistence Reality:** Persistence is exclusively relational SQL (`sqlite` for local/testing, `postgresql` for staging/production). Google Sheets is strictly an export destination; startup fails fast with a `RuntimeError` if `STORAGE_ENGINE != "sql"` (`be/config.py:180`).
 - **Storage Subsystem:** File storage supports Google Drive via service account (`be/drive_client.py`) and a local filesystem driver (`be/storage.py`) for air-gapped or local development.
 - **Authentication & Security:** Google Sign-In OAuth 2.0 credential verification with optional Workspace domain restriction (`ALLOWED_WORKSPACE_DOMAIN`). Session tokens are HMAC-SHA256 JWTs stored exclusively in an `HttpOnly`, `SameSite=Lax` cookie (`hrflow_session`).
-- **Access Control:** An internal Role-Based Access Control (RBAC) engine (`be/core/permissions.py`) gates every route by structured permission strings (`<module>.<resource>.<action>`) from a code-defined catalog; there are no wildcard overrides. A user holds one assigned role plus the derived Employee baseline (on `feature/rbac`).
+- **Access Control:** An internal Role-Based Access Control (RBAC) engine (`be/core/permissions.py`) gates every route by structured permission strings (`<module>.<resource>.<action>`) from a code-defined catalog; there are no wildcard overrides. A user holds one HRFlow role plus at most one app role for Contracts and Support Desk (SIGN-1b, migration 0097), plus the derived Employee baseline (on `feature/rbac`).
 - **Current State of Implementation:**
   - All core HR modules (Employees, Salary & Splits, Bank Accounts, Vacations, Claims, Invoices/Payment Docs, Requests) are fully implemented and backed by SQL.
   - The Finance module has progressed far beyond its initial blueprint, featuring 27 Alembic migrations (23 on `main`), double-entry ledger transactions, cheques lifecycle, AP bill workflows with PDF OCR extraction, sales invoices, bank statement parsing, automated reconciliation rules, statutory obligations, and a payroll runner with income-tax and social-insurance calculation (run lifecycle: `draft` → `submitted` → `approved` → `finalized` → `partially_paid` / `paid`).
@@ -159,7 +159,7 @@ hrflow/
 ## 4. Partially Implemented or Placeholder Capabilities
 
 1. **Granular Role Expansion (Phase 7 of `01-implementation-plan.md`):**
-   - *Status:* **Implemented on `feature/rbac`** (five roles, one assigned role per user, Roles and Users pages).
+   - *Status:* **Implemented on `feature/rbac`** (five roles, one HRFlow role plus at most one app role per user since SIGN-1b, migration 0097; Roles and Users pages).
    - *Evidence:* `be/core/role_seed.py` seeds Super-Admin (locked), HR-Admin, Financial-Admin, Payroll-Maker and Employee (D-011); `user_roles` holds at most one row per user (`0027_single_assigned_role`); `users.role` was dropped (`0026_drop_users_role`). The planned specialist roles (`accountant`, `hr_admin`, `hr_staff`) were replaced by this five-role model. On `main` (before the merge) only `system_admin` and `employee` exist.
 2. **Automated Subscription Bill Generation (Background Cron):**
    - *Status:* **Partially implemented**.
@@ -215,7 +215,7 @@ hrflow/
 
 ### Authorization & RBAC Enforcement
 - **Permission Modeling:** Modeled in `be/core/rbac_models.py` (`PermissionDB`, `RoleDB`, `RolePermissionDB`, `UserRoleDB`). Permissions follow `<module>.<resource>.<action>`.
-- **Resolution & Caching:** `be/core/permissions.py:resolve_access` looks the user up by `uid` (else email), rejects unknown users (401) and archived users (403), and builds the effective permission set from the one assigned role plus the Employee baseline (the database Employee role, derived from `employee_id`). Super-Admin (`system_key == "super_admin"`) receives the full catalog. The context is cached on `request.state.access_context` for the request.
+- **Resolution & Caching:** `be/core/permissions.py:resolve_access` looks the user up by `uid` (else email), rejects unknown users (401) and archived users (403), and builds the effective permission set from the HRFlow role, the optional app role (SIGN-1b, migration 0097) and the Employee baseline (the database Employee role, derived from `employee_id`). Super-Admin (`system_key == "super_admin"`) receives the full catalog. The context is cached on `request.state.access_context` for the request.
 - **No wildcards:** there is no `*` permission, no role-name or token-claim shortcut, and no development auto-provisioning; `require_admin` was removed.
 - **Guard coverage:** all 245 route registrations are guarded by a catalog permission found in the route's dependency tree (`require_permission`, `permission_scope` for own-or-all, and two dynamic guards for exports and entity activity) or are on the public allow-list (`/api/auth/google`, `/api/auth/logout`, `/api/auth/me`, `/api/health`). `test_all_routes_guard_coverage_walker` fails otherwise; markers set on endpoint functions do not count.
 - **Payroll maker-checker (runtime):** `approve_run` rejects approval by the user who submitted the run, unless the env var `ENFORCE_MAKER_CHECKER` is `false` or the request passes `allow_self_approval=true` (any holder of `finance.payroll.approve` can pass it; Q-013).
