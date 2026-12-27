@@ -28,7 +28,7 @@ test.afterEach(async ({ request }) => { await setGoogle(request, 'normal'); });
 test('a made-up person signs in to HRFlow', async ({ page, context }) => {
   await signInAs(page, PERSON.email, PERSON.name);
   await expectAt(page, 'https://hrflow.demo.localhost:58443/');
-  expect(new URL(page.url()).search).toBe('');
+  expect(new URL(page.url()).search === '').toBe(true);
   await expect(page.locator('a.login-google-btn')).toHaveCount(0);
   const me = await page.evaluate(async () => (await fetch('/api/auth/me', { credentials: 'same-origin' })).json());
   expect(me.name).toBe(PERSON.name);
