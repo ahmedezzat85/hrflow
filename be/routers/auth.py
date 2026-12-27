@@ -203,6 +203,7 @@ def api_get_current_session(
         permissions=sorted(list(ctx.permissions)),
         app_links=_app_links(ctx.permissions),
         **_home(ctx),
+        sign_out_everywhere=Config.PLATFORM_LINK_ENABLED,
     )
 
 

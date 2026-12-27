@@ -214,7 +214,7 @@ def test_signing_out_of_hrflow_or_ending_every_session_sends_active(on):
     assert [m["payload"]["active"] for m in _of(uid)] == [True]
     other, _, _ = _signed_in_to_support(on)
     with get_db_context() as db:
-        revoke_user_sessions(db, other)
+        revoke_user_sessions(db, other, cancel_api_tokens=False)
     assert [m["payload"]["active"] for m in _of(other)] == [True]
 
 

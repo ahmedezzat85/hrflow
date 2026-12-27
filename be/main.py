@@ -283,6 +283,8 @@ if Config.PLATFORM_LINK_ENABLED:
     from routers import home as home_router
 
     app.include_router(home_router.router)  # GET /api/home/waiting, what waits on each home card (SIGN-6e)
+    from platform_link.sign_out import build_router as build_sign_out_router
+    app.include_router(build_sign_out_router())  # sign out everywhere, own and by an administrator (SIGN-4b)
     logger.info("Platform link on: /internal/v1 accepts calls from listed services")
 
 

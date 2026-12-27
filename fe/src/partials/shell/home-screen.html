@@ -21,6 +21,7 @@
             </div>
             <div class="account-panel__divider"></div>
             <button type="button" class="account-item account-item--danger" id="homeSignOutBtn" onclick="closeTopbarPopovers();logout()"><i class="fa-solid fa-right-from-bracket"></i> Sign out</button>
+            <button type="button" class="account-item account-item--danger" id="homeSignOutAllBtn" data-sign-out-everywhere style="display:none" onclick="closeTopbarPopovers();logoutEverywhere()"><i class="fa-solid fa-laptop"></i> Sign out everywhere</button>
           </div>
         </div>
       </div>
@@ -33,6 +34,7 @@
         <h3>Nothing to open yet</h3>
         <p>Your apps are not available here yet. Ask your administrator when they will be.</p>
         <button type="button" class="btn" id="homeEmptySignOut" onclick="logout()">Sign out</button>
+        <button type="button" class="btn" id="homeEmptySignOutAll" data-sign-out-everywhere style="display:none" onclick="logoutEverywhere()">Sign out everywhere</button>
       </div>
     </main>
   </div>

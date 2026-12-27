@@ -1,12 +1,14 @@
 <script setup lang="ts">
-// The account menu (round 0, approved): who is signed in, light and dark, and the two sign-out entries.
-// Sign-out comes with SIGN-4b: until its endpoints exist, both entries are shown switched off and do nothing.
+// The account menu (round 0, approved): who is signed in, light and dark, and the two sign-out entries (SIGN-4b).
+// "Sign out" ends the session for Contracts and Support Desk; "Sign out everywhere" asks first.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 
 import { t } from "@/i18n";
 
 import AppIcon from "./AppIcon.vue";
 import { initials } from "./nav";
+import { useSession } from "./session";
+import SignOutAllDialog from "./SignOutAllDialog.vue";
 import { setTheme, theme, type Theme } from "./theme";
 
 const props = defineProps<{ name: string }>();
@@ -16,6 +18,9 @@ const root = ref<HTMLElement | null>(null);
 const button = ref<HTMLButtonElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const short = computed(() => initials(props.name));
+const session = useSession();
+const confirmAll = ref<InstanceType<typeof SignOutAllDialog> | null>(null);
+const asking = ref(false);
 
 async function toggle(): Promise<void> {
   open.value = !open.value;
@@ -29,6 +34,27 @@ function close(returnFocus: boolean): void {
   if (!open.value) return;
   open.value = false;
   if (returnFocus) button.value?.focus();
+}
+
+async function signOut(): Promise<void> {
+  await session.signOut(false);
+}
+
+function askEverywhere(): void {
+  close(false);
+  session.signOutFailed = false;
+  asking.value = true;
+  confirmAll.value?.open();
+}
+
+async function everywhere(): Promise<void> {
+  await session.signOut(true);
+  if (session.status === "signed-out") asking.value = false;
+}
+
+function onDialogClosed(): void {
+  asking.value = false;
+  button.value?.focus();
 }
 
 function choose(value: Theme): void {
@@ -115,30 +141,55 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
           </button>
         </span>
       </div>
-      <!-- Not wired: sign-out arrives with SIGN-4b. -->
       <div class="py-1">
         <button
-          v-for="entry in ([
-            { key: 'out', icon: 'signOut', label: t('account.signOut'), hint: t('account.signOutHint') },
-            { key: 'all', icon: 'devices', label: t('account.signOutAll'), hint: t('account.signOutAllHint') },
-          ] as const)"
-          :key="entry.key"
           type="button"
-          disabled
-          :data-not-wired="entry.key"
-          class="flex w-full cursor-not-allowed items-start gap-3 px-4 py-2.5 text-left text-text-muted"
+          data-sign-out="here"
+          class="flex w-full items-start gap-3 px-4 py-2.5 text-left text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          :disabled="session.signingOut"
+          @click="signOut"
         >
           <AppIcon
-            :name="entry.icon"
+            name="signOut"
             class="mt-0.5"
           />
           <span class="flex flex-col">
-            <span class="font-semibold">{{ entry.label }}</span>
-            <span class="text-sm">{{ entry.hint }}</span>
-            <span class="text-xs">{{ t("account.notYet") }}</span>
+            <span class="font-semibold text-ink-strong">{{ t("account.signOut") }}</span>
+            <span class="text-sm text-text-muted">{{ t("account.signOutHint") }}</span>
           </span>
         </button>
+        <button
+          type="button"
+          data-sign-out="everywhere"
+          aria-haspopup="dialog"
+          class="flex w-full items-start gap-3 px-4 py-2.5 text-left text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          :disabled="session.signingOut"
+          @click="askEverywhere"
+        >
+          <AppIcon
+            name="devices"
+            class="mt-0.5"
+          />
+          <span class="flex flex-col">
+            <span class="font-semibold text-ink-strong">{{ t("account.signOutAll") }}</span>
+            <span class="text-sm text-text-muted">{{ t("account.signOutAllHint") }}</span>
+          </span>
+        </button>
+        <p
+          v-if="session.signOutFailed && !asking"
+          role="alert"
+          class="px-4 pb-2 text-sm text-danger"
+        >
+          {{ t("account.signOutFailed") }}
+        </p>
       </div>
     </div>
+    <SignOutAllDialog
+      ref="confirmAll"
+      :busy="session.signingOut"
+      :failed="session.signOutFailed && asking"
+      @confirm="everywhere"
+      @closed="onDialogClosed"
+    />
   </div>
 </template>

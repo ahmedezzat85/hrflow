@@ -677,7 +677,7 @@ class AccessService:
         user.archived_at = datetime.utcnow()
         user.archived_by = actor_email
         from auth import revoke_user_sessions
-        revoke_user_sessions(self.db, user.id)  # commits the archive and the ended sessions together
+        revoke_user_sessions(self.db, user.id, cancel_api_tokens=True)  # commits the archive and the ended sessions
 
         if self.audit_repo:
             audit_log(

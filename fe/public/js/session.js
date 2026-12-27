@@ -518,9 +518,59 @@ function setLoginNotice(visible){
   if (el) el.hidden = !visible;
 }
 
+// SIGN-4b, with the platform link on: the signed-out screens of the round-0 mocks (SignedOutHome, SignedOutAll).
+const SIGNED_OUT = {
+  here: { title: 'You are signed out', text: 'You are signed out of HRFlow, Contracts and Support Desk in this browser.' },
+  everywhere: { title: 'You are signed out everywhere', text: 'Every browser and every app. Your API tokens still work.' },
+};
+
+// "Sign out everywhere" shows only when the server offers it (the platform link is on).
+window.addEventListener('hrflow:session-changed', () => {
+  const show = typeof SessionInfo !== 'undefined' && SessionInfo.canSignOutEverywhere();
+  document.querySelectorAll('[data-sign-out-everywhere]').forEach(el => { el.style.display = show ? '' : 'none'; });
+});
+
 async function logout(){
-  setLoginNotice(false);
-  await Api.logout();
+  if (!SessionInfo.canSignOutEverywhere()) {
+    // The platform link is off: exactly as before SIGN-4b.
+    setLoginNotice(false);
+    await Api.logout();
+    leaveApp();
+    showLoginScreen();
+    return;
+  }
+  await signOutLinked(() => Api.logoutLinked(), 'here', 'Sign-out did not finish. Try again.');
+}
+
+// SIGN-4b: asks first, then ends every session of the person. On failure the person stays signed in.
+async function logoutEverywhere(){
+  const answer = await FinanceCommand.confirmAction({
+    title: 'Sign out everywhere?',
+    subtitle: 'Every browser and phone, in every app.',
+    consequence: 'Use this if you lost a device or used a shared computer. API tokens are not cancelled.',
+    actionLabel: 'Sign out everywhere',
+    icon: 'fa-solid fa-laptop',
+    severity: 'warning',
+  });
+  if (!answer.confirmed) return;
+  await signOutLinked(() => Api.logoutEverywhere(), 'everywhere', 'Sign-out everywhere did not finish. Try again.');
+}
+
+// The signed-out screen only after the server confirmed it. A session that had already ended goes to the
+// session-expired login screen (the request's 401 does that); any other failure keeps the person signed in.
+async function signOutLinked(request, kind, failed){
+  try {
+    await request();
+  } catch (err) {
+    if (!SessionInfo.isKnown()) return; // 401: the session-expired screen is shown
+    toast(failed, 'fa-solid fa-triangle-exclamation');
+    return;
+  }
+  leaveApp();
+  showSignedOutScreen(kind);
+}
+
+function leaveApp(){
   employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
@@ -528,9 +578,30 @@ async function logout(){
   document.getElementById('employee-app').classList.remove('active');
   if (window.HomePage) HomePage.reset();
   hideAppLoader();
+}
+
+function showLoginScreen(){
+  hideSignedOutScreen();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';
   document.getElementById('loginErr').style.display = 'none';
+}
+
+function showSignedOutScreen(kind){
+  const copy = SIGNED_OUT[kind];
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('loginThemeToggle').style.display = 'none';
+  document.getElementById('signedOutTitle').textContent = copy.title;
+  document.getElementById('signedOutText').textContent = copy.text;
+  const screen = document.getElementById('signed-out-screen');
+  screen.dataset.kind = kind;
+  screen.hidden = false;
+  document.getElementById('signedOutTitle').focus();
+}
+
+function hideSignedOutScreen(){
+  const screen = document.getElementById('signed-out-screen');
+  if (screen) screen.hidden = true;
 }
 
 // Listens for the 'hrflow:session-expired' event dispatched by
@@ -550,6 +621,7 @@ window.addEventListener('hrflow:session-expired', (e) => {
   document.getElementById('employee-app').classList.remove('active');
   if (window.HomePage) HomePage.reset();
   hideAppLoader();
+  hideSignedOutScreen();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';
   document.getElementById('loginErr').style.display = 'none';

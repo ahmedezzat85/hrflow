@@ -1,0 +1,55 @@
+/* Signed out (SIGN-4b, round-0 SignedOutHome and SignedOutAll). Tokens only, so light and dark both follow tokens.css. */
+#signed-out-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+#signed-out-screen[hidden] { display: none; }
+
+.signed-out { display: grid; grid-template-columns: 1fr 1fr; min-height: 100%; }
+.signed-out__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-8) 64px;
+  background: var(--brand);
+  background-image: var(--brand-gradient);
+  color: var(--fv-on-brand);
+}
+.signed-out__brand h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-2xl); font-weight: 700; color: inherit; }
+.signed-out__brand p { margin: 0; color: inherit; opacity: .9; }
+.signed-out__mark,
+.signed-out__logo {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+}
+.signed-out__mark { width: 52px; height: 52px; background: var(--fv-hero-tile); color: var(--fv-on-brand); }
+.signed-out__box {
+  align-self: center;
+  justify-self: center;
+  max-width: 380px;
+  margin: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--fv-shadow-card);
+}
+.signed-out__logo { display: none; width: 44px; height: 44px; margin-bottom: var(--space-3); background: var(--accent); color: var(--on-accent); }
+.signed-out__box h2 { margin: 0 0 var(--space-3); font-size: var(--fs-lg); font-weight: 700; color: var(--text); }
+.signed-out__box h2:focus { outline: none; }
+.signed-out__box p { margin: 0 0 var(--space-4); font-size: var(--fs-md); color: var(--text); }
+.signed-out__action { justify-content: center; min-height: 44px; }
+.signed-out__box .signed-out__hint { margin: var(--space-3) 0 0; font-size: var(--fs-sm); color: var(--text2); }
+
+@media (max-width: 760px) {
+  .signed-out { grid-template-columns: 1fr; }
+  .signed-out__brand { display: none; }
+  .signed-out__logo { display: inline-grid; }
+}

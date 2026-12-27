@@ -1,0 +1,18 @@
+  <!-- Signed out (SIGN-4b, round-0 SignedOutHome and SignedOutAll). Shown only while the platform link is on; with it
+       off, sign-out goes to the login screen as before. Filled by public/js/session.js. -->
+  <div id="signed-out-screen" hidden>
+    <div class="signed-out">
+      <div class="signed-out__brand">
+        <span class="signed-out__mark" aria-hidden="true">HF</span>
+        <h3>HRFlow</h3>
+        <p>One sign-in for HR, Finance, Contracts and Support.</p>
+      </div>
+      <div class="signed-out__box">
+        <span class="signed-out__logo" aria-hidden="true">HF</span>
+        <h2 id="signedOutTitle" tabindex="-1">You are signed out</h2>
+        <p id="signedOutText">You are signed out of HRFlow, Contracts and Support Desk in this browser.</p>
+        <button type="button" class="btn btn-fill signed-out__action" id="signedOutSignIn" onclick="startGoogleSignIn()">Sign in</button>
+        <p class="signed-out__hint">You sign in once for all your apps.</p>
+      </div>
+    </div>
+  </div>

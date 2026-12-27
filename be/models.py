@@ -56,6 +56,9 @@ class LoginResponse(BaseModel):
     apps: List["HomeApp"] = Field(default_factory=list)
     hrflow_areas: List[str] = Field(default_factory=list)
     landing: str = "portal"
+    # True only while PLATFORM_LINK_ENABLED is on (SIGN-4b): the account menu and the Access page then offer
+    # "Sign out everywhere". Off, the screens stay as they were.
+    sign_out_everywhere: bool = False
 
 
 class AppLink(BaseModel):

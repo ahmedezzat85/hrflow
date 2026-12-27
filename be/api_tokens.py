@@ -118,10 +118,11 @@ def narrow_context(ctx, scopes: str):
     return replace(ctx, permissions=perms, is_super_admin=False)
 
 
-def revoke_user_tokens(db: Session, user_id: int) -> None:
+def revoke_user_tokens(db: Session, user_id: int, *, commit: bool = True) -> None:
     from models_db import ApiTokenDB
 
     now = datetime.utcnow()
     db.query(ApiTokenDB).filter(ApiTokenDB.user_id == user_id, ApiTokenDB.revoked_at.is_(None)).update(
         {ApiTokenDB.revoked_at: now}, synchronize_session=False)
-    db.commit()
+    if commit:
+        db.commit()

@@ -2,6 +2,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
@@ -25,6 +26,7 @@ ALLOWED: dict[str, set[tuple[str, str]]] = {
         ("GET", f"{PREFIX}/sign-in/keys"),
         ("POST", f"{PREFIX}/sign-in/token"),
         ("POST", f"{PREFIX}/sign-in/renew"),
+        ("POST", f"{PREFIX}/sign-in/end"),
     },
 }
 
@@ -119,6 +121,20 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
             status, headers, content = await run_in_threadpool(run)
             return Response(content=content, status_code=status, media_type="application/json",
                             headers={k: v for k, v in headers.items() if k.lower() != "content-type"})
+
+        from platform_link import sign_out
+
+        @router.post("/sign-in/end")
+        async def sign_in_end(request: Request, caller: CallerIdentity = Depends(service_caller)) -> Response:
+            """Ends the grant of a session the service ended, or every session of the person (SIGN-4b, form body)."""
+            body = (await request.body()).decode("utf-8", errors="replace")
+
+            def run():
+                with session_context() as session:
+                    return sign_out.end(session, caller.service, body)
+
+            status, content = await run_in_threadpool(run)
+            return JSONResponse(content, status_code=status, headers={"Cache-Control": "no-store"})
 
     @router.post("/messages")
     async def receive_message(request: Request, caller: CallerIdentity = Depends(service_caller)) -> dict:

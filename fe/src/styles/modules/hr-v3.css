@@ -1275,7 +1275,7 @@
   #a-employees td a[onclick^="viewProfile"] { min-height: 44px; padding: 12px 0; box-sizing: border-box; }
   #a-employee-detail .ed-link-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   #a-invoices .hv-select, #a-invoices .hv-link-btn { min-height: 44px; }
-  #a-system-roles .btn-delete-role, #a-system-users .btn-archive-user { width: 44px !important; height: 44px !important; }
+  #a-system-roles .btn-delete-role, #a-system-users .btn-archive-user, #a-system-users .btn-sign-out-user { width: 44px !important; height: 44px !important; }
 }
 
 /* Dashboard chart cards follow the mock: 14px body text, ink-body colour, softer hairline, 7px shorter (S3.1) */

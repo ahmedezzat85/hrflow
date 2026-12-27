@@ -316,7 +316,7 @@ def test_archiving_a_user_ends_all_their_sessions(signed_in):
     from auth import revoke_user_sessions
     client, sid, user_id, refreshes = signed_in
     with get_db_context() as db:
-        revoke_user_sessions(db, user_id)
+        revoke_user_sessions(db, user_id, cancel_api_tokens=True)
     (_, _, token_enc, revoked_at, *_), = _session_rows()
     assert revoked_at is not None and token_enc is None
     assert client.get("/api/auth/me").status_code == 401

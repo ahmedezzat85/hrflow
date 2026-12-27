@@ -52,7 +52,7 @@
     "signOutHint": "HRFlow stays signed in",
     "signOutAll": "Sign out everywhere",
     "signOutAllHint": "Every browser, every app",
-    "notYet": "Not available yet"
+    "signOutFailed": "Sign-out did not finish. Try again."
   },
   "states": {
     "loading": "Loading",
@@ -88,5 +88,27 @@
     "brandShort": "HF",
     "brandLine": "One sign-in for HR, Finance, Contracts and Support.",
     "noAppAccessText": "Your access to this app has ended. Ask an administrator if you need it."
+  },
+  "signOut": {
+    "allTitle": "Sign out everywhere?",
+    "allText": "Every browser and phone, in every app.",
+    "allNote": "Use this if you lost a device or used a shared computer. API tokens are not cancelled.",
+    "allAction": "Sign out everywhere",
+    "cancel": "Cancel",
+    "close": "Close",
+    "failed": "Sign-out did not finish. Try again.",
+    "appsTitle": "You signed out of Contracts and Support",
+    "appsText": "HRFlow is still signed in, so opening an app signs you in again.",
+    "appsNote": "You sign in once for all your apps.",
+    "openAgain": "Open again",
+    "goHome": "Go to Home",
+    "everywhereTitle": "You are signed out everywhere",
+    "everywhereText": "Every browser and every app. Your API tokens still work.",
+    "signIn": "Sign in",
+    "partialTitle": "Signed out here only",
+    "partialText": "HRFlow did not answer, so you may still be signed in elsewhere. Sign in and try again in a moment.",
+    "partialNote": "Contracts and Support Desk in this browser are signed out.",
+    "tryAgain": "Try again",
+    "brand": "One sign-in for HR, Finance, Contracts and Support."
   }
 }
