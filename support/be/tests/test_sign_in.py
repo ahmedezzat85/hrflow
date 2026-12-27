@@ -36,7 +36,8 @@ SUPPORT = "https://support.demo.localhost:58443"
 HRFLOW = "https://hrflow.demo.localhost:58443"
 RETURN_URL = f"{SUPPORT}/api/session/callback"
 MONA = dict(public_id="5f0c1d2e-0000-4000-8000-00000000abcd", name="Mona Example",
-            permissions=["contracts.agreement.read", "desk.ticket.read", "hr.employee.read"])
+            permissions=["contracts.agreement.read", "desk.ticket.read", "hr.employee.read"],
+            hrflow_areas=["hr", "finance"])
 DESK_ONLY = dict(public_id="5f0c1d2e-0000-4000-8000-00000000beef", name="Karim Example",
                  permissions=["desk.ticket.read"])
 
@@ -183,7 +184,8 @@ def test_sign_in_makes_a_session_and_opens_the_wanted_page(app, hrflow):
 
     me = browser.get("/api/session")
     assert me.status_code == 200
-    assert me.json() == {"name": "Mona Example", "permissions": ["contracts.agreement.read", "desk.ticket.read"]}
+    assert me.json() == {"name": "Mona Example", "permissions": ["contracts.agreement.read", "desk.ticket.read"],
+                         "hrflow_areas": ["finance", "hr"]}
     assert browser.get("/api/contracts/items/c-1").json() == {"id": "c-1"}
 
 
@@ -391,6 +393,32 @@ def test_an_ended_or_run_out_session_is_signed_out(app, hrflow):
         context.reset_actor(token)
     assert run_out.get("/api/session").status_code == 401
     assert ended.get("/api/session").status_code == 401
+
+
+def test_the_hrflow_areas_come_from_the_token_and_follow_a_renewal(app, hrflow):
+    """SIGN-6b prep: an area missing from the token is missing from the reply; a renewal's token replaces the list.
+    The reply holds area names only, never an HRFlow permission key."""
+    karim = _browser(app)
+    _sign_in(karim, hrflow, person=DESK_ONLY, wanted="/desk")
+    assert karim.get("/api/session").json()["hrflow_areas"] == []
+
+    mona = _browser(app)
+    _sign_in(mona, hrflow)
+    reply = mona.get("/api/session").json()
+    assert reply["hrflow_areas"] == ["finance", "hr"] and "payroll" not in reply["hrflow_areas"]
+    assert "hr.employee.read" not in json.dumps(reply)
+
+    # Mona's role changed at HRFlow: the renewal's token says payroll and no longer finance.
+    renewed = PersonVerifier("support", lambda: key_set(person_signer)).verify(person_signer.token(
+        audience="support", grant_id="g-renewed", access_version=8, **dict(MONA, hrflow_areas=["hr", "payroll"])))
+    token = context.set_actor(context.Actor(kind="system", service="support"))
+    try:
+        with app.state.sessions() as s:
+            si.apply_person(_latest(s), renewed)
+            s.commit()
+    finally:
+        context.reset_actor(token)
+    assert mona.get("/api/session").json()["hrflow_areas"] == ["hr", "payroll"]
 
 
 # ---- secrets ----------------------------------------------------------------------------------------------------

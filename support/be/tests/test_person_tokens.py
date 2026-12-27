@@ -57,10 +57,44 @@ def test_a_token_carries_only_the_app_permissions_and_no_private_details():
     assert person.grant_id == "g-123" and person.access_version == 3
     claims = _claims(token)
     assert set(claims) == {"iss", "aud", "sub", "iat", "exp", "jti", "name", "permissions", "grant_id",
-                           "access_version"}
+                           "access_version", "hrflow_areas"}
+    assert claims["hrflow_areas"] == [] and person.hrflow_areas == frozenset()
     assert claims["iss"] == "hrflow" and claims["aud"] == "support" and claims["exp"] - claims["iat"] == 3600
     assert jwt.get_unverified_header(token)["typ"] == "person+jwt"
     assert app_permissions(["desk.a", "hr.b", "contractsx.c", "contracts.d", 7]) == ["contracts.d", "desk.a"]
+
+
+def test_hrflow_areas_are_names_from_the_known_set():
+    """SIGN-6b prep: the token says which HRFlow areas the person may open, by name only."""
+    token = old_signer.token(**PERSON, hrflow_areas=["system", "hr"])
+    assert _claims(token)["hrflow_areas"] == ["hr", "system"]
+    assert _verifier(old_signer).verify(token).hrflow_areas == {"hr", "system"}
+    with pytest.raises(ValueError):
+        old_signer.token(**PERSON, hrflow_areas=["hr", "hr.employee.read"])
+    # A token from before the field (or without it) means no HRFlow areas.
+    claims = _claims(token)
+    del claims["hrflow_areas"]
+    older = jwt.encode(claims, serialization.load_pem_private_key(OLD, None), algorithm="EdDSA",
+                       headers={"kid": old_signer.kid, "typ": "person+jwt"})
+    assert "hrflow_areas" not in _claims(older)
+    assert _verifier(old_signer).verify(older).hrflow_areas == frozenset()
+
+
+def test_unknown_area_names_are_dropped_and_logged_once(caplog):
+    key = serialization.load_pem_private_key(OLD, None)
+    person_auth._unknown_areas_logged.discard("reports")
+    with caplog.at_level("WARNING", logger="platform_kit.person_auth"):
+        for _ in range(3):
+            person = _verifier(old_signer).verify(_forge(key, {"hrflow_areas": ["finance", "reports"]}))
+            assert person.hrflow_areas == {"finance"}
+    assert [r.getMessage() for r in caplog.records if "unknown HRFlow area" in r.getMessage()] == \
+        ["person token names an unknown HRFlow area 'reports'; it is ignored"]
+
+
+@pytest.mark.parametrize("areas", [None, "hr", {"hr": 1}, [1], ["hr"] * 17, [["hr"]]])
+def test_a_malformed_area_list_refuses_the_token(areas):
+    with pytest.raises(PersonAuthError, match="invalid"):
+        _verifier(old_signer).verify(_forge(serialization.load_pem_private_key(OLD, None), {"hrflow_areas": areas}))
 
 
 @pytest.mark.parametrize("change,reason", [

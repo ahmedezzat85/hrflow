@@ -35,7 +35,7 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
-from platform_kit.person_auth import PersonAuthError, PersonVerifier, http_key_source
+from platform_kit.person_auth import PersonAuthError, PersonVerifier, http_key_source, known_areas
 from platform_kit.service_auth import ServiceSigner
 
 from app.service.internal import service_caller
@@ -222,6 +222,18 @@ class SignedIn:
     name: str
     permissions: frozenset[str]
     grant_id: str
+    hrflow_areas: frozenset[str] = frozenset()
+
+
+def apply_person(row: AppSession, person) -> None:
+    """Copies a checked person token onto the session row: at sign-in, and again at every renewal."""
+    row.person_id = person.public_id
+    row.person_name = person.name[:200]
+    row.permissions = sorted(person.permissions)
+    row.hrflow_areas = sorted(person.hrflow_areas)
+    row.grant_id = person.grant_id
+    row.token_expires_at = dt.datetime.fromtimestamp(person.expires_at, dt.timezone.utc)
+    row.access_version = person.access_version
 
 
 def _set_cookie(response, name: str, value: str, max_age: int | None) -> None:
@@ -244,7 +256,8 @@ def _load_session(request: Request, raw: str) -> SignedIn | None:
                                                  AppSession.ended_at.is_(None))).first()
     if row is None or row.token_expires_at <= now:
         return None
-    return SignedIn(row.id, row.person_id, row.person_name, frozenset(row.permissions), row.grant_id)
+    return SignedIn(row.id, row.person_id, row.person_name, frozenset(row.permissions), row.grant_id,
+                    frozenset(known_areas(row.hrflow_areas or [])))
 
 
 async def current_session(request: Request) -> SignedIn:
@@ -397,13 +410,11 @@ def callback(request: Request, state: str | None = None, code: str | None = None
     now = sign_in.clock()
     context.set_actor(context.Actor(kind="person", person_id=person.public_id))
     with request.app.state.sessions() as s:
-        s.add(AppSession(
-            id=str(uuid.uuid4()), session_hash=session_hash(raw), person_id=person.public_id,
-            person_name=person.name[:200], permissions=sorted(person.permissions), grant_id=person.grant_id,
-            renewal_credential=sign_in.crypto.seal_credential(answer["refresh_token"]),
-            token_expires_at=dt.datetime.fromtimestamp(person.expires_at, dt.timezone.utc),
-            access_version=person.access_version, last_action_at=now, created_at=now,
-        ))
+        row = AppSession(id=str(uuid.uuid4()), session_hash=session_hash(raw),
+                         renewal_credential=sign_in.crypto.seal_credential(answer["refresh_token"]),
+                         last_action_at=now, created_at=now)
+        apply_person(row, person)
+        s.add(row)
         s.commit()
     log.info("signed in", extra={"event": "sign_in"})
 
@@ -416,10 +427,13 @@ def callback(request: Request, state: str | None = None, code: str | None = None
 class SessionInfo(BaseModel):
     name: str
     permissions: list[str]
+    # The HRFlow areas the app shell may link to: names from finance, payroll, hr, system.
+    hrflow_areas: list[str]
 
 
 @router.get("", response_model=SessionInfo)
 async def session_info(response: Response, signed_in: SignedIn = Depends(current_session)) -> SessionInfo:
-    """The person's name and app permissions, for the screens."""
+    """The person's name, app permissions and HRFlow areas, for the screens."""
     response.headers["Cache-Control"] = "no-store"
-    return SessionInfo(name=signed_in.name, permissions=sorted(signed_in.permissions))
+    return SessionInfo(name=signed_in.name, permissions=sorted(signed_in.permissions),
+                       hrflow_areas=sorted(signed_in.hrflow_areas))

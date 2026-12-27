@@ -6,6 +6,7 @@ Token: a JWT signed with HRFlow's person key (Ed25519, EdDSA), with
   sub  the person's public id (never HRFlow's numeric id)      name  display name
   permissions  only keys starting with "contracts." or "desk."  grant_id  the sign-in grant
   access_version  the person's access version                  iat, exp  1 hour      jti  random id
+  hrflow_areas  the HRFlow areas the person may open, names only from HRFLOW_AREAS (SIGN-6b prep)
 It holds no email, role name or HR permission.
 
 Person keys are separate from service keys (service_auth): a service token is never accepted here, and a person
@@ -15,6 +16,7 @@ asks again sooner when it meets an unknown key id, never more than once a minute
 accepted.
 """
 import json
+import logging
 import secrets
 import threading
 import time
@@ -33,6 +35,9 @@ LEEWAY = 30
 APP_PREFIXES = ("contracts.", "desk.")
 REFETCH_INTERVAL = 60
 KEYS_MAX_AGE = 300  # matches the Cache-Control HRFlow sends with its key set
+# The HRFlow areas the app shell may link to. Names only: never HRFlow permission keys.
+HRFLOW_AREAS = frozenset({"finance", "payroll", "hr", "system"})
+MAX_AREAS = 16
 REQUIRED = ["iss", "aud", "sub", "iat", "exp", "jti", "name", "permissions", "grant_id", "access_version"]
 
 
@@ -53,11 +58,40 @@ class Person:
     access_version: int
     expires_at: int
     token_id: str
+    hrflow_areas: frozenset[str] = frozenset()
 
 
 def app_permissions(keys: Iterable[str]) -> list[str]:
     """Only the permissions of the Contracts and Support Desk apps, sorted."""
     return sorted({k for k in keys if isinstance(k, str) and k.startswith(APP_PREFIXES)})
+
+
+def known_areas(names: Iterable[str]) -> list[str]:
+    """Only the known HRFlow area names, sorted."""
+    return sorted({n for n in names if isinstance(n, str) and n in HRFLOW_AREAS})
+
+
+_log = logging.getLogger("platform_kit.person_auth")
+_unknown_areas_logged: set[str] = set()
+_unknown_lock = threading.Lock()
+
+
+def _read_areas(value) -> frozenset[str]:
+    """The `hrflow_areas` claim: a list of names. Unknown names are dropped and logged once each (a newer HRFlow
+    may know more areas); anything that is not a short list of strings, null included, refuses the token. Only a
+    token without the claim (made before it existed) means no areas."""
+    if not isinstance(value, list) or len(value) > MAX_AREAS or not all(isinstance(n, str) for n in value):
+        raise PersonAuthError("invalid person token")
+    unknown = {n for n in value if n not in HRFLOW_AREAS}
+    if unknown:
+        with _unknown_lock:
+            new = unknown - _unknown_areas_logged
+            _unknown_areas_logged.update(new)
+        for name in sorted(new):
+            safe = name[:40] if name.isascii() and name.isprintable() else "(not plain text)"
+            _log.warning("person token names an unknown HRFlow area %r; it is ignored", safe,
+                         extra={"event": "unknown_hrflow_area"})
+    return frozenset(known_areas(value))
 
 
 def _load_private(pem: bytes) -> Ed25519PrivateKey:
@@ -93,15 +127,19 @@ class PersonSigner:
         return public_jwk(self.kid, self._key.public_key())
 
     def token(self, *, audience: str, public_id: str, name: str, permissions: Iterable[str], grant_id: str,
-              access_version: int, lifetime: int = LIFETIME) -> str:
+              access_version: int, hrflow_areas: Iterable[str] = (), lifetime: int = LIFETIME) -> str:
         if not 0 < lifetime <= LIFETIME:
             raise ValueError(f"lifetime must be 1 to {LIFETIME} seconds")
         if not audience or not public_id or not grant_id:
             raise ValueError("audience, public_id and grant_id are required")
+        areas = list(hrflow_areas)
+        if known_areas(areas) != sorted(set(areas)):
+            raise ValueError("hrflow_areas holds a name that is not an HRFlow area")
         now = int(time.time())
         claims = {"iss": self.issuer, "aud": audience, "sub": str(public_id), "iat": now, "exp": now + lifetime,
                   "jti": secrets.token_hex(12), "name": name or "", "permissions": app_permissions(permissions),
-                  "grant_id": str(grant_id), "access_version": int(access_version)}
+                  "grant_id": str(grant_id), "access_version": int(access_version),
+                  "hrflow_areas": known_areas(areas)}
         return jwt.encode(claims, self._key, algorithm="EdDSA", headers={"kid": self.kid, "typ": TOKEN_TYPE})
 
 
@@ -213,10 +251,11 @@ class PersonVerifier:
             raise PersonAuthError("invalid person token")
         if app_permissions(perms) != sorted(set(perms)):
             raise PersonAuthError("person token carries permissions of another app")
+        areas = _read_areas(claims.get("hrflow_areas", []))
         version = claims["access_version"]
         return Person(public_id=str(claims["sub"]), name=str(claims["name"]), permissions=frozenset(perms),
                       grant_id=str(claims["grant_id"]), access_version=version, expires_at=int(claims["exp"]),
-                      token_id=str(claims["jti"]))
+                      token_id=str(claims["jti"]), hrflow_areas=areas)
 
 
 def http_key_source(url: str, headers: Callable[[], dict] = dict, timeout: float = 5.0) -> Callable[[], dict]:
