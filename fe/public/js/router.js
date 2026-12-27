@@ -20,6 +20,10 @@ const Router = (() => {
   };
   const MODULE_PREFIX = { hr: 'a-', finance: 'a-finance-', payroll: 'a-finance-', system: 'a-system-', me: 'e-' };
   const state = { applying: false, current: { pageId: null, portal: null, params: [] }, seq: 0, lastHash: '' };
+  // The address the page was opened with, before any data load writes its own page: the first boot opens it, so a
+  // saved link survives a load that shows another page first (for example the Finance overview for a person without
+  // HR).
+  let entryHash = location.hash;
 
   function moduleOfPage(pageId, portal) {
     if (portal === 'employee') return 'me';
@@ -158,6 +162,9 @@ const Router = (() => {
 
   // First route after sign-in or reload, once data is loaded.
   async function boot() {
+    const opened = entryHash !== null ? entryHash : location.hash;
+    entryHash = null;
+    if (parse(opened) && opened !== location.hash) write(opened, 'replace');
     const handled = await restore(location.hash);
     if (!handled) {
       const portal = typeof currentPortal !== 'undefined' && currentPortal === 'employee' ? 'employee' : 'admin';
