@@ -54,7 +54,7 @@ export interface paths {
         };
         /**
          * Session Info
-         * @description The person's name, app permissions and HRFlow areas, for the screens.
+         * @description The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b).
          */
         get: operations["session_info_api_session_get"];
         put?: never;
@@ -73,6 +73,8 @@ export interface components {
         SessionInfo: {
             /** Hrflow Areas */
             hrflow_areas: string[];
+            /** Hrflow Url */
+            hrflow_url: string | null;
             /** Name */
             name: string;
             /** Permissions */

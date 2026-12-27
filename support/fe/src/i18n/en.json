@@ -1,11 +1,73 @@
 {
   "contracts": {
-    "title": "Contracts"
+    "title": "Contracts",
+    "subtitle": "Support contracts and renewals"
   },
   "desk": {
-    "title": "Support Desk"
+    "title": "Support Desk",
+    "subtitle": "Tickets and deadlines"
+  },
+  "apps": {
+    "label": "Apps",
+    "home": "Home",
+    "contracts": "Contracts",
+    "desk": "Support Desk",
+    "finance": "Finance",
+    "payroll": "Payroll",
+    "hr": "HR",
+    "system": "System",
+    "opensHrflow": "Opens in HRFlow"
+  },
+  "menu": {
+    "contractsLabel": "Contracts menu",
+    "deskLabel": "Support Desk menu",
+    "directory": "Directory",
+    "setup": "Setup",
+    "dashboard": "Dashboard",
+    "contracts": "Contracts",
+    "renewals": "Renewals",
+    "billing": "Billing requests",
+    "clients": "Clients",
+    "distributors": "Distributors",
+    "import": "Import",
+    "settings": "Settings",
+    "newTicket": "New ticket",
+    "tickets": "Tickets",
+    "faults": "Shared faults",
+    "decisions": "Decisions and unpaid",
+    "collapse": "Collapse",
+    "collapseLabel": "Collapse menu",
+    "expandLabel": "Expand menu",
+    "open": "Menu",
+    "openLabel": "Open the menu",
+    "closeLabel": "Close the menu",
+    "skip": "Skip to content"
+  },
+  "account": {
+    "label": "Account menu, {name}",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "signOut": "Sign out",
+    "signOutHint": "HRFlow stays signed in",
+    "signOutAll": "Sign out everywhere",
+    "signOutAllHint": "Every browser, every app",
+    "notYet": "Not available yet"
+  },
+  "states": {
+    "loading": "Loading",
+    "emptyTitle": "Nothing here yet",
+    "plannedText": "This page comes in a later release.",
+    "errorTitle": "The page did not load",
+    "errorText": "Check your connection, then try again.",
+    "retry": "Try again",
+    "noAccessTitle": "You do not have access to this page",
+    "noAccessText": "Ask an administrator if you need it.",
+    "noAppTitle": "You do not have access to {app}",
+    "goHome": "Go home"
   },
   "common": {
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "notFoundText": "The address may be wrong, or the page has moved."
   }
 }

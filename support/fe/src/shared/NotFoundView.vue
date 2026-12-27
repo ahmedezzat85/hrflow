@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import EmptyPage from "./EmptyPage.vue";
+import { t } from "@/i18n";
+
+import EmptyState from "./states/EmptyState.vue";
 </script>
 
 <template>
-  <EmptyPage title-key="common.notFound" />
+  <EmptyState
+    data-page="not-found"
+    :title="t('common.notFound')"
+    :text="t('common.notFoundText')"
+  />
 </template>

@@ -185,7 +185,7 @@ def test_sign_in_makes_a_session_and_opens_the_wanted_page(app, hrflow):
     me = browser.get("/api/session")
     assert me.status_code == 200
     assert me.json() == {"name": "Mona Example", "permissions": ["contracts.agreement.read", "desk.ticket.read"],
-                         "hrflow_areas": ["finance", "hr"]}
+                         "hrflow_areas": ["finance", "hr"], "hrflow_url": HRFLOW}
     assert browser.get("/api/contracts/items/c-1").json() == {"id": "c-1"}
 
 

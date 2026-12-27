@@ -25,6 +25,8 @@ npm run lint             # includes the colour and v-html rules
 npm run test:lint-rules  # proves those rules fail on bad examples
 npm run typecheck
 npm run build            # dist/, copied into the Support image (support/Dockerfile)
+npx playwright install chromium   # once, for the browser tests
+npm run test:ui          # the app shell in a browser, against dist/ (build first); /api is answered by the tests
 npm run api:schema && npm run api:generate   # after an API change (needs Python with support/be's packages)
 npm run api:check        # fails when the client is out of date
 ```

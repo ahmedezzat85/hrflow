@@ -10,6 +10,17 @@
             "title": "Hrflow Areas",
             "type": "array"
           },
+          "hrflow_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hrflow Url"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -25,7 +36,8 @@
         "required": [
           "name",
           "permissions",
-          "hrflow_areas"
+          "hrflow_areas",
+          "hrflow_url"
         ],
         "title": "SessionInfo",
         "type": "object"
@@ -78,7 +90,7 @@
     },
     "/api/session": {
       "get": {
-        "description": "The person's name, app permissions and HRFlow areas, for the screens.",
+        "description": "The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b).",
         "operationId": "session_info_api_session_get",
         "responses": {
           "200": {
