@@ -6,7 +6,7 @@ Platform plan, SIGN-3b. One new, empty column, nothing else changes:
 The column is added only if missing: a database built from the models already has it.
 
 Revision ID: 0098_auth_session_last_action
-Revises: 0096_app_sign_in_codes
+Revises: 0097_role_area
 Create Date: 2026-12-27
 """
 from typing import Sequence, Union
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0098_auth_session_last_action'
-down_revision: Union[str, None] = '0096_app_sign_in_codes'
+down_revision: Union[str, None] = '0097_role_area'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

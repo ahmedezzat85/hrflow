@@ -383,7 +383,7 @@ def _migrate(url, monkeypatch, like_production):
     monkeypatch.setattr(hr_config.Config, "DATABASE_URL", url)
     cfg = AlembicConfig(os.path.join(BE, "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(BE, "migrations"))
-    command.upgrade(cfg, "0096_app_sign_in_codes")
+    command.upgrade(cfg, "0097_role_area")
     engine = create_engine(url)
     if like_production:  # production's table was built before this column existed; 0013 builds it with the column
         with engine.begin() as c:
@@ -398,7 +398,7 @@ def _migrate(url, monkeypatch, like_production):
     columns = {c["name"]: c for c in inspect(engine).get_columns("auth_sessions")}
     with engine.connect() as c:
         kept = c.execute(text("SELECT last_action_at FROM auth_sessions WHERE id = 'made-up-session'")).fetchall()
-    command.downgrade(cfg, "0096_app_sign_in_codes")
+    command.downgrade(cfg, "0097_role_area")
     after_down = {c["name"] for c in inspect(engine).get_columns("auth_sessions")}
     command.upgrade(cfg, "head")
     engine.dispose()
