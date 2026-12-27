@@ -27,6 +27,11 @@ def _decide(*files: str) -> dict:
         (["fe/src/styles/tokens.css"], "false", "false", "false", "true"),
         (["be/platform_link/link.py"], "false", "true", "true", "false"),
         (["be/migrations/versions/0094_platform_link_tables.py"], "false", "true", "true", "false"),
+        (["be/google_oauth.py"], "false", "true", "true", "false"),
+        (["be/routers/auth.py"], "false", "true", "true", "false"),
+        (["fe/api.js"], "false", "false", "true", "false"),
+        (["deploy/prod/Dockerfile.web"], "false", "false", "true", "false"),
+        (["deploy/test/browser/sign-in.spec.js"], "false", "false", "true", "false"),
     ],
 )
 def test_which_checks_run(files, support, boundaries, stack, frontend):

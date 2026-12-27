@@ -32,6 +32,34 @@ echo "OK: HRFlow called the Support service and its message was delivered"
 dc exec -T support python -m app.ping --wait 30 || fail "the Support service could not reach or message HRFlow"
 echo "OK: the Support service called HRFlow and its message was delivered"
 
+# SIGN-2a: the HTTPS front door. curl trusts only the throwaway certificate and resolves both names to 127.0.0.1.
+cert=$(mktemp); trap 'rm -f "$cert"' EXIT
+dc exec -T frontdoor cat /certs/cert.pem > "$cert"
+door() { curl -sS --cacert "$cert" --resolve "$1:58443:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$1:58443$2"; }
+for name in hrflow.demo.localhost support.demo.localhost; do
+  for path in /internal /internal/v1/ping /internal/v1/sign-in/keys; do
+    code=$(door "$name" "$path"); [ "$code" = 404 ] || fail "$name$path answered $code through the front door, not 404"
+  done
+done
+echo "OK: /internal answers 404 through the front door on both names"
+[ "$(door hrflow.demo.localhost /api/health)" = 200 ] || fail "HRFlow's API is not reachable through the front door"
+[ "$(door hrflow.demo.localhost /)" = 200 ] || fail "HRFlow's pages are not served through the front door"
+[ "$(door support.demo.localhost /api/health/ready)" = 200 ] || fail "Support is not reachable through the front door"
+echo "OK: the front door serves HRFlow's pages and API, and Support, over HTTPS"
+curl -fsS http://127.0.0.1:58082/_test/health >/dev/null || fail "the fake Google is not up"
+echo "OK: the fake Google is up"
+
+# The images built from the production Dockerfiles hold none of the test-only files.
+for image in hrflow-m1test-app:local hrflow-m1test-web:local; do
+  found=$(docker run --rm --network none --entrypoint sh "$image" -c '
+    find / -xdev \( -path /proc -o -path /sys \) -prune -o \( -name fake-google -o -name hrflow-start \
+      -o -name make_cert.py -o -name test-proxy.conf -o -path "*/test-boot*" \) -print 2>/dev/null
+    grep -rIl HRFLOW-TEST-STACK-ONLY /app /etc/nginx /usr/share/nginx /docker-entrypoint.d /entrypoint.sh \
+      /usr/local/lib 2>/dev/null' || true)
+  [ -z "$found" ] || fail "$image holds test-only files: $found"
+done
+echo "OK: the production images hold no fake Google, start script or front door settings"
+
 limits=$(docker inspect --format '{{.Name}} {{.HostConfig.Memory}}' $(dc ps -q))
 echo "$limits" | awk '$2 == 0 { bad = 1; print "FAIL: no memory limit on " $1 } END { exit bad }' >&2 \
   || fail "every test container needs a memory limit"

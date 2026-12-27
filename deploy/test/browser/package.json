@@ -1,0 +1,12 @@
+{
+  "name": "hrflow-test-stack-browser",
+  "private": true,
+  "description": "Browser tests that run against the test stack (deploy/test). Made-up people only.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

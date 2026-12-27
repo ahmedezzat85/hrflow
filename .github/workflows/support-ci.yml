@@ -223,6 +223,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Start the test stack
         run: deploy/test/up.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: deploy/test/browser/package-lock.json
+      - name: Browser sign-in on the test stack (fake Google, HTTPS front door)
+        env:
+          PLAYWRIGHT_INSTALL_ARGS: --with-deps chromium
+        run: deploy/test/browser.sh
+      - name: Browser test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-stack-browser-results
+          path: deploy/test/browser/test-results
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Logs on failure
         if: failure()
         run: docker compose -f deploy/test/compose.yml --env-file deploy/test/.env logs --no-color --tail 200
