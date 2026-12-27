@@ -30,6 +30,7 @@ _RULES = [
             r"(?:[a-z0-9]+[_-])*(?:password|passwd|pwd|secret|token|authorization|cookie|session|otp|signature)"
             r"(?:[_-][a-z0-9]+)*"
             r"|(?:[a-z0-9]+[_-])?(?:api|secret|private|signing|access|session|encryption)[_-]?key"
+            r"|(?:[a-z0-9]+[_-])*code[_-]?(?:verifier|challenge)(?:[_-][a-z0-9]+)*"
             r"|(?:auth|authorization|sign[_-]?in|login|verification|one[_-]time|otp|magic|reset)[_-]code"
             r"|(?<![A-Za-z] )code"
             r")\b[\"']?\s*[:=]\s*)"
@@ -130,6 +131,23 @@ SERVER_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.asgi")
 # Their access logs print the full address, query string included. CorrelationMiddleware logs requests instead.
 SERVER_ACCESS_LOGGERS = ("uvicorn.access",)
 
+# Set on an error that CorrelationMiddleware has already logged with its tracking id, so the server's own report of
+# the same error, written after the id is cleared, is dropped.
+_LOGGED = "_platform_kit_logged"
+
+
+def mark_logged(exc: BaseException) -> None:
+    try:
+        setattr(exc, _LOGGED, True)
+    except AttributeError:  # some built-in errors take no attributes; the server then logs it a second time
+        pass
+
+
+class _SkipLoggedErrors(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        exc = record.exc_info[1] if record.exc_info else None
+        return not (exc is not None and getattr(exc, _LOGGED, False))
+
 
 def configure_logging(service: str, level: str = "INFO", stream=None) -> logging.Handler:
     """Sends every log record through one redacting JSON handler on the root logger, including the server's own
@@ -147,6 +165,10 @@ def configure_logging(service: str, level: str = "INFO", stream=None) -> logging
         for existing in list(server_log.handlers):
             server_log.removeHandler(existing)
         server_log.propagate = True
+        for existing in list(server_log.filters):
+            if isinstance(existing, _SkipLoggedErrors):
+                server_log.removeFilter(existing)
+        server_log.addFilter(_SkipLoggedErrors())
     for name in SERVER_ACCESS_LOGGERS:
         access = logging.getLogger(name)
         for existing in list(access.handlers):
