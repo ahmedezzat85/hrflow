@@ -5,8 +5,9 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - One directory of clients and distributors, shared by both apps. In Support Desk the same pages show no money and no contract actions, to keep them short. It is not a restriction: support staff see the amounts and work on contracts in Contracts (D-079).
 - **Differs from the plan, and the plan wins:** the Supported products screen lets you add a product. Products are added in HRFlow; the built screen has "we support this" and "invoice its support as" instead (CLI-4).
 - **Missing from the New client form:** the warning about similar names and tax numbers (CLI-3).
+- **All screens still to draw for M3** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5.
 - **Missing from the SLA screen:** the "not confirmed" mark on targets (CON-7).
-- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); adding or editing a site or contact outside a new contract (CLI-2); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4).
+- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); adding or editing a site or contact outside a new contract (CLI-2); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4); moving a duplicate client (CON-12).
 
 ## Start: home, app switching and menus
 
