@@ -8,7 +8,7 @@ One row per story of the [implementation plan](implementation-plan.md). Update i
 
 | Round | State | Approved on |
 |---|---|---|
-| 0 Foundations | Approved; [account menu and sign-in screens](mocks/round-0/README.md) wait for review | December 27, 2026 |
+| 0 Foundations | Approved | December 27, 2026 |
 | 1 Clients and Contracts | Approved; [some screens not drawn](mocks/round-1/README.md) | December 27, 2026 |
 | 2 Finance side | Approved in part; [reissue and daily check not drawn](mocks/round-2/README.md) | December 27, 2026 |
 | 3 Installed systems | Approved; [some screens not drawn](mocks/round-3/README.md) | December 27, 2026 |
