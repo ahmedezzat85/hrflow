@@ -270,6 +270,16 @@ class Config:
             elif not os.path.isfile(cls.PLATFORM_PERSON_SIGNING_KEY_FILE):
                 errors.append("PLATFORM_PERSON_SIGNING_KEY_FILE does not point to a readable file.")
 
+        if cls.PLATFORM_LINK_ENABLED and cls.IS_PRODUCTION:
+            from browser_reads import listed_service_origins
+            support = ",".join(u for u in (cls.PLATFORM_SUPPORT_RETURN_URLS, cls.PLATFORM_SUPPORT_PUBLIC_URL) if u)
+            if listed_service_origins(cls.ALLOWED_ORIGINS, support):
+                errors.append(
+                    "ALLOWED_ORIGINS lists the Support address (PLATFORM_SUPPORT_RETURN_URLS or "
+                    "PLATFORM_SUPPORT_PUBLIC_URL) while ENVIRONMENT=production. Its pages must never read or change "
+                    "HRFlow's data; remove it."
+                )
+
         if cls.IS_PRODUCTION:
             if not cls.GOOGLE_OAUTH_CLIENT_SECRET:
                 errors.append("GOOGLE_OAUTH_CLIENT_SECRET is not set while ENVIRONMENT=production.")
@@ -285,13 +295,6 @@ class Config:
                     "ALLOWED_ORIGINS is '*' while ENVIRONMENT=production. Set an "
                     "explicit comma-separated list of allowed frontend origins."
                 )
-            from browser_reads import listed_service_origins
-            if listed_service_origins(cls.ALLOWED_ORIGINS, cls.PLATFORM_SUPPORT_RETURN_URLS):
-                errors.append(
-                    "ALLOWED_ORIGINS lists a company service from PLATFORM_SUPPORT_RETURN_URLS while "
-                    "ENVIRONMENT=production. Those pages must never read or change HRFlow's data; remove it."
-                )
-
         if errors:
             raise RuntimeError(
                 "HRFlow refused to start due to unsafe configuration:\n- "

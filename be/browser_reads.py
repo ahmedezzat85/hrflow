@@ -45,7 +45,10 @@ def read_refusal(method: str, path: str, headers: Mapping[str, str], host: str,
     origins = set(origins)
     origin = headers.get("origin")
     if origin is not None:
-        same = urlsplit(origin).netloc.lower() == (host or "").lower()
+        try:
+            same = urlsplit(origin).netloc.lower() == (host or "").lower()
+        except ValueError:
+            return "read from another origin"
         if same or "*" in origins or origin.rstrip("/") in origins:
             return None
         return "read from another origin"
@@ -58,8 +61,8 @@ def read_refusal(method: str, path: str, headers: Mapping[str, str], host: str,
 
 
 def listed_service_origins(allowed: str, return_urls: str) -> list[str]:
-    """Origins of the company services' return addresses (PLATFORM_SUPPORT_RETURN_URLS) that are also in
-    ALLOWED_ORIGINS. They must never be there: that would let those pages read and change HRFlow's data."""
+    """Origins of the company services' addresses (comma-separated: PLATFORM_SUPPORT_RETURN_URLS and
+    PLATFORM_SUPPORT_PUBLIC_URL) that are also in ALLOWED_ORIGINS. They must never be there: that would let those pages read and change HRFlow's data."""
     listed = {origin_of(o) or o for o in allowed_origins(allowed)}
     services = {origin_of(u) for u in (return_urls or "").split(",") if u.strip()}
     return sorted(o for o in services if o and o in listed)
