@@ -428,8 +428,17 @@ async function bootstrapAppFromSession(){
         HomePage.show({ appsOnly: true });
       }
       return;
-    } else if (mockParam === 'employee') {
-      SessionInfo.set({ portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE });
+    } else if (mockParam === 'employee' || mockParam === 'employee_apps') {
+      // SIGN-6d mock: employee_apps is the employee who also has Contracts and Support Desk (side-menu links).
+      const mock = { portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE };
+      if (mockParam === 'employee_apps') {
+        Object.assign(mock, { permissions: [...MOCK_PERMISSIONS_EMPLOYEE, ...MOCK_PERMISSIONS_APPS], apps: [
+          { id: 'hrflow', name: 'HRFlow', url: null },
+          { id: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts/' },
+          { id: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk/' },
+        ], hrflow_areas: [], landing: 'portal' });
+      }
+      SessionInfo.set(mock);
       hideAppLoader();
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('loginThemeToggle').style.display = 'none';

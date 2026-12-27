@@ -393,3 +393,31 @@
   }
 }
 
+
+/* SIGN-6d: Contracts and Support Desk on the strip (links to the Support site), and the logo as the way back to
+   Home. Both exist only for people who have them (admin-nav.js syncAppLinks). */
+.sidebar.dual-rail .rail-btn.rail-app {
+  height: auto;
+  min-height: 54px;
+  padding: 6px 0;
+}
+
+.sidebar.dual-rail .rail-btn.rail-app span {
+  line-height: 1.15;
+  text-align: center;
+}
+
+.sidebar.dual-rail .rail-btn.rail-app:focus-visible,
+.sidebar.dual-rail a.rail-logo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sidebar.dual-rail a.rail-logo {
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.sidebar.dual-rail a.rail-logo:hover {
+  background: var(--brand-wash);
+}
