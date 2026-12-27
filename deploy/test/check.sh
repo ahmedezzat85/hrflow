@@ -43,7 +43,8 @@ for name in hrflow.demo.localhost support.demo.localhost; do
 done
 echo "OK: /internal answers 404 through the front door on both names"
 # Support's name routes only its pages (/, /contracts, /desk), /assets/ and /api/; anything else stops at the door.
-for path in /docs /openapi.json /health /contractsx /desk-old /other/page; do
+# SIGN-3c: the test-only page of support/fe/tests/ui/page/ is never served either.
+for path in /docs /openapi.json /health /contractsx /desk-old /other/page /ui-test/form /tests/ui/page/ui-test.html; do
   code=$(door support.demo.localhost "$path"); [ "$code" = 404 ] || fail "support.demo.localhost$path answered $code, not 404"
 done
 echo "OK: the front door routes only Support's pages, files and API"

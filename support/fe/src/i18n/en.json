@@ -69,5 +69,24 @@
   "common": {
     "notFound": "Page not found",
     "notFoundText": "The address may be wrong, or the page has moved."
+  },
+  "signIn": {
+    "downTitle": "We cannot check your sign-in right now",
+    "downText": "What you typed stays here. Nothing can be saved until sign-in is back. You can still copy it.",
+    "retry": "Try again",
+    "checking": "Checking",
+    "backTitle": "Sign-in is back",
+    "backText": "What you typed is still here. Save it when ready.",
+    "savesOff": "Saving is switched off until sign-in is back",
+    "downPageTitle": "Sign-in is unavailable",
+    "downPageText": "We cannot check your sign-in right now. Try again in a moment.",
+    "signedOutTitle": "You are signed out",
+    "signedOutText": "Sign in again to go back to {page}.",
+    "signInButton": "Sign in",
+    "onceForAll": "You sign in once for all your apps.",
+    "brandName": "HRFlow",
+    "brandShort": "HF",
+    "brandLine": "One sign-in for HR, Finance, Contracts and Support.",
+    "noAppAccessText": "Your access to this app has ended. Ask an administrator if you need it."
   }
 }

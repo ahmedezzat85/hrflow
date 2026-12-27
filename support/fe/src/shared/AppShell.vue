@@ -12,6 +12,8 @@ import AppStrip from "./AppStrip.vue";
 import { APP_RULES, MENUS, appHome, menuFor, stripEntries, type AppId, type MenuItem } from "./nav";
 import { useSession } from "./session";
 import SideMenu from "./SideMenu.vue";
+import SignedOutScreen from "./signin/SignedOutScreen.vue";
+import SignInBanner from "./signin/SignInBanner.vue";
 import ErrorState from "./states/ErrorState.vue";
 import LoadingState from "./states/LoadingState.vue";
 import NoAccessState from "./states/NoAccessState.vue";
@@ -80,7 +82,10 @@ function onKey(event: KeyboardEvent): void {
 
 watch(
   () => route.fullPath,
-  () => closeDrawer(false),
+  () => {
+    closeDrawer(false);
+    session.pageChanged();
+  },
 );
 
 // The drawer exists only below md (Tailwind's 48rem). When the screen grows past it, the drawer is closed, so
@@ -90,11 +95,20 @@ function onDesktop(event: MediaQueryListEvent | MediaQueryList): void {
   if (event.matches) closeDrawer(false);
 }
 
+// Back on a tab left open: ask again (a background refresh), so an ended or unavailable sign-in shows at once.
+function onVisible(): void {
+  if (document.visibilityState === "visible" && session.status === "ready") void session.check();
+}
+
 onMounted(() => {
   void session.load();
   desktop?.addEventListener("change", onDesktop);
+  document.addEventListener("visibilitychange", onVisible);
 });
-onBeforeUnmount(() => desktop?.removeEventListener("change", onDesktop));
+onBeforeUnmount(() => {
+  desktop?.removeEventListener("change", onDesktop);
+  document.removeEventListener("visibilitychange", onVisible);
+});
 </script>
 
 <template>
@@ -185,6 +199,7 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", onDesktop));
             tabindex="-1"
             class="flex-1 p-4 outline-none md:p-6"
           >
+            <SignInBanner />
             <NoAccessState
               v-if="!mayOpenApp"
               :title="t('states.noAppTitle', { app: appTitle })"
@@ -199,6 +214,36 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", onDesktop));
         </div>
       </div>
     </template>
+    <SignedOutScreen
+      v-else-if="session.status === 'signed-out'"
+      :page="page ? pageTitle : appTitle"
+    />
+    <main
+      v-else-if="session.status === 'no-access'"
+      class="p-6"
+    >
+      <h1 class="sr-only">
+        {{ appTitle }}
+      </h1>
+      <NoAccessState
+        :title="t('states.noAppTitle', { app: appTitle })"
+        :text="t('signIn.noAppAccessText')"
+      />
+    </main>
+    <main
+      v-else-if="session.status === 'unavailable'"
+      class="p-6"
+    >
+      <h1 class="sr-only">
+        {{ appTitle }}
+      </h1>
+      <ErrorState
+        data-state="sign-in-unavailable"
+        :title="t('signIn.downPageTitle')"
+        :text="t('signIn.downPageText')"
+        @retry="session.load()"
+      />
+    </main>
     <main
       v-else-if="session.status === 'error'"
       class="p-6"
