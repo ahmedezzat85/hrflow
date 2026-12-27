@@ -24,6 +24,7 @@ const Router = (() => {
   // saved link survives a load that shows another page first (for example the Finance overview for a person without
   // HR), and only a link the person opened counts as saved for the home page (SIGN-6c).
   let entryHash = location.hash;
+  let restoreSeq = 0;      // SIGN-6c: the newest restore(); an older one that waited on the portal load stops
 
   function moduleOfPage(pageId, portal) {
     if (portal === 'employee') return 'me';
@@ -141,6 +142,7 @@ const Router = (() => {
 
   // Restore the page described by a hash. Returns false when the hash is not an app route.
   async function restore(hash) {
+    const seq = ++restoreSeq;
     // SIGN-6c: a person without HRFlow has only the home page, so no route applies.
     if (window.HomePage && HomePage.isAppsOnly()) return false;
     // SIGN-6c: #/home is the home page, for people who have one (window.HomePage); for others it is no route.
@@ -157,6 +159,8 @@ const Router = (() => {
     if (window.HomePage && HomePage.portalPending()) {
       state.applying = true;
       try { await HomePage.loadPortal(); } finally { state.applying = false; }
+      // A later address (Back to #/home, another link) took over while the portal loaded; that one applies.
+      if (seq !== restoreSeq) return true;
     }
     if (window.HomePage) HomePage.hide();
     const portal = route.module === 'me' ? 'employee' : 'admin';
@@ -176,12 +180,15 @@ const Router = (() => {
     return true;
   }
 
+  // SIGN-6c: an HRFlow page address; #/home is the home page, not a saved HRFlow page.
+  function isPageRoute(hash) { return hash !== '#/home' && !!parse(hash); }
+
   // First route after sign-in or reload, once data is loaded.
   async function boot() {
     // A saved link opens its page as today; without one, a person whose landing is the home page gets it.
     const opened = entryHash !== null ? entryHash : location.hash;
     entryHash = null;
-    if (!parse(opened) && window.HomePage && HomePage.available()) {
+    if (!isPageRoute(opened) && window.HomePage && HomePage.available()) {
       write('#/home', 'replace');
       HomePage.show();
       return;
@@ -215,7 +222,7 @@ const Router = (() => {
   else decorateLinks();
 
   // SIGN-6c: whether the page was opened with an HRFlow address (a saved link), before the first boot.
-  function openedSavedLink() { return entryHash !== null && !!parse(entryHash); }
+  function openedSavedLink() { return entryHash !== null && isPageRoute(entryHash); }
 
   return { record, setParams, navigate, restore, boot, build, parse, hrefFor, openedSavedLink, getSeq: () => state.seq, current: () => state.current };
 })();

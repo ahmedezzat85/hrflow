@@ -150,45 +150,110 @@ test('An admin with apps signs in to the home page, with one card per HRFlow are
 });
 
 // A real external Finance and Desk person (no employee record, no HR or self keys): every HR endpoint answers 403
-// as the server does. Home asks for nothing but the session, and the first Finance card opens Finance without an
-// HR request or an error message.
-test('Finance and Desk person without HR: Home loads nothing else, and Finance opens without HR requests or errors', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', (err) => errors.push(String(err)));
+// as the server does. Home asks for nothing but the session, whether opened at /, at #/home or reloaded on Home, and
+// the first Finance card opens Finance without an HR request or an error message.
+const HR_API = /^\/api\/(employees|requests|insurance|salary|vacation|company-documents|documents)/;
+const FINANCE_DESK_PERSON = {
+  portal: 'admin', roles: ['Finance sample'], employee_id: null, name: 'Rana Ledger',
+  permissions: ['finance.invoice.read', 'finance.customer.read', 'desk.ticket.read'], app_links: [],
+  apps: [HRFLOW, DESK], hrflow_areas: ['finance'], landing: 'home',
+};
+
+async function routeLikeServer(page, session) {
   const calls = [];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/auth/me') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        portal: 'admin', roles: ['Finance sample'], employee_id: null, name: 'Rana Ledger',
-        permissions: ['finance.invoice.read', 'finance.customer.read', 'desk.ticket.read'], app_links: [],
-        apps: [HRFLOW, DESK], hrflow_areas: ['finance'], landing: 'home',
-      }) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session) });
       return;
     }
     calls.push(url.pathname);
-    const hr = /^\/api\/(employees|requests|insurance|salary|vacation|company-documents|documents)/.test(url.pathname);
-    if (hr) {
+    if (HR_API.test(url.pathname)) {
       await route.fulfill({ status: 403, contentType: 'application/json', body: '{"detail":"Permission denied"}' });
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#home-screen')).toBeVisible({ timeout: 10000 });
-  await expect(cardTitles(page)).toHaveText(['Support Desk', 'Finance']);
-  await page.waitForTimeout(500);
-  expect(calls).toEqual([]);
-  await expect(page.locator('.toast')).toHaveCount(0);
+  return calls;
+}
 
-  await page.locator('#homeCards a[data-app="finance"]').click();
+// Home is up and the sign-in run is over: the portal waits behind Home (nothing started) and the loader is gone.
+async function expectHomeSettled(page) {
+  await expect(page.locator('#home-screen')).toBeVisible({ timeout: 10000 });
+  await expect(page).toHaveURL(/#\/home$/);
+  await expect.poll(() => page.evaluate(() => HomePage.portalPending())).toBe(true);
+  await expect(page.locator('#appLoader')).toBeHidden();
+}
+
+for (const [how, path, reload] of [['at /', '/', false], ['at #/home', '/#/home', false], ['reloaded on Home', '/', true]]) {
+  test(`Finance and Desk person without HR, ${how}: Home loads nothing else, and Finance opens without HR requests or errors`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(String(err)));
+    const calls = await routeLikeServer(page, FINANCE_DESK_PERSON);
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    if (reload) {
+      await expectHomeSettled(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+    }
+    await expectHomeSettled(page);
+    await expect(cardTitles(page)).toHaveText(['Support Desk', 'Finance']);
+    expect(calls).toEqual([]);
+    await expect(page.locator('.toast')).toHaveCount(0);
+
+    const overview = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/finance/reports/summary');
+    await page.locator('#homeCards a[data-app="finance"]').click();
+    await overview;
+    await expect(page.locator('#home-screen')).toBeHidden();
+    await expect(page.locator('#a-finance-dashboard')).toHaveClass(/active/, { timeout: 15000 });
+    await expect(page).toHaveURL(/#\/finance/);
+    await expect.poll(() => page.evaluate(() => HomePage.portalPending())).toBe(false);
+    await expect(page.locator('#appLoader')).toBeHidden();
+    expect(calls.filter((p) => HR_API.test(p))).toEqual([]);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await expect(page.locator('#adminUserName')).toHaveText('Rana Ledger');
+    expect(errors).toEqual([]);
+  });
+}
+
+// Back to Home while the portal is still loading: Home stays, and the page that started the load does not open
+// under the Home address when the load ends.
+test('Back to Home while HRFlow is still loading keeps Home', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let heldSeen = false;
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/me') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        portal: 'admin', roles: ['HR and desk'], employee_id: 4, name: 'Mona Adel',
+        permissions: ['hr.employee.read', 'desk.ticket.read'], app_links: [],
+        apps: [HRFLOW, DESK], hrflow_areas: ['hr'], landing: 'home',
+      }) });
+      return;
+    }
+    if (url.pathname.startsWith('/api/employees') && !heldSeen) { heldSeen = true; await held; }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expectHomeSettled(page);
+
+  await page.locator('#homeCards a[data-app="hr"]').click();
+  await expect.poll(() => heldSeen).toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/home$/);
+  release();
+  await expect.poll(() => page.evaluate(() => HomePage.portalPending())).toBe(false);
+  await expect(page.locator('#appLoader')).toBeHidden();
+  await expect(page.locator('#home-screen')).toBeVisible();
+  await expect(page).toHaveURL(/#\/home$/);
+  await expect(page.locator('#admin-app')).toHaveJSProperty('inert', true);
+
+  // The portal is loaded now; the card opens HR at once.
+  await page.locator('#homeCards a[data-app="hr"]').click();
   await expect(page.locator('#home-screen')).toBeHidden();
-  await expect(page.locator('#a-finance-dashboard')).toHaveClass(/active/, { timeout: 15000 });
-  await expect(page).toHaveURL(/#\/finance/);
-  await page.waitForTimeout(500);
-  expect(calls.filter((p) => /^\/api\/(employees|requests|insurance|salary|vacation)/.test(p))).toEqual([]);
-  await expect(page.locator('.toast')).toHaveCount(0);
-  await expect(page.locator('#adminUserName')).toHaveText('Rana Ledger');
+  await expect(page).toHaveURL(/#\/hr/);
   expect(errors).toEqual([]);
 });
 
