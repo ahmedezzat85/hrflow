@@ -1,0 +1,38 @@
+  <!-- Home page (SIGN-6c): the apps a person may use, one card each. Replaces SIGN-1a's plain page. Filled by public/js/home.js. -->
+  <div id="home-screen" hidden>
+    <header class="home-topbar">
+      <div class="home-topbar__lead">
+        <h1 class="home-topbar__title">Home</h1>
+        <span class="home-topbar__date" id="homeDate"></span>
+      </div>
+      <div class="home-topbar__who">
+        <span class="home-topbar__name" id="homeUserName"></span>
+        <div class="account-menu">
+          <button type="button" class="account-trigger" id="homeAccountBtn" aria-label="Account menu" aria-haspopup="true" aria-expanded="false" aria-controls="homeAccountPanel">
+            <span class="account-avatar"><span class="account-avatar__initials" data-account-initials="home">--</span></span>
+          </button>
+          <div class="account-panel" id="homeAccountPanel" hidden>
+            <div class="account-panel__row">
+              <span class="account-panel__label" id="homeAppearanceLabel">Appearance</span>
+              <div class="theme-seg" role="group" aria-labelledby="homeAppearanceLabel">
+                <button type="button" data-theme-choice="light" aria-pressed="true"><i class="fa-solid fa-sun"></i> Light</button>
+                <button type="button" data-theme-choice="dark" aria-pressed="false"><i class="fa-solid fa-moon"></i> Dark</button>
+              </div>
+            </div>
+            <div class="account-panel__divider"></div>
+            <button type="button" class="account-item account-item--danger" id="homeSignOutBtn" onclick="closeTopbarPopovers();logout()"><i class="fa-solid fa-right-from-bracket"></i> Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="home-main">
+      <h2 class="home-greeting" id="homeGreeting">Welcome</h2>
+      <p class="home-lead" id="homeLead">Choose an app.</p>
+      <div class="home-grid" id="homeCards"></div>
+      <div class="home-empty" id="homeEmpty" hidden>
+        <h3>Nothing to open yet</h3>
+        <p>Your apps are not available here yet. Ask your administrator when they will be.</p>
+        <button type="button" class="btn" id="homeEmptySignOut" onclick="logout()">Sign out</button>
+      </div>
+    </main>
+  </div>

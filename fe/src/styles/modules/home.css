@@ -1,0 +1,89 @@
+/* Home page (SIGN-6c, docs/platform/mocks/round-0/screens/Main.webp). Tokens only, so light and dark both follow tokens.css. */
+#home-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+#home-screen[hidden] { display: none; }
+
+.home-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.home-topbar__lead { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.home-topbar__title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
+.home-topbar__date { font-size: 13px; color: var(--text2); white-space: nowrap; }
+.home-topbar__who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.home-topbar__name { font-size: 13px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.home-main { max-width: 1000px; margin: 0 auto; padding: 40px 24px 56px; }
+.home-greeting { margin: 0 0 6px; font-size: 28px; font-weight: 700; color: var(--text); }
+.home-lead { margin: 0 0 22px; font-size: 14px; color: var(--text2); }
+
+.home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.home-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.home-card:hover { border-color: var(--brand); }
+.home-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.home-card__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-size: 16px;
+}
+.home-card__text { flex: 1; min-width: 0; }
+.home-card__title { display: block; font-size: 16px; font-weight: 700; color: var(--text); }
+.home-card__sub { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text2); }
+.home-card__open { flex: none; font-size: 13px; font-weight: 600; color: var(--brand-text); }
+
+.home-empty {
+  max-width: 440px;
+  margin-top: 18px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.home-empty[hidden] { display: none; }
+.home-empty h3 { margin: 0 0 8px; font-size: 18px; color: var(--text); }
+.home-empty p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+
+@media (max-width: 1024px) {
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .home-topbar { padding: 10px 16px; }
+  .home-topbar__date, .home-topbar__name { display: none; }
+  .home-main { padding: 24px 16px 40px; }
+  .home-greeting { font-size: 22px; }
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+}

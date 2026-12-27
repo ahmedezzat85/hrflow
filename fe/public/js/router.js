@@ -20,6 +20,11 @@ const Router = (() => {
   };
   const MODULE_PREFIX = { hr: 'a-', finance: 'a-finance-', payroll: 'a-finance-', system: 'a-system-', me: 'e-' };
   const state = { applying: false, current: { pageId: null, portal: null, params: [] }, seq: 0, lastHash: '' };
+  // The address the page was opened with, before any data load writes its own page: the first boot opens it, so a
+  // saved link survives a load that shows another page first (for example the Finance overview for a person without
+  // HR), and only a link the person opened counts as saved for the home page (SIGN-6c).
+  let entryHash = location.hash;
+  let restoreSeq = 0;      // SIGN-6c: the newest restore(); an older one that waited on the portal load stops
 
   function moduleOfPage(pageId, portal) {
     if (portal === 'employee') return 'me';
@@ -137,8 +142,27 @@ const Router = (() => {
 
   // Restore the page described by a hash. Returns false when the hash is not an app route.
   async function restore(hash) {
+    const seq = ++restoreSeq;
+    // SIGN-6c: a person without HRFlow has only the home page, so no route applies.
+    if (window.HomePage && HomePage.isAppsOnly()) return false;
+    // SIGN-6c: #/home is the home page, for people who have one (window.HomePage); for others it is no route.
+    if (hash === '#/home') {
+      if (!window.HomePage || !HomePage.available()) return false;
+      HomePage.show();
+      state.lastHash = location.hash;
+      return true;
+    }
     const route = parse(hash);
     if (!route) return false;
+    // SIGN-6c: a person who signed in to Home loads the portal with the first HRFlow page they open. The load's own
+    // page does not write the address (applying), so the page they asked for opens.
+    if (window.HomePage && HomePage.portalPending()) {
+      state.applying = true;
+      try { await HomePage.loadPortal(); } finally { state.applying = false; }
+      // A later address (Back to #/home, another link) took over while the portal loaded; that one applies.
+      if (seq !== restoreSeq) return true;
+    }
+    if (window.HomePage) HomePage.hide();
     const portal = route.module === 'me' ? 'employee' : 'admin';
     const activePortal = typeof currentPortal !== 'undefined' ? currentPortal : portal;
     const pageId = resolvePage(route.module, route.page);
@@ -156,8 +180,20 @@ const Router = (() => {
     return true;
   }
 
+  // SIGN-6c: an HRFlow page address; #/home is the home page, not a saved HRFlow page.
+  function isPageRoute(hash) { return hash !== '#/home' && !!parse(hash); }
+
   // First route after sign-in or reload, once data is loaded.
   async function boot() {
+    // A saved link opens its page as today; without one, a person whose landing is the home page gets it.
+    const opened = entryHash !== null ? entryHash : location.hash;
+    entryHash = null;
+    if (!isPageRoute(opened) && window.HomePage && HomePage.available()) {
+      write('#/home', 'replace');
+      HomePage.show();
+      return;
+    }
+    if (parse(opened) && opened !== location.hash) write(opened, 'replace');
     const handled = await restore(location.hash);
     if (!handled) {
       const portal = typeof currentPortal !== 'undefined' && currentPortal === 'employee' ? 'employee' : 'admin';
@@ -185,6 +221,9 @@ const Router = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decorateLinks);
   else decorateLinks();
 
-  return { record, setParams, navigate, restore, boot, build, parse, hrefFor, getSeq: () => state.seq, current: () => state.current };
+  // SIGN-6c: whether the page was opened with an HRFlow address (a saved link), before the first boot.
+  function openedSavedLink() { return entryHash !== null && isPageRoute(entryHash); }
+
+  return { record, setParams, navigate, restore, boot, build, parse, hrefFor, openedSavedLink, getSeq: () => state.seq, current: () => state.current };
 })();
 window.Router = Router;
