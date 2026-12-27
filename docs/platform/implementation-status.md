@@ -41,7 +41,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-1b App role on the Access page | M | Existing page | Planned | | |
 | M2 | SIGN-1c Suggested roles | S | - | Planned | | |
 | M2 | SIGN-2a Test sign-in stack | M | - | Planned | | |
-| M2 | SIGN-2b Person tokens and keys | M | - | Planned | | |
+| M2 | SIGN-2b Person tokens and keys | M | - | In review | PR_LINK | 16 HRFlow tests and 24 platform_kit tests: wrong audience, issuer, type, key and algorithm refused, and expired, overlong, altered or other-app tokens; service and person tokens never accepted for each other; HRFlow's API refuses a person token; both keys work during a change; keys asked again at most once a minute; no usable key, no token. Link off: no keys endpoint, platform_kit not imported; link on without a person key: HRFlow does not start. Migration 0095 gives every user their own public id, on SQLite and a throwaway PostgreSQL. Full HRFlow suite and 189 Support tests pass |
 | M2 | SIGN-2c Sign-in codes | M | - | Planned | | |
 | M2 | SIGN-2d Waiting sign-in survives Google | S | - | Planned | | |
 | M2 | SIGN-3a Support session | M | - | Planned | | |

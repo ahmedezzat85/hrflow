@@ -3,6 +3,7 @@ be/models_db.py
 SQLAlchemy ORM models for HRFlow PostgreSQL / SQLite schema.
 Faithfully maps domain entities and tables from Phase 0 repository contracts.
 """
+import uuid
 from datetime import datetime
 from sqlalchemy import (
     Column,
@@ -35,6 +36,9 @@ class UserDB(Base):
     archived_at = Column(DateTime, nullable=True)
     archived_by = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # SIGN-2b. The id other services know a person by (never `id`), and a number raised when access changes.
+    public_id = Column(String(36), unique=True, index=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    access_version = Column(Integer, nullable=False, default=0, server_default=text("0"))
 
     employee = relationship("EmployeeDB", back_populates="user", foreign_keys=[employee_id])
     user_roles = relationship("UserRoleDB", back_populates="user", cascade="all, delete-orphan")

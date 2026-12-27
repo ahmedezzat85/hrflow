@@ -1,7 +1,7 @@
 """The parts that use platform_kit: identity checks, sending, receiving. Imported only when the link is on."""
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
@@ -22,6 +22,7 @@ ALLOWED: dict[str, set[tuple[str, str]]] = {
     "support": {
         ("GET", f"{PREFIX}/ping"),
         ("POST", f"{PREFIX}/messages"),
+        ("GET", f"{PREFIX}/sign-in/keys"),
     },
 }
 
@@ -55,8 +56,9 @@ def send(session, *, type: str, schema_version: int, record_id: str, record_vers
     return enqueue(session, PlatformOutbox, envelope, destination)
 
 
-def build_router(verifier: ServiceVerifier, session_context) -> APIRouter:
-    """`session_context()` gives a database session (HRFlow's get_db_context)."""
+def build_router(verifier: ServiceVerifier, session_context, person_keys: dict | None = None) -> APIRouter:
+    """`session_context()` gives a database session (HRFlow's get_db_context). `person_keys` is the public key set
+    for person tokens (person_tokens.published_keys); without it the keys endpoint does not exist."""
 
     async def service_caller(request: Request) -> CallerIdentity:
         route = request.scope.get("route")
@@ -74,6 +76,15 @@ def build_router(verifier: ServiceVerifier, session_context) -> APIRouter:
     @router.get("/ping")
     async def ping(caller: CallerIdentity = Depends(service_caller)) -> dict:
         return {"service": PRODUCER, "caller": caller.service, "person": caller.person_id}
+
+    if person_keys is not None:
+        keys = {"keys": [dict(k) for k in person_keys["keys"]]}
+
+        @router.get("/sign-in/keys")
+        async def sign_in_keys(response: Response, caller: CallerIdentity = Depends(service_caller)) -> dict:
+            """Public keys only. Callers cache them and ask again for an unknown key id."""
+            response.headers["Cache-Control"] = "max-age=300"
+            return keys
 
     @router.post("/messages")
     async def receive_message(request: Request, caller: CallerIdentity = Depends(service_caller)) -> dict:
