@@ -76,7 +76,7 @@ def link_on(app_client, tmp_path, monkeypatch):
     return client
 
 
-def _person(permissions=("desk.madeup.reply", "contracts.madeup.view", "hr.madeup.view"), name="Mona Example"):
+def _person(permissions=("desk.ticket.read", "contracts.agreement.read", "hr.employee.read"), name="Mona Example"):
     """A made-up user holding `permissions` through a made-up role, signed in: returns (user id, cookie, sid)."""
     from conftest import session_token_for
     from core.rbac_models import PermissionDB, RoleDB, RolePermissionDB, UserRoleDB
@@ -188,7 +188,7 @@ def test_a_person_with_app_permissions_signs_in_and_support_gets_a_token_and_a_r
     with get_db_context() as db:
         public_id = db.get(UserDB, uid).public_id
     assert person.public_id == public_id and person.name == "Mona Example"
-    assert person.permissions == {"desk.madeup.reply", "contracts.madeup.view"}
+    assert person.permissions == {"desk.ticket.read", "contracts.agreement.read"}
 
     (row,), (grant,) = _rows()
     assert row["used_at"] is not None and row["grant_id"] == grant["id"] == person.grant_id
@@ -244,7 +244,7 @@ def test_pkce_is_required_s256_only_and_errors_return_to_support_without_a_code(
 
 
 def test_a_person_with_no_app_permission_returns_with_no_access_and_no_code(link_on):
-    _, cookie, _ = _person(permissions=("hr.madeup.view",))
+    _, cookie, _ = _person(permissions=("hr.employee.read",))
     returned = _returned(_authorize(link_on, cookie, _pkce()[1]))
     assert returned["error"] == "access_denied" and "code" not in returned and returned["state"] == "made-up-state"
     assert _rows() == ([], [])
@@ -334,6 +334,75 @@ def test_a_code_lives_60_seconds(link_on):
     assert _rows()[1] == []
 
 
+def test_a_code_that_expires_between_its_check_and_its_use_is_refused_as_expired(link_on, monkeypatch, caplog):
+    """The 60 seconds are checked again where the code is used up; running out is not a second use."""
+    import logging
+
+    from platform_link import sign_in
+
+    _, cookie, _ = _person()
+    verifier, challenge = _pkce()
+    code = _code(link_on, cookie, challenge)
+    (row,) = _rows()[0]
+    clock = [row["created_at"] + timedelta(seconds=sign_in.CODE_SECONDS - 1)]
+    monkeypatch.setattr(sign_in, "_now", lambda: clock[0])
+    original = sign_in.SignInValidator.use_code
+
+    def use_code_late(self, request):
+        clock[0] = row["expires_at"] + timedelta(seconds=1)  # validation passed; the use comes a moment too late
+        return original(self, request)
+
+    monkeypatch.setattr(sign_in.SignInValidator, "use_code", use_code_late)
+    logger = logging.getLogger("hrflow.platform_link.sign_in")
+    logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO):
+            r = _exchange(link_on, code, verifier)
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    codes, grants = _rows()
+    assert codes[0]["used_at"] is None and grants == []
+    assert "expired before use" in caplog.text and "used twice" not in caplog.text
+
+
+def test_a_used_code_is_kept_while_its_grant_lives_so_a_late_second_use_still_ends_it(link_on, monkeypatch):
+    from platform_link import sign_in
+
+    uid, cookie, sid = _person()
+    verifier, challenge = _pkce()
+    used = _code(link_on, cookie, challenge)
+    assert _exchange(link_on, used, verifier).status_code == 200
+    unused = _code(link_on, cookie, _pkce()[1])
+    later = datetime.utcnow() + sign_in._KEEP_USED_CODES + timedelta(minutes=5)
+    monkeypatch.setattr(sign_in, "_now", lambda: later)
+
+    _code(link_on, cookie, _pkce()[1])  # a new code cleans up old ones
+    hashes = {c["code_hash"] for c in _rows()[0]}
+    assert sign_in._hash(used) in hashes and sign_in._hash(unused) not in hashes
+    r = _exchange(link_on, used, verifier)
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    (grant,) = _rows()[1]
+    assert grant["ended_at"] is not None
+
+    _code(link_on, cookie, _pkce()[1])  # its grant has ended: now it goes
+    assert sign_in._hash(used) not in {c["code_hash"] for c in _rows()[0]}
+
+
+def test_a_used_code_goes_once_its_hrflow_session_has_ended(link_on, monkeypatch):
+    from platform_link import sign_in
+
+    uid, cookie, sid = _person()
+    verifier, challenge = _pkce()
+    used = _code(link_on, cookie, challenge)
+    assert _exchange(link_on, used, verifier).status_code == 200
+    _, other_cookie, _ = _person()
+    _end_session(uid, sid)
+    monkeypatch.setattr(sign_in, "_now", lambda: datetime.utcnow() + sign_in._KEEP_USED_CODES + timedelta(minutes=5))
+    _code(link_on, other_cookie, _pkce()[1])
+    assert sign_in._hash(used) not in {c["code_hash"] for c in _rows()[0]}
+
+
 def test_an_unknown_code_is_refused(link_on):
     r = _exchange(link_on, "made-up-code", _pkce()[0])
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
@@ -379,18 +448,21 @@ def test_permissions_in_the_token_are_those_at_the_exchange(link_on):
     from core.rbac_models import PermissionDB, RolePermissionDB, UserRoleDB
     from db import get_db_context
 
-    uid, cookie, _ = _person(permissions=("desk.madeup.reply",))
+    uid, cookie, _ = _person(permissions=("desk.ticket.read",))
     verifier, challenge = _pkce()
     code = _code(link_on, cookie, challenge)
     with get_db_context() as db:
         role_id = db.query(UserRoleDB).filter(UserRoleDB.user_id == uid).one().role_id
-        perm = PermissionDB(key="contracts.madeup.later")
-        db.add(perm)
-        db.flush()
+        # Catalog keys only (SIGN-1a refuses unknown app keys); reuse the row when the catalog already made it.
+        perm = db.query(PermissionDB).filter(PermissionDB.key == "contracts.client.read").first()
+        if perm is None:
+            perm = PermissionDB(key="contracts.client.read")
+            db.add(perm)
+            db.flush()
         db.add(RolePermissionDB(role_id=role_id, permission_id=perm.id))
     body = _exchange(link_on, code, verifier).json()
-    assert link_on.person_verifier.verify(body["access_token"]).permissions == {"desk.madeup.reply",
-                                                                                 "contracts.madeup.later"}
+    assert link_on.person_verifier.verify(body["access_token"]).permissions == {"desk.ticket.read",
+                                                                                 "contracts.client.read"}
 
 
 def _race(make_session, signer, code, verifier, monkeypatch):
@@ -460,7 +532,10 @@ def test_two_exchanges_at_the_same_moment_on_a_throwaway_postgresql_database(lin
             db.add(user)
             db.flush()
             from core.rbac_models import PermissionDB, RoleDB, RolePermissionDB, UserRoleDB
-            role, perm = RoleDB(name="Made-up race role"), PermissionDB(key="desk.madeup.reply")
+            role = RoleDB(name="Made-up race role")
+            perm = db.query(PermissionDB).filter(PermissionDB.key == "desk.ticket.read").first()
+            if perm is None:
+                perm = PermissionDB(key="desk.ticket.read")
             db.add_all([role, perm])
             db.flush()
             db.add_all([RolePermissionDB(role_id=role.id, permission_id=perm.id),
@@ -623,3 +698,14 @@ def test_migration_on_a_throwaway_postgresql_database(monkeypatch, like_producti
         with admin_engine.connect() as c:
             c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin_engine.dispose()
+
+
+def test_the_test_stack_returns_to_support_through_the_front_door():
+    """The test stack's front door (SIGN-2a) serves https://support.demo.localhost:58443; the return address must be
+    exactly that origin."""
+    import os
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, "deploy", "test", "compose.yml"), encoding="utf-8") as f:
+        compose = f.read()
+    assert "PLATFORM_SUPPORT_RETURN_URLS: https://support.demo.localhost:58443/api/session/callback" in compose

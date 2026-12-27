@@ -54,6 +54,8 @@ _BASE = "https://hrflow"
 CODE_SECONDS = 60
 SCOPE = "apps"
 _CHALLENGE = re.compile(r"^[A-Za-z0-9_-]{43}$")  # base64url of a SHA-256, without padding
+# Old codes are deleted a day after they expire, unless they made a grant that may still be live: a second use of
+# such a code must still end that grant. Those stay until the grant or its HRFlow session has ended.
 _KEEP_USED_CODES = timedelta(days=1)
 
 
@@ -112,12 +114,21 @@ class SignInValidator(RequestValidator):
 
     def save_authorization_code(self, client_id, code, request, *args, **kwargs):
         now = _now()
-        self.db.execute(AppSignInCode.__table__.delete().where(AppSignInCode.expires_at < now - _KEEP_USED_CODES))
+        self._clean_up(now)
         self.db.add(AppSignInCode(
             code_hash=_hash(code["code"]), service=client_id, user_id=request.user.id,
             auth_session_id=request.auth_session_id, redirect_uri=request.redirect_uri,
             code_challenge=request.code_challenge, code_challenge_method=request.code_challenge_method,
             created_at=now, expires_at=now + timedelta(seconds=CODE_SECONDS)))
+
+    def _clean_up(self, now: datetime) -> None:
+        ended_grants = (select(AppGrant.id).join(AuthSessionDB, AuthSessionDB.id == AppGrant.auth_session_id)
+                        .where((AppGrant.ended_at.isnot(None)) | (AuthSessionDB.revoked_at.isnot(None))
+                               | (AuthSessionDB.absolute_expires_at <= now)))
+        self.db.execute(AppSignInCode.__table__.delete().where(
+            AppSignInCode.expires_at < now - _KEEP_USED_CODES,
+            AppSignInCode.grant_id.is_(None) | AppSignInCode.grant_id.in_(ended_grants)
+            | AppSignInCode.grant_id.not_in(select(AppGrant.id))))
 
     # ---- token --------------------------------------------------------------------------------------------------
     def client_authentication_required(self, request, *args, **kwargs):
@@ -166,10 +177,15 @@ class SignInValidator(RequestValidator):
         then reads the person, the HRFlow session and the permissions again and makes the grant."""
         code = request.sign_in_code
         now = _now()
-        used = self.db.execute(update(AppSignInCode).where(AppSignInCode.id == code.id, AppSignInCode.used_at.is_(None))
+        used = self.db.execute(update(AppSignInCode).where(AppSignInCode.id == code.id, AppSignInCode.used_at.is_(None),
+                                                           AppSignInCode.expires_at > now)
                                .values(used_at=now).execution_options(synchronize_session=False))
         if used.rowcount != 1:
-            self._end_grant(code.id, "used twice at once")
+            used_at = self.db.execute(select(AppSignInCode.used_at).where(AppSignInCode.id == code.id)).scalar()
+            if used_at is not None:
+                self._end_grant(code.id, "used twice at once")
+            else:
+                log.info("sign-in code refused: expired before use")
             raise errors.InvalidGrantError(request=request)
         user = self.db.get(UserDB, code.user_id)
         session = self.db.get(AuthSessionDB, code.auth_session_id)
