@@ -220,6 +220,8 @@ def test_secrets_of_the_waiting_sign_in_never_reach_the_logs(waiting_on, monkeyp
     level = hrflow.level
     hrflow.setLevel(logging.DEBUG)
     hrflow.addHandler(caplog.handler)
+    from platform_link import sign_in
+    monkeypatch.setattr(sign_in.log, "disabled", False)  # a migration test's alembic log set-up may turn it off
     try:
         verifier, challenge = _pkce()
         state = _google_state(_open_app_signed_out(waiting_on, challenge))

@@ -12,6 +12,11 @@ async function expectAt(page, address) {
   await expect.poll(() => { const u = new URL(page.url()); return u.origin + u.pathname; }).toBe(address);
 }
 
+// Support's /desk page answers at /desk/ (its page server adds the slash).
+async function expectAtDesk(page) {
+  await expectAt(page, `${SUPPORT}/desk/`);
+}
+
 async function openSupport(page) {
   await page.goto(`${SUPPORT}/api/session/start?next=/desk`);
 }
@@ -33,7 +38,7 @@ async function supportSession(page) {
 test('a signed-out person opens Support, signs in at Google once and lands in Support', async ({ page, context }) => {
   await openSupport(page);
   await atGoogleSignInAs(page, AGENT);
-  await expectAt(page, `${SUPPORT}/desk`);
+  await expectAtDesk(page);
   expect(new URL(page.url()).search === '').toBe(true);
   const session = await supportSession(page);
   expect(session.status).toBe(200);
@@ -45,7 +50,7 @@ test('a signed-out person opens Support, signs in at Google once and lands in Su
   // Signed in to HRFlow now: a new Support sign-in goes through without Google.
   await context.clearCookies({ domain: 'support.demo.localhost' });
   await openSupport(page);
-  await expectAt(page, `${SUPPORT}/desk`);
+  await expectAtDesk(page);
   expect((await supportSession(page)).status).toBe(200);
 });
 
