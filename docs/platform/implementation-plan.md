@@ -162,6 +162,8 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 ### M3 Clients and sites
 
+Split into small stories, with details and four questions for the owner, in [m3-story-plans.md](m3-story-plans.md).
+
 **MSG-3 Staff, client, product and holiday copies (M).** As a contracts officer, I want clients from Finance to appear without typing them again.
 - A change in HRFlow appears within a minute. "Send everything" fills an empty copy and repairs a damaged one.
 - Only name, email and active state are copied for staff.

@@ -56,12 +56,20 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-6c Home page and app cards | M | 0 | Planned | | |
 | M2 | SIGN-6d Apps on HRFlow's left strip | S | 0 | Planned | | |
 | M2 | SIGN-6e What waits on each card | S | 0 | Planned | | |
-| M3 | MSG-3 Staff, client, product and holiday copies | M | 0 | Planned | | |
-| M3 | CLI-1 Client page | M | 1 | Planned | | |
-| M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
-| M3 | CLI-3 New client | M | 1, 2 | Planned | | |
+| M3 | MSG-3a HRFlow sends its changes | M | 0 | Planned | | |
+| M3 | MSG-3b Support keeps copies | M | 0 | Planned | | |
+| M3 | MSG-3c Send everything and repair | M | 0 | Planned | | |
+| M3 | CLI-1a Client list and search | M | 1 | Planned | | |
+| M3 | CLI-1b Client page | S | 1 | Planned | | |
+| M3 | CLI-2a Sites | M | 1 | Planned | | |
+| M3 | CLI-2b Contacts | S | 1 | Planned | | |
+| M3 | CLI-3a Similar clients | M | 1 | Planned | | |
+| M3 | CLI-3b Finance review in HRFlow | M | 2 | Planned | | |
+| M3 | CLI-3c New client | M | 1 | Planned | | |
+| M3 | CLI-3d Arabic names in HRFlow's duplicate check | S | - | Planned | | |
 | M3 | CLI-4 Supported products | S | 1 | Planned | | |
-| M3 | CLI-5 Distributors | S | 1 | Planned | | |
+| M3 | CLI-5a Distributors | M | 1 | Planned | | |
+| M3 | CLI-5b Bought through and installation date | S | 1 | Planned | | |
 | M4 | LAP-1 Laptop installation | M | - | Planned | | |
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |
@@ -120,3 +128,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 - The detailed plans, their order and the owner's four decisions (D-077) are in [m2-story-plans.md](m2-story-plans.md). M2 has not started; it needs the owner's go-ahead.
 - `tools/check_raw_sql.py` does not catch every form of raw SQL write. Reviewers check for the rest.
+
+## Notes for M3
+
+- The detailed plans are in [m3-story-plans.md](m3-story-plans.md). Four questions in it wait for the owner, and some screens are not drawn yet.
