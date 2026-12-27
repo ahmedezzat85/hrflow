@@ -41,6 +41,8 @@ const ARBITRARY_WORD = /\b[a-z-]+-\[(?:[a-z-]+:)?([a-z]+)\]/gi;
 // Style properties whose value is a colour (camelCase or kebab-case), e.g. :style="{ color: 'red' }".
 const COLOUR_PROPERTY = /^(?:color|background|background-?color|border(?:-?(?:top|right|bottom|left|inline|block))?(?:-?color)?|outline(?:-?color)?|fill|stroke|caret-?color|accent-?color|text-?decoration-?color|column-?rule-?color|box-?shadow|text-?shadow)$/i;
 
+const COLOUR_ATTRIBUTE = new Set(["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"]);
+
 /** True when a value names a CSS colour word once token references such as var(--id-blue) are removed. */
 function hasNamedColour(value) {
   const words = value.replace(/var\(\s*--[\w-]+\s*\)/g, " ").toLowerCase().match(/[a-z]+/g) ?? [];
@@ -85,7 +87,24 @@ const noColourValues = {
     const services = context.sourceCode.parserServices;
     if (services?.defineTemplateBodyVisitor) {
       return services.defineTemplateBodyVisitor(
-        { VLiteral: (node) => check(node, node.value), ...script },
+        {
+          VLiteral: (node) => check(node, node.value),
+          // Static colour attributes: style="color: red", fill="blue", stroke, stop-color and similar.
+          VAttribute: (node) => {
+            if (node.directive || !node.value) return;
+            const name = node.key.name.toLowerCase();
+            const value = node.value.value;
+            const bad =
+              name === "style"
+                ? value.split(";").some((decl) => {
+                    const [prop, ...rest] = decl.split(":");
+                    return COLOUR_PROPERTY.test((prop ?? "").trim()) && hasNamedColour(rest.join(":"));
+                  })
+                : COLOUR_ATTRIBUTE.has(name) && hasNamedColour(value);
+            if (bad) context.report({ node, message: MESSAGE });
+          },
+          ...script,
+        },
         script,
       );
     }

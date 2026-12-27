@@ -45,6 +45,18 @@ for (const style of ["{ color: 'red' }", "{ backgroundColor: 'navy' }", "{ 'bord
   });
 }
 
+for (const attr of ['style="color: red"', 'style="padding: 2px; background-color: navy"', 'fill="blue"', 'stroke="white"', 'stop-color="teal"']) {
+  test(`static attribute ${attr} fails the lint`, async () => {
+    assert.ok((await rules(vue(`<svg><path ${attr} /></svg>`), "src/x/ColourAttributes.vue")).includes("local/no-colour-values"));
+  });
+}
+
+test("static attributes with tokens pass", async () => {
+  const colourRules = async (code, file) => (await rules(code, file)).filter((r) => r.startsWith("local/"));
+  const ok = '<svg><path style="color: var(--id-blue)" fill="var(--id-blue)" stroke="currentColor" title="blue" /></svg>';
+  assert.deepEqual(await colourRules(vue(ok), "src/x/TokenAttributes.vue"), []);
+});
+
 test("named colours in script colour properties fail the lint", async () => {
   assert.ok((await rules(`export const s = { color: "white" };\n`, "src/x/h.ts")).includes("local/no-colour-values"));
 });
