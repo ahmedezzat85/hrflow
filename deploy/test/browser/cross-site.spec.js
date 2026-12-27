@@ -1,8 +1,7 @@
 // SIGN-5b: a browser signed in to both services. A script on each hostname tries to read, change and frame the
 // other service, and all of it fails. Each service's own pages and a person opening a link still work.
-// The two attack tests run their scripts on an address of each hostname that has no page, with that page's own
-// Content Security Policy off for those two tests only, so what stops them is the other service, not the page
-// they run on. Every other browser test, including the link test here, runs with the normal browser and CSP on.
+// The two attack tests run their scripts on an address of each hostname that has no page, with CSP disabled for
+// these two test contexts (bypassCSP), so what stops them is the other service, not the page they run on. Every other browser test, including the link test here, runs with the normal browser and CSP on.
 import { test, expect } from '@playwright/test';
 
 const FAKE_GOOGLE = 'http://127.0.0.1:58082';
@@ -85,7 +84,7 @@ async function attack(page, target, readPath, changePath, framePath) {
   }, { target, readPath, changePath, framePath });
 }
 
-test.describe('page policy off on the attacking page only', () => {
+test.describe('CSP disabled for these two test contexts', () => {
   // Without this the attacking page's own connect-src would stop the script before the other service sees it.
   test.use({ bypassCSP: true });
 
