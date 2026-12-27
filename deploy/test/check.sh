@@ -61,7 +61,7 @@ scan='set -u
   [ -e "$expected" ] || { echo "SCAN-ERROR: $expected missing"; exit 2; }
   paths=""; for p in "$@"; do [ -e "$p" ] && paths="$paths $p"; done
   find / -xdev \( -path /proc -o -path /sys \) -prune -o \( -name fake-google -o -name hrflow-start \
-    -o -name make_cert.py -o -name test-proxy.conf -o -name "test-boot*" \) -print || { echo "SCAN-ERROR: find"; exit 3; }
+    -o -name make_cert.py -o -name test-proxy.conf -o -name app_person.py -o -name "test-boot*" \) -print || { echo "SCAN-ERROR: find"; exit 3; }
   grep -rIl HRFLOW-TEST-STACK-ONLY $paths; rc=$?
   [ "$rc" -le 1 ] || { echo "SCAN-ERROR: grep $rc"; exit 4; }
   echo SCAN-DONE'
