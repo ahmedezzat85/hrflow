@@ -165,6 +165,22 @@ async def refuse_cross_site_writes(request: Request, call_next):
 
 
 @app.middleware("http")
+async def refuse_cross_site_reads(request: Request, call_next):
+    """SIGN-5b, link on only: a page on another hostname cannot read under /api (browser_reads.py). Skipped, like
+    the write check, when ALLOWED_ORIGINS is "*" (local prototyping; refused in production)."""
+    if Config.PLATFORM_LINK_ENABLED and Config.ALLOWED_ORIGINS != "*":
+        from browser_reads import allowed_origins, read_refusal
+        headers = {k: request.headers[k] for k in ("origin", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest")
+                   if k in request.headers}
+        reason = read_refusal(request.method, request.url.path, headers, request.headers.get("host", ""),
+                              allowed_origins(Config.ALLOWED_ORIGINS))
+        if reason:
+            logger.warning("Refused cross-site %s %s: %s", request.method, request.url.path, reason)
+            return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
