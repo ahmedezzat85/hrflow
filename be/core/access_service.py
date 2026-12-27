@@ -417,6 +417,21 @@ class AccessService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User #{user_id} not found")
         return user
 
+    def _lock_user_for_role_change(self, user_id: int) -> UserDB:
+        """Loads the user with a row lock held until commit (PostgreSQL; SQLite has one writer anyway)
+        and reloads its role rows, so checks see the roles as they are after any other change commits."""
+        user = (
+            self.db.query(UserDB)
+            .filter(UserDB.id == user_id)
+            .populate_existing()
+            .with_for_update()
+            .first()
+        )
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User #{user_id} not found")
+        self.db.expire(user, ["user_roles"])
+        return user
+
     def _get_assignable_role(self, role_id: int) -> RoleDB:
         """Loads a role that may be assigned to a user. The Employee role is derived, never assigned."""
         role = self.db.query(RoleDB).filter(RoleDB.id == role_id).first()
@@ -517,7 +532,9 @@ class AccessService:
         if area is not None and area not in ROLE_AREAS:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown role area '{area}'.")
 
-        user = self.get_user_by_id(user_id)
+        # Role changes for one user run one at a time: the user's row is locked before its
+        # roles are read, so two edits of different slots cannot both pass the R3 check.
+        user = self._lock_user_for_role_change(user_id)
         actor_email = (actor_user.get("email") or "").strip().lower()
         actor_uid = actor_user.get("uid") or actor_user.get("id")
 

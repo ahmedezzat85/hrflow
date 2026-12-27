@@ -31,7 +31,7 @@ async function loadWithSession(page, session) {
 }
 
 const appOnlySession = (extra = {}) => ({
-  portal: 'employee', roles: ['Support agent'], employee_id: null, name: 'Sam Field', permissions: APP_KEYS, ...extra,
+  portal: 'employee', roles: ['Sample desk role'], employee_id: null, name: 'Sam Field', permissions: APP_KEYS, ...extra,
 });
 
 test('App-only person sees a plain page naming their apps as text when no Support address is set', async ({ page }) => {

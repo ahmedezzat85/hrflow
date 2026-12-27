@@ -167,6 +167,20 @@ def test_role_cannot_sit_in_the_other_areas_slot(app_client):
 # Wrong-area keys
 # ---------------------------------------------------------------------------
 
+def test_super_admin_is_the_one_hrflow_role_that_holds_app_keys(app_client):
+    """D-077 decision 2: the locked Super-Admin stays an HRFlow role and holds every key, app keys too."""
+    from core.permission_catalog import all_keys, is_app_key
+    with get_db_context() as db:
+        from core.role_seed import sync_catalog
+        sync_catalog(db)
+        sa_role = db.query(RoleDB).filter(RoleDB.system_key == "super_admin").one()
+        keys = {p.key for p in sa_role.permissions}
+        assert sa_role.area == "hrflow" and sa_role.is_locked
+        assert {k for k in all_keys() if is_app_key(k)} <= keys
+        others = db.query(RoleDB).filter(RoleDB.system_key != "super_admin", RoleDB.area == "hrflow").all()
+        assert all(not is_app_key(p.key) for r in others for p in r.permissions)
+
+
 def test_wrong_area_key_refused(app_client):
     admin = create_test_user("sa.wrongkey@example.test", role_key="super_admin")
     # App key in an HRFlow role (area defaults to hrflow).
@@ -265,8 +279,8 @@ def test_external_user_keeps_at_least_one_role_of_either_area(app_client):
 
 # ---------------------------------------------------------------------------
 # Migration 0097
-# The revision 0097 builds on (main's head before it; becomes 0096 once SIGN-2c merges).
-PREVIOUS_HEAD = "0095_user_public_id"
+# The revision 0097 builds on.
+PREVIOUS_HEAD = "0096_app_sign_in_codes"
 # ---------------------------------------------------------------------------
 
 def _alembic_cfg(db_url, monkeypatch):
@@ -279,27 +293,43 @@ def _alembic_cfg(db_url, monkeypatch):
     return cfg
 
 
+def _perm_id(conn, key):
+    pid = conn.execute(sa.text("SELECT id FROM permissions WHERE key = :k"), {"k": key}).scalar()
+    if not pid:
+        conn.execute(sa.text("INSERT INTO permissions (key) VALUES (:k)"), {"k": key})
+        pid = conn.execute(sa.text("SELECT id FROM permissions WHERE key = :k"), {"k": key}).scalar()
+    return pid
+
+
+def _grant(conn, role_id, key):
+    conn.execute(sa.text("INSERT INTO role_permissions (role_id, permission_id) VALUES (:r, :p)"),
+                 {"r": role_id, "p": _perm_id(conn, key)})
+
+
 def _seed_before_0097(conn):
-    """Made-up data as it looks before SIGN-1b: one role per user, plus a custom app-only role."""
+    """Made-up data as it looks before SIGN-1b: one role per user. Super-Admin holds an app key
+    (the documented exception); 'Desk test' is a custom role that holds one too."""
     role_ids = {k: i for i, k in conn.execute(sa.text("SELECT id, system_key FROM roles WHERE system_key IS NOT NULL"))}
-    conn.execute(sa.text("INSERT INTO roles (name, is_locked, description) VALUES ('Desk only test', false, 'x')"))
-    conn.execute(sa.text("INSERT INTO roles (name, is_locked, description) VALUES ('Mixed test', false, 'x')"))
-    desk_id = conn.execute(sa.text("SELECT id FROM roles WHERE name = 'Desk only test'")).scalar()
-    mixed_id = conn.execute(sa.text("SELECT id FROM roles WHERE name = 'Mixed test'")).scalar()
-    for key in ("desk.ticket.read", "hr.employee.read"):
-        if not conn.execute(sa.text("SELECT id FROM permissions WHERE key = :k"), {"k": key}).scalar():
-            conn.execute(sa.text("INSERT INTO permissions (key) VALUES (:k)"), {"k": key})
-    perm = {k: conn.execute(sa.text("SELECT id FROM permissions WHERE key = :k"), {"k": k}).scalar()
-            for k in ("desk.ticket.read", "hr.employee.read")}
-    for rid, key in ((desk_id, "desk.ticket.read"), (mixed_id, "desk.ticket.read"), (mixed_id, "hr.employee.read")):
-        conn.execute(sa.text("INSERT INTO role_permissions (role_id, permission_id) VALUES (:r, :p)"),
-                     {"r": rid, "p": perm[key]})
-    assignments = {1: role_ids["super_admin"], 2: role_ids["financial_admin"], 3: desk_id, 4: mixed_id}
+    conn.execute(sa.text("INSERT INTO roles (name, is_locked, description) VALUES ('Plain test', false, 'x')"))
+    conn.execute(sa.text("INSERT INTO roles (name, is_locked, description) VALUES ('Desk test', false, 'x')"))
+    plain_id = conn.execute(sa.text("SELECT id FROM roles WHERE name = 'Plain test'")).scalar()
+    desk_id = conn.execute(sa.text("SELECT id FROM roles WHERE name = 'Desk test'")).scalar()
+    _grant(conn, role_ids["super_admin"], "desk.ticket.read")
+    _grant(conn, plain_id, "hr.employee.read")
+    _grant(conn, desk_id, "hr.employee.read")
+    _grant(conn, desk_id, "desk.ticket.read")
+    assignments = {1: role_ids["super_admin"], 2: role_ids["financial_admin"], 3: plain_id, 4: desk_id}
     for uid, rid in assignments.items():
         conn.execute(sa.text("INSERT INTO users (id, email, public_id) VALUES (:i, :e, :p)"),
                      {"i": uid, "e": f"m{uid}@example.test", "p": f"00000000-0000-4000-8000-00000000000{uid}"})
         conn.execute(sa.text("INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)"), {"u": uid, "r": rid})
-    return assignments, desk_id, mixed_id
+    return assignments, role_ids["super_admin"], desk_id
+
+
+def _role_keys(conn, role_id):
+    return {k for (k,) in conn.execute(sa.text(
+        "SELECT p.key FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = :r"
+    ), {"r": role_id})}
 
 
 def _check_0097_roundtrip(url, cfg):
@@ -308,26 +338,45 @@ def _check_0097_roundtrip(url, cfg):
     engine = sa.create_engine(url)
     try:
         with engine.begin() as conn:
-            assignments, desk_id, mixed_id = _seed_before_0097(conn)
+            assignments, sa_id, desk_id = _seed_before_0097(conn)
             roles_before = conn.execute(sa.text("SELECT COUNT(*) FROM roles")).scalar()
+            grants_before = conn.execute(sa.text("SELECT COUNT(*) FROM role_permissions")).scalar()
+        with engine.connect() as conn:
+            schema_before = {t: [(c["name"], c["nullable"]) for c in sa.inspect(conn).get_columns(t)] for t in ("roles", "user_roles")}
+
+        # A custom role holding an app key stops the upgrade, names the role and changes nothing.
+        with pytest.raises(RuntimeError, match="'Desk test' hold Contracts or Support Desk permissions"):
+            command.upgrade(cfg, "0097_role_area")
+        with engine.connect() as conn:
+            assert {t: [(c["name"], c["nullable"]) for c in sa.inspect(conn).get_columns(t)] for t in ("roles", "user_roles")} == schema_before
+            assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == PREVIOUS_HEAD
+            assert conn.execute(sa.text("SELECT COUNT(*) FROM role_permissions")).scalar() == grants_before
+            assert "desk.ticket.read" in _role_keys(conn, desk_id)
+
+        # The administrator removes the key from that role and runs it again.
+        with engine.begin() as conn:
+            conn.execute(sa.text("DELETE FROM role_permissions WHERE role_id = :r AND permission_id = :p"),
+                         {"r": desk_id, "p": _perm_id(conn, "desk.ticket.read")})
         command.upgrade(cfg, "0097_role_area")
         with engine.begin() as conn:
-            # Every current role and assignment is kept.
+            # Every role, grant and assignment is kept, and everything is an HRFlow role.
             assert conn.execute(sa.text("SELECT COUNT(*) FROM roles")).scalar() == roles_before
-            kept = dict(conn.execute(sa.text("SELECT user_id, role_id FROM user_roles")).fetchall())
-            assert kept == assignments
-            areas = dict(conn.execute(sa.text("SELECT id, area FROM roles")).fetchall())
-            assert areas[desk_id] == "apps" and areas[mixed_id] == "hrflow"
-            assert {a for rid, a in areas.items() if rid not in (desk_id,)} == {"hrflow"}
-            ur_area = dict(conn.execute(sa.text("SELECT user_id, area FROM user_roles")).fetchall())
-            assert ur_area == {1: "hrflow", 2: "hrflow", 3: "apps", 4: "hrflow"}
-            # User 2 (Finance) may now add the app role.
-            conn.execute(sa.text("INSERT INTO user_roles (user_id, role_id, area) VALUES (2, :r, 'apps')"), {"r": desk_id})
+            assert conn.execute(sa.text("SELECT COUNT(*) FROM role_permissions")).scalar() == grants_before - 1
+            assert dict(conn.execute(sa.text("SELECT user_id, role_id FROM user_roles")).fetchall()) == assignments
+            assert {a for (a,) in conn.execute(sa.text("SELECT area FROM roles"))} == {"hrflow"}
+            assert {a for (a,) in conn.execute(sa.text("SELECT area FROM user_roles"))} == {"hrflow"}
+            # Super-Admin stays a locked HRFlow role and keeps its app key (the exception).
+            assert "desk.ticket.read" in _role_keys(conn, sa_id)
+            # A new app role can be added next to user 2's Finance role.
+            conn.execute(sa.text("INSERT INTO roles (name, is_locked, description, area) "
+                                 "VALUES ('New app test', false, 'x', 'apps')"))
+            app_id = conn.execute(sa.text("SELECT id FROM roles WHERE name = 'New app test'")).scalar()
+            conn.execute(sa.text("INSERT INTO user_roles (user_id, role_id, area) VALUES (2, :r, 'apps')"), {"r": app_id})
         # A second HRFlow role is still refused.
         with pytest.raises(IntegrityError):
             with engine.begin() as conn:
                 conn.execute(sa.text("INSERT INTO user_roles (user_id, role_id, area) VALUES (2, :r, 'hrflow')"),
-                             {"r": mixed_id})
+                             {"r": desk_id})
         # Downgrade refuses while user 2 holds two roles; nothing changes.
         with pytest.raises(RuntimeError, match="hold two roles"):
             command.downgrade(cfg, PREVIOUS_HEAD)
@@ -374,16 +423,84 @@ def test_migration_0097_on_a_fresh_database_matches_the_model(tmp_path, monkeypa
 PG_ADMIN_URL = os.getenv("HRFLOW_TEST_PG_ADMIN_URL")
 
 
-@pytest.mark.skipif(not PG_ADMIN_URL, reason="needs a throwaway PostgreSQL server (HRFLOW_TEST_PG_ADMIN_URL)")
-def test_migration_0097_on_throwaway_postgresql(monkeypatch):
+from contextlib import contextmanager
+
+
+@contextmanager
+def _throwaway_pg(monkeypatch):
     name = f"hrflow_sign1b_{uuid.uuid4().hex[:10]}"
     admin_engine = sa.create_engine(PG_ADMIN_URL, isolation_level="AUTOCOMMIT")
     with admin_engine.connect() as conn:
         conn.execute(sa.text(f'CREATE DATABASE "{name}"'))
     url = PG_ADMIN_URL.rsplit("/", 1)[0] + f"/{name}"
     try:
-        _check_0097_roundtrip(url, _alembic_cfg(url, monkeypatch))
+        yield url, _alembic_cfg(url, monkeypatch)
     finally:
         with admin_engine.connect() as conn:
             conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin_engine.dispose()
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="needs a throwaway PostgreSQL server (HRFLOW_TEST_PG_ADMIN_URL)")
+def test_migration_0097_on_throwaway_postgresql(monkeypatch):
+    with _throwaway_pg(monkeypatch) as (url, cfg):
+        _check_0097_roundtrip(url, cfg)
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="needs a throwaway PostgreSQL server (HRFLOW_TEST_PG_ADMIN_URL)")
+def test_two_role_changes_for_one_external_user_run_one_at_a_time_postgresql(monkeypatch):
+    """Two admins clear different slots of the same external user at the same moment. The second
+    change waits for the first one's lock and then sees that only one role is left (R3)."""
+    from alembic import command
+    from fastapi import HTTPException
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import sessionmaker
+    from core.access_service import AccessService
+    from models_db import UserDB
+
+    with _throwaway_pg(monkeypatch) as (url, cfg):
+        command.upgrade(cfg, "head")
+        engine = sa.create_engine(url)
+        Session = sessionmaker(bind=engine)
+        try:
+            with Session() as db:
+                hr_role = RoleDB(name="Plain test", is_locked=False, description="x", area="hrflow")
+                app_role = RoleDB(name="App test", is_locked=False, description="x", area="apps")
+                actor = UserDB(email="admin.one@example.test", name="Admin One")
+                target = UserDB(email="field.agent@example.test", name="Field Agent", employee_id=None)
+                db.add_all([hr_role, app_role, actor, target])
+                db.flush()
+                db.add_all([UserRoleDB(user_id=target.id, role_id=hr_role.id, area="hrflow"),
+                            UserRoleDB(user_id=target.id, role_id=app_role.id, area="apps")])
+                db.commit()
+                target_id, hr_role_id, actor_info = target.id, hr_role.id, {"email": actor.email, "uid": actor.id}
+
+            first, second = Session(), Session()
+            try:
+                # First change: holds the user's lock and has removed the app role, not yet committed.
+                AccessService(first)._lock_user_for_role_change(target_id)
+                first.query(UserRoleDB).filter(UserRoleDB.user_id == target_id, UserRoleDB.area == "apps").delete()
+                first.flush()
+
+                # Second change (clear the HRFlow role) cannot read the roles while the first holds the lock.
+                second.execute(sa.text("SET lock_timeout = '300ms'"))
+                with pytest.raises(OperationalError):
+                    AccessService(second).set_user_role(target_id, None, actor_info, area="hrflow")
+                second.rollback()
+
+                first.commit()
+
+                # Run again after the first change: it now sees the HRFlow role is the last one.
+                with pytest.raises(HTTPException) as refused:
+                    AccessService(second).set_user_role(target_id, None, actor_info, area="hrflow")
+                assert refused.value.status_code == 409
+                second.rollback()
+            finally:
+                first.close()
+                second.close()
+
+            with Session() as db:
+                left = {(r.area, r.role_id) for r in db.query(UserRoleDB).filter(UserRoleDB.user_id == target_id)}
+                assert left == {("hrflow", hr_role_id)}
+        finally:
+            engine.dispose()

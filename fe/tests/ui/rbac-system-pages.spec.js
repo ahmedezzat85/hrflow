@@ -186,7 +186,7 @@ test.describe('RBAC Slice 7b: Roles and Users Management Pages', () => {
     // One role per user: radio buttons, and the derived Employee role is never offered
     await expect(assignModal.locator('#assignRolesChecklist input[type="checkbox"]')).toHaveCount(0);
     await expect(assignModal.locator('input[data-role-name="Employee"]')).toHaveCount(0);
-    await expect(assignModal.locator('#assignRolesChecklist label:has-text("No additional role") input')).toBeChecked();
+    await expect(assignModal.locator('#assignRolesChecklist label:has-text("No HRFlow role") input')).toBeChecked();
 
     // Selecting a second role replaces the first
     await assignModal.locator('input[data-role-name="HR-Admin"]').check();

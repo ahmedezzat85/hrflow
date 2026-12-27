@@ -11,6 +11,8 @@
   let _systemUsers = [];
   let _currentEditingRoleId = null;
   let _currentAssignUserId = null;
+  // Each opening of the assign modal gets a number; a slow load for an older opening is dropped.
+  let _assignModalSeq = 0;
   let _userExplicitPermissions = new Set();
   let _pickerReadOnly = false;
   let _userSearchTimer = null;
@@ -208,8 +210,8 @@
     // App roles (D-077): Contracts and Support Desk keys only, held next to an HRFlow role.
     {
       id: 6,
-      name: "Support agent",
-      description: "Open and work tickets",
+      name: "Sample desk role",
+      description: "Made-up app role for the demo data",
       system_key: null,
       area: "apps",
       is_locked: false,
@@ -218,8 +220,8 @@
     },
     {
       id: 7,
-      name: "Contracts officer",
-      description: "Clients, contracts and billing requests",
+      name: "Sample contracts role",
+      description: "Made-up app role for the demo data",
       system_key: null,
       area: "apps",
       is_locked: false,
@@ -234,7 +236,7 @@
     { id: 1, name: "Sarah Connor", email: "sarah@voyance.com", employee_id: 1, is_external: false, is_self: true, archived_at: null, role: { id: 1, name: "Super-Admin", system_key: "super_admin", area: "hrflow" }, app_role: null },
     { id: 2, name: "John Doe", email: "john@voyance.com", employee_id: 2, is_external: false, archived_at: null, role: null, app_role: null },
     { id: 3, name: "Alex Rivera", email: "alex@voyance.com", employee_id: 3, is_external: false, archived_at: null, role: { id: 2, name: "HR-Admin", system_key: "hr_admin", area: "hrflow" }, app_role: null },
-    { id: 4, name: "Elena Rostova", email: "elena@voyance.com", employee_id: 4, is_external: false, archived_at: null, role: { id: 3, name: "Financial-Admin", system_key: "financial_admin", area: "hrflow" }, app_role: { id: 7, name: "Contracts officer", system_key: null, area: "apps" } },
+    { id: 4, name: "Elena Rostova", email: "elena@voyance.com", employee_id: 4, is_external: false, archived_at: null, role: { id: 3, name: "Financial-Admin", system_key: "financial_admin", area: "hrflow" }, app_role: { id: 7, name: "Sample contracts role", system_key: null, area: "apps" } },
     { id: 5, name: "Marcus Vance", email: "marcus@voyance.com", employee_id: 5, is_external: false, archived_at: null, role: { id: 4, name: "Payroll-Maker", system_key: "payroll_maker", area: "hrflow" }, app_role: null },
     { id: 6, name: "Priya Nair", email: "priya@partner.example", employee_id: null, is_external: true, archived_at: null, role: { id: 3, name: "Financial-Admin", system_key: "financial_admin", area: "hrflow" }, app_role: null }
   ];
@@ -775,7 +777,7 @@
       const hrflowBadge = assignedRole
         ? `<span class="badge badge-role" style="background:transparent; color:inherit; font-weight:600; font-size:inherit; padding:0; border:0; display:inline;">${escHtml(assignedRole.name)}</span>`
         : (u.employee_id || !appRole
-          ? `<span style="color:var(--ink-muted); font-size:12.5px; font-weight:normal;">${u.employee_id ? 'Employee access only' : 'No role'}</span>`
+          ? `<span style="color:var(--ink-muted); font-size:12.5px; font-weight:normal;">${u.employee_id ? 'Employee self-service' : 'No HRFlow role'}</span>`
           : '');
       // The optional Contracts and Support Desk role sits under the HRFlow role (D-077).
       const appBadge = appRole
@@ -838,10 +840,14 @@
 
   window.openAssignRolesModal = async function(userId) {
     _currentAssignUserId = userId;
-    const user = _systemUsers.find(u => u.id === userId);
-    if (!user) return;
+    const seq = ++_assignModalSeq;
+    if (!_systemUsers.some(u => u.id === userId)) return;
 
     await loadRoles();
+    // Another user was picked while the roles loaded: that newer opening fills the modal.
+    if (seq !== _assignModalSeq || _currentAssignUserId !== userId) return;
+    const user = _systemUsers.find(u => u.id === userId);
+    if (!user) return;
 
     const isLinkedEmployee = !!user.employee_id;
     const display = document.getElementById('assignUserDisplay');
@@ -858,8 +864,8 @@
     const note = document.getElementById('assignRoleNote');
     if (note) {
       note.textContent = isLinkedEmployee
-        ? 'Employee access is automatic for this user. You can add one role on top of it.'
-        : 'External user: at least one role is required, HRFlow or app. To remove access, archive the user.';
+        ? 'Employee self-service is automatic for this user. Pick an HRFlow role and an app role below; either can stay empty.'
+        : 'External user: keep at least one of the two, an HRFlow role or an app role. To remove access, archive the user.';
     }
 
     const current = getUserRole(user);
@@ -875,8 +881,9 @@
           role.name, role.description, 'data-role-name'));
       // A linked employee keeps the Employee baseline; an external user may rely on the app role alone.
       const noneOption = roleOption('assignRoleChoice', null, !current,
-        isLinkedEmployee ? 'No additional role' : 'No HRFlow role',
-        isLinkedEmployee ? 'Employee access only' : 'Only the app role below', 'data-role-name');
+        'No HRFlow role',
+        isLinkedEmployee ? 'Leaves the HRFlow role empty; employee self-service stays' : 'Leaves the HRFlow role empty',
+        'data-role-name');
       checklist.innerHTML = noneOption + options.join('');
     }
 
@@ -887,7 +894,7 @@
         !!currentApp && (currentApp.id === role.id || currentApp.name === role.name),
         role.name, role.description, 'data-app-role-name'));
       const noneOption = roleOption('assignAppRoleChoice', null, !currentApp,
-        'No app role', 'No access to Contracts or Support Desk', 'data-app-role-name');
+        'No app role', 'Leaves the app role empty', 'data-app-role-name');
       appChecklist.innerHTML = noneOption + options.join('');
     }
     const appEmpty = document.getElementById('assignAppRoleEmpty');
@@ -902,10 +909,16 @@
     return isNaN(parsedId) ? null : parsedId;
   }
 
+  const AREA_ROLE_LABEL = { [AREA_HRFLOW]: 'HRFlow role', [AREA_APPS]: 'App role' };
+
   window.saveUserRoleAssignments = async function(evt) {
     const btn = (evt && evt.currentTarget) || document.getElementById('assignRolesSaveBtn');
-    const user = _systemUsers.find(u => u.id === _currentAssignUserId);
+    // The whole save works on the user the modal was opened for, even if another one is opened meanwhile.
+    const userId = _currentAssignUserId;
+    const seq = _assignModalSeq;
+    const user = _systemUsers.find(u => u.id === userId);
     if (!user) return;
+    const stillOpenForUser = () => seq === _assignModalSeq && _currentAssignUserId === userId;
 
     const roleId = selectedRoleId('#assignRolesChecklist input[name="assignRoleChoice"]:checked');
     const appRoleId = selectedRoleId('#assignAppRoleChecklist input[name="assignAppRoleChoice"]:checked');
@@ -925,6 +938,7 @@
     changes.sort((a, b) => (a.roleId === null) - (b.roleId === null));
 
     setButtonLoading(btn, true, 'Saving...');
+    const saved = [];
     try {
       if (isMockMode()) {
         const picked = _systemRoles.find(r => r.id === roleId);
@@ -936,15 +950,28 @@
         renderUsersTable();
       } else {
         for (const change of changes) {
-          await Api.setUserRole(_currentAssignUserId, change.roleId, change.area);
+          await Api.setUserRole(userId, change.roleId, change.area);
+          saved.push(change.area);
         }
         toast('Role saved');
-        closeModal('assignRolesModal');
+        if (stillOpenForUser()) closeModal('assignRolesModal');
         await loadUsers();
       }
     } catch (err) {
-      toast(err.message || 'Failed to save role', 'fa-solid fa-triangle-exclamation');
-      if (!isMockMode()) await loadUsers();
+      const reason = err.message || 'Failed to save role';
+      if (saved.length) {
+        // One change was stored and the next one was refused: say exactly which.
+        const kept = saved.map(a => AREA_ROLE_LABEL[a]).join(' and ');
+        const failed = changes.filter(c => !saved.includes(c.area)).map(c => AREA_ROLE_LABEL[c.area]).join(' and ');
+        toast(`${kept} saved. ${failed} not saved: ${reason}`, 'fa-solid fa-triangle-exclamation');
+      } else {
+        toast(reason, 'fa-solid fa-triangle-exclamation');
+      }
+      if (!isMockMode()) {
+        // Show the roles as they are now stored.
+        await loadUsers();
+        if (saved.length && stillOpenForUser()) await window.openAssignRolesModal(userId);
+      }
     } finally {
       setButtonLoading(btn, false);
     }

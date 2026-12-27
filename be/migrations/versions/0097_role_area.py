@@ -4,8 +4,9 @@ Platform plan, SIGN-1b (D-077 decision 1). A user may hold one HRFlow role and,
 next to it, one optional role for Contracts and Support Desk.
 
 Adds roles.area and user_roles.area ("hrflow" or "apps"); every existing row is
-"hrflow". A custom role whose keys are all Contracts or Support Desk keys becomes
-an "apps" role, together with its assignments. The unique rule changes from one
+"hrflow". If a role other than the locked Super-Admin holds a Contracts or Support
+Desk key, the upgrade stops first with a message naming the role, and changes
+nothing; the administrator removes the keys and runs it again. The unique rule changes from one
 role per user to one role per user and area, and a composite key keeps
 user_roles.area equal to the role's area. Nothing is dropped from existing data.
 
@@ -16,11 +17,10 @@ The downgrade refuses while anyone holds two roles, instead of dropping one
 silently.
 
 Revision ID: 0097_role_area
-Revises: 0095_user_public_id
+Revises: 0096_app_sign_in_codes
 Create Date: 2026-12-27
 
-Numbered 0097 after SIGN-2b (0095) and SIGN-2c (0096). Until SIGN-2c merges it revises main's
-head (0095); afterwards down_revision becomes 0096.
+Numbered 0097 after SIGN-2b (0095) and SIGN-2c (0096).
 """
 from typing import Sequence, Union
 
@@ -29,12 +29,11 @@ from alembic import op
 from sqlalchemy import text
 
 revision: str = '0097_role_area'
-down_revision: Union[str, None] = '0095_user_public_id'
+down_revision: Union[str, None] = '0096_app_sign_in_codes'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 AREA_CHECK = "area IN ('hrflow', 'apps')"
-APP_KEY_PREFIXES = ('contracts.', 'desk.')
 OLD_UNIQUE = 'uq_user_roles_user'
 NEW_UNIQUE = 'uq_user_roles_user_area'
 ROLES_UNIQUE = 'uq_roles_id_area'
@@ -77,33 +76,39 @@ def _ensure_area_column(table):
             )
 
 
-def _mark_app_roles():
-    """A custom role whose keys are all Contracts or Support Desk keys belongs to the apps area."""
+def _refuse_app_keys_outside_super_admin():
+    """Stops the upgrade when a role other than Super-Admin holds a Contracts or Support Desk key.
+
+    Every existing role becomes an HRFlow role, and an HRFlow role may not hold app keys. Only the
+    locked Super-Admin is the documented exception (D-077 decision 2). Nothing is changed or removed
+    automatically: the administrator removes those keys from the role (and, after the upgrade, gives
+    them to a new app role) and runs the upgrade again.
+    """
     bind = op.get_bind()
+    if 'role_permissions' not in sa.inspect(bind).get_table_names():
+        return
     rows = bind.execute(text(
-        "SELECT r.id, p.key FROM roles r "
+        "SELECT DISTINCT r.name FROM roles r "
         "JOIN role_permissions rp ON rp.role_id = r.id "
         "JOIN permissions p ON p.id = rp.permission_id "
-        "WHERE r.system_key IS NULL"
+        "WHERE (r.system_key IS NULL OR r.system_key <> 'super_admin') "
+        "AND (p.key LIKE 'contracts.%' OR p.key LIKE 'desk.%') "
+        "ORDER BY r.name"
     )).fetchall()
-    keys_by_role = {}
-    for role_id, key in rows:
-        keys_by_role.setdefault(role_id, []).append(key or '')
-    app_role_ids = [
-        rid for rid, keys in keys_by_role.items()
-        if keys and all(k.startswith(APP_KEY_PREFIXES) for k in keys)
-    ]
-    if not app_role_ids:
-        return
-    ids = sa.bindparam('ids', expanding=True)
-    bind.execute(text("UPDATE roles SET area = 'apps' WHERE id IN :ids").bindparams(ids), {'ids': app_role_ids})
-    bind.execute(text("UPDATE user_roles SET area = 'apps' WHERE role_id IN :ids").bindparams(ids), {'ids': app_role_ids})
+    if rows:
+        names = ", ".join(f"'{r[0]}'" for r in rows)
+        raise RuntimeError(
+            f"0097_role_area stopped: role(s) {names} hold Contracts or Support Desk permissions. "
+            "Every existing role becomes an HRFlow role, which may not hold them (only Super-Admin may). "
+            "Remove those permissions from the role(s), run the upgrade again, then give them to a new "
+            "app role on the Access page. Nothing was changed."
+        )
 
 
 def upgrade() -> None:
+    _refuse_app_keys_outside_super_admin()
     _ensure_area_column('roles')
     _ensure_area_column('user_roles')
-    _mark_app_roles()
 
     roles_unique = _unique_names('roles')
     roles_checks = _check_names('roles')
