@@ -113,6 +113,10 @@ const HomePage = (() => {
   // opts.appsOnly: true for a person without HRFlow; no HRFlow route closes the page for them.
   function show(opts) {
     if (opts && opts.appsOnly) appsOnly = true;
+    // SIGN-6d: Home can open from the phone drawer (the strip logo) or by Back; close the drawer, its backdrop and
+    // any open menu first, so nothing of the portal stays above Home.
+    if (typeof closeAllSidebars === 'function') closeAllSidebars();
+    if (typeof closeTopbarPopovers === 'function') closeTopbarPopovers();
     render();
     const screen = document.getElementById('home-screen');
     if (!screen.hidden) return;
