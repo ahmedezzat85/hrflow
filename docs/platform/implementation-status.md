@@ -125,6 +125,30 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 M2 demo (plan section 7) ran on the test stack at 276d8be on 2026-12-27: all six steps passed.
 
+## Checkpoints
+
+What each one shows is in the [implementation plan](implementation-plan.md), section 2a. States: Planned, Ready for you, Good, Fixes needed.
+
+| Checkpoint | State | Date | The owner's answer |
+|---|---|---|---|
+| 3.1 | Planned | | |
+| 3.2 | Planned | | |
+| M3 demo | Planned | | |
+| 5.1 | Planned | | |
+| 5.2 | Planned | | |
+| M5 demo | Planned | | |
+| 6.1 | Planned | | |
+| M6 demo | Planned | | |
+| 8.1 | Planned | | |
+| M8 demo | Planned | | |
+| 9.1 | Planned | | |
+| 9.2 | Planned | | |
+| M9 demo | Planned | | |
+| 10.1 | Planned | | |
+| M10 demo | Planned | | |
+
+**Order (D-081):** M3, M5, M6, M8, M9, M10, then deployment: M4, M7, M11.
+
 ## Notes for M2
 
 - The detailed plans, their order and the owner's four decisions (D-077) are in [m2-story-plans.md](m2-story-plans.md). The owner accepted M1 and gave the go-ahead for M2 on 2026-12-27.
