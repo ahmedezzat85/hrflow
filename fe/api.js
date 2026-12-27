@@ -12,12 +12,15 @@ const SessionInfo = {
   _employeeId: null,
   _name: null,
   _permissions: [],
+  _signOutEverywhere: false,
   set(data) {
     this._portal = data.portal ?? 'employee';
     this._roles = Array.isArray(data.roles) ? data.roles : [];
     this._employeeId = data.employee_id ?? null;
     this._name = data.name ?? null;
     this._permissions = Array.isArray(data.permissions) ? data.permissions : [];
+    // SIGN-4b: "Sign out everywhere" is offered only when the server says so (the platform link is on).
+    this._signOutEverywhere = data.sign_out_everywhere === true;
     window.dispatchEvent(new CustomEvent("hrflow:session-changed", { detail: data }));
   },
   clear() {
@@ -26,6 +29,7 @@ const SessionInfo = {
     this._employeeId = null;
     this._name = null;
     this._permissions = [];
+    this._signOutEverywhere = false;
     window.dispatchEvent(new CustomEvent("hrflow:session-changed", { detail: null }));
   },
   getPortal() { return this._portal; },
@@ -37,6 +41,7 @@ const SessionInfo = {
     return this._permissions.includes(key);
   },
   isKnown() { return this._portal !== null; },
+  canSignOutEverywhere() { return this._signOutEverywhere; },
 };
 
 let _sessionExpiredHandled = false;
@@ -291,6 +296,11 @@ function _consumeLoginError(onError) {
   if (typeof onError === "function") onError(new Error(LOGIN_ERROR_MESSAGES[code] || LOGIN_ERROR_MESSAGES.failed));
 }
 
+// The signed-out screen's "Sign in" (SIGN-4b): goes to Google sign-in at once.
+function startGoogleSignIn() {
+  window.location.assign(_googleSignInUrl());
+}
+
 // onSuccess is unused (the page reloads after Google redirects back); the argument is kept for the call sites.
 function initGoogleSignIn(containerId, onSuccess, onError) {
   const container = document.getElementById(containerId);
@@ -321,6 +331,17 @@ const Api = {
     try { await apiRequest("POST", "/api/auth/logout", null, false); } catch (_) { }
     SessionInfo.clear();
   },
+  // SIGN-4b, with the platform link on: sign-out that throws when it did not happen. A 401 (the session had already
+  // ended) goes to the session-expired login screen, as for any other request.
+  async logoutLinked() {
+    await apiRequest("POST", "/api/auth/logout");
+    SessionInfo.clear();
+  },
+  // SIGN-4b: ends every session of the signed-in person, in every browser and app. Throws when it did not happen.
+  async logoutEverywhere() {
+    await apiRequest("POST", "/api/auth/logout-everywhere");
+    SessionInfo.clear();
+  },
   isLoggedIn() { return SessionInfo.isKnown(); },
   // SIGN-6e: what waits on each HRFlow home card. Answers { status, data }: 200 with the counts, 403 when the person
   // holds no key that approves anything (nothing waits for them), anything else when the counts cannot be read.
@@ -337,6 +358,7 @@ const Api = {
     return { status: res.status, data };
   },
   getEmployees() { return apiRequest("GET", "/api/employees"); },
+  signOutUserEverywhere(userId) { return apiRequest("POST", `/api/access/users/${userId}/sign-out-everywhere`); },
   getEmployee(empId) { return apiRequest("GET", `/api/employees/${empId}`); },
   createEmployee(payload) { return apiRequest("POST", "/api/employees", payload); },
   updateEmployee(empId, payload) { return apiRequest("PUT", `/api/employees/${empId}`, payload); },

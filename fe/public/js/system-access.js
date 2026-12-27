@@ -765,6 +765,8 @@
       'background: var(--info-soft); color: var(--id-sky-ink);'
     ];
 
+    // SIGN-4b: offered only while the platform link is on (the server says so), and in mock mode.
+    const signOutAllOffered = mock || SessionInfo.canSignOutEverywhere();
     tbody.innerHTML = filtered.map((u, idx) => {
       const uid = Number(u.id);
       const isArchived = !!u.archived_at;
@@ -796,6 +798,9 @@
             <button class="btn btn-sm btn-outline btn-assign-roles" onclick="openAssignRolesModal(${uid})" ${isSelf ? `disabled title="${selfTitle}" style="display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--fv-outline); background: var(--fv-surface); color: var(--brand-ink); font-weight: 600; font-size: 12.5px; vertical-align: middle; opacity: 0.4; cursor: not-allowed;"` : 'title="Assign role" style="display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--fv-outline); background: var(--fv-surface); color: var(--brand-ink); font-weight: 600; font-size: 12.5px; vertical-align: middle;"'}>
               Change role
             </button>
+            ${signOutAllOffered && !isSelf ? `<button class="btn-sign-out-user" onclick="signOutUserEverywhere(${uid})" title="Sign out everywhere" aria-label="Sign out ${escHtml(u.name || u.email)} everywhere" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 2px; border: 0; background: transparent; border-radius: 8px; color: var(--ink-muted); vertical-align: middle; cursor: pointer;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"></path></svg>
+            </button>` : ''}
             <button class="btn-archive-user" onclick="${isSelf ? '' : `archiveUser(${uid})`}" ${isSelf ? `disabled title="${selfTitle}" style="display: inline-flex; width: 30px; height: 30px; margin-left: 2px; border: 0; background: transparent; opacity: 0; pointer-events: none; vertical-align: middle; cursor: default;"` : `title="Archive user account" aria-label="Archive ${escHtml(u.name || u.email)}" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 2px; border: 0; background: transparent; border-radius: 8px; color: var(--ink-muted); vertical-align: middle; cursor: pointer;"`}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"></path></svg>
             </button>`;
@@ -1003,6 +1008,27 @@
       }
     } catch (err) {
       toast(err.message || 'Failed to archive user', 'fa-solid fa-triangle-exclamation');
+    }
+  };
+
+  // SIGN-4b: an administrator signs a person out of every browser and app. Their API tokens are cancelled too.
+  window.signOutUserEverywhere = async function(userId) {
+    const user = _systemUsers.find(u => u.id === userId);
+    if (!user || user.is_self || user.archived_at) return;
+    const answer = await FinanceCommand.confirmAction({
+      title: 'Sign out everywhere?',
+      subtitle: user.name || user.email,
+      consequence: `Sign out "${user.email}" in every browser and phone, in every app? Their API tokens are cancelled too.`,
+      actionLabel: 'Sign out everywhere',
+      icon: 'fa-solid fa-laptop',
+      severity: 'warning',
+    });
+    if (!answer.confirmed) return;
+    try {
+      if (!isMockMode()) await Api.signOutUserEverywhere(userId);
+      toast(`${user.name || user.email} is signed out everywhere`);
+    } catch (err) {
+      toast(err.message || 'Sign-out everywhere did not finish', 'fa-solid fa-triangle-exclamation');
     }
   };
 

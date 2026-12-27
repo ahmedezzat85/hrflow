@@ -234,9 +234,10 @@ test.describe("keyboard", () => {
     await expect(page.locator("[data-theme-choice='dark']")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    // The two sign-out entries are not wired until SIGN-4b, so Tab skips them.
-    await expect(page.locator("[data-not-wired]")).toHaveCount(2);
-    for (const entry of await page.locator("[data-not-wired]").all()) await expect(entry).toBeDisabled();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-sign-out='here']")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-sign-out='everywhere']")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(account).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator("#account-menu")).toBeHidden();
@@ -353,6 +354,126 @@ test.describe("the design's screen sizes", () => {
     await page.getByTestId("account-button").click();
     const box = await page.locator("#account-menu").boundingBox();
     expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  });
+});
+
+// ---- sign-out (SIGN-4b) ----------------------------------------------------------------------------------------
+
+type Ends = { here: number; everywhere: number };
+
+/** Answers the two sign-out requests like the backend; `everywhere` is what /end-everywhere says. */
+async function answerSignOut(page: Page, everywhere: "everywhere" | "here_only" | 500 = "everywhere"): Promise<Ends> {
+  const ends: Ends = { here: 0, everywhere: 0 };
+  await page.route("**/api/session/end", (route) => {
+    ends.here += 1;
+    expect(route.request().method()).toBe("POST");
+    return route.fulfill({ status: 200, contentType: "application/json", body: '{"signed_out":"apps"}' });
+  });
+  await page.route("**/api/session/end-everywhere", (route) => {
+    ends.everywhere += 1;
+    expect(route.request().method()).toBe("POST");
+    return typeof everywhere === "number"
+      ? route.fulfill({ status: everywhere, contentType: "application/json", body: '{"detail":"x"}' })
+      : route.fulfill({ status: 200, contentType: "application/json", body: `{"signed_out":"${everywhere}"}` });
+  });
+  return ends;
+}
+
+test.describe("sign-out", () => {
+  test("Sign out: Contracts and Support are signed out, HRFlow is still signed in", async ({ page }) => {
+    await open(page, "/contracts/clients", sessionFor("agent"));
+    const ends = await answerSignOut(page);
+    await page.getByTestId("account-button").click();
+    await page.locator("[data-sign-out='here']").click();
+    const card = page.locator("[data-signed-out='apps']");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("heading")).toHaveText("You signed out of Contracts and Support");
+    await expect(card).toContainText("HRFlow is still signed in, so opening an app signs you in again.");
+    await expect(card).toContainText("You sign in once for all your apps.");
+    await expect(card.getByRole("link", { name: "Open again" })).toHaveAttribute(
+      "href", "/api/session/start?next=%2Fcontracts%2Fclients");
+    await expect(card.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", HRFLOW);
+    await expect(page.getByTestId("account-button")).toHaveCount(0);
+    expect(ends).toEqual({ here: 1, everywhere: 0 });
+  });
+
+  test("Sign out everywhere asks first; Cancel and Escape keep the person signed in", async ({ page }) => {
+    await open(page, "/desk/", sessionFor("manager"));
+    const ends = await answerSignOut(page);
+    const account = page.getByTestId("account-button");
+    await account.click();
+    await page.locator("[data-sign-out='everywhere']").click();
+    const dialog = page.getByRole("dialog", { name: "Sign out everywhere?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Every browser and phone, in every app.");
+    await expect(dialog).toContainText(
+      "Use this if you lost a device or used a shared computer. API tokens are not cancelled.");
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(account).toBeFocused();
+    await account.click();
+    await page.locator("[data-sign-out='everywhere']").click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(ends).toEqual({ here: 0, everywhere: 0 });
+    await expect(page.getByTestId("person-name")).toBeVisible();
+  });
+
+  test("Sign out everywhere: the signed-out-everywhere card", async ({ page }) => {
+    await open(page, "/contracts/", sessionFor("agent"));
+    const ends = await answerSignOut(page);
+    await page.getByTestId("account-button").click();
+    await page.locator("[data-sign-out='everywhere']").click();
+    await page.getByTestId("sign-out-all-confirm").click();
+    const card = page.locator("[data-signed-out='everywhere']");
+    await expect(card.getByRole("heading")).toHaveText("You are signed out everywhere");
+    await expect(card).toContainText("Every browser and every app. Your API tokens still work.");
+    await expect(card.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href", "/api/session/start?next=%2Fcontracts%2F");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(ends).toEqual({ here: 0, everywhere: 1 });
+  });
+
+  test("HRFlow did not answer: signed out here only, and it says so", async ({ page }) => {
+    await open(page, "/desk/", sessionFor("agent"));
+    await answerSignOut(page, "here_only");
+    await page.getByTestId("account-button").click();
+    await page.locator("[data-sign-out='everywhere']").click();
+    await page.getByTestId("sign-out-all-confirm").click();
+    const card = page.locator("[data-signed-out='here_only']");
+    await expect(card.getByRole("heading")).toHaveText("Signed out here only");
+    await expect(card).toContainText(
+      "HRFlow did not answer, so you may still be signed in elsewhere. Sign in and try again in a moment.");
+    await expect(card).toContainText("Contracts and Support Desk in this browser are signed out.");
+    await expect(card.getByRole("link", { name: "Try again" })).toBeVisible();
+  });
+
+  test("a failed request keeps the person signed in and says so", async ({ page }) => {
+    await open(page, "/contracts/", sessionFor("agent"));
+    await answerSignOut(page, 500);
+    await page.getByTestId("account-button").click();
+    await page.locator("[data-sign-out='everywhere']").click();
+    await page.getByTestId("sign-out-all-confirm").click();
+    const dialog = page.getByRole("dialog", { name: "Sign out everywhere?" });
+    await expect(dialog.getByRole("alert")).toHaveText("Sign-out did not finish. Try again.");
+    await expect(page.locator("[data-signed-out]")).toHaveCount(0);
+  });
+
+  test("390x844: the dialog and the card fit the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/contracts/", sessionFor("agent"));
+    await answerSignOut(page);
+    await page.getByTestId("account-button").click();
+    await page.locator("[data-sign-out='everywhere']").click();
+    for (const box of [await page.getByRole("dialog").boundingBox()]) {
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    }
+    await page.getByTestId("sign-out-all-confirm").click();
+    const box = await page.locator("[data-signed-out]").boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   });

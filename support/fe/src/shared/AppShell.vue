@@ -14,6 +14,7 @@ import { useSession } from "./session";
 import SideMenu from "./SideMenu.vue";
 import SignedOutScreen from "./signin/SignedOutScreen.vue";
 import SignInBanner from "./signin/SignInBanner.vue";
+import SignedOutView from "./SignedOutView.vue";
 import ErrorState from "./states/ErrorState.vue";
 import LoadingState from "./states/LoadingState.vue";
 import NoAccessState from "./states/NoAccessState.vue";
@@ -214,6 +215,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
+    <SignedOutView
+      v-else-if="session.status === 'signed-out' && session.signedOut"
+      :kind="session.signedOut"
+      :hrflow-url="session.hrflowUrl"
+    />
     <SignedOutScreen
       v-else-if="session.status === 'signed-out'"
       :page="page ? pageTitle : appTitle"

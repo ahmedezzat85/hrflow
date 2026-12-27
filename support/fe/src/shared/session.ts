@@ -5,6 +5,8 @@
 // - Sign-in unavailable (503): the page stays, with what was typed; buttons that save are switched off until
 //   sign-in is back. "Try again" and a check every 30 seconds ask again, marked as a background refresh.
 // Any other failure of the first load shows the Error state with "Try again".
+// Sign-out (SIGN-4b) ends the session here and shows a signed-out card in the page, so nothing signs in again
+// by itself: "apps" (HRFlow stays signed in), "everywhere", or "here_only" (HRFlow did not answer).
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
@@ -20,6 +22,7 @@ export interface Person {
 export type SessionStatus = "loading" | "ready" | "signing-in" | "signed-out" | "no-access" | "unavailable" | "error";
 /** While the page is shown: "ok", "unavailable" (banner, saving off) or "back" (banner until the next page). */
 export type SignInState = "ok" | "unavailable" | "back";
+export type SignedOut = "apps" | "everywhere" | "here_only";
 
 export const RECHECK_MS = 30_000;
 
@@ -38,6 +41,10 @@ export const useSession = defineStore("session", () => {
   const person = ref<Person | null>(null);
   const signIn = ref<SignInState>("ok");
   const checking = ref(false);
+  const signedOut = ref<SignedOut | null>(null);
+  const hrflowUrl = ref<string | null>(null);
+  const signingOut = ref(false);
+  const signOutFailed = ref(false);
   let recheck: ReturnType<typeof setInterval> | null = null;
 
   /** Buttons that save something are switched off while this is true. */
@@ -127,5 +134,51 @@ export const useSession = defineStore("session", () => {
     if (signIn.value === "back") signIn.value = "ok";
   }
 
-  return { status, person, signIn, checking, savesBlocked, load, check, pageChanged };
+  /** Signs out here, or everywhere. A failed request leaves the person signed in and says so in the menu. */
+  async function signOut(everywhere: boolean): Promise<void> {
+    if (signingOut.value) return;
+    signingOut.value = true;
+    signOutFailed.value = false;
+    try {
+      const { data, response } = everywhere
+        ? await api.POST("/api/session/end-everywhere")
+        : await api.POST("/api/session/end");
+      if (data) {
+        finish(data.signed_out);
+      } else if (response.status === 401) {
+        finish(everywhere ? "here_only" : "apps"); // the session had already ended
+      } else {
+        signOutFailed.value = true;
+      }
+    } catch {
+      signOutFailed.value = true;
+    } finally {
+      signingOut.value = false;
+    }
+  }
+
+  function finish(kind: SignedOut): void {
+    stopRecheck();
+    signIn.value = "ok";
+    hrflowUrl.value = person.value?.hrflowUrl ?? null;
+    person.value = null;
+    signedOut.value = kind;
+    status.value = "signed-out";
+  }
+
+  return {
+    status,
+    person,
+    signIn,
+    checking,
+    savesBlocked,
+    signedOut,
+    hrflowUrl,
+    signingOut,
+    signOutFailed,
+    load,
+    check,
+    pageChanged,
+    signOut,
+  };
 });

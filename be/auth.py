@@ -239,15 +239,20 @@ def revoke_session(db: Session, sid: str):
         db.commit()
 
 
-def revoke_user_sessions(db: Session, user_id: int):
-    """Ends every session of a user (used when the user is archived) and deletes their stored refresh tokens."""
+def revoke_user_sessions(db: Session, user_id: int, *, cancel_api_tokens: bool, commit: bool = True) -> int:
+    """Ends every session of a user and deletes their stored refresh tokens; returns how many were live. The caller
+    says whether the user's API tokens are cancelled too: yes when archiving or for an administrator's "sign out
+    everywhere", no for a person's own (SIGN-4b). With commit=False everything stays in the caller's transaction."""
     from models_db import AuthSessionDB
     _note_access_change(db, user_id)
-    db.query(AuthSessionDB).filter(
+    ended = db.query(AuthSessionDB).filter(
         AuthSessionDB.user_id == user_id, AuthSessionDB.revoked_at.is_(None)
     ).update({"revoked_at": datetime.utcnow(), "refresh_token_enc": None}, synchronize_session=False)
-    db.commit()
-    api_tokens.revoke_user_tokens(db, user_id)
+    if cancel_api_tokens:
+        api_tokens.revoke_user_tokens(db, user_id, commit=False)
+    if commit:
+        db.commit()
+    return ended
 
 
 # One in-process lock per session, so concurrent requests carrying the same due token ask Google once.

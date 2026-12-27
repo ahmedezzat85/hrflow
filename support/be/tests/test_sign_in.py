@@ -55,9 +55,10 @@ def _public_pem(key: Ed25519PrivateKey) -> bytes:
 SUPPORT_KEY = Ed25519PrivateKey.generate()
 support_signer = ServiceSigner("support", "support-test-1", _private_pem(SUPPORT_KEY))
 person_signer = PersonSigner("hrflow-person-test", _private_pem(Ed25519PrivateKey.generate()))
-# HRFlow's side of the service identity check: Support may call exactly these three endpoints.
+# HRFlow's side of the service identity check: Support may call exactly these endpoints.
 hrflow_checks = ServiceVerifier("hrflow", {"support-test-1": ("support", _public_pem(SUPPORT_KEY))},
-                                {"support": {("POST", si.TOKEN_PATH), ("GET", si.KEYS_PATH), ("POST", si.RENEW_PATH)}})
+                                {"support": {("POST", si.TOKEN_PATH), ("GET", si.KEYS_PATH), ("POST", si.RENEW_PATH),
+                                             ("POST", si.END_PATH)}})
 
 
 class FakeHRFlow:
@@ -81,6 +82,8 @@ class FakeHRFlow:
         self.renew_delay = 0.0
         self.renew_gate: threading.Event | None = None  # when set, renew waits for it (bounded)
         self.access_version = 7
+        self.ends: list[dict] = []  # sign-out calls (SIGN-4b)
+        self.end_answer = "ok"  # or "unavailable"
 
     def approve(self, authorize_url: str, person: dict) -> dict:
         q = {k: v[0] for k, v in parse_qs(urlparse(authorize_url).query).items()}
@@ -97,6 +100,8 @@ class FakeHRFlow:
             return httpx.Response(200, json=key_set(person_signer))
         if request.url.path == si.RENEW_PATH:
             return self.renew(request)
+        if request.url.path == si.END_PATH:
+            return self.end(request)
         self.exchanges += 1
         if self.raise_error:
             raise self.raise_error
@@ -120,6 +125,24 @@ class FakeHRFlow:
             answer = {k: v for k, v in answer.items() if v is not ...}
         self.issued.append(answer)
         return httpx.Response(200, json=answer)
+
+    def end(self, request: httpx.Request) -> httpx.Response:
+        """Like HRFlow's sign-in/end: ends the grant, or with everywhere=1 every grant of the person."""
+        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        self.ends.append(form)
+        if self.raise_error:
+            raise self.raise_error
+        if self.end_answer == "unavailable":
+            return httpx.Response(503, json={"error": "temporarily_unavailable"})
+        grant = self.grants.pop(form.get("token"), None)
+        if form.get("everywhere") != "1":
+            return httpx.Response(200, json={"ended": "grant"})
+        if grant is None:
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        for credential, (_, person) in list(self.grants.items()):
+            if person["public_id"] == grant[1]["public_id"]:
+                del self.grants[credential]
+        return httpx.Response(200, json={"ended": "everywhere", "hrflow_sessions": 1})
 
     def renew(self, request: httpx.Request) -> httpx.Response:
         form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
