@@ -201,6 +201,10 @@ class Config:
     # Sign-in codes (SIGN-2c): the exact addresses HRFlow may send the browser back to with a code, comma-separated.
     # Empty: no company service can sign in through HRFlow.
     PLATFORM_SUPPORT_RETURN_URLS = os.getenv("PLATFORM_SUPPORT_RETURN_URLS", "")
+    # Browser address of the Support service, e.g. https://support.example.com (SIGN-1a).
+    # Optional: when set, the plain page for app-only people links to <url>/contracts and <url>/desk.
+    # Must be an absolute https URL with no path, query or credentials; checked at start.
+    PLATFORM_SUPPORT_PUBLIC_URL = os.getenv("PLATFORM_SUPPORT_PUBLIC_URL", "").strip()
 
 
     @classmethod
@@ -253,6 +257,10 @@ class Config:
                 f"DB_TYPE is 'sqlite' but DATABASE_URL '{cls.DATABASE_URL}' does not start with sqlite"
             )
 
+        public_url_error = support_public_url_error(cls.PLATFORM_SUPPORT_PUBLIC_URL)
+        if public_url_error:
+            errors.append(f"PLATFORM_SUPPORT_PUBLIC_URL is invalid: {public_url_error}")
+
         if cls.PLATFORM_LINK_ENABLED and not cls.PLATFORM_TRUSTED_KEYS_FILE:
             errors.append("PLATFORM_LINK_ENABLED is on but PLATFORM_TRUSTED_KEYS_FILE is not set.")
         if cls.PLATFORM_LINK_ENABLED:
@@ -283,3 +291,37 @@ class Config:
                 "HRFlow refused to start due to unsafe configuration:\n- "
                 + "\n- ".join(errors)
             )
+
+
+def support_public_url_error(value):
+    """Why PLATFORM_SUPPORT_PUBLIC_URL is not usable, or None when it is empty or valid.
+
+    Valid: an absolute https URL with a host and nothing else (a trailing "/" is allowed).
+    """
+    if not value:
+        return None
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(value)
+        port = parts.port  # raises ValueError for a bad port
+    except ValueError:
+        return "not a valid URL."
+    if parts.scheme != "https":
+        return "must start with https://."
+    if not parts.hostname:
+        return "must name a host."
+    if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+        return "must not contain credentials."
+    if parts.path not in ("", "/"):
+        return "must not contain a path."
+    if parts.query or parts.fragment or "?" in value or "#" in value:
+        return "must not contain a query or fragment."
+    del port
+    return None
+
+
+def support_public_url(value):
+    """The validated Support browser address without a trailing slash, or "" when not set."""
+    if not value or support_public_url_error(value):
+        return ""
+    return value.rstrip("/")

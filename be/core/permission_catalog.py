@@ -481,7 +481,106 @@ CATALOG: Tuple[PermissionDef, ...] = (
         description="Create and update payroll income tax settings",
         implies=("finance.payroll_tax.read",),
     ),
+
+    # Contracts and Support Desk apps (platform M2, SIGN-1a). The Support service checks these keys; HRFlow only
+    # holds them in roles. They never open HRFlow's admin portal (has_admin_surface) and no API token scope has them.
+
+    # Contracts
+    PermissionDef(
+        key="contracts.client.read",
+        group="Contracts",
+        description="See clients, sites and contacts",
+    ),
+    PermissionDef(
+        key="contracts.client.write",
+        group="Contracts",
+        description="Edit sites, contacts and product support settings",
+        implies=("contracts.client.read",),
+    ),
+    PermissionDef(
+        key="contracts.agreement.read",
+        group="Contracts",
+        description="See agreements and cover, with prices",
+    ),
+    PermissionDef(
+        key="contracts.agreement.write",
+        group="Contracts",
+        description="Record and change agreements",
+        implies=("contracts.agreement.read",),
+    ),
+    PermissionDef(
+        key="contracts.billing.request",
+        group="Contracts",
+        description="Ask Finance for an invoice",
+    ),
+    PermissionDef(
+        key="contracts.cover.release",
+        group="Contracts",
+        description="Release early, give grace",
+    ),
+    PermissionDef(
+        key="contracts.trusted_client.manage",
+        group="Contracts",
+        description="Set trusted clients and their limits",
+    ),
+    PermissionDef(
+        key="contracts.unpaid.read",
+        group="Contracts",
+        description="See the unpaid list",
+    ),
+    PermissionDef(
+        key="contracts.sla.manage",
+        group="Contracts",
+        description="Set response and resolution targets",
+    ),
+
+    # Support Desk
+    PermissionDef(
+        key="desk.ticket.read",
+        group="Support Desk",
+        description="See tickets",
+    ),
+    PermissionDef(
+        key="desk.ticket.write",
+        group="Support Desk",
+        description="Open and work tickets, record sessions and versions",
+        implies=("desk.ticket.read",),
+    ),
+    PermissionDef(
+        key="desk.charge.price",
+        group="Support Desk",
+        description="Price extra work on a ticket and ask for its invoice",
+    ),
+    PermissionDef(
+        key="desk.release.manage",
+        group="Support Desk",
+        description="Add product releases, mark one as faulty or no longer supported",
+    ),
+    PermissionDef(
+        key="desk.connection.read",
+        group="Support Desk",
+        description="View connection details",
+    ),
+    PermissionDef(
+        key="desk.charge.waive",
+        group="Support Desk",
+        description="Waive charges",
+    ),
+    PermissionDef(
+        key="desk.file.purge",
+        group="Support Desk",
+        description="Delete a file for good",
+    ),
 )
+
+
+# Key prefixes of the apps served by the Support service. HRFlow pages never check them.
+APP_KEY_PREFIXES: Tuple[str, ...] = ("contracts.", "desk.")
+
+
+def is_app_key(key: str) -> bool:
+    """True for a Contracts or Support Desk permission."""
+    return key.startswith(APP_KEY_PREFIXES)
 
 
 # Fast lookup index

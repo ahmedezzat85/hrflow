@@ -42,6 +42,18 @@ class LoginResponse(BaseModel):
     permissions: List[str] = Field(default_factory=list)
     portal: str = "employee"
     roles: List[str] = Field(default_factory=list)
+    # Contracts and Support Desk links for the apps this person has (SIGN-1a). Empty unless
+    # PLATFORM_LINK_ENABLED is on and PLATFORM_SUPPORT_PUBLIC_URL is set; the page then shows names as text.
+    app_links: List["AppLink"] = Field(default_factory=list)
+
+
+class AppLink(BaseModel):
+    app: str
+    name: str
+    url: str
+
+
+LoginResponse.model_rebuild()
 
 
 class EmployeeCreate(BaseModel):
