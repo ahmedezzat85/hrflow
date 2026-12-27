@@ -2,7 +2,10 @@
 # Made-up data only. Nothing here shares a name, port, volume, network or image tag with hrflow-prod:
 #   project  hrflow-m1test          (production: hrflow-prod)
 #   images   hrflow-m1test-*        (production: hrflow-app, hrflow-web, hrflow-postgres)
-#   ports    127.0.0.1:58080-58081  (production: 80); the database has no host port
+#   ports    127.0.0.1:58080-58082, 58443  (production: 80); the database has no host port
+#   names    https://hrflow.demo.localhost:58443 and https://support.demo.localhost:58443 (front door)
+# The fake Google, the test start script and the front door settings are mounted from deploy/test/, never built
+# into an image.
 # Start: deploy/test/up.sh    Stop: deploy/test/down.sh    (see deploy/test/README.md)
 name: hrflow-m1test
 
@@ -67,9 +70,8 @@ services:
       context: ../..
       dockerfile: deploy/prod/Dockerfile.app
     restart: "no"
-    depends_on:
-      db: { condition: service_healthy }
-      keys: { condition: service_completed_successfully }
+    # Test-only start: points Google sign-in at the fake Google, then starts HRFlow as production does.
+    entrypoint: ["python", "/test-boot/start.py"]
     environment: &hrflow_env
       ENVIRONMENT: development
       SECRET_KEY: ${TEST_HRFLOW_SECRET_KEY:?run deploy/test/up.sh}
@@ -77,7 +79,7 @@ services:
       GOOGLE_OAUTH_CLIENT_ID: test-not-a-real-client
       GOOGLE_OAUTH_CLIENT_SECRET: test-not-a-real-secret
       ALLOWED_WORKSPACE_DOMAIN: example.test
-      ALLOWED_ORIGINS: http://127.0.0.1:58080
+      ALLOWED_ORIGINS: http://127.0.0.1:58080,https://hrflow.demo.localhost:58443
       STORAGE_ENGINE: sql
       DB_TYPE: postgres
       POSTGRES_HOST: db
@@ -94,7 +96,14 @@ services:
       PLATFORM_SUPPORT_URL: http://support:8000
       PLATFORM_PERSON_SIGNING_KEY_FILE: /keys/hrflow/hrflow-person.key
       PLATFORM_PERSON_SIGNING_KEY_ID: hrflow-person-test-1
-    volumes: ["keys:/keys:ro"]
+      # Read only by deploy/test/hrflow-start/start.py, never by HRFlow itself.
+      FAKE_GOOGLE_BROWSER_URL: http://127.0.0.1:58082
+      FAKE_GOOGLE_INTERNAL_URL: http://fake-google:8000
+    depends_on:
+      db: { condition: service_healthy }
+      keys: { condition: service_completed_successfully }
+      fake-google: { condition: service_healthy }
+    volumes: ["keys:/keys:ro", "./hrflow-start:/test-boot:ro"]
     ports: ["127.0.0.1:58080:8000"]
     networks: [internal]
     <<: *hardening
@@ -174,6 +183,73 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 384m }
 
+  # SIGN-2a: a fake Google for made-up people, and an HTTPS front door. Test only: both are mounted from
+  # deploy/test/ and are not in any image.
+  fake-google:
+    image: hrflow-m1test-app:local
+    restart: "no"
+    entrypoint: ["python", "/fake-google/server.py"]
+    environment:
+      FAKE_GOOGLE_CLIENT_ID: test-not-a-real-client
+      FAKE_GOOGLE_CLIENT_SECRET: test-not-a-real-secret
+    volumes: ["./fake-google:/fake-google:ro"]
+    ports: ["127.0.0.1:58082:8000"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/_test/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
+
+  certs:
+    # A throwaway HTTPS certificate, made again at every start (deploy/test/frontdoor/make_cert.py).
+    image: hrflow-m1test-app:local
+    restart: "no"
+    user: "0"
+    entrypoint: ["python", "/frontdoor/make_cert.py", "/certs"]
+    volumes: ["certs:/certs", "./frontdoor:/frontdoor:ro"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
+
+  frontdoor:
+    # HRFlow's web image (its built pages) with the test front door settings mounted over its nginx.conf.
+    image: hrflow-m1test-web:local
+    build:
+      context: ../..
+      dockerfile: deploy/prod/Dockerfile.web
+    restart: "no"
+    user: "101:101"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+      hrflow: { condition: service_healthy }
+      support: { condition: service_healthy }
+    volumes:
+      - certs:/certs:ro
+      - ./frontdoor/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontdoor/test-proxy.conf:/etc/nginx/test-proxy.conf:ro
+    ports: ["127.0.0.1:58443:8443"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/nginx-health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
+
 networks:
   internal: {}
 
@@ -181,3 +257,4 @@ volumes:
   db: {}
   keys: {}
   support-files: {}
+  certs: {}

@@ -222,10 +222,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Start the test stack
+        id: up
         run: deploy/test/up.sh
-      - name: Logs on failure
-        if: failure()
+      # Raw logs only when the stack itself failed to start, before any sign-in ran. After the browser tests start,
+      # logs may hold sign-in addresses, so only the service status is shown.
+      - name: Logs on failure (stack start only)
+        if: failure() && steps.up.outcome == 'failure'
         run: docker compose -f deploy/test/compose.yml --env-file deploy/test/.env logs --no-color --tail 200
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: deploy/test/browser/package-lock.json
+      - name: Browser sign-in on the test stack (fake Google, HTTPS front door)
+        env:
+          PLAYWRIGHT_INSTALL_ARGS: --with-deps chromium
+        run: deploy/test/browser.sh
+      - name: Service status on failure
+        if: failure() && steps.up.outcome == 'success'
+        run: docker compose -f deploy/test/compose.yml --env-file deploy/test/.env ps --all
       - name: Stop
         if: always()
         run: deploy/test/down.sh --wipe || true

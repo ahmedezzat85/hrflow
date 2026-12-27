@@ -5,8 +5,8 @@ Runs a test HRFlow, the Support service and one PostgreSQL server beside product
 | | Test stack | Production |
 |---|---|---|
 | Compose project | `hrflow-m1test` | `hrflow-prod` |
-| Images | `hrflow-m1test-app:local`, `hrflow-m1test-support:local`, `postgres:16-alpine` | `hrflow-app`, `hrflow-web`, `hrflow-postgres` |
-| Ports | `127.0.0.1:58080` (HRFlow API), `127.0.0.1:58081` (Support) | `80` |
+| Images | `hrflow-m1test-app:local`, `hrflow-m1test-web:local`, `hrflow-m1test-support:local`, `postgres:16-alpine` | `hrflow-app`, `hrflow-web`, `hrflow-postgres` |
+| Ports | `127.0.0.1:58080` (HRFlow API), `127.0.0.1:58081` (Support), `127.0.0.1:58082` (fake Google), `127.0.0.1:58443` (HTTPS front door) | `80` |
 | Database | Own volume, no host port | Own volume |
 | Limits | CPU and memory on every container | Memory |
 
@@ -34,3 +34,25 @@ The `keys` container makes test-only signing keys once, in the `keys` volume. Ea
     docker compose -f deploy/test/compose.yml --env-file deploy/test/.env exec support python -m app.ping --wait 30
 
 `down.sh --wipe` also deletes the keys.
+
+## Sign-in with made-up people (SIGN-2a)
+
+HRFlow's Google addresses are fixed in its code, and production has no setting to change them. On the test stack
+three test-only parts, all mounted from this folder and never built into an image, make a full sign-in possible:
+
+| Part | Folder | Does |
+|---|---|---|
+| Fake Google | `fake-google/` | Sign-in page (type a made-up email, then Continue or Cancel), token endpoint with PKCE, keys (`/oauth2/v1/certs`, `/oauth2/v3/certs`). `POST http://127.0.0.1:58082/_test/mode` with `mode=refused` or `mode=unavailable` makes the token endpoint answer 400 or 503; `mode=normal` resets it |
+| Start script | `hrflow-start/start.py` | Starts the test HRFlow like the production entrypoint (migrate, one uvicorn worker) after pointing its Google calls at the fake Google, in that process only |
+| Front door | `frontdoor/` | nginx from HRFlow's web image, with this folder's settings mounted over its own. HTTPS with a certificate made again at every start (`certs` container, never committed). HRFlow: its pages and `/api/`. Support: `/`, `/contracts`, `/desk`, `/assets/` and `/api/`. Anything else, `/internal` included, answers 404 |
+
+Open [https://hrflow.demo.localhost:58443](https://hrflow.demo.localhost:58443) (Support: `https://support.demo.localhost:58443`).
+Both names reach `127.0.0.1` only. The browser warns about the throwaway certificate; that is expected.
+
+`deploy/test/browser.sh` adds the made-up person `test.admin@example.test`, then runs the browser tests in
+`browser/` (sign-in, unknown person, cancel, Google refusing, Google unavailable), then checks that no log line
+of the stack holds a sign-in code or state. `check.sh` also checks `/internal`
+on both names and that the images built from the production Dockerfiles hold none of these test-only files.
+
+To add a name to the front door, copy one `server` block in `frontdoor/nginx.conf` and add the name to
+`frontdoor/make_cert.py`.
