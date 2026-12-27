@@ -106,6 +106,7 @@ def test_validate_passes_with_local_storage_backend(monkeypatch, tmp_path):
 def test_support_public_url_accepts_empty_or_a_bare_https_origin(monkeypatch, value):
     Config = _fresh_config(monkeypatch, SECRET_KEY="a-real-random-secret-value", PLATFORM_SUPPORT_PUBLIC_URL=value)
     Config.validate()
+    _fresh_config(monkeypatch, SECRET_KEY="a-real-random-secret-value", PLATFORM_SUPPORT_PUBLIC_URL="")
 
 
 @pytest.mark.parametrize("value", [
@@ -117,3 +118,5 @@ def test_support_public_url_refuses_to_start_when_malformed(monkeypatch, value):
     Config = _fresh_config(monkeypatch, SECRET_KEY="a-real-random-secret-value", PLATFORM_SUPPORT_PUBLIC_URL=value)
     with pytest.raises(RuntimeError, match="PLATFORM_SUPPORT_PUBLIC_URL"):
         Config.validate()
+    # Leave a valid, empty value behind for tests that reload main.py afterwards.
+    _fresh_config(monkeypatch, SECRET_KEY="a-real-random-secret-value", PLATFORM_SUPPORT_PUBLIC_URL="")
