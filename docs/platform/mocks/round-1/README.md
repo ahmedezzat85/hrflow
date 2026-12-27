@@ -2,7 +2,7 @@
 
 Screens and the user stories they serve ([implementation plan](../../implementation-plan.md)). Click through them in [prototype.html](../prototype.html) ("All screens" list, id in brackets).
 
-- One directory of clients and distributors, shared by both apps. In Support Desk the same pages show no money and no contract actions.
+- One directory of clients and distributors, shared by both apps. In Support Desk the same pages show no money and no contract actions, to keep them short. It is not a restriction: support staff see the amounts in Contracts (D-079).
 - **Differs from the plan, and the plan wins:** the Supported products screen lets you add a product. Products are added in HRFlow; the built screen has "we support this" and "invoice its support as" instead (CLI-4).
 - **Missing from the New client form:** the warning about similar names and tax numbers (CLI-3).
 - **Missing from the SLA screen:** the "not confirmed" mark on targets (CON-7).

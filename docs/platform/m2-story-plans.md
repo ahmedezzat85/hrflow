@@ -1,6 +1,6 @@
 # M2 story plans: sign-in and permissions
 
-**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). Design round 0 was accepted the same day ([screens](mocks/round-0/README.md)). The account menu, sign-out and sign-in screens were drawn afterwards and wait for the owner's review. The home page story is split into SIGN-6c, 6d and 6e. No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). Design round 0 was accepted the same day ([screens](mocks/round-0/README.md)). The owner approved the account menu, sign-out and sign-in screens afterwards (D-079). The home page story is split into SIGN-6c, 6d and 6e. No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Sign-in across services"), [implementation-plan.md](implementation-plan.md) (M2), [sign-in-security-fixes.md](sign-in-security-fixes.md).
 
 This page splits the six M2 stories into small ones, one pull request each. The approved rules are not repeated here; section 1 lists what the owner decided on top of them.
@@ -66,7 +66,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 |---|---|---|---|---|---|
 | `contracts.client.read` | See clients, sites and contacts | Yes | Yes | Yes | Yes |
 | `contracts.client.write` | Edit sites, contacts and product support settings | - | - | Yes | - |
-| `contracts.agreement.read` | See agreements and cover, with prices | - | Yes | Yes | Yes |
+| `contracts.agreement.read` | See agreements and cover, with prices | Yes | Yes | Yes | Yes |
 | `contracts.agreement.write` | Record and change agreements | - | - | Yes | - |
 | `contracts.billing.request` | Ask Finance for an invoice | - | - | Yes | - |
 | `contracts.cover.release` | Release early, give grace | - | Yes | - | - |
@@ -75,11 +75,13 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 | `contracts.sla.manage` | Set response and resolution targets | - | Yes | - | - |
 | `desk.ticket.read` | See tickets | Yes | Yes | Yes | Yes |
 | `desk.ticket.write` | Open and work tickets, record sessions and versions | Yes | Yes | - | - |
+| `desk.charge.price` | Price extra work on a ticket and ask for its invoice | Yes | Yes | - | - |
+| `desk.release.manage` | Add product releases, mark one as faulty or no longer supported | - | Yes | - | - |
 | `desk.connection.read` | View connection details | Yes | Yes | - | - |
 | `desk.charge.waive` | Waive charges | - | Yes | - | - |
 | `desk.file.purge` | Delete a file for good | - | Yes | - | - |
 
-  `write` includes `read` of the same item. The Officer's `desk.ticket.read` is for the tickets shown inside Contracts (TKT-8). An agent without `contracts.agreement.read` still sees whether a ticket is covered, and its price; that answer belongs to the ticket.
+  `write` includes `read` of the same item. The Officer's `desk.ticket.read` is for the tickets shown inside Contracts (TKT-8). Agents see both apps, with amounts (D-079). `contracts.billing.request` is for contracts; `desk.charge.price` covers only the extra work on a ticket. A person without `contracts.agreement.read` still sees whether a ticket is covered, but not what a contract costs or owes.
 - **Changes:** `be/core/permission_catalog.py`; `has_admin_surface` in `be/core/permissions.py`; the mock catalog in `fe/public/js/system-access.js`.
 - **The admin portal:** `has_admin_surface` counts every permission outside self-service, so one Support Desk permission would open HRFlow's admin portal. Keys starting with `contracts.` or `desk.` must not count.
 - **A person with app permissions only,** with no employee record, would land in the employee portal, which fails to load without one and shows an error and empty pages. They get a plain page that says HRFlow has nothing for them and links to their apps. SIGN-6c replaces it.
@@ -178,7 +180,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-3c Signed-out and unavailable screens (S)
 
 - **Delivers:** the round 0 screens for signed out, no access and sign-in unavailable.
-- **Design:** signed out and no access are accepted. "Sign-in unavailable" and "sign-in is back" are [drawn](mocks/round-0/README.md) and wait for the owner's review.
+- **Design:** signed out and no access are accepted. "Sign-in unavailable" and "sign-in is back" are [approved](mocks/round-0/README.md) with one change: while sign-in is unavailable, every button that saves something is switched off, such as "Start session", "Wait" and "Resolve".
 - **Rules:** text typed in a form stays on the screen while sign-in is unavailable. Signing in again returns to the same page.
 - **Tests:** browser tests for each state, light and dark, including typed text that survives.
 
@@ -195,7 +197,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-4b Sign-out (M)
 
 - **Delivers:** "Sign out" and "Sign out everywhere", in both services.
-- **Design:** the account menu, the confirmation and the signed-out screens are [drawn](mocks/round-0/README.md) and wait for the owner's review.
+- **Design:** the account menu, the confirmation and the signed-out screens are [approved](mocks/round-0/README.md).
 
 | Action | Ends | Also |
 |---|---|---|
@@ -236,7 +238,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 
 - **Delivers:** the shared frame of both apps from round 0: name, menu, app switcher, account menu, light and dark.
 - **Rules:** the menu shows only what the person may open; the backend still checks everything. The switcher is the accepted strip on the left: Contracts, Support Desk, Finance, Payroll, HR and System, as permitted.
-- **Design:** the account menu is [drawn](mocks/round-0/README.md) and waits for the owner's review.
+- **Design:** the account menu is [approved](mocks/round-0/README.md).
 - **Tests:** each suggested role sees the right menu; keyboard use; light and dark; the design's screen sizes.
 
 ### SIGN-6c Home page and app cards (M)
