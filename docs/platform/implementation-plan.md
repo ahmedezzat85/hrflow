@@ -25,7 +25,7 @@ flowchart LR
 | M2 | Sign-in and permissions | Sign in once and open both (empty) apps | 6 | M1, design round 0 |
 | M3 | Clients and sites | Manage client sites, with clients coming from Finance | 6 | M2, design round 1 |
 | M4 | Laptop test | Use it from your phone, outside the office | 4 | M3 |
-| M5 | Contracts | Enter contracts, see what is covered, renew | 11 | M3, design round 1, all work flows agreed |
+| M5 | Contracts | Enter contracts, see what is covered, renew | 12 | M3, design round 1, all work flows agreed |
 | M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 6 | M5, design round 2 |
 | M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M6 |
 | M8 | Installed systems | See what runs at each site, and which version | 6 | M5, design round 3 |
@@ -162,7 +162,7 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 ### M3 Clients and sites
 
-Split into small stories, with details and four questions for the owner, in [m3-story-plans.md](m3-story-plans.md).
+Split into small stories, with details and the owner's decisions (D-080), in [m3-story-plans.md](m3-story-plans.md).
 
 **MSG-3 Staff, client, product and holiday copies (M).** As a contracts officer, I want clients from Finance to appear without typing them again.
 - A change in HRFlow appears within a minute. "Send everything" fills an empty copy and repairs a damaged one.
@@ -253,6 +253,12 @@ Split into small stories, with details and four questions for the owner, in [m3-
 **CON-11 Free first year (M).** As a contracts officer, I want new clients covered for a year without a contract to bill, so that support sees them as covered.
 - The cover check says "free first year until ..." and no billing request is made.
 - It appears in Renewals 60 days before it ends, so a yearly contract can be offered.
+
+**CON-12 Move a duplicate client (M).** As a support manager, I want to move everything from a duplicate client to the right one, so that its history stays in one place.
+- Sites, contacts and contracts move together, after a preview. The move needs a reason and is audited.
+- Nothing is deleted. The duplicate stays as archived, with a link to the right client. Finance archives it in HRFlow.
+- Invoices already made stay with the customer they were sent to.
+- It is ready before the real contracts are imported.
 
 ### M6 Billing through Finance
 

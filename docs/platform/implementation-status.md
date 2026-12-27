@@ -85,6 +85,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M5 | CON-9 Import | M | 1 | Planned | | |
 | M5 | CON-10 Contract documents | S | 1 | Planned | | |
 | M5 | CON-11 Free first year | M | 1 | Planned | | |
+| M5 | CON-12 Move a duplicate client | M | 1 (not drawn) | Planned | | |
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
@@ -131,4 +132,4 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 ## Notes for M3
 
-- The detailed plans are in [m3-story-plans.md](m3-story-plans.md). Four questions in it wait for the owner, and some screens are not drawn yet.
+- The detailed plans and the owner's four decisions (D-080) are in [m3-story-plans.md](m3-story-plans.md). Some screens are not drawn yet (section 5).

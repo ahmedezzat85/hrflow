@@ -7,7 +7,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - **Missing from the New client form:** the warning about similar names and tax numbers (CLI-3).
 - **All screens still to draw for M3** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5.
 - **Missing from the SLA screen:** the "not confirmed" mark on targets (CON-7).
-- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); adding or editing a site or contact outside a new contract (CLI-2); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4).
+- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); adding or editing a site or contact outside a new contract (CLI-2); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4); moving a duplicate client (CON-12).
 
 ## Start: home, app switching and menus
 

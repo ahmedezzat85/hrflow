@@ -1,18 +1,18 @@
 # M3 story plans: clients and sites
 
-**Status:** Written December 27, 2026. The four questions in section 1 wait for the owner. No M3 code is written. Coding starts after M2 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-080). No M3 code is written. Coding starts after M2 is accepted and the owner gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Messages between HRFlow and the Support service", "Customers", section 6), [implementation-plan.md](implementation-plan.md) (M3), [round 1 screens](mocks/round-1/README.md).
 
 This page splits the six M3 stories into small ones, one pull request each. The approved rules are not repeated here.
 
-## 1. Questions for the owner
+## 1. Decisions of the owner
 
-| # | Question | Proposed answer | Used in |
+| # | Question | Decision | Used in |
 |---|---|---|---|
 | 1 | Which HRFlow customers appear in the client list? | All of them, except group companies and those marked "distributor only". Nobody has to add existing clients again | CLI-1a |
 | 2 | Is a distributor also a customer in HRFlow? | Yes. A contract can be billed to the distributor, and HRFlow can only invoice a customer. One company can be both a distributor and a client | CLI-5a |
 | 3 | The accepted screens show cover, open balance and "they owe us". Cover arrives in M5 and payments in M6. What does M3 show? | Leave these columns and tabs out until their data exists. A zero or "not covered" would be wrong, and staff would believe it | CLI-1a, 1b, 5a |
-| 4 | The architecture plan lets a manager move a duplicate client's sites and agreements to the right client. No story builds it. Where does it go? | A new story in M5, before the real contracts are imported. In M3 a duplicate has little to move | M5 |
+| 4 | The architecture plan lets a manager move a duplicate client's sites and agreements to the right client. No story builds it. Where does it go? | A new story in M5, CON-12, before the real contracts are imported. In M3 a duplicate has little to move | CON-12 |
 
 ## 2. The small stories
 
@@ -89,7 +89,7 @@ This page splits the six M3 stories into small ones, one pull request each. The 
 - **Delivers:** the client list from the accepted screens, with search.
 - **Changes:** migration: `clients.client_detail` (Arabic name, city, note for staff, version), one row per client, kept apart from HRFlow's copy.
 - **Search:** name, legal name, Arabic name and city. Search by site is added in CLI-2a, by distributor in CLI-5b. Arabic is compared after removing vowel marks and the long dash and treating the forms of alef, ya and ta marbuta as the same letter. The cleaned text is stored in its own column, so the list stays fast.
-- **Left out until M5 and M6 (question 3):** the cover tabs, "Cover today" and "Open balance". The "Bought through" filter arrives with CLI-5b.
+- **Left out until M5 and M6 (decision 3):** the cover tabs, "Cover today" and "Open balance". The "Bought through" filter arrives with CLI-5b.
 - **States:** no clients yet, nothing found, loading, HRFlow unavailable (the list still works).
 - **Tests:** Arabic spelling variants find the same client; an archived client is hidden unless asked for; group companies are absent; a person without the permission is refused by the API; keyboard, light and dark, phone width.
 
@@ -132,7 +132,7 @@ This page splits the six M3 stories into small ones, one pull request each. The 
   - A name that already exists is **not** refused. The customer is created and marked as a possible duplicate, because Support already uses it. Finance decides.
   - `send_invoice` in `invoices_service.py` is the only place that sends an invoice today. It refuses while the customer needs review, and says why. Drafts are allowed.
   - Finance completes the details and presses "Mark as reviewed". That sends `customer.changed`, and Support stops showing "Waiting for Finance".
-  - If it is a duplicate, Finance archives it. Moving its sites is question 4.
+  - If it is a duplicate, Finance archives it. Its sites are moved with CON-12 in M5.
 - **HRFlow screens:** a "Needs review" mark and filter on the Customers page, and the button. Mock mode supports them.
 - **Tests:** a repeated request; a clash of names; sending refused before the review and allowed after; existing customers and their invoices behave as before; a person without `finance.customer.write` cannot review; link off changes nothing.
 
@@ -163,8 +163,8 @@ This page splits the six M3 stories into small ones, one pull request each. The 
 
 - **Delivers:** the list of distributors, one distributor's page, and "New distributor".
 - **Changes:** migration: a "distributor" mark and a "distributor only" mark on `clients.client_detail`.
-- **Rules:** a distributor is a customer (question 2), so "New distributor" uses the same similar-name check, message and Finance review as a new client. An existing customer can be marked as a distributor.
-- **Left out until M6 (question 3):** "They owe us".
+- **Rules:** a distributor is a customer (decision 2), so "New distributor" uses the same similar-name check, message and Finance review as a new client. An existing customer can be marked as a distributor.
+- **Left out until M6 (decision 3):** "They owe us".
 - **Tests:** marking an existing customer; one company as both; the number of clients is right after a change; a distributor with clients cannot lose its mark.
 
 ### CLI-5b Bought through and installation date (S)
@@ -210,6 +210,7 @@ The [round 1 screens](mocks/round-1/README.md) cover the lists, the client page 
 
 - **Cover, contracts, tickets and money** on the client pages: M5, M6 and M9.
 - **The list of all sites** with versions: M8.
+- **Moving a duplicate client's records** to the right client: CON-12 in M5.
 - **Loading clients from a spreadsheet:** CON-9. Existing clients arrive from HRFlow.
 - **Real client data and turning the link on in production:** no part of M3 does either.
 
