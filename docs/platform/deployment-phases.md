@@ -19,7 +19,7 @@
 | BETA | None | Cloud; same setup as PROD, smaller | Made up |
 | PROD | Current PC | Cloud | Real |
 
-PostgreSQL is the only database in every environment from the end of phase 1. BETA replaces the old laptop stage (milestone M4): its remote-access and failure tests move to phase 2.
+PostgreSQL is the only database in every environment from the end of phase 1. **Proposed, for the owner to confirm:** BETA replaces the old laptop in milestone M4, and its remote-access and failure tests run on BETA.
 
 ## Where the phases fit (D-081)
 

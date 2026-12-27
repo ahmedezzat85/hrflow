@@ -2,7 +2,7 @@
 
 **Status:** Baseline approved by the owner, December 25, 2026. The Support service (M1) has a test stack only; no deployment or cloud work here has started. Progress: [implementation-status.md](implementation-status.md).
 **Last reviewed:** December 23, 2026
-**Mandatory phases and gates:** [deployment-phases.md](deployment-phases.md) (D-082). Its BETA environment in the cloud replaces stage 2 below, the old laptop.
+**Mandatory phases and gates:** [deployment-phases.md](deployment-phases.md) (D-082). It proposes a BETA environment in the cloud instead of stage 2 below, the old laptop; the owner still has to confirm this.
 **Covers:** where the platform runs, how it is protected, backed up, watched and updated. What the apps do is in [architecture-plan.md](architecture-plan.md).
 
 ## 1. Three stages

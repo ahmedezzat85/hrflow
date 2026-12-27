@@ -829,8 +829,8 @@ The following items are established architectural baseline rules or future roadm
 
 ### D-082 — Two Deployment Phases With Mandatory Gates
 - **Status:** Phases chosen by the owner, December 27, 2026. Not implemented.
-- **Decision:** (1) Phase 1 makes HRFlow's releases, backups, settings and tests safe on the current setup, beside the development milestones. Phase 2 is the live cloud and comes after M10, as D-081 says. (2) Each phase has a gate that only the owner marks as passed, and no live data enters the cloud before gate 2. (3) The environments are a local test copy on demand, BETA and PROD. BETA is created in the cloud with the same setup as PROD and replaces the laptop in M4. (4) PostgreSQL becomes the only database; SQLite is retired in phase 1. (5) One registry in the repository names every setting. TEST keeps its values in a local `.env`; the secrets of BETA and PROD go to Google Secret Manager (owner, December 28, 2026).
-- **Open:** cloud provider, layout, region and budget (CLOUD-1).
+- **Decision:** (1) Phase 1 makes HRFlow's releases, backups, settings and tests safe on the current setup, beside the development milestones. Phase 2 is the live cloud and comes after M10, as D-081 says. (2) Each phase has a gate that only the owner marks as passed, and no live data enters the cloud before gate 2. (3) The environments are a local test copy on demand, BETA and PROD. BETA is created in the cloud with the same setup as PROD. (4) PostgreSQL becomes the only database; SQLite is retired in phase 1. (5) One registry in the repository names every setting. TEST keeps its values in a local `.env`; the secrets of BETA and PROD go to Google Secret Manager (owner, December 28, 2026).
+- **Open:** whether BETA replaces the laptop in M4 (proposed); cloud provider, layout, region and budget (CLOUD-1).
 - **Related References:** `docs/platform/deployment-phases.md`, `docs/platform/implementation-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.
 
 ### D-083 — Clients and Payers Are Separate, and Cover Belongs to Each Product

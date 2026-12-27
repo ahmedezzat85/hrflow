@@ -223,7 +223,7 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 ### M4 Laptop test (deployment, after M10)
 
-**Now done on the cloud BETA environment (D-082),** not on a laptop. M4, M7 and M11 are phase 2 of [deployment-phases.md](deployment-phases.md) and also need its gate 1, which covers the rest of PREP-3.
+**Proposed (D-082), for the owner to confirm:** do these tests on the cloud BETA environment, not on a laptop. M4, M7 and M11 are phase 2 of [deployment-phases.md](deployment-phases.md) and also need its gate 1, which covers the rest of PREP-3.
 
 **LAP-1 Laptop installation (M).** As the owner, I want the system on the old laptop with written steps.
 - A fresh laptop reaches a working system using only the document. It holds made-up data and its own secrets.
