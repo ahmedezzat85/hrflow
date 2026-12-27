@@ -100,7 +100,24 @@
     { key: "finance.payroll.approve", group: "Payroll / Runs", description: "Approve and finalize company payroll runs", assignable: true, implies: ["finance.payroll.read"] },
     { key: "finance.payroll.pay", group: "Payroll / Runs", description: "Disburse payments and post journal entries for payroll runs", assignable: true, implies: ["finance.payroll.read"] },
     { key: "finance.payroll_tax.read", group: "Payroll / Tax settings", description: "View payroll income tax settings", assignable: true, implies: [] },
-    { key: "finance.payroll_tax.write", group: "Payroll / Tax settings", description: "Create and update payroll income tax settings", assignable: true, implies: ["finance.payroll_tax.read"] }
+    { key: "finance.payroll_tax.write", group: "Payroll / Tax settings", description: "Create and update payroll income tax settings", assignable: true, implies: ["finance.payroll_tax.read"] },
+    // Contracts and Support Desk apps (SIGN-1a)
+    { key: "contracts.client.read", group: "Contracts", description: "See clients, sites and contacts", assignable: true, implies: [] },
+    { key: "contracts.client.write", group: "Contracts", description: "Edit sites, contacts and product support settings", assignable: true, implies: ["contracts.client.read"] },
+    { key: "contracts.agreement.read", group: "Contracts", description: "See agreements and cover, with prices", assignable: true, implies: [] },
+    { key: "contracts.agreement.write", group: "Contracts", description: "Record and change agreements", assignable: true, implies: ["contracts.agreement.read"] },
+    { key: "contracts.billing.request", group: "Contracts", description: "Ask Finance for an invoice", assignable: true, implies: [] },
+    { key: "contracts.cover.release", group: "Contracts", description: "Release early, give grace", assignable: true, implies: [] },
+    { key: "contracts.trusted_client.manage", group: "Contracts", description: "Set trusted clients and their limits", assignable: true, implies: [] },
+    { key: "contracts.unpaid.read", group: "Contracts", description: "See the unpaid list", assignable: true, implies: [] },
+    { key: "contracts.sla.manage", group: "Contracts", description: "Set response and resolution targets", assignable: true, implies: [] },
+    { key: "desk.ticket.read", group: "Support Desk", description: "See tickets", assignable: true, implies: [] },
+    { key: "desk.ticket.write", group: "Support Desk", description: "Open and work tickets, record sessions and versions", assignable: true, implies: ["desk.ticket.read"] },
+    { key: "desk.charge.price", group: "Support Desk", description: "Price extra work on a ticket and ask for its invoice", assignable: true, implies: [] },
+    { key: "desk.release.manage", group: "Support Desk", description: "Add product releases, mark one as faulty or no longer supported", assignable: true, implies: [] },
+    { key: "desk.connection.read", group: "Support Desk", description: "View connection details", assignable: true, implies: [] },
+    { key: "desk.charge.waive", group: "Support Desk", description: "Waive charges", assignable: true, implies: [] },
+    { key: "desk.file.purge", group: "Support Desk", description: "Delete a file for good", assignable: true, implies: [] }
   ];
 
   // Same shape as GET /api/access/roles (system_key and is_locked, no is_system). Employee is the editable baseline role.

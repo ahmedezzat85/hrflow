@@ -186,6 +186,29 @@ Catalog size: **63 keys** = 35 existing kept, 25 new, 3 replacing `finance.payro
 | `finance.payroll_tax.read` | ✓ |  | ✓ |  |  |  |
 | `finance.payroll_tax.write` | ✓ |  | ✓ |  |  | implies `finance.payroll_tax.read` |
 
+### Contracts and Support Desk (added December 2026, SIGN-1a)
+
+The Support service checks these keys; HRFlow only holds them in roles. Only the Super-Admin holds them by default (D-077 decision 2). They never open the admin portal and no API token scope includes them. Which suggested role gets which key is in `docs/platform/m2-story-plans.md` (SIGN-1a, SIGN-1c).
+
+| Key | Super | HR-Adm | Fin-Adm | Pay-Mkr | Emp | Note |
+|---|---|---|---|---|---|---|
+| `contracts.client.read` | ✓ |  |  |  |  |  |
+| `contracts.client.write` | ✓ |  |  |  |  | implies `contracts.client.read` |
+| `contracts.agreement.read` | ✓ |  |  |  |  |  |
+| `contracts.agreement.write` | ✓ |  |  |  |  | implies `contracts.agreement.read` |
+| `contracts.billing.request` | ✓ |  |  |  |  |  |
+| `contracts.cover.release` | ✓ |  |  |  |  |  |
+| `contracts.trusted_client.manage` | ✓ |  |  |  |  |  |
+| `contracts.unpaid.read` | ✓ |  |  |  |  |  |
+| `contracts.sla.manage` | ✓ |  |  |  |  |  |
+| `desk.ticket.read` | ✓ |  |  |  |  |  |
+| `desk.ticket.write` | ✓ |  |  |  |  | implies `desk.ticket.read` |
+| `desk.charge.price` | ✓ |  |  |  |  |  |
+| `desk.release.manage` | ✓ |  |  |  |  |  |
+| `desk.connection.read` | ✓ |  |  |  |  |  |
+| `desk.charge.waive` | ✓ |  |  |  |  |  |
+| `desk.file.purge` | ✓ |  |  |  |  |  |
+
 ## 4. Behavior changes compared with today
 
 Derived from the route inventory (236 route registrations across 31 router files plus `main.py`; legacy-alias registrations counted separately). Counts by change type: unchanged: 162, key-from-admin: 26, scope-by-permission: 15, key-split: 13, new-key: 7, tightened: 6, key-rename (D-008 amendment): 6, bugfix: 1.

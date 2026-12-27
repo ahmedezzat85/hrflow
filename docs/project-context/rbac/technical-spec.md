@@ -128,7 +128,7 @@ def resolve_access(db, session_payload) -> AccessContext:
 - **Return shape:** `get_current_user` keeps returning a dict (so existing handlers keep working) and adds `user_id`, `permissions` (sorted list) and `roles`. This also fixes the inline `finance.adjustment.manage` check, which reads `permissions` from that dict today and always finds none.
 - **No `role` in the returned dict (removed in review-fix slice F7):** `get_current_user` returns identity, `user_id`, `permissions`, `roles` and `is_super_admin`; nothing reads a role string.
 - **Token:** add a `uid` claim at login. Tokens without it fall back to email lookup. The `role` claim is no longer written (removed in F7) and is ignored if an old cookie still carries it; extra or missing claims never invalidate existing cookies.
-- **Portal:** `has_admin_surface(perms)` is true when the user holds any permission outside `self.*` and `hr.company_document.read`. `/api/auth/login` and `/api/auth/me` return `permissions`, `portal`, `roles` (names, excluding the baseline).
+- **Portal:** `has_admin_surface(perms)` is true when the user holds any permission outside `self.*`, `hr.company_document.read` and the Contracts and Support Desk keys (`contracts.*`, `desk.*`, SIGN-1a). A person with app keys only and no employee record sees a plain page naming their apps instead of the employee portal. `/api/auth/login` and `/api/auth/me` return `permissions`, `portal`, `roles` (names, excluding the baseline).
 - **Baseline derivation is by `employee_id`:** deleting or detaching the employee removes the baseline automatically.
 - **One assigned role (amended October 3, 2026):** `user_roles` holds at most one row per user. The only union is that role plus the derived Employee baseline.
 

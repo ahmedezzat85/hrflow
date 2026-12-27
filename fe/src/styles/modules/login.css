@@ -410,3 +410,27 @@
   font-size: 16px;
   z-index: 50;
 }
+
+/* Plain page for app-only people (SIGN-1a) */
+#apps-only-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+#apps-only-screen[hidden] { display: none; }
+.apps-only-card {
+  max-width: 440px;
+  width: 100%;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.apps-only-card h1 { font-size: 20px; margin: 0 0 12px; color: var(--text); }
+.apps-only-card p { margin: 0 0 10px; color: var(--text2); }
+.apps-only-list { margin: 0 0 14px; padding-left: 20px; color: var(--text); font-weight: 600; }

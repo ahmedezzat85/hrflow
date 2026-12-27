@@ -46,6 +46,16 @@ const MOCK_PERMISSIONS_EMPLOYEE = [
   "hr.company_document.read",
 ];
 
+// Contracts and Support Desk keys (SIGN-1a); mirrors the app keys in be/core/permission_catalog.py.
+const MOCK_PERMISSIONS_APPS = [
+  "contracts.client.read", "contracts.client.write",
+  "contracts.agreement.read", "contracts.agreement.write",
+  "contracts.billing.request", "contracts.cover.release", "contracts.trusted_client.manage",
+  "contracts.unpaid.read", "contracts.sla.manage",
+  "desk.ticket.read", "desk.ticket.write", "desk.charge.price", "desk.release.manage",
+  "desk.connection.read", "desk.charge.waive", "desk.file.purge",
+];
+
 const MOCK_PERMISSIONS_ALL = [
   "system.users.manage", "system.roles.manage", "system.audit.read",
   "hr.history_import.read", "hr.history_import.write", "hr.history_import.review",
@@ -54,12 +64,50 @@ const MOCK_PERMISSIONS_ALL = [
   ...MOCK_PERMISSIONS_FINANCE,
   "finance.payroll.prepare",
   "finance.bill.approve", "finance.bill.pay",
+  ...MOCK_PERMISSIONS_APPS,
 ];
+
+// SIGN-1a: a person whose only permissions are for the Contracts or Support Desk apps and who has no employee
+// record would land in an employee portal that cannot load. They get a plain page naming their apps instead.
+const APP_NAMES = [
+  { prefix: 'contracts.', name: 'Contracts' },
+  { prefix: 'desk.', name: 'Support Desk' },
+];
+
+function appsOfPermissions(perms){
+  const list = Array.isArray(perms) ? perms : [];
+  return APP_NAMES.filter(a => list.some(p => typeof p === 'string' && p.startsWith(a.prefix))).map(a => a.name);
+}
+
+function isAppsOnlySession(data){
+  if (!data || (data.portal || 'employee') !== 'employee') return false;
+  if (data.employee_id !== null && data.employee_id !== undefined) return false;
+  return appsOfPermissions(data.permissions).length > 0;
+}
+
+function showAppsOnlyScreen(data){
+  const list = document.getElementById('appsOnlyList');
+  if (list) {
+    list.replaceChildren(...appsOfPermissions(data.permissions).map(name => {
+      const li = document.createElement('li');
+      li.textContent = name;
+      return li;
+    }));
+  }
+  const screen = document.getElementById('apps-only-screen');
+  if (screen) screen.hidden = false;
+}
+
+function hideAppsOnlyScreen(){
+  const screen = document.getElementById('apps-only-screen');
+  if (screen) screen.hidden = true;
+}
 
 async function handleLoginSuccess(data){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
+  if (isAppsOnlySession(data)) { hideAppLoader(); showAppsOnlyScreen(data); return; }
   showAppLoader('Signing you in', 'Loading your HR workspace...');
   try{
     const portal = data.portal || 'employee';
@@ -323,6 +371,14 @@ async function bootstrapAppFromSession(){
       if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
       if (window.Router) Router.boot();
       return;
+    } else if (mockParam === 'apps') {
+      const appsSession = { portal: 'employee', roles: ['Support agent'], employee_id: null, name: 'Sam Field', permissions: MOCK_PERMISSIONS_APPS };
+      SessionInfo.set(appsSession);
+      hideAppLoader();
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('loginThemeToggle').style.display = 'none';
+      showAppsOnlyScreen(appsSession);
+      return;
     } else if (mockParam === 'employee') {
       SessionInfo.set({ portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE });
       hideAppLoader();
@@ -350,6 +406,7 @@ async function bootstrapAppFromSession(){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
+  if (isAppsOnlySession(session)) { hideAppLoader(); showAppsOnlyScreen(session); return; }
   try{
     const portal = session.portal || 'employee';
     if(portal === 'admin'){
@@ -397,6 +454,7 @@ async function logout(){
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
   document.getElementById('employee-app').classList.remove('active');
+  hideAppsOnlyScreen();
   hideAppLoader();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';
@@ -418,6 +476,7 @@ window.addEventListener('hrflow:session-expired', (e) => {
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
   document.getElementById('employee-app').classList.remove('active');
+  hideAppsOnlyScreen();
   hideAppLoader();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';

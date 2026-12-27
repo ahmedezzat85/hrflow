@@ -13,7 +13,7 @@ from db import get_db
 from auth import get_current_user
 from models_db import UserDB
 from core.rbac_models import PermissionDB, RolePermissionDB, UserRoleDB, RoleDB
-from core.permission_catalog import all_keys, closure
+from core.permission_catalog import all_keys, closure, is_app_key
 from core.role_seed import DEFAULT_ROLES
 
 
@@ -30,11 +30,13 @@ class AccessContext:
 
 def has_admin_surface(permissions: Set[str]) -> bool:
     """
-    Returns True if user holds any permission outside self.* and hr.company_document.read.
+    Returns True if user holds any permission outside self.*, hr.company_document.read and the
+    Contracts / Support Desk app keys (contracts.*, desk.*), which open nothing in HRFlow.
     """
     for p in permissions:
-        if not p.startswith("self.") and p != "hr.company_document.read":
-            return True
+        if p.startswith("self.") or p == "hr.company_document.read" or is_app_key(p):
+            continue
+        return True
     return False
 
 
@@ -109,6 +111,9 @@ def resolve_access(db: Session, session_payload: dict) -> AccessContext:
             if emp_base:
                 raw_perms.update(emp_base.permissions)
         perms = closure(raw_perms)
+        # An app key HRFlow does not know (e.g. a stale row) is refused rather than passed on to the apps.
+        known = all_keys()
+        perms = {k for k in perms if not is_app_key(k) or k in known}
 
     role_names = sorted(list({
         r.name for r in assigned_roles
