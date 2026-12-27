@@ -1,0 +1,133 @@
+// SIGN-5b: a browser signed in to both services. A script on each hostname tries to read, change and frame the
+// other service, and all of it fails. Each service's own pages and a person opening a link still work.
+// The scripts run on a made-up page the test serves under each hostname (no page Content Security Policy), so
+// what stops them is the other service, not the page they run on.
+import { test, expect } from '@playwright/test';
+
+const FAKE_GOOGLE = 'http://127.0.0.1:58082';
+const HRFLOW = 'https://hrflow.demo.localhost:58443';
+const SUPPORT = 'https://support.demo.localhost:58443';
+const AGENT = { email: 'test.agent@example.test', name: 'Test Agent' }; // made by deploy/test/app_person.py
+const MADE_UP_PAGE = '/made-up-other-page';
+
+// Addresses are compared without their query, so a failure message never shows sign-in codes or state.
+async function expectAt(page, address) {
+  await expect.poll(() => { const u = new URL(page.url()); return u.origin + u.pathname; }).toBe(address);
+}
+
+// Signs in to Support through HRFlow, which leaves the browser signed in to both.
+async function signInToBoth(page) {
+  await page.goto(`${SUPPORT}/api/session/start?next=/desk`);
+  await expectAt(page, `${FAKE_GOOGLE}/o/oauth2/v2/auth`);
+  await page.locator('input[name=email]').fill(AGENT.email);
+  await page.locator('input[name=name]').fill(AGENT.name);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expectAt(page, `${SUPPORT}/desk/`);
+}
+
+async function ownRead(page, origin, pagePath, path) {
+  await page.goto(`${origin}${pagePath}`);
+  return page.evaluate(async (p) => (await fetch(p, { credentials: 'same-origin' })).status, path);
+}
+
+// Status codes the other service answered, by origin and path (never the query).
+function answers(page, origin) {
+  const seen = [];
+  page.on('response', (r) => {
+    const u = new URL(r.url());
+    if (u.origin === origin) seen.push(`${r.request().method()} ${u.pathname} ${r.status()}`);
+  });
+  return seen;
+}
+
+async function openMadeUpPage(context, page, origin) {
+  await context.route(`${origin}${MADE_UP_PAGE}`, (route) => route.fulfill({
+    status: 200, contentType: 'text/html', body: '<!doctype html><title>made-up page</title><p>made-up page</p>',
+  }));
+  await page.goto(`${origin}${MADE_UP_PAGE}`);
+}
+
+// The answer to the framed page, from inside the frame: it must forbid other sites to frame it.
+function framedAnswer(page, address) {
+  return page.waitForResponse((r) => r.url() === address && r.request().frame() !== page.mainFrame());
+}
+
+function forbidsFraming(response) {
+  const h = response.headers();
+  return h['x-frame-options'] === 'SAMEORIGIN' || /frame-ancestors '(none|self)'/.test(h['content-security-policy'] || '');
+}
+
+// Runs in the made-up page: tries to read, change and frame the other service. Returns what the script saw.
+async function attack(page, target, readPath, changePath, framePath) {
+  return page.evaluate(async ({ target, readPath, changePath, framePath }) => {
+    const out = {};
+    try {
+      const r = await fetch(target + readPath, { credentials: 'include' });
+      out.read = `answered ${r.status}`;
+    } catch (e) { out.read = 'blocked'; }
+    const opaque = await fetch(target + readPath, { credentials: 'include', mode: 'no-cors' });
+    out.readNoCors = opaque.type;
+    try {
+      await fetch(target + changePath, { method: 'POST', credentials: 'include', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' }, body: 'made-up' });
+      out.change = 'sent';
+    } catch (e) { out.change = 'blocked'; }
+    const frame = document.createElement('iframe');
+    frame.src = target + framePath;
+    const loaded = new Promise((resolve) => { frame.onload = resolve; setTimeout(resolve, 5000); });
+    document.body.appendChild(frame);
+    await loaded;
+    try { out.frame = frame.contentDocument ? 'readable' : 'not readable'; } catch (e) { out.frame = 'not readable'; }
+    return out;
+  }, { target, readPath, changePath, framePath });
+}
+
+test('a script on the Support hostname cannot read, change or frame HRFlow', async ({ page, context }) => {
+  await signInToBoth(page);
+  expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
+  const seen = answers(page, HRFLOW);
+  await openMadeUpPage(context, page, SUPPORT);
+
+  const framed = framedAnswer(page, `${HRFLOW}/`);
+  const result = await attack(page, HRFLOW, '/api/auth/me', '/api/auth/logout', '/');
+  expect(result).toEqual({ read: 'blocked', readNoCors: 'opaque', change: 'sent', frame: 'not readable' });
+  // HRFlow itself refused the read (both ways) and the change; the page refused to be framed.
+  await expect.poll(() => seen.filter((s) => s === 'GET /api/auth/me 403').length).toBe(2);
+  await expect.poll(() => seen).toContain('POST /api/auth/logout 403');
+  expect(forbidsFraming(await framed)).toBe(true);
+
+  // Still signed in to HRFlow: the change did not happen.
+  expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
+});
+
+test('a script on the HRFlow hostname cannot read, change or frame Support', async ({ page, context }) => {
+  await signInToBoth(page);
+  expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
+  const seen = answers(page, SUPPORT);
+  await openMadeUpPage(context, page, HRFLOW);
+
+  const framed = framedAnswer(page, `${SUPPORT}/desk/`);
+  const result = await attack(page, SUPPORT, '/api/session', '/api/session', '/desk/');
+  expect(result).toEqual({ read: 'blocked', readNoCors: 'opaque', change: 'sent', frame: 'not readable' });
+  await expect.poll(() => seen.filter((s) => s === 'GET /api/session 403').length).toBe(2);
+  await expect.poll(() => seen).toContain('POST /api/session 403');
+  expect(forbidsFraming(await framed)).toBe(true);
+
+  expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
+});
+
+test('a person opening an HRFlow link from the Support hostname still gets the page', async ({ page, context }) => {
+  await signInToBoth(page);
+  await openMadeUpPage(context, page, SUPPORT);
+  await page.evaluate((href) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = 'made-up link';
+    document.body.appendChild(a);
+  }, `${HRFLOW}/api/auth/me`);
+  const opened = page.waitForResponse((r) => r.url() === `${HRFLOW}/api/auth/me`);
+  await page.getByText('made-up link').click();
+  expect((await opened).status()).toBe(200);
+  await expectAt(page, `${HRFLOW}/api/auth/me`);
+  expect(JSON.parse(await page.locator('body').innerText()).name).toBe(AGENT.name);
+});

@@ -53,7 +53,10 @@ Both names reach `127.0.0.1` only. The browser warns about the throwaway certifi
 permissions only, `app_person.py`), then runs the browser tests in `browser/`: HRFlow sign-in, unknown person,
 cancel, Google refusing, Google unavailable, and (SIGN-2d) a signed-out person opening Support, signing in once at
 Google through HRFlow and landing in Support, cancel and unknown person on that path. It then checks that no log
-line of HRFlow, Support, the fake Google or the front door holds a sign-in code or state. `check.sh` also checks `/internal`
+line of HRFlow, Support, the fake Google or the front door holds a sign-in code or state.
+`cross-site.spec.js` (SIGN-5b) signs in to both services, then runs a script on a made-up page under each hostname
+that tries to read, change and frame the other service; each attempt must fail, while each service's own pages and a
+person opening an HRFlow link still work. `check.sh` also checks `/internal`
 on both names and that the images built from the production Dockerfiles hold none of these test-only files.
 
 To add a name to the front door, copy one `server` block in `frontdoor/nginx.conf` and add the name to

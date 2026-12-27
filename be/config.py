@@ -285,6 +285,12 @@ class Config:
                     "ALLOWED_ORIGINS is '*' while ENVIRONMENT=production. Set an "
                     "explicit comma-separated list of allowed frontend origins."
                 )
+            from browser_reads import listed_service_origins
+            if listed_service_origins(cls.ALLOWED_ORIGINS, cls.PLATFORM_SUPPORT_RETURN_URLS):
+                errors.append(
+                    "ALLOWED_ORIGINS lists a company service from PLATFORM_SUPPORT_RETURN_URLS while "
+                    "ENVIRONMENT=production. Those pages must never read or change HRFlow's data; remove it."
+                )
 
         if errors:
             raise RuntimeError(
