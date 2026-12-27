@@ -36,12 +36,24 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M1 | M1 review fixes (audit, logs, delivery, receiving) | S | - | Merged | [#275](https://github.com/ahmedezzat85/hrflow/pull/275) | 12 new tests, each failing before the fix: bulk changes to audited tables refused; old value right when it was not loaded; a new record with no decision needs no reason; query strings, longer secret names and error messages kept out of logs; set-up answers retried, not parked; the receiver keeps the sender's tracking id; worker log level and name; only the audit writes through the raw connection. Message database work runs off the event loop in both services. 141 Support tests and the HRFlow link tests pass |
 | M1 | BASE-5 review fixes (file types, download record) | S | - | Merged | [#276](https://github.com/ahmedezzat85/hrflow/pull/276) | 12 new tests, each failing before the fix: web pages, SVG, XML, PHP and embedded scripts refused, plain text with angle brackets still accepted; a download is recorded even if the caller does not save. 153 Support tests pass |
 | M1 | M1 review fixes 2 (server logs, audit writes, contract errors, redaction) | S | - | Merged | [#277](https://github.com/ahmedezzat85/hrflow/pull/277) | 9 new tests that fail before the fix: a real uvicorn process logs only redacted JSON, with no access log; every other way of writing audited rows is refused; audited sessions must use the audited session class; refused messages log the contract, field and rule but never the value (Support and HRFlow); status codes, error codes and entity keys stay readable. Plus a guard test that sign-in codes and secret keys stay hidden, and a new CI check that forbids raw SQL writes in Support code. 165 Support tests and 14 HRFlow link tests pass |
-| M2 | SIGN-1 Permissions for the new apps | M | Existing page | Planned | | |
-| M2 | SIGN-2 HRFlow issues sign-in codes | L | - | Planned | | |
-| M2 | SIGN-3 Support session | M | 0 | Planned | | |
-| M2 | SIGN-4 Access removal and sign-out | M | - | Planned | | |
-| M2 | SIGN-5 Cross-site protection | S | - | Planned | | |
-| M2 | SIGN-6 Home page and app shell | M | 0 | Planned | | |
+| M2 | LOG-1 Log fixes from the M1 review | S | - | Planned | | |
+| M2 | SIGN-1a App permissions | M | - | Planned | | |
+| M2 | SIGN-1b App role on the Access page | M | Existing page | Planned | | |
+| M2 | SIGN-1c Suggested roles | S | - | Planned | | |
+| M2 | SIGN-2a Test sign-in stack | M | - | Planned | | |
+| M2 | SIGN-2b Person tokens and keys | M | - | Planned | | |
+| M2 | SIGN-2c Sign-in codes | M | - | Planned | | |
+| M2 | SIGN-2d Waiting sign-in survives Google | S | - | Planned | | |
+| M2 | SIGN-3a Support session | M | - | Planned | | |
+| M2 | SIGN-3b Renewal and last action | M | - | Planned | | |
+| M2 | SIGN-3c Signed-out and unavailable screens | S | 0 | Planned | | |
+| M2 | SIGN-4a Access removal | M | - | Planned | | |
+| M2 | SIGN-4b Sign-out | M | 0 (buttons) | Planned | | |
+| M2 | SIGN-5a Support request checks | S | - | Planned | | |
+| M2 | SIGN-5b HRFlow read checks and browser proof | M | - | Planned | | |
+| M2 | SIGN-6a Vue project base | M | - | Planned | | |
+| M2 | SIGN-6b App shell | M | 0 | Planned | | |
+| M2 | SIGN-6c Home page | M | 0 | Planned | | |
 | M3 | MSG-3 Staff, client, product and holiday copies | M | 0 | Planned | | |
 | M3 | CLI-1 Client page | M | 1 | Planned | | |
 | M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
@@ -101,22 +113,5 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 ## Notes for M2
 
-From the reviews of M1. M2 has not started; it needs the owner's go-ahead. The detailed M2 story plans are not in the repository yet.
-
-**Small fixes to include**
-
-- Hide `code_verifier` in logs.
-- Add the tracking id to the server's own error lines.
+- The detailed plans, their order and four open owner decisions are in [m2-story-plans.md](m2-story-plans.md). M2 has not started; it needs the owner's go-ahead.
 - `tools/check_raw_sql.py` does not catch every form of raw SQL write. Reviewers check for the rest.
-
-**Points the story plans must cover**
-
-| Story | Point |
-|---|---|
-| SIGN-1 | A permission for Contracts or Support Desk must not open HRFlow's admin portal. `has_admin_surface` counts every permission outside `self.*` except `hr.company_document.read` |
-| SIGN-1 | Super Admins receive every new permission automatically today; the story says nobody does. The owner decides |
-| SIGN-2 | A Support sign-in that is waiting must survive the trip through Google, which returns only to HRFlow's front page today |
-| SIGN-3 | HRFlow has no idle limit yet (fix 2 in [sign-in-security-fixes.md](sign-in-security-fixes.md), planned as CLD-3). Say which story stores the last real action and which enforces the limit |
-| SIGN-3 | A renewal from Support makes the same session and Google checks as HRFlow's own renewal |
-| SIGN-4 | Ending all of a user's sessions also cancels their API tokens. Say what "Sign out everywhere" does with them |
-| SIGN-5 | The Support address is never added to HRFlow's `ALLOWED_ORIGINS` |
