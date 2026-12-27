@@ -397,10 +397,19 @@ async function bootstrapAppFromSession(){
       if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
       if (window.Router) Router.boot();
       return;
-    } else if (/^home[0-3]$/.test(mockParam)) {
+    } else if (/^home([0-3]|3down)$/.test(mockParam)) {
       // SIGN-6c mock: the home page with 0 to 3 apps (home0: link off, no cards; home3: HRFlow with every area).
       // The mock always shows the page, also for one app, which a real sign-in opens directly.
-      const n = Number(mockParam.slice(4));
+      // SIGN-6e: home3 shows what waits on the HRFlow cards; home3down has a Payroll card that cannot be checked.
+      const n = Number(mockParam.charAt(4));
+      if (n === 3) {
+        HomePage.setMockWaiting({
+          finance: { state: 'ok', items: [] },
+          payroll: mockParam === 'home3down' ? { state: 'failed', items: [] } : { state: 'ok', items: [{ id: 'payroll_runs_to_approve', count: 1 }] },
+          hr: { state: 'ok', items: [{ id: 'requests_to_approve', count: 3 }] },
+          system: { state: 'ok', items: [] },
+        });
+      }
       const apps = [
         { id: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk' },
         { id: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts' },

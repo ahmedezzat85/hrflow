@@ -35,6 +35,7 @@ from routers import history_import as history_import_router
 from routers import insurance as insurance_router
 from routers import salary as salary_router
 from routers import system as system_router
+from routers import home as home_router
 from routers import salary_payment_docs as salary_payment_docs_router
 from routers import employee_bank_accounts as employee_bank_accounts_router
 from routers import social_insurance as social_insurance_router
@@ -235,6 +236,7 @@ app.include_router(history_import_router.router)
 app.include_router(insurance_router.router)
 app.include_router(salary_router.router)
 app.include_router(system_router.router)
+app.include_router(home_router.router)
 app.include_router(salary_payment_docs_router.router)
 app.include_router(salary_payment_docs_router.compat_router)
 app.include_router(employee_bank_accounts_router.router)

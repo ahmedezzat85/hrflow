@@ -4,6 +4,9 @@
  * site) and, for HRFlow, one card per area of the strip. The server decides who gets it (/api/auth/me landing, apps,
  * hrflow_areas); this file only follows that. With the link off the server sends no apps, so no cards show.
  * Router: #/home opens it (HomePage.available), and any HRFlow route closes it (router.js).
+ * SIGN-6e: each HRFlow card (Finance, Payroll, HR, System) also shows what waits for this person, "Nothing is waiting
+ * for you", or "Cannot be checked" with Try again (GET /api/home/waiting, counted on the server). Each time Home opens
+ * it asks again. Contracts and Support Desk show no count yet.
  */
 const HomePage = (() => {
   const CARDS = {
@@ -15,6 +18,18 @@ const HomePage = (() => {
     system: { title: 'System', sub: 'Users and access', icon: 'fa-shield-halved', href: '#/system' },
   };
   const ORDER = ['contracts', 'desk', 'finance', 'payroll', 'hr', 'system'];
+  const AREAS = ['finance', 'payroll', 'hr', 'system'];
+  // What a count means and where it opens. tone: the colour of the line (warning for money, info for people).
+  const WAITING = {
+    bills_to_approve: { one: 'bill to approve', many: 'bills to approve', href: '#/finance/bills', tone: 'warning' },
+    payment_details_to_verify: { one: 'vendor payment detail to verify', many: 'vendor payment details to verify', href: '#/finance/bills', tone: 'warning' },
+    payroll_runs_to_approve: { one: 'payroll run to approve', many: 'payroll runs to approve', href: '#/payroll/payroll-runs', tone: 'warning' },
+    requests_to_approve: { one: 'request to approve', many: 'requests to approve', href: '#/hr/requests', tone: 'info' },
+  };
+  let waiting = null;        // null while asking; else { area: { state: 'ok' | 'failed', items: [{ id, count }] } }
+  let waitingSeq = 0;        // the newest ask; an older answer is dropped
+  let mockWaiting = null;    // ?mock=home3 / home3down: the answer to use instead of the server
+  let retryFocus = null;     // the card whose Try again was pressed; focus stays on that card
   let session = null;
   let appsOnly = false;
   let portalLoader = null;   // the deferred admin portal load (session.js openHomeFirst)
@@ -46,8 +61,11 @@ const HomePage = (() => {
 
   function card({ id, href }) {
     const c = CARDS[id];
+    const box = document.createElement('div');
+    box.className = 'home-card';
+    box.dataset.card = id;
     const a = document.createElement('a');
-    a.className = 'home-card';
+    a.className = 'home-card__head';
     a.href = href;
     a.dataset.app = id;
     if (!href.startsWith('#')) a.rel = 'noopener';
@@ -71,7 +89,118 @@ const HomePage = (() => {
     open.setAttribute('aria-hidden', 'true');
     open.textContent = 'Open';
     a.append(tile, text, open);
+    box.appendChild(a);
+    if (AREAS.includes(id)) {
+      const wait = document.createElement('div');
+      wait.className = 'home-wait';
+      wait.dataset.waiting = id;
+      wait.setAttribute('aria-live', 'polite');
+      fillWaiting(wait, id);
+      box.appendChild(wait);
+    }
+    return box;
+  }
+
+  function waitingLine(item) {
+    const w = WAITING[item.id];
+    const n = Number(item.count);
+    if (!w || !Number.isInteger(n) || n <= 0) return null;
+    const a = document.createElement('a');
+    a.className = 'home-wait__item home-wait__item--' + w.tone;
+    a.href = w.href;
+    a.dataset.item = item.id;
+    const dot = document.createElement('span');
+    dot.className = 'home-wait__dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'home-wait__label';
+    label.textContent = `${n} ${n === 1 ? w.one : w.many}`;
+    const chev = document.createElement('i');
+    chev.className = 'fa-solid fa-chevron-right';
+    chev.setAttribute('aria-hidden', 'true');
+    a.append(dot, label, chev);
     return a;
+  }
+
+  function note(cls, textValue) {
+    const p = document.createElement('p');
+    p.className = cls;
+    p.textContent = textValue;
+    return p;
+  }
+
+  // The waiting part of one HRFlow card, from the last answer.
+  function fillWaiting(el, area) {
+    if (waiting === null) {
+      el.dataset.state = 'loading';
+      el.replaceChildren(note('home-wait__note', 'Checking what is waiting...'));
+      return;
+    }
+    const card = waiting[area] || { state: 'ok', items: [] };
+    const lines = (Array.isArray(card.items) ? card.items : []).map(waitingLine).filter(Boolean);
+    const out = [...lines];
+    if (card.state === 'failed') {
+      el.dataset.state = 'failed';
+      const badge = document.createElement('span');
+      badge.className = 'home-wait__badge';
+      const dot = document.createElement('span');
+      dot.className = 'home-wait__dot';
+      dot.setAttribute('aria-hidden', 'true');
+      badge.append(dot, document.createTextNode('Cannot be checked'));
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn home-wait__retry';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', () => { retryFocus = area; refreshWaiting(); });
+      out.push(badge, note('home-wait__text', 'HRFlow could not count this just now. There may be work waiting.'), retry);
+    } else {
+      el.dataset.state = lines.length ? 'waiting' : 'none';
+      if (!lines.length) out.push(note('home-wait__none', 'Nothing is waiting for you'));
+    }
+    el.replaceChildren(...out);
+  }
+
+  function renderWaiting() {
+    document.querySelectorAll('#homeCards [data-waiting]').forEach((el) => fillWaiting(el, el.dataset.waiting));
+  }
+
+  // Every area card shown, failed: the counts could not be read at all.
+  function allFailed() {
+    const out = {};
+    AREAS.forEach((area) => { out[area] = { state: 'failed', items: [] }; });
+    return out;
+  }
+
+  async function askWaiting() {
+    if (mockWaiting) return mockWaiting;
+    if (typeof Api === 'undefined' || typeof Api.getHomeWaiting !== 'function') return allFailed();
+    const { status, data } = await Api.getHomeWaiting();
+    // 403: the person holds no key that approves anything, so nothing waits for them.
+    if (status === 403) return {};
+    if (status === 200 && data && data.cards && typeof data.cards === 'object') return data.cards;
+    return allFailed();
+  }
+
+  // Asks for the counts when at least one HRFlow card shows. A newer ask wins over an older one.
+  async function refreshWaiting() {
+    if (!cards().some((c) => AREAS.includes(c.id))) return;
+    const seq = ++waitingSeq;
+    waiting = null;
+    renderWaiting();
+    let answer;
+    try { answer = await askWaiting(); } catch (_) { answer = allFailed(); }
+    if (seq !== waitingSeq) return;
+    waiting = answer;
+    renderWaiting();
+    if (retryFocus) {
+      const el = document.querySelector(`#homeCards [data-waiting="${retryFocus}"]`);
+      retryFocus = null;
+      if (el) {
+        const again = el.querySelector('.home-wait__retry');
+        if (again) again.focus();
+        else { el.tabIndex = -1; el.focus(); }
+      }
+    }
   }
 
   function greeting(now) {
@@ -122,6 +251,7 @@ const HomePage = (() => {
     if (!screen.hidden) return;
     screen.hidden = false;
     setPortalsInert(true);
+    refreshWaiting();
   }
 
   function hide() {
@@ -158,10 +288,16 @@ const HomePage = (() => {
     appsOnly = false;
     hide();
     session = null;
+    waiting = null;
+    waitingSeq += 1;
+    mockWaiting = null;
+    retryFocus = null;
   }
 
   if (typeof initTopbarPopover === 'function') initTopbarPopover('homeAccountBtn', 'homeAccountPanel');
 
-  return { setSession, available, holdsPortal, deferPortal, portalPending, loadPortal, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
+  function setMockWaiting(cardsAnswer) { mockWaiting = cardsAnswer || null; }
+
+  return { setSession, setMockWaiting, refreshWaiting, available, holdsPortal, deferPortal, portalPending, loadPortal, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
 })();
 window.HomePage = HomePage;

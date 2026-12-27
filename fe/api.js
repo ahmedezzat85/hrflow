@@ -322,6 +322,20 @@ const Api = {
     SessionInfo.clear();
   },
   isLoggedIn() { return SessionInfo.isKnown(); },
+  // SIGN-6e: what waits on each HRFlow home card. Answers { status, data }: 200 with the counts, 403 when the person
+  // holds no key that approves anything (nothing waits for them), anything else when the counts cannot be read.
+  async getHomeWaiting() {
+    let res;
+    try {
+      res = await fetch(`${API_BASE_URL}/api/home/waiting`, { credentials: "include", headers: { "X-Correlation-ID": generateCorrelationId() } });
+    } catch (_) {
+      return { status: 0, data: null };
+    }
+    if (res.status === 401) forceSessionExpiredLogout();
+    let data = null;
+    if (res.ok) { try { data = await res.json(); } catch (_) { return { status: 0, data: null }; } }
+    return { status: res.status, data };
+  },
   getEmployees() { return apiRequest("GET", "/api/employees"); },
   getEmployee(empId) { return apiRequest("GET", `/api/employees/${empId}`); },
   createEmployee(payload) { return apiRequest("POST", "/api/employees", payload); },

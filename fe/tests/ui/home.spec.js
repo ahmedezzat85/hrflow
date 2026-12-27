@@ -150,8 +150,9 @@ test('An admin with apps signs in to the home page, with one card per HRFlow are
 });
 
 // A real external Finance and Desk person (no employee record, no HR or self keys): every HR endpoint answers 403
-// as the server does. Home asks for nothing but the session, whether opened at /, at #/home or reloaded on Home, and
-// the first Finance card opens Finance without an HR request or an error message.
+// as the server does. Home asks for nothing but the session and what waits (SIGN-6e; 403 for this person, who
+// approves nothing), whether opened at /, at #/home or reloaded on Home, and the first Finance card opens Finance
+// without an HR request or an error message.
 const HR_API = /^\/api\/(employees|requests|insurance|salary|vacation|company-documents|documents)/;
 const FINANCE_DESK_PERSON = {
   portal: 'admin', roles: ['Finance sample'], employee_id: null, name: 'Rana Ledger',
@@ -168,7 +169,7 @@ async function routeLikeServer(page, session) {
       return;
     }
     calls.push(url.pathname);
-    if (HR_API.test(url.pathname)) {
+    if (HR_API.test(url.pathname) || url.pathname === '/api/home/waiting') {
       await route.fulfill({ status: 403, contentType: 'application/json', body: '{"detail":"Permission denied"}' });
       return;
     }
@@ -197,7 +198,9 @@ for (const [how, path, reload] of [['at /', '/', false], ['at #/home', '/#/home'
     }
     await expectHomeSettled(page);
     await expect(cardTitles(page)).toHaveText(['Support Desk', 'Finance']);
-    expect(calls).toEqual([]);
+    await expect(page.locator('#homeCards [data-waiting="finance"]')).toHaveText('Nothing is waiting for you');
+    expect(calls.filter((p) => p !== '/api/home/waiting')).toEqual([]);
+    expect(calls).toContain('/api/home/waiting');
     await expect(page.locator('.toast')).toHaveCount(0);
 
     const overview = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/finance/reports/summary');
