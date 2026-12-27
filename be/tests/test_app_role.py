@@ -264,7 +264,7 @@ def test_external_user_keeps_at_least_one_role_of_either_area(app_client):
 
 
 # ---------------------------------------------------------------------------
-# Migration 0095
+# Migration 0097
 # ---------------------------------------------------------------------------
 
 def _alembic_cfg(db_url, monkeypatch):
@@ -277,7 +277,7 @@ def _alembic_cfg(db_url, monkeypatch):
     return cfg
 
 
-def _seed_before_0095(conn):
+def _seed_before_0097(conn):
     """Made-up data as it looks before SIGN-1b: one role per user, plus a custom app-only role."""
     role_ids = {k: i for i, k in conn.execute(sa.text("SELECT id, system_key FROM roles WHERE system_key IS NOT NULL"))}
     conn.execute(sa.text("INSERT INTO roles (name, is_locked, description) VALUES ('Desk only test', false, 'x')"))
@@ -299,15 +299,15 @@ def _seed_before_0095(conn):
     return assignments, desk_id, mixed_id
 
 
-def _check_0095_roundtrip(url, cfg):
+def _check_0097_roundtrip(url, cfg):
     from alembic import command
     command.upgrade(cfg, "0094_platform_link_tables")
     engine = sa.create_engine(url)
     try:
         with engine.begin() as conn:
-            assignments, desk_id, mixed_id = _seed_before_0095(conn)
+            assignments, desk_id, mixed_id = _seed_before_0097(conn)
             roles_before = conn.execute(sa.text("SELECT COUNT(*) FROM roles")).scalar()
-        command.upgrade(cfg, "0095_role_area")
+        command.upgrade(cfg, "0097_role_area")
         with engine.begin() as conn:
             # Every current role and assignment is kept.
             assert conn.execute(sa.text("SELECT COUNT(*) FROM roles")).scalar() == roles_before
@@ -347,12 +347,12 @@ def _check_0095_roundtrip(url, cfg):
         engine.dispose()
 
 
-def test_migration_0095_keeps_roles_and_downgrade_refuses_two_roles_sqlite(tmp_path, monkeypatch):
+def test_migration_0097_keeps_roles_and_downgrade_refuses_two_roles_sqlite(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'role_area.db'}"
-    _check_0095_roundtrip(url, _alembic_cfg(url, monkeypatch))
+    _check_0097_roundtrip(url, _alembic_cfg(url, monkeypatch))
 
 
-def test_migration_0095_on_a_fresh_database_matches_the_model(tmp_path, monkeypatch):
+def test_migration_0097_on_a_fresh_database_matches_the_model(tmp_path, monkeypatch):
     from alembic import command
     url = f"sqlite:///{tmp_path / 'fresh.db'}"
     command.upgrade(_alembic_cfg(url, monkeypatch), "head")
@@ -372,14 +372,14 @@ PG_ADMIN_URL = os.getenv("HRFLOW_TEST_PG_ADMIN_URL")
 
 
 @pytest.mark.skipif(not PG_ADMIN_URL, reason="needs a throwaway PostgreSQL server (HRFLOW_TEST_PG_ADMIN_URL)")
-def test_migration_0095_on_throwaway_postgresql(monkeypatch):
+def test_migration_0097_on_throwaway_postgresql(monkeypatch):
     name = f"hrflow_sign1b_{uuid.uuid4().hex[:10]}"
     admin_engine = sa.create_engine(PG_ADMIN_URL, isolation_level="AUTOCOMMIT")
     with admin_engine.connect() as conn:
         conn.execute(sa.text(f'CREATE DATABASE "{name}"'))
     url = PG_ADMIN_URL.rsplit("/", 1)[0] + f"/{name}"
     try:
-        _check_0095_roundtrip(url, _alembic_cfg(url, monkeypatch))
+        _check_0097_roundtrip(url, _alembic_cfg(url, monkeypatch))
     finally:
         with admin_engine.connect() as conn:
             conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))

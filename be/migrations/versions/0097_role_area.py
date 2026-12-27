@@ -1,4 +1,4 @@
-"""0095_role_area
+"""0097_role_area
 
 Platform plan, SIGN-1b (D-077 decision 1). A user may hold one HRFlow role and,
 next to it, one optional role for Contracts and Support Desk.
@@ -15,9 +15,12 @@ On a brand-new database migration 0013 may already have added the two columns
 The downgrade refuses while anyone holds two roles, instead of dropping one
 silently.
 
-Revision ID: 0095_role_area
-Revises: 0094_platform_link_tables
+Revision ID: 0097_role_area
+Revises: 0095_user_public_id
 Create Date: 2026-12-27
+
+Numbered 0097 after SIGN-2b (0095) and SIGN-2c (0096). Until SIGN-2c merges it revises main's
+head (0095); afterwards down_revision becomes 0096.
 """
 from typing import Sequence, Union
 
@@ -25,8 +28,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy import text
 
-revision: str = '0095_role_area'
-down_revision: Union[str, None] = '0094_platform_link_tables'
+revision: str = '0097_role_area'
+down_revision: Union[str, None] = '0095_user_public_id'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -139,7 +142,7 @@ def downgrade() -> None:
     )).scalar()
     if holders:
         raise RuntimeError(
-            f"0095_role_area downgrade refused: {holders} user(s) hold two roles. "
+            f"0097_role_area downgrade refused: {holders} user(s) hold two roles. "
             "Clear the app role of each of them first; no role is dropped silently."
         )
 
