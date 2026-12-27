@@ -145,6 +145,9 @@ services:
       SUPPORT_SIGNING_KEY_ID: support-test-1
       SUPPORT_HRFLOW_INTERNAL_URL: http://hrflow:8000
       SUPPORT_FILES_ROOT: /data/files
+      SUPPORT_HRFLOW_PUBLIC_URL: https://hrflow.demo.localhost
+      SUPPORT_SIGN_IN_RETURN_URL: https://support.demo.localhost/api/session/callback
+      SUPPORT_SESSION_KEY_FILE: /keys/support/support-session.key
     volumes: ["keys:/keys:ro", "support-files:/data/files"]
     ports: ["127.0.0.1:58081:8000"]
     networks: [internal]

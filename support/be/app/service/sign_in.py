@@ -1,0 +1,404 @@
+"""Sign-in, session and permission check for the Support service (SIGN-3a).
+
+The browser is sent to HRFlow with a random `state` and a PKCE challenge, comes back with a one-time code, and this
+backend exchanges the code at HRFlow's /internal/v1/sign-in/token with its own service identity (MSG-2). The person
+token is checked and not kept. The browser gets only a random session id in `__Host-support_session`; the database
+keeps its hash and the renewal credential, encrypted. A short second cookie ties the sign-in to the browser that
+started it.
+
+Every route needs a permission, unless it is on the short public lists below; `unguarded_routes` finds any route on
+neither, and a test fails on it.
+
+Renewal (SIGN-3b) is not here yet: when the token runs out, the session gives 401 until the person signs in again.
+"""
+import base64
+import dataclasses
+import datetime as dt
+import hashlib
+import hmac
+import json
+import logging
+import re
+import secrets
+import time
+import uuid
+from collections.abc import Callable
+from urllib.parse import urlencode
+
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
+from platform_kit import context
+from platform_kit.person_auth import PersonAuthError, PersonVerifier, http_key_source
+from platform_kit.service_auth import ServiceSigner
+
+from app.service.internal import service_caller
+from app.service.models import AppSession
+
+log = logging.getLogger("support.sign_in")
+
+SERVICE = "support"
+SESSION_COOKIE = "__Host-support_session"
+SIGN_IN_COOKIE = "__Host-support_sign_in"
+SIGN_IN_LIFETIME = 600  # seconds the person has to finish signing in at HRFlow
+DEFAULT_PAGE = "/contracts"
+AUTHORIZE_PATH = "/api/auth/app/authorize"
+TOKEN_PATH = "/internal/v1/sign-in/token"
+KEYS_PATH = "/internal/v1/sign-in/keys"
+
+# Routes that need no permission. Keep these lists short; everything else needs require_permission/require_app.
+PUBLIC_ROUTES = {
+    ("GET", "/api/health"),
+    ("GET", "/api/health/ready"),
+    ("GET", "/api/session/start"),
+    ("GET", "/api/session/callback"),
+}
+# Routes that need a session but no particular permission.
+SIGNED_IN_ROUTES = {
+    ("GET", "/api/session"),
+}
+
+# A wanted page: a plain path under /contracts or /desk, with an optional simple query. No other host, no "//",
+# no backslash, no dot segments, no encoded characters in the path.
+_WANTED = re.compile(r"^/(contracts|desk)(/[A-Za-z0-9_~\-][A-Za-z0-9._~\-]*)*/?(\?[A-Za-z0-9._~\-=&%+]*)?$")
+
+
+def wanted_page(value: str | None) -> str:
+    """The page to open after sign-in. Anything that is not a path under /contracts or /desk becomes the default."""
+    if not value or len(value) > 500 or not _WANTED.match(value):
+        return DEFAULT_PAGE
+    if any(segment in (".", "..") for segment in value.split("?", 1)[0].split("/")):
+        return DEFAULT_PAGE
+    return value
+
+
+def session_hash(session_id: str) -> str:
+    return hashlib.sha256(session_id.encode()).hexdigest()
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+class Crypto:
+    """Encrypts the renewal credential and the sign-in cookie. Each use gets its own key, derived from one secret."""
+
+    def __init__(self, secret: bytes, clock: Callable[[], float] = time.time):
+        self.clock = clock
+        if len(secret) < 32:
+            raise ValueError("the session key must hold at least 32 bytes")
+        self._cookie = Fernet(self._derive(secret, b"support sign-in cookie"))
+        self._credential = Fernet(self._derive(secret, b"support renewal credential"))
+
+    @staticmethod
+    def _derive(secret: bytes, purpose: bytes) -> bytes:
+        key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=purpose).derive(secret)
+        return base64.urlsafe_b64encode(key)
+
+    @classmethod
+    def from_file(cls, path: str) -> "Crypto":
+        with open(path, "rb") as f:
+            return cls(f.read().strip())
+
+    def seal_cookie(self, data: dict) -> str:
+        return self._cookie.encrypt(json.dumps(data, separators=(",", ":")).encode()).decode()
+
+    def open_cookie(self, value: str | None, max_age: int = SIGN_IN_LIFETIME) -> dict | None:
+        if not value:
+            return None
+        try:
+            data = json.loads(self._cookie.decrypt_at_time(value.encode(), max_age, int(self.clock())))
+        except (InvalidToken, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def seal_credential(self, credential: str) -> str:
+        return self._credential.encrypt(credential.encode()).decode()
+
+    def open_credential(self, sealed: str) -> str:
+        return self._credential.decrypt(sealed.encode()).decode()
+
+
+class SignInFailed(Exception):
+    """`kind` is "refused" (the code or the person was refused) or "unavailable" (HRFlow could not answer)."""
+
+    def __init__(self, kind: str, reason: str):
+        super().__init__(reason)
+        self.kind, self.reason = kind, reason
+
+
+class HRFlowSignIn:
+    """Calls HRFlow's sign-in endpoints with this service's identity."""
+
+    def __init__(self, internal_url: str, signer: ServiceSigner, client=None, timeout: float = 10.0):
+        import httpx
+
+        self.base = internal_url.rstrip("/")
+        self.signer = signer
+        self.client = client or httpx.Client(timeout=timeout)
+
+    def keys(self) -> dict:
+        r = self.client.get(f"{self.base}{KEYS_PATH}", headers=self.signer.headers("hrflow"))
+        r.raise_for_status()
+        return r.json()
+
+    def exchange(self, code: str, code_verifier: str, redirect_uri: str) -> dict:
+        import httpx
+
+        form = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri,
+                "code_verifier": code_verifier, "client_id": SERVICE}
+        try:
+            r = self.client.post(f"{self.base}{TOKEN_PATH}", data=form, headers=self.signer.headers("hrflow"))
+        except httpx.HTTPError as exc:
+            raise SignInFailed("unavailable", type(exc).__name__)
+        if r.status_code == 200:
+            try:
+                body = r.json()
+            except ValueError:
+                raise SignInFailed("unavailable", "HRFlow answered with something other than JSON")
+            if not isinstance(body, dict) or not body.get("access_token") or not body.get("refresh_token"):
+                raise SignInFailed("unavailable", "HRFlow's answer lacks the token or the renewal credential")
+            return body
+        if r.status_code == 400:
+            raise SignInFailed("refused", "HRFlow refused the code")
+        if r.status_code in (401, 403, 404, 405):
+            log.warning("HRFlow refused this service's identity (HTTP %s): check the keys, the address and that the "
+                        "link is on there", r.status_code, extra={"event": "sign_in_setup_problem"})
+        raise SignInFailed("unavailable", f"HTTP {r.status_code}")
+
+
+@dataclasses.dataclass(frozen=True)
+class SignIn:
+    """What sign-in needs. Without it (settings missing), sign-in answers 503 and every protected route 401."""
+
+    hrflow_public_url: str
+    return_url: str
+    crypto: Crypto
+    hrflow: HRFlowSignIn
+    verifier: PersonVerifier
+    clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc)
+
+
+def build_sign_in(settings) -> SignIn | None:
+    needed = (settings.hrflow_public_url, settings.sign_in_return_url, settings.session_key_file,
+              settings.hrflow_internal_url, settings.signing_key_file, settings.signing_key_id)
+    if not all(needed):
+        log.warning("sign-in is not set up: SUPPORT_HRFLOW_PUBLIC_URL, SUPPORT_SIGN_IN_RETURN_URL, "
+                    "SUPPORT_SESSION_KEY_FILE, SUPPORT_HRFLOW_INTERNAL_URL and the signing key are needed",
+                    extra={"event": "sign_in_not_set_up"})
+        return None
+    with open(settings.signing_key_file, "rb") as f:
+        signer = ServiceSigner(SERVICE, settings.signing_key_id, f.read())
+    hrflow = HRFlowSignIn(settings.hrflow_internal_url, signer)
+    verifier = PersonVerifier(SERVICE, http_key_source(f"{hrflow.base}{KEYS_PATH}", lambda: signer.headers("hrflow")))
+    return SignIn(settings.hrflow_public_url.rstrip("/"), settings.sign_in_return_url,
+                  Crypto.from_file(settings.session_key_file), hrflow, verifier)
+
+
+# ---- the signed-in person -------------------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class SignedIn:
+    session_id: str  # the row id, never the browser's session id
+    person_id: str
+    name: str
+    permissions: frozenset[str]
+    grant_id: str
+
+
+def _set_cookie(response, name: str, value: str, max_age: int | None) -> None:
+    response.set_cookie(name, value, max_age=max_age, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def _clear_cookie(response, name: str) -> None:
+    response.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def _no_store(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _load_session(request: Request, raw: str) -> SignedIn | None:
+    sign_in: SignIn | None = request.app.state.sign_in
+    now = sign_in.clock() if sign_in else dt.datetime.now(dt.timezone.utc)
+    with request.app.state.sessions() as s:
+        row = s.scalars(select(AppSession).where(AppSession.session_hash == session_hash(raw),
+                                                 AppSession.ended_at.is_(None))).first()
+    if row is None or row.token_expires_at <= now:
+        return None
+    return SignedIn(row.id, row.person_id, row.person_name, frozenset(row.permissions), row.grant_id)
+
+
+async def current_session(request: Request) -> SignedIn:
+    """The signed-in person, or 401. Async on purpose: the person it sets as actor reaches the request log."""
+    raw = request.cookies.get(SESSION_COOKIE)
+    if not raw or len(raw) > 200:
+        raise HTTPException(status_code=401, detail="signed out")
+    signed_in = await run_in_threadpool(_load_session, request, raw)
+    if signed_in is None:
+        raise HTTPException(status_code=401, detail="signed out")
+    context.set_actor(context.Actor(kind="person", person_id=signed_in.person_id))
+    request.state.signed_in = signed_in
+    return signed_in
+
+
+def _guard(check: Callable[[frozenset[str]], bool], label: str):
+    async def dependency(signed_in: SignedIn = Depends(current_session)) -> SignedIn:
+        # Refused before the route runs, so the reply cannot say whether a record exists.
+        if not check(signed_in.permissions):
+            raise HTTPException(status_code=403, detail="no access")
+        return signed_in
+
+    dependency.__support_permission__ = label
+    dependency.__name__ = f"require_{label}"
+    return dependency
+
+
+def require_permission(permission: str):
+    """A route dependency: 401 without a session, 403 without `permission` (e.g. "contracts.view")."""
+    return _guard(lambda perms: permission in perms, permission)
+
+
+def require_app(app: str):
+    """A router dependency for a whole module's API: at least one permission of the app ("contracts" or "desk")."""
+    prefix = f"{app}."
+    return _guard(lambda perms: any(p.startswith(prefix) for p in perms), f"{app}.*")
+
+
+def end_session(s, row: AppSession, now: dt.datetime | None = None) -> None:
+    """Ends a session (sign-out and fast removal use this later). The audit records it with the current actor."""
+    if row.ended_at is None:
+        row.ended_at = now or dt.datetime.now(dt.timezone.utc)
+        row.renewal_credential = ""
+
+
+# ---- route coverage ---------------------------------------------------------------------------------------------
+
+
+def _calls(dependant):
+    for dep in dependant.dependencies:
+        yield dep.call
+        yield from _calls(dep)
+
+
+def unguarded_routes(app) -> list[str]:
+    """Routes that are neither on the public lists nor protected. Empty means every route is covered."""
+    problems = []
+    for route in app.routes:
+        methods = sorted(getattr(route, "methods", None) or {"*"})
+        path = getattr(route, "path", repr(route))
+        dependant = getattr(route, "dependant", None)
+        calls = list(_calls(dependant)) if dependant is not None else []
+        for method in methods:
+            if path.startswith("/internal/"):
+                ok = service_caller in calls
+            elif (method, path) in PUBLIC_ROUTES:
+                ok = True
+            elif (method, path) in SIGNED_IN_ROUTES:
+                ok = current_session in calls
+            else:
+                ok = any(getattr(c, "__support_permission__", None) for c in calls)
+            if not ok:
+                problems.append(f"{method} {path}")
+    return sorted(problems)
+
+
+# ---- endpoints --------------------------------------------------------------------------------------------------
+
+router = APIRouter(prefix="/api/session")
+
+
+def _refuse(status: int, detail: str, reason: str) -> JSONResponse:
+    log.warning("sign-in refused: %s", reason, extra={"event": "sign_in_refused"})
+    response = JSONResponse({"detail": detail}, status_code=status)
+    _clear_cookie(response, SIGN_IN_COOKIE)
+    return _no_store(response)
+
+
+def _unavailable() -> JSONResponse:
+    return _no_store(JSONResponse({"detail": "sign-in unavailable"}, status_code=503))
+
+
+@router.get("/start")
+def start(request: Request, next: str | None = None):
+    """Sends the browser to HRFlow to sign in, remembering the wanted page in a short encrypted cookie."""
+    sign_in: SignIn | None = request.app.state.sign_in
+    if sign_in is None:
+        return _unavailable()
+    state = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)
+    challenge = _b64(hashlib.sha256(code_verifier.encode("ascii")).digest())
+    query = urlencode({"response_type": "code", "client_id": SERVICE, "redirect_uri": sign_in.return_url,
+                       "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
+                       "scope": "apps"})
+    response = RedirectResponse(f"{sign_in.hrflow_public_url}{AUTHORIZE_PATH}?{query}", status_code=302)
+    cookie = sign_in.crypto.seal_cookie({"state": state, "verifier": code_verifier, "next": wanted_page(next)})
+    _set_cookie(response, SIGN_IN_COOKIE, cookie, SIGN_IN_LIFETIME)
+    return _no_store(response)
+
+
+@router.get("/callback")
+def callback(request: Request, state: str | None = None, code: str | None = None, error: str | None = None):
+    """Checks that this browser started the sign-in and that `state` is unchanged, exchanges the code, checks the
+    token and makes the session. Neither the token nor the renewal credential reaches the browser."""
+    sign_in: SignIn | None = request.app.state.sign_in
+    if sign_in is None:
+        return _unavailable()
+    started = sign_in.crypto.open_cookie(request.cookies.get(SIGN_IN_COOKIE))
+    if not started or not all(isinstance(started.get(k), str) for k in ("state", "verifier", "next")):
+        return _refuse(400, "sign-in refused", "not started in this browser, or too long ago")
+    if not state or not hmac.compare_digest(state.encode(), started["state"].encode()):
+        return _refuse(400, "sign-in refused", "state does not match")
+    if error:
+        if error == "access_denied":
+            return _refuse(403, "no access", "HRFlow: no access to this service")
+        if error == "temporarily_unavailable":
+            return _refuse(503, "sign-in unavailable", "HRFlow: temporarily unavailable")
+        return _refuse(400, "sign-in refused", "HRFlow refused the request")
+    if not code or len(code) > 512:
+        return _refuse(400, "sign-in refused", "no code")
+
+    try:
+        answer = sign_in.hrflow.exchange(code, started["verifier"], sign_in.return_url)
+    except SignInFailed as failed:
+        if failed.kind == "refused":
+            return _refuse(400, "sign-in refused", failed.reason)
+        return _refuse(503, "sign-in unavailable", failed.reason)
+    try:
+        person = sign_in.verifier.verify(answer["access_token"])
+    except PersonAuthError as refused:
+        return _refuse(400, "sign-in refused", refused.reason)
+    if not person.permissions:
+        return _refuse(403, "no access", "no app permission")
+
+    raw = secrets.token_urlsafe(32)
+    now = sign_in.clock()
+    context.set_actor(context.Actor(kind="person", person_id=person.public_id))
+    with request.app.state.sessions() as s:
+        s.add(AppSession(
+            id=str(uuid.uuid4()), session_hash=session_hash(raw), person_id=person.public_id,
+            person_name=person.name[:200], permissions=sorted(person.permissions), grant_id=person.grant_id,
+            renewal_credential=sign_in.crypto.seal_credential(str(answer["refresh_token"])),
+            token_expires_at=dt.datetime.fromtimestamp(person.expires_at, dt.timezone.utc),
+            access_version=person.access_version, last_action_at=now, created_at=now,
+        ))
+        s.commit()
+    log.info("signed in", extra={"event": "sign_in"})
+
+    response = RedirectResponse(started["next"], status_code=302)
+    _clear_cookie(response, SIGN_IN_COOKIE)
+    _set_cookie(response, SESSION_COOKIE, raw, None)
+    return _no_store(response)
+
+
+@router.get("")
+async def who(signed_in: SignedIn = Depends(current_session)):
+    """The person's name and app permissions, for the screens."""
+    return _no_store(JSONResponse({"name": signed_in.name, "permissions": sorted(signed_in.permissions)}))
