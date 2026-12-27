@@ -36,19 +36,27 @@ API_CSP = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancest
 
 
 def public_origin(value: str, environment: str) -> str:
-    """The service's own origin as browsers send it, e.g. https://support.example.com. Refuses to start without it."""
+    """The service's own origin exactly as browsers send it, e.g. https://support.example.com. Refuses to start
+    without it, or with a value no browser would send (a path, upper case, a bad or default port)."""
     value = (value or "").strip()
     if not value:
         raise RuntimeError("SUPPORT_PUBLIC_ORIGIN is not set: the address browsers use for this service")
-    parts = urlsplit(value)
-    if (parts.scheme not in ("https", "http") or not parts.hostname or parts.username or parts.password
-            or parts.path not in ("", "/") or parts.query or parts.fragment or value.endswith("/")):
-        raise RuntimeError("SUPPORT_PUBLIC_ORIGIN must be scheme://host[:port], with no path, e.g. "
-                           "https://support.example.com")
+    wrong = RuntimeError("SUPPORT_PUBLIC_ORIGIN must be scheme://host[:port] exactly as browsers send it, e.g. "
+                         "https://support.example.com")
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        raise wrong from None
+    if parts.scheme not in ("https", "http") or not parts.hostname or parts.username is not None:
+        raise wrong
+    if port == {"https": 443, "http": 80}[parts.scheme]:
+        raise wrong  # browsers leave the default port out
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    if value != f"{parts.scheme}://{host}" + (f":{port}" if port is not None else ""):
+        raise wrong  # a path, query, fragment, trailing slash, upper case or a padded port
     if parts.scheme != "https" and environment not in ("development", "test"):
         raise RuntimeError("SUPPORT_PUBLIC_ORIGIN must use https outside development and tests")
-    if value != value.lower():
-        raise RuntimeError("SUPPORT_PUBLIC_ORIGIN must be lower case, as browsers send it")
     return value
 
 

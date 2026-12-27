@@ -195,6 +195,14 @@ def test_the_service_does_not_start_without_its_origin():
     ("https://user@support.example.com", "test"),
     ("ftp://support.example.com", "test"),
     ("https://Support.example.com", "test"),
+    ("https://support.example.com:notaport", "test"),
+    ("https://support.example.com:65536", "test"),
+    ("https://support.example.com:443", "test"),
+    ("http://localhost:80", "development"),
+    ("https://support.example.com:058443", "test"),
+    ("https://support.example.com:", "test"),
+    ("https://[::1", "test"),
+    ("https://support.example.com#x", "test"),
     ("http://support.example.com", "production"),
     ("http://support.example.com", "staging"),
 ])
@@ -206,6 +214,8 @@ def test_a_malformed_origin_stops_the_start(value, environment):
 def test_a_plain_origin_is_accepted():
     assert rc.public_origin("https://support.example.com", "production") == "https://support.example.com"
     assert rc.public_origin("http://localhost:5173", "development") == "http://localhost:5173"
+    assert rc.public_origin(TEST_ORIGIN, "test") == TEST_ORIGIN
+    assert rc.public_origin("https://[::1]:8443", "production") == "https://[::1]:8443"
 
 
 # ---- no GET route writes ---------------------------------------------------------------------------------------
@@ -226,20 +236,45 @@ def _fill(path: str) -> str:
     return re.sub(r"\{[^}]+\}", "x", path)
 
 
-def test_no_get_route_writes_except_the_listed_sign_in_ones(app_engine, sign_in, hrflow):  # noqa: F811
-    app = create_app(_settings(), app_engine, sign_in=sign_in)
+# What each current GET route answers to a valid signed-in request, so the handler surely ran. A new GET route must
+# be added here (with a valid request) or the test fails.
+SIGNED_IN_ANSWERS = {
+    "/api/health": 200,
+    "/api/health/ready": 200,
+    "/api/session": 200,
+    "/api/session/start": 302,
+    "/contracts": 200,
+    "/contracts/{path:path}": 200,
+    "/desk": 200,
+    "/desk/{path:path}": 200,
+}
+
+
+@pytest.fixture()
+def built_pages(tmp_path):
+    (tmp_path / "contracts.html").write_text("<!doctype html><title>contracts</title>")
+    (tmp_path / "desk.html").write_text("<!doctype html><title>desk</title>")
+    return tmp_path
+
+
+def test_no_get_route_writes_except_the_listed_sign_in_ones(app_engine, sign_in, hrflow, built_pages):  # noqa: F811
+    app = create_app(_settings(), app_engine, sign_in=sign_in, pages_dir=built_pages)
     writes = _writes(app_engine)
     signed_in = _browser(app)
     _sign_in(signed_in, hrflow, person=MONA)
     assert writes, "the sign-in callback writes the session: the detector must see it"
 
-    routes = [r for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods
+    routes = [r.path for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods
               and not r.path.startswith("/internal/")]
-    assert {("GET", r.path) for r in routes} >= rc.GET_ROUTES_THAT_WRITE
-    for route in routes:
-        if ("GET", route.path) in rc.GET_ROUTES_THAT_WRITE:
-            continue
-        for browser in (signed_in, _browser(app)):
-            writes.clear()
-            browser.get(_fill(route.path), params={"next": "/desk", "state": "x", "code": "x"})
-            assert writes == [], f"GET {route.path} wrote to the database"
+    assert {("GET", p) for p in routes} >= rc.GET_ROUTES_THAT_WRITE
+    reads = [p for p in routes if ("GET", p) not in rc.GET_ROUTES_THAT_WRITE]
+    assert sorted(reads) == sorted(SIGNED_IN_ANSWERS), "a GET route was added or removed: list its answer above"
+    for path in reads:
+        writes.clear()
+        r = signed_in.get(_fill(path), params={"next": "/desk"} if path == "/api/session/start" else None)
+        assert r.status_code == SIGNED_IN_ANSWERS[path], f"GET {path} did not run as expected"
+        assert writes == [], f"GET {path} wrote to the database"
+
+        writes.clear()
+        _browser(app).get(_fill(path))
+        assert writes == [], f"GET {path} wrote to the database when signed out"
