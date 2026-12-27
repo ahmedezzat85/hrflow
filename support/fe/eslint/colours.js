@@ -36,9 +36,23 @@ const NAMED = new Set(
 
 const MESSAGE = "Colour value outside the design tokens: use a token class (e.g. bg-surface) or var(--token).";
 
+// Tailwind arbitrary values holding a word, e.g. bg-[red] or text-[color:navy]: a named colour there is a colour.
+const ARBITRARY_WORD = /\b[a-z-]+-\[(?:[a-z-]+:)?([a-z]+)\]/gi;
+// Style properties whose value is a colour (camelCase or kebab-case), e.g. :style="{ color: 'red' }".
+const COLOUR_PROPERTY = /^(?:color|background|background-?color|border(?:-?(?:top|right|bottom|left|inline|block))?(?:-?color)?|outline(?:-?color)?|fill|stroke|caret-?color|accent-?color|text-?decoration-?color|column-?rule-?color|box-?shadow|text-?shadow)$/i;
+
+/** True when a value names a CSS colour word once token references such as var(--id-blue) are removed. */
+function hasNamedColour(value) {
+  const words = value.replace(/var\(\s*--[\w-]+\s*\)/g, " ").toLowerCase().match(/[a-z]+/g) ?? [];
+  return words.some((w) => NAMED.has(w));
+}
+
 function problem(text) {
   if (typeof text !== "string" || text.length === 0) return null;
   if (LITERAL.test(text) || ARBITRARY.test(text) || PALETTE.test(text)) return MESSAGE;
+  for (const m of text.matchAll(ARBITRARY_WORD)) {
+    if (NAMED.has(m[1].toLowerCase())) return MESSAGE;
+  }
   for (const m of text.matchAll(ARBITRARY_VAR)) {
     if (!TOKENS.has(m[1])) return `'--${m[1]}' is not a colour token of fe/src/styles/tokens.css.`;
   }
@@ -56,8 +70,16 @@ const noColourValues = {
       const message = problem(text);
       if (message) context.report({ node, message });
     };
+    const keyName = (key) => (key?.type === "Identifier" ? key.name : typeof key?.value === "string" ? key.value : "");
     const script = {
       Literal: (node) => check(node, node.value),
+      // A named colour as the value of a colour property: { color: "red" }, { backgroundColor: `navy` }.
+      Property: (node) => {
+        if (!COLOUR_PROPERTY.test(keyName(node.key))) return;
+        const v = node.value;
+        const text = v.type === "Literal" ? v.value : v.type === "TemplateLiteral" ? v.quasis.map((q) => q.value.raw).join(" ") : null;
+        if (typeof text === "string" && hasNamedColour(text)) context.report({ node: v, message: MESSAGE });
+      },
       TemplateElement: (node) => check(node, node.value.cooked ?? node.value.raw),
     };
     const services = context.sourceCode.parserServices;
@@ -86,8 +108,7 @@ const noCssColourValues = {
           context.report({ node, message: "Define colour tokens in fe/src/styles/tokens.css, not here." });
           return;
         }
-        const words = value.toLowerCase().match(/[a-z]+/g) ?? [];
-        if (problem(value) || words.some((w) => NAMED.has(w))) context.report({ node, message: MESSAGE });
+        if (problem(value) || hasNamedColour(value)) context.report({ node, message: MESSAGE });
         for (const m of value.matchAll(/var\(--([\w-]+)/g)) {
           if (!TOKENS.has(m[1]) && /color|background|border|fill|stroke|outline|shadow/.test(node.property)) {
             context.report({ node, message: `'--${m[1]}' is not a colour token of fe/src/styles/tokens.css.` });

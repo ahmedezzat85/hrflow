@@ -24,7 +24,7 @@ test("a <style> block fails the lint", async () => {
   assert.ok((await rules(code, "src/x/B.vue")).includes("vue/no-restricted-block"));
 });
 
-for (const cls of ["bg-[#fff]", "text-[rgb(1,2,3)]", "border-[color:var(--accent)]", "bg-red-500", "text-white", "bg-[var(--made-up)]"]) {
+for (const cls of ["bg-[red]", "text-[color:navy]", "border-[Blue]", "bg-[#fff]", "text-[rgb(1,2,3)]", "border-[color:var(--accent)]", "bg-red-500", "text-white", "bg-[var(--made-up)]"]) {
   test(`class ${cls} fails the lint`, async () => {
     assert.ok((await rules(vue(`<div class="p-2 ${cls}" />`), "src/x/C.vue")).includes("local/no-colour-values"));
   });
@@ -39,8 +39,25 @@ for (const value of ["#1a2b3c", "#fff", "rgba(0, 0, 0, .5)", "hsl(10 20% 30%)", 
   });
 }
 
+for (const style of ["{ color: 'red' }", "{ backgroundColor: 'navy' }", "{ 'border-color': `teal` }", "{ fill: 'var(--accent) red' }"]) {
+  test(`named colour in :style ${style} fails the lint`, async () => {
+    assert.ok((await rules(vue(`<div :style="${style.replace(/"/g, "&quot;")}" />`), "src/x/G.vue")).includes("local/no-colour-values"));
+  });
+}
+
+test("named colours in script colour properties fail the lint", async () => {
+  assert.ok((await rules(`export const s = { color: "white" };\n`, "src/x/h.ts")).includes("local/no-colour-values"));
+});
+
+test("colour words outside colour positions and token names pass", async () => {
+  const colourRules = async (code, file) => (await rules(code, file)).filter((r) => r.startsWith("local/"));
+  assert.deepEqual(await colourRules(`export const team = { name: "red", label: "Blue team" };\n`, "src/x/i.ts"), []);
+  assert.deepEqual(await colourRules(vue(`<div class="bg-[var(--id-blue)] text-id-teal-ink" :style="{ color: 'var(--id-green)' }" />`), "src/x/J.vue"), []);
+  assert.deepEqual(await colourRules(`.a { color: var(--id-blue); border-color: var(--id-orange-ink); }\n`, "src/styles/z.css"), []);
+});
+
 test("colour values in CSS fail the lint", async () => {
-  for (const decl of ["color: #fff;", "background: rgb(1 2 3);", "border-color: red;", "--my-colour: var(--accent);", "color: var(--made-up);"]) {
+  for (const decl of ["color: #fff;", "background: rgb(1 2 3);", "border-color: red;", "color: var(--id-blue) blue;", "--my-colour: var(--accent);", "color: var(--made-up);"]) {
     assert.ok((await rules(`.a { ${decl} }\n`, "src/styles/x.css")).includes("local/no-css-colour-values"), decl);
   }
 });

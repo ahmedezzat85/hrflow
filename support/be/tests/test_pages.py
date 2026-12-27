@@ -40,6 +40,15 @@ def test_each_app_path_returns_its_page(built, path, page):
     assert r.headers["content-type"].startswith("text/html")
 
 
+@pytest.mark.parametrize("query", ["?_name=desk", "?name=desk&path=desk", "?_name=../secret"])
+def test_query_values_never_change_the_entry_page(built, query):
+    client = _client(built)
+    for path in ("/contracts", "/contracts/x"):
+        r = client.get(path + query)
+        assert r.status_code == 200
+        assert "contracts page" in r.text
+
+
 def test_pages_are_never_cached_and_cannot_be_framed(built):
     h = _client(built).get("/desk").headers
     assert h["cache-control"] == "no-cache"

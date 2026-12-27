@@ -52,11 +52,15 @@ def add_pages(app: FastAPI, pages_dir: Path | None = None) -> None:
             raise HTTPException(status_code=404)
         return FileResponse(file, media_type="text/html; charset=utf-8", headers=PAGE_HEADERS)
 
+    def entry(name: str):
+        # The entry is fixed when the route is made; the request's path and query never choose it.
+        def show() -> FileResponse:
+            return page(name)
+
+        return show
+
     for name in ENTRIES:
-
-        def show(path: str = "", _name: str = name) -> FileResponse:
-            return page(_name)
-
+        show = entry(name)
         app.add_api_route(f"/{name}", show, methods=["GET"], include_in_schema=False)
         app.add_api_route(f"/{name}/{{path:path}}", show, methods=["GET"], include_in_schema=False)
 
