@@ -4,6 +4,11 @@ import { test, expect } from '@playwright/test';
 const FAKE_GOOGLE = 'http://127.0.0.1:58082';
 const PERSON = { email: 'test.admin@example.test', name: 'Test Admin' }; // made by deploy/test/browser.sh
 
+// Addresses are compared without their query, so a failure message never shows sign-in codes or state.
+async function expectAt(page, address) {
+  await expect.poll(() => { const u = new URL(page.url()); return u.origin + u.pathname; }).toBe(address);
+}
+
 async function setGoogle(request, mode) {
   const res = await request.post(`${FAKE_GOOGLE}/_test/mode`, { form: { mode } });
   expect(res.ok()).toBeTruthy();
@@ -12,7 +17,7 @@ async function setGoogle(request, mode) {
 async function signInAs(page, email, name = '') {
   await page.goto('/');
   await page.locator('a.login-google-btn').click();
-  await expect(page).toHaveURL(/127\.0\.0\.1:58082\/o\/oauth2\/v2\/auth/);
+  await expectAt(page, `${FAKE_GOOGLE}/o/oauth2/v2/auth`);
   await page.locator('input[name=email]').fill(email);
   await page.locator('input[name=name]').fill(name);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -22,7 +27,8 @@ test.afterEach(async ({ request }) => { await setGoogle(request, 'normal'); });
 
 test('a made-up person signs in to HRFlow', async ({ page, context }) => {
   await signInAs(page, PERSON.email, PERSON.name);
-  await expect(page).toHaveURL(/^https:\/\/hrflow\.demo\.localhost:58443\/$/);
+  await expectAt(page, 'https://hrflow.demo.localhost:58443/');
+  expect(new URL(page.url()).search).toBe('');
   await expect(page.locator('a.login-google-btn')).toHaveCount(0);
   const me = await page.evaluate(async () => (await fetch('/api/auth/me', { credentials: 'same-origin' })).json());
   expect(me.name).toBe(PERSON.name);
