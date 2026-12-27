@@ -406,12 +406,13 @@ First version, for staff. The backend enforces every line.
 
 | Role | Can | Cannot |
 |---|---|---|
-| Support agent | Open and work tickets, record sessions and versions, start critical work | Waive charges, release early, see prices beyond the ticket |
+| Support agent | Open and work tickets, record sessions and versions, start critical work, price extra work on a ticket and ask for its invoice. Everything the contracts officer can do | Waive charges, release early, edit invoices |
 | Support manager | All of the above; waive, release early, set trusted clients and grace, view the unpaid list, purge files | Edit invoices |
-| Contracts officer | Sites, contacts, product support settings, agreements, billing requests | Waive charges, edit invoices |
+| Contracts officer (for someone who does not work on tickets) | Sites, contacts, product support settings, agreements, billing requests | Waive charges, edit invoices |
 | Finance | Complete and send invoices, record payments (in HRFlow) | Edit tickets |
 | Viewer | Read tickets and agreements | See connection details |
 
+- **Support staff work in both apps,** Contracts and Support Desk. The two apps keep the menus clean and organized; they do not hide one side from the other. What a person may do still depends on their permissions (D-079).
 - Any manager action that costs money (waiver, early release, trusted limit) is logged and appears in a monthly list.
 - The Support service receives only a staff member's id, name, company email and active state. Never salary, bank or HR data.
 - Audit rows can only be added: the service's database login has no right to change or delete them. They keep old values for money, dates and statuses, but never the text of tickets, messages or connection details, because a mistake there would be kept forever.
