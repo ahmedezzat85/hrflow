@@ -280,6 +280,9 @@ if Config.PLATFORM_LINK_ENABLED:
     _person_signer = make_person_signer()
     app.include_router(build_router(make_verifier(), get_db_context, published_keys(_person_signer), _person_signer))
     app.include_router(build_authorize_router())  # GET /api/auth/app/authorize, the browser's sign-in step (SIGN-2c)
+    from routers import home as home_router
+
+    app.include_router(home_router.router)  # GET /api/home/waiting, what waits on each home card (SIGN-6e)
     logger.info("Platform link on: /internal/v1 accepts calls from listed services")
 
 

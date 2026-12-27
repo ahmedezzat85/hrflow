@@ -110,7 +110,12 @@ async function loadAdminPortalFromHome(){
     if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
     if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
     if (mayReadHrData()) await loadAdminData();
-    else fillAccountIdentity('admin', { name: SessionInfo.getName() || '', role: '' });
+    else {
+      fillAccountIdentity('admin', { name: SessionInfo.getName() || '', role: '' });
+      // SIGN-6e: a person who may act on requests but not read the employee list (Home's "requests to approve")
+      // gets the request list alone.
+      if (SessionInfo.hasPermission('hr.request.read')) await loadRequestsOnly();
+    }
   } catch(err){
     toast(err.message, 'fa-solid fa-triangle-exclamation');
   } finally {
@@ -397,10 +402,19 @@ async function bootstrapAppFromSession(){
       if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
       if (window.Router) Router.boot();
       return;
-    } else if (/^home[0-3]$/.test(mockParam)) {
+    } else if (/^home([0-3]|3down)$/.test(mockParam)) {
       // SIGN-6c mock: the home page with 0 to 3 apps (home0: link off, no cards; home3: HRFlow with every area).
       // The mock always shows the page, also for one app, which a real sign-in opens directly.
-      const n = Number(mockParam.slice(4));
+      // SIGN-6e: home3 shows what waits on the HRFlow cards; home3down has a Payroll card that cannot be checked.
+      const n = Number(mockParam.charAt(4));
+      if (n === 3) {
+        HomePage.setMockWaiting({
+          finance: { state: 'ok', items: [] },
+          payroll: mockParam === 'home3down' ? { state: 'failed', items: [] } : { state: 'ok', items: [{ id: 'payroll_runs_to_approve', count: 1 }] },
+          hr: { state: 'ok', items: [{ id: 'requests_to_approve', count: 3 }] },
+          system: { state: 'ok', items: [] },
+        });
+      }
       const apps = [
         { id: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk' },
         { id: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts' },
@@ -507,7 +521,7 @@ function setLoginNotice(visible){
 async function logout(){
   setLoginNotice(false);
   await Api.logout();
-  employees = []; requests = []; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
+  employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
@@ -529,7 +543,7 @@ async function logout(){
 // return the user to the Sign-In screen without a hard reload.
 window.addEventListener('hrflow:session-expired', (e) => {
   e.preventDefault();
-  employees = []; requests = []; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
+  employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');

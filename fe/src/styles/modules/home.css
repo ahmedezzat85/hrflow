@@ -35,19 +35,25 @@
 .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .home-card {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
+  flex-direction: column;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow);
   color: var(--text);
-  text-decoration: none;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 .home-card:hover { border-color: var(--brand); }
-.home-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.home-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+}
+.home-card__head:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .home-card__tile {
   display: inline-flex;
   align-items: center;
@@ -64,6 +70,50 @@
 .home-card__title { display: block; font-size: 16px; font-weight: 700; color: var(--text); }
 .home-card__sub { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text2); }
 .home-card__open { flex: none; font-size: 13px; font-weight: 600; color: var(--brand-text); }
+
+/* SIGN-6e: what waits on an HRFlow card (Main.webp, HomeDown.webp). */
+.home-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 16px;
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--border);
+}
+.home-wait:focus { outline: none; }
+.home-wait__note, .home-wait__none, .home-wait__text { margin: 0; font-size: 14px; line-height: 1.45; }
+.home-wait__note, .home-wait__none { color: var(--text2); }
+.home-wait__text { color: var(--text); }
+.home-wait__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.home-wait__item--warning { background: var(--warning-soft); color: var(--warning); }
+.home-wait__item--info { background: var(--info-soft); color: var(--info); }
+.home-wait__item:hover { text-decoration: underline; }
+.home-wait__item:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.home-wait__label { flex: 1; min-width: 0; }
+.home-wait__item i { font-size: 11px; }
+.home-wait__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.home-wait__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
 
 .home-empty {
   max-width: 440px;
