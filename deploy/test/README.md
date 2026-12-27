@@ -49,9 +49,11 @@ three test-only parts, all mounted from this folder and never built into an imag
 Open [https://hrflow.demo.localhost:58443](https://hrflow.demo.localhost:58443) (Support: `https://support.demo.localhost:58443`).
 Both names reach `127.0.0.1` only. The browser warns about the throwaway certificate; that is expected.
 
-`deploy/test/browser.sh` adds the made-up person `test.admin@example.test`, then runs the browser tests in
-`browser/` (sign-in, unknown person, cancel, Google refusing, Google unavailable), then checks that no log line
-of the stack holds a sign-in code or state. `check.sh` also checks `/internal`
+`deploy/test/browser.sh` adds the made-up people `test.admin@example.test` and `test.agent@example.test` (app
+permissions only, `app_person.py`), then runs the browser tests in `browser/`: HRFlow sign-in, unknown person,
+cancel, Google refusing, Google unavailable, and (SIGN-2d) a signed-out person opening Support, signing in once at
+Google through HRFlow and landing in Support, cancel and unknown person on that path. It then checks that no log
+line of HRFlow, Support, the fake Google or the front door holds a sign-in code or state. `check.sh` also checks `/internal`
 on both names and that the images built from the production Dockerfiles hold none of these test-only files.
 
 To add a name to the front door, copy one `server` block in `frontdoor/nginx.conf` and add the name to

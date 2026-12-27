@@ -11,6 +11,8 @@ Rules:
 - The return address must match one in PLATFORM_SUPPORT_RETURN_URLS exactly. An unknown one shows an error page in
   HRFlow and never redirects.
 - PKCE is required, S256 only.
+- A signed-out person signs in with Google first; the checked request waits in the signed sign-in cookie and is
+  checked again here afterwards (SIGN-2d, routers/auth.py).
 - The service proves itself with its service identity (checked by link.build_router); there is no client secret.
 - Permissions, the person and the HRFlow session are read again at the exchange.
 - The code is used up by one atomic update after the PKCE check, so two exchanges at the same moment give one token.
@@ -313,8 +315,15 @@ def build_authorize_router() -> APIRouter:
             unavailable = errors.TemporarilyUnavailableError(request=oauth_request)
             return _no_store(RedirectResponse(unavailable.in_uri(oauth_request.redirect_uri), status_code=302))
         if signed_in is None:
-            log.info("app sign-in: not signed in to HRFlow; no code")
-            return _no_store(RedirectResponse("/", status_code=302))
+            # SIGN-2d: sign in with Google first; the checked request waits in the signed sign-in cookie.
+            from routers.auth import start_google_for_waiting_sign_in
+
+            log.info("app sign-in: not signed in to HRFlow; Google first")
+            waiting = {"response_type": "code", "client_id": oauth_request.client_id,
+                       "redirect_uri": oauth_request.redirect_uri, "scope": " ".join(scopes),
+                       "state": oauth_request.state, "code_challenge": oauth_request.code_challenge,
+                       "code_challenge_method": oauth_request.code_challenge_method}
+            return _no_store(start_google_for_waiting_sign_in(request, waiting))
         user, session_id, access = signed_in
         if not app_permissions(access.permissions):
             log.info("app sign-in: no app permission; no code")

@@ -7,11 +7,17 @@ Sign-in is two top-level browser navigations, so the browser never handles a Goo
   GET /api/auth/google/callback -> Google returns here with a one-time code; the backend exchanges it, stores the
                                    refresh token (encrypted), sets the session cookie and redirects to the app.
 A refused sign-in redirects back to the app with ?login_error=<code>; the codes are fixed, never free text.
+
+A waiting app sign-in (SIGN-2d, link on only): a signed-out person who opens a company service reaches
+/api/auth/app/authorize, which starts Google here with the request's own values kept in the signed sign-in cookie.
+After Google, the browser continues at that fixed HRFlow address, which checks the values again. The cookie holds no
+address to return to; a refused, cancelled or expired sign-in shows the login page and the waiting request ends
+with the cookie.
 """
 import secrets
 import time
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -37,6 +43,11 @@ router = APIRouter(prefix="/api/auth", tags=["Auth"])
 CALLBACK_PATH = "/api/auth/google/callback"
 OAUTH_STATE_COOKIE = "hrflow_oauth_state"
 _OAUTH_STATE_SECONDS = 600
+# SIGN-2d: served by platform_link.sign_in when the link is on. Kept here so this module never imports the link.
+APP_AUTHORIZE_PATH = "/api/auth/app/authorize"
+# The only values a waiting app sign-in keeps; anything else is dropped.
+WAITING_KEYS = ("response_type", "client_id", "redirect_uri", "scope", "state", "code_challenge",
+                "code_challenge_method")
 
 
 def _origin(url: str) -> Optional[str]:
@@ -82,23 +93,45 @@ def api_google_start(request: Request, return_to: str = ""):
     return_origin = _origin(return_to)
     if not _origin_allowed(return_origin, request):
         return_origin = api_origin
+    return _start_google(request, return_origin)
+
+
+def start_google_for_waiting_sign_in(request: Request, waiting: dict) -> RedirectResponse:
+    """SIGN-2d: starts Google for a signed-out person whose app sign-in request is waiting. Only WAITING_KEYS are
+    kept, in the signed sign-in cookie; a refused sign-in comes back to HRFlow's own login page."""
+    kept = {k: str(waiting[k]) for k in WAITING_KEYS if waiting.get(k) is not None}
+    return _start_google(request, f"{request.url.scheme}://{request.url.netloc}", waiting=kept)
+
+
+def _start_google(request: Request, return_origin: str, waiting: Optional[dict] = None) -> RedirectResponse:
+    api_origin = f"{request.url.scheme}://{request.url.netloc}"
     if not Config.GOOGLE_OAUTH_CLIENT_ID or not Config.GOOGLE_OAUTH_CLIENT_SECRET:
         logger.error("Google sign-in is not configured (GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET)")
         return _return_to_app(return_origin, "not_configured")
 
     redirect_uri = api_origin + CALLBACK_PATH
     state, verifier = google_oauth.new_state_and_verifier()
-    state_token = jwt.encode(
-        {"state": state, "verifier": verifier, "redirect_uri": redirect_uri, "return_origin": return_origin,
-         "exp": int(time.time()) + _OAUTH_STATE_SECONDS},
-        Config.SECRET_KEY, algorithm="HS256",
-    )
+    claims = {"state": state, "verifier": verifier, "redirect_uri": redirect_uri, "return_origin": return_origin,
+              "exp": int(time.time()) + _OAUTH_STATE_SECONDS}
+    if waiting:
+        claims["waiting"] = waiting
+    state_token = jwt.encode(claims, Config.SECRET_KEY, algorithm="HS256")
     response = RedirectResponse(google_oauth.build_auth_url(redirect_uri, state, verifier), status_code=302)
     response.set_cookie(
         key=OAUTH_STATE_COOKIE, value=state_token, max_age=_OAUTH_STATE_SECONDS, httponly=True,
         secure=Config.COOKIE_SECURE, samesite=Config.COOKIE_SAMESITE, path="/api/auth/google",
     )
     return response
+
+
+def _continue_waiting_sign_in(saved: dict) -> Optional[str]:
+    """The fixed HRFlow address a waiting app sign-in continues at, with its kept values; None when there is none.
+    That address checks every value again."""
+    waiting = saved.get("waiting")
+    if not Config.PLATFORM_LINK_ENABLED or not isinstance(waiting, dict):
+        return None
+    kept = [(k, waiting[k]) for k in WAITING_KEYS if isinstance(waiting.get(k), str)]
+    return f"{APP_AUTHORIZE_PATH}?{urlencode(kept)}" if kept else None
 
 
 @router.get("/google/callback")
@@ -141,7 +174,12 @@ def api_google_callback(
         return _return_to_app(return_origin, "not_registered")
 
     logger.info("Google login successful: employee_id=%s", result.get("employee_id"))
-    response = _return_to_app(return_origin)
+    waiting = _continue_waiting_sign_in(saved)
+    if waiting:
+        response = RedirectResponse(waiting, status_code=302)
+        response.delete_cookie(key=OAUTH_STATE_COOKIE, path="/api/auth/google")
+    else:
+        response = _return_to_app(return_origin)
     set_session_cookie(response, result["token"], result["max_age"])
     return response
 

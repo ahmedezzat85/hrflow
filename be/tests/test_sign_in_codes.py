@@ -250,6 +250,11 @@ def test_a_person_with_no_app_permission_returns_with_no_access_and_no_code(link
     assert _rows() == ([], [])
 
 
+def _to_google(r):
+    """Without a live HRFlow session the browser goes to Google first (SIGN-2d), with no code."""
+    return r.status_code == 302 and urlparse(r.headers["location"]).netloc == "accounts.google.com"
+
+
 def test_without_a_live_hrflow_session_there_is_no_code(link_on):
     from auth import revoke_session
     from db import get_db_context
@@ -257,12 +262,10 @@ def test_without_a_live_hrflow_session_there_is_no_code(link_on):
     _, cookie, sid = _person()
     challenge = _pkce()[1]
     for no_session in (None, "not-a-session-token"):
-        r = _authorize(link_on, no_session, challenge)
-        assert r.status_code == 302 and r.headers["location"] == "/"
+        assert _to_google(_authorize(link_on, no_session, challenge))
     with get_db_context() as db:
         revoke_session(db, sid)
-    r = _authorize(link_on, cookie, challenge)
-    assert r.status_code == 302 and r.headers["location"] == "/"
+    assert _to_google(_authorize(link_on, cookie, challenge))
     assert _rows() == ([], [])
 
 
@@ -277,7 +280,7 @@ def test_an_api_token_is_not_an_hrflow_session_here(link_on):
                         headers={"Authorization": "Bearer hrf_made-up"}, follow_redirects=False)
     finally:
         link_on.cookies.clear()
-    assert r.headers["location"] == "/" and _rows() == ([], [])
+    assert _to_google(r) and _rows() == ([], [])
 
 
 # ---- the exchange -----------------------------------------------------------------------------------------------
