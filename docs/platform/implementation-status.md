@@ -1,6 +1,6 @@
 # Implementation status
 
-One row per story of the [implementation plan](implementation-plan.md). Update it in the same pull request as the work. Check the code before trusting a row.
+One row per story of the [implementation plan](implementation-plan.md). From M3, a story's pull request does not edit this page: one session updates it in batches (`AGENTS.md`, "Delivery rules for milestones"). M2 stories still update it themselves. Check the code before trusting a row.
 
 **States:** Planned, In progress, In review, Merged, Accepted. *Merged* means the code is on `main` with its tests passing. *Accepted* means the owner saw it work and agreed; only the owner sets it.
 
@@ -57,20 +57,17 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-6c Home page and app cards | M | 0 | Planned | | |
 | M2 | SIGN-6d Apps on HRFlow's left strip | S | 0 | Planned | | |
 | M2 | SIGN-6e What waits on each card | S | 0 | Planned | | |
-| M3 | MSG-3a HRFlow sends its changes | M | 0 | Planned | | |
-| M3 | MSG-3b Support keeps copies | M | 0 | Planned | | |
-| M3 | MSG-3c Send everything and repair | M | 0 | Planned | | |
-| M3 | CLI-1a Client list and search | M | 1 | Planned | | |
-| M3 | CLI-1b Client page | S | 1 | Planned | | |
-| M3 | CLI-2a Sites | M | 1 | Planned | | |
-| M3 | CLI-2b Contacts | S | 1 | Planned | | |
+| M3 | MSG-3a Base for M3 | M | - | Planned | | |
+| M3 | MSG-3b HRFlow sends its changes | M | - | Planned | | |
+| M3 | MSG-3c Support keeps copies | M | - | Planned | | |
+| M3 | MSG-3d Send everything and repair | M | - | Planned | | |
+| M3 | CLI-1 Client list and page | M | 1 | Planned | | |
+| M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
 | M3 | CLI-3a Similar clients | M | 1 | Planned | | |
 | M3 | CLI-3b Finance review in HRFlow | M | 2 | Planned | | |
 | M3 | CLI-3c New client | M | 1 | Planned | | |
-| M3 | CLI-3d Arabic names in HRFlow's duplicate check | S | - | Planned | | |
 | M3 | CLI-4 Supported products | S | 1 | Planned | | |
-| M3 | CLI-5a Distributors | M | 1 | Planned | | |
-| M3 | CLI-5b Bought through and installation date | S | 1 | Planned | | |
+| M3 | CLI-5 Distributors | M | 1 | Planned | | |
 | M4 | LAP-1 Laptop installation | M | - | Planned | | |
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |

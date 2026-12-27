@@ -43,7 +43,7 @@ M8 to M10 can be built while M7 is prepared, because M7 is mostly infrastructure
 - **Your review points:** the plan, each design round, and a demo at the end of each milestone, using made-up data. Work that depends on a milestone starts after you accept its demo (see "Needs" above); other work may continue. At most one design round and one milestone wait for you at a time.
 - **Changes after approval** are fine. They are written into the story first, and into the design if the screen changes.
 - **A story is done when:** its acceptance points pass as automated tests; permissions are checked on the backend; the screen matches the approved design in light and dark; checks are green; documents are updated.
-- **Progress** is kept in [implementation-status.md](implementation-status.md), updated in the same pull request as the story. Merged does not mean accepted.
+- **Progress** is kept in [implementation-status.md](implementation-status.md), updated in batches from M3 on (`AGENTS.md`, "Delivery rules for milestones"). Merged does not mean accepted.
 - **Outside reviews** look at working software: sign-in after M2, money after M6, production readiness at M7.
 - **Pull requests that touch sign-in, money or permissions** follow the High-Risk steps in `AGENTS.md`.
 
