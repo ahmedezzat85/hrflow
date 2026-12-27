@@ -16,7 +16,7 @@ from platform_kit.logs import configure_logging
 
 from app.service import sign_in as si
 from app.service.models import AppSession, AuditLog
-from tests.test_sign_in import (MONA, SUPPORT, _browser, _latest, _sign_in, app, hrflow,  # noqa: F401
+from tests.test_sign_in import (HRFLOW, MONA, SUPPORT, _browser, _latest, _sign_in, app, hrflow,  # noqa: F401
                                 sign_in)
 
 UTC = dt.timezone.utc
@@ -74,6 +74,7 @@ def test_a_token_with_under_5_minutes_left_is_renewed_and_the_new_permissions_ap
         "name": "Mona Example",
         "permissions": ["contracts.client.read"],
         "hrflow_areas": ["finance", "hr"],
+        "hrflow_url": HRFLOW,
     }
     assert len(hrflow.renewals) == 1
     after = _row(app)
