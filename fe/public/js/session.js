@@ -94,11 +94,46 @@ function openAppsOnlyLanding(data){
   return true;
 }
 
+// SIGN-6c: the admin portal and its data, loaded once, when a person who signed in to Home first opens an HRFlow
+// page. Until then Home has asked the server for nothing but the session. The HR data (employees, requests, claims)
+// loads only for a person who may read the employee list (the rule of GET /api/employees); a Finance-only person's
+// pages load their own data.
+function mayReadHrData(){
+  return SessionInfo.hasPermission('hr.employee.read') || SessionInfo.hasPermission('self.profile.read');
+}
+
+async function loadAdminPortalFromHome(){
+  showAppLoader('Opening HRFlow', 'Loading your workspace...');
+  try{
+    currentPortal = 'admin';
+    document.getElementById('admin-app').classList.add('active');
+    if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
+    if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
+    if (mayReadHrData()) await loadAdminData();
+    else fillAccountIdentity('admin', { name: SessionInfo.getName() || '', role: '' });
+  } catch(err){
+    toast(err.message, 'fa-solid fa-triangle-exclamation');
+  } finally {
+    try { initCharts(); } catch(chartErr){ console.error('Chart init failed:', chartErr); }
+    hideAppLoader();
+  }
+}
+
+// SIGN-6c: an admin-portal person whose landing is Home and who opened no saved link sees Home at once; the portal
+// loads when they open an HRFlow page (router.js). Returns true when Home is shown.
+function openHomeFirst(data){
+  if (!window.HomePage || !window.Router || !HomePage.available() || !HomePage.holdsPortal(data)) return false;
+  hideAppLoader();
+  HomePage.deferPortal(loadAdminPortalFromHome);
+  Router.boot();
+  return true;
+}
+
 async function handleLoginSuccess(data){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
-  if (openAppsOnlyLanding(data)) return;
+  if (openAppsOnlyLanding(data) || openHomeFirst(data)) return;
   showAppLoader('Signing you in', 'Loading your HR workspace...');
   try{
     const portal = data.portal || 'employee';
@@ -420,7 +455,7 @@ async function bootstrapAppFromSession(){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
-  if (openAppsOnlyLanding(session)) return;
+  if (openAppsOnlyLanding(session) || openHomeFirst(session)) return;
   try{
     const portal = session.portal || 'employee';
     if(portal === 'admin'){

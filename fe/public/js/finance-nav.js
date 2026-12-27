@@ -299,7 +299,10 @@ function runFinanceLoader(pageId) {
 
 document.addEventListener("DOMContentLoaded", () => {
   updateFinanceNavVisibility();
-  window.addEventListener("hrflow:session-changed", updateFinanceNavVisibility);
+  window.addEventListener("hrflow:session-changed", (e) => {
+    if (window.HomePage && HomePage.holdsPortal(e.detail)) return;
+    updateFinanceNavVisibility();
+  });
 });
 
 // Global exposures

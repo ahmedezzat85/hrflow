@@ -16,12 +16,17 @@ from routers.auth import _home
 
 SUPPORT = "https://support.demo.localhost"
 
-AGENT = {"desk.ticket.write", "desk.charge.price", "desk.connection.read",
-         "contracts.client.write", "contracts.agreement.write", "contracts.billing.request"}
-MANAGER = AGENT | {"desk.charge.waive", "desk.release.manage", "desk.file.purge",
-                   "contracts.trusted_client.manage", "contracts.unpaid.read", "contracts.sla.manage"}
-OFFICER = {"contracts.client.write", "contracts.agreement.write", "contracts.billing.request"}
-VIEWER = {"desk.ticket.read", "contracts.agreement.read"}
+# The suggested roles, as in the SIGN-1a table (docs/platform/m2-story-plans.md) and support/fe/tests/ui/roles.ts.
+AGENT = {"contracts.client.read", "contracts.client.write", "contracts.agreement.read", "contracts.agreement.write",
+         "contracts.billing.request", "desk.ticket.read", "desk.ticket.write", "desk.charge.price",
+         "desk.connection.read"}
+MANAGER = AGENT | {"contracts.cover.release", "contracts.trusted_client.manage", "contracts.unpaid.read",
+                   "contracts.sla.manage", "desk.release.manage", "desk.charge.waive", "desk.file.purge"}
+OFFICER = {"contracts.client.read", "contracts.client.write", "contracts.agreement.read",
+           "contracts.agreement.write", "contracts.billing.request", "desk.ticket.read"}
+VIEWER = {"contracts.client.read", "contracts.agreement.read", "desk.ticket.read"}
+# A made-up role with one app only, for the direct-open cases.
+CONTRACTS_ONLY = {"contracts.client.read", "contracts.agreement.read"}
 FINANCE = {"finance.invoice.read", "finance.payroll.read"}
 
 
@@ -48,7 +53,7 @@ def _ids(home):
     (FINANCE | AGENT, 7, "portal"),
     ({"self.profile.read"} | AGENT, 7, "portal"),
     (AGENT, None, "home"),   # the home page with no cards, as 1a's plain page was
-    (OFFICER, None, "home"),
+    (CONTRACTS_ONLY, None, "home"),
     (set(), None, "portal"),
     (FINANCE, None, "portal"),
 ])
@@ -57,25 +62,64 @@ def test_link_off_gives_no_apps_no_areas_and_todays_landing(link, perms, employe
     assert _home(_ctx(perms, employee_id)) == {"apps": [], "hrflow_areas": [], "landing": landing}
 
 
-@pytest.mark.parametrize("perms,ids,landing", [
-    (AGENT, ["contracts", "desk"], "home"),
-    (MANAGER, ["contracts", "desk"], "home"),
-    (VIEWER, ["contracts", "desk"], "home"),
-    (OFFICER, ["contracts"], "app"),
-    ({"desk.ticket.read"}, ["desk"], "app"),
-])
-def test_suggested_roles_get_their_cards_and_one_app_opens_directly(link, perms, ids, landing):
+@pytest.mark.parametrize("perms", [AGENT, MANAGER, OFFICER, VIEWER], ids=["agent", "manager", "officer", "viewer"])
+def test_each_suggested_role_gets_the_contracts_and_desk_cards(link, perms):
     link(True)
     home = _home(_ctx(perms))
-    assert _ids(home) == ids
-    assert home["landing"] == landing
+    assert home["apps"] == [{"id": "contracts", "name": "Contracts", "url": f"{SUPPORT}/contracts/"},
+                            {"id": "desk", "name": "Support Desk", "url": f"{SUPPORT}/desk/"}]
+    assert home["landing"] == "home"
     assert home["hrflow_areas"] == []
-    assert all(a["url"] == f"{SUPPORT}/{a['id']}" for a in home["apps"])
+
+
+@pytest.mark.parametrize("perms,url", [
+    (CONTRACTS_ONLY, f"{SUPPORT}/contracts/"),
+    ({"desk.ticket.read"}, f"{SUPPORT}/desk/"),
+    ({"desk.ticket.write", "desk.ticket.read"}, f"{SUPPORT}/desk/"),
+    ({"desk.release.manage"}, f"{SUPPORT}/desk/settings"),   # Settings is the only Desk page they may open
+])
+def test_one_app_opens_directly_on_its_first_permitted_page(link, perms, url):
+    link(True)
+    home = _home(_ctx(perms))
+    assert [a["url"] for a in home["apps"]] == [url]
+    assert home["landing"] == "app"
+
+
+@pytest.mark.parametrize("perms,path", [
+    ({"desk.ticket.write"}, "/desk/new"),   # only the main button (write without read cannot be given; rule check)
+    ({"desk.release.manage", "contracts.unpaid.read"}, "/desk/decisions"),
+    ({"desk.charge.price"}, "/desk/"),   # no Desk page at all: the Support site shows its own No access page
+    ({"contracts.sla.manage"}, "/contracts/"),
+])
+def test_first_permitted_page_follows_the_support_menu_rule(perms, path):
+    from routers.auth import _app_home_path
+    app = path.split("/")[1]
+    assert _app_home_path(app, set(perms)) == path
+
+
+def test_app_menus_match_the_support_site():
+    """_APP_MENUS is kept equal to MENUS in support/fe/src/shared/nav.ts, which appHome reads."""
+    import pathlib
+    import re
+    from routers.auth import _APP_MENUS
+    nav = (pathlib.Path(__file__).resolve().parents[2] / "support/fe/src/shared/nav.ts").read_text()
+    block = nav[nav.index("export const MENUS"):]
+    block = block[:block.index("\n};")]
+    found = {}
+    for app, body in re.findall(r"\n  (\w+): \[(.*?)\n  \],", block, re.S):
+        items = []
+        for item in re.findall(r"\{ name:.*?\}", body, re.S):
+            path = re.search(r'path: "([^"]*)"', item).group(1)
+            rule = re.search(r"rule: (has|anyOf)\(([^)]*)\)|rule: (contractsRead)", item)
+            keys = "contracts." if rule.group(3) else tuple(re.findall(r'"([^"]+)"', rule.group(2)))
+            items.append((path, keys, "primary: true" in item))
+        found[app] = tuple(items)
+    assert found == _APP_MENUS
 
 
 def test_one_app_without_its_address_gets_the_home_page_not_a_dead_link(link):
     link(True, "")
-    home = _home(_ctx(OFFICER))
+    home = _home(_ctx(CONTRACTS_ONLY))
     assert home["apps"] == [{"id": "contracts", "name": "Contracts", "url": None}]
     assert home["landing"] == "home"
 
@@ -146,6 +190,8 @@ def test_me_for_an_app_only_person_with_the_link_on(app_client, monkeypatch):
     google_sign_in(app_client)
     data = app_client.get("/api/auth/me").json()
     assert data["portal"] == "employee" and data["employee_id"] is None
-    assert data["apps"] == [{"id": "contracts", "name": "Contracts", "url": f"{SUPPORT}/contracts"},
-                            {"id": "desk", "name": "Support Desk", "url": f"{SUPPORT}/desk"}]
+    assert data["apps"] == [{"id": "contracts", "name": "Contracts", "url": f"{SUPPORT}/contracts/"},
+                            {"id": "desk", "name": "Support Desk", "url": f"{SUPPORT}/desk/"}]
+    assert data["app_links"] == [{"app": "contracts", "name": "Contracts", "url": f"{SUPPORT}/contracts"},
+                                 {"app": "desk", "name": "Support Desk", "url": f"{SUPPORT}/desk"}]  # unchanged (1a)
     assert data["landing"] == "home"

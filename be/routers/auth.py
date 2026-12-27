@@ -224,6 +224,42 @@ def _app_links(permissions):
     ]
 
 
+# The menu of each app on the Support site, in order: (path, rule, primary). A rule is a tuple of keys (any of them)
+# or a key prefix ending in "." (any key with it). Kept equal to MENUS in support/fe/src/shared/nav.ts (SIGN-6b);
+# be/tests/test_home_apps.py reads that file and checks it.
+_APP_MENUS = {
+    "contracts": (
+        ("", "contracts.", False),
+        ("contracts", ("contracts.agreement.read",), False),
+        ("renewals", ("contracts.agreement.read",), False),
+        ("billing", ("contracts.billing.request",), False),
+        ("clients", ("contracts.client.read",), False),
+        ("distributors", ("contracts.client.read",), False),
+        ("import", ("contracts.agreement.write",), False),
+        ("settings", ("contracts.sla.manage", "contracts.trusted_client.manage"), False),
+    ),
+    "desk": (
+        ("new", ("desk.ticket.write",), True),
+        ("", ("desk.ticket.read",), False),
+        ("faults", ("desk.ticket.read",), False),
+        ("decisions", ("contracts.unpaid.read", "contracts.cover.release"), False),
+        ("clients", ("contracts.client.read",), False),
+        ("distributors", ("contracts.client.read",), False),
+        ("settings", ("desk.release.manage",), False),
+    ),
+}
+
+
+def _app_home_path(app, perms):
+    """Where an app opens for this person, the rule of nav.ts appHome: the first menu page they may open (the main
+    button only when it is the only one), so a person whose only key is desk.release.manage opens Settings."""
+    def allowed(rule):
+        return any(p.startswith(rule) for p in perms) if isinstance(rule, str) else any(k in perms for k in rule)
+    items = [(path, primary) for path, rule, primary in _APP_MENUS[app] if allowed(rule)]
+    first = next((path for path, primary in items if not primary), items[0][0] if items else "")
+    return f"/{app}/{first}"
+
+
 def _home(ctx):
     """The home page fields of /api/auth/me (SIGN-6c), worked out here so the page only follows them.
 
@@ -232,6 +268,7 @@ def _home(ctx):
     - A person with HRFlow and an app they can open gets "home"; otherwise "portal" (no change for today's users).
     - A person with apps only (no HRFlow) opens their one app directly when its address is set ("app"), else
       sees the home page; with the link off, the home page has no cards.
+    - An app's url is its first page this person may open (_app_home_path), as the Support site's own menu.
     """
     perms = set(ctx.permissions)
     has_hrflow = ctx.portal == "admin" or ctx.employee_id is not None
@@ -241,7 +278,7 @@ def _home(ctx):
     base = support_public_url(Config.PLATFORM_SUPPORT_PUBLIC_URL)
     apps = [{"id": "hrflow", "name": "HRFlow", "url": None}] if has_hrflow else []
     apps += [
-        {"id": app, "name": name, "url": f"{base}/{app}" if base else None}
+        {"id": app, "name": name, "url": f"{base}{_app_home_path(app, perms)}" if base else None}
         for app, name, prefix in _APP_PAGES
         if any(p.startswith(prefix) for p in perms)
     ]

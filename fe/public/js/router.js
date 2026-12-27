@@ -152,6 +152,12 @@ const Router = (() => {
     }
     const route = parse(hash);
     if (!route) return false;
+    // SIGN-6c: a person who signed in to Home loads the portal with the first HRFlow page they open. The load's own
+    // page does not write the address (applying), so the page they asked for opens.
+    if (window.HomePage && HomePage.portalPending()) {
+      state.applying = true;
+      try { await HomePage.loadPortal(); } finally { state.applying = false; }
+    }
     if (window.HomePage) HomePage.hide();
     const portal = route.module === 'me' ? 'employee' : 'admin';
     const activePortal = typeof currentPortal !== 'undefined' ? currentPortal : portal;
@@ -208,6 +214,9 @@ const Router = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decorateLinks);
   else decorateLinks();
 
-  return { record, setParams, navigate, restore, boot, build, parse, hrefFor, getSeq: () => state.seq, current: () => state.current };
+  // SIGN-6c: whether the page was opened with an HRFlow address (a saved link), before the first boot.
+  function openedSavedLink() { return entryHash !== null && !!parse(entryHash); }
+
+  return { record, setParams, navigate, restore, boot, build, parse, hrefFor, openedSavedLink, getSeq: () => state.seq, current: () => state.current };
 })();
 window.Router = Router;

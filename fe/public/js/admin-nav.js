@@ -314,8 +314,9 @@
       }
     });
 
-    window.addEventListener('hrflow:session-changed', () => {
+    window.addEventListener('hrflow:session-changed', (e) => {
       resetMemory();
+      if (window.HomePage && HomePage.holdsPortal(e.detail)) return;
       syncModuleVisibility();
     });
   }

@@ -17,6 +17,8 @@ const HomePage = (() => {
   const ORDER = ['contracts', 'desk', 'finance', 'payroll', 'hr', 'system'];
   let session = null;
   let appsOnly = false;
+  let portalLoader = null;   // the deferred admin portal load (session.js openHomeFirst)
+  let portalLoad = null;     // its promise, once started
 
   function setSession(data) { session = data || null; }
   function landing() { return (session && session.landing) || 'portal'; }
@@ -127,7 +129,28 @@ const HomePage = (() => {
     if (typeof closeTopbarPopovers === 'function') closeTopbarPopovers();
   }
 
+  // True while the admin portal waits behind Home: an admin-portal session whose landing is Home, opened with no
+  // saved link, before the portal has loaded. Session listeners (admin-nav.js, finance-nav.js) skip their page and
+  // badge loads then; loadAdminPortalFromHome runs them when an HRFlow page is opened.
+  function holdsPortal(data) {
+    if (!data || data.portal !== 'admin' || data.landing !== 'home') return false;
+    if (window.Router && Router.openedSavedLink()) return false;
+    const admin = document.getElementById('admin-app');
+    return !(admin && admin.classList.contains('active'));
+  }
+
+  function deferPortal(load) { portalLoader = load; portalLoad = null; }
+  function portalPending() { return !!portalLoader; }
+  // Runs the deferred portal load once; later calls wait for the same load.
+  function loadPortal() {
+    if (!portalLoader) return Promise.resolve();
+    if (!portalLoad) portalLoad = Promise.resolve(portalLoader()).finally(() => { portalLoader = null; portalLoad = null; });
+    return portalLoad;
+  }
+
   function reset() {
+    portalLoader = null;
+    portalLoad = null;
     appsOnly = false;
     hide();
     session = null;
@@ -135,6 +158,6 @@ const HomePage = (() => {
 
   if (typeof initTopbarPopover === 'function') initTopbarPopover('homeAccountBtn', 'homeAccountPanel');
 
-  return { setSession, available, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
+  return { setSession, available, holdsPortal, deferPortal, portalPending, loadPortal, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
 })();
 window.HomePage = HomePage;
