@@ -248,9 +248,9 @@ Used twice: when Contracts goes live and when Support Desk goes live. Real data 
 | When | Do |
 |---|---|
 | Now | Section 5, items 1 and 2 |
-| Milestones M1 to M3 | Stage 1 |
-| Milestone M4 | Stage 2, with sign-in fix 1 |
-| Before M5 starts | Cost estimate for the cloud |
+| All development: M1 to M3, M5, M6, M8 to M10 (D-081) | Stage 1 |
+| Before M4 starts | Cost estimate for the cloud |
+| Milestone M4, after M10 is accepted | Stage 2, with sign-in fix 1 |
 | Before M7 starts | Choose region, domain and budget |
 | Milestone M7 | Staging, HRFlow's move, the go-live checklist, then real contracts |
 

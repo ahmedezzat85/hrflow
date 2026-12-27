@@ -41,6 +41,14 @@ This page splits the six M3 stories into small ones, one pull request each. The 
 
 A story whose screens are not approved is skipped, and the next one in the list starts.
 
+**Checkpoints for the owner** (rules in [implementation-plan.md](implementation-plan.md), section 2a):
+
+| Checkpoint | Ready when these are on `main` |
+|---|---|
+| 3.1 Clients arrive, sites and contacts | MSG-3b, MSG-3c, CLI-1, CLI-2 |
+| 3.2 A new client, and its review by Finance | CLI-3a, CLI-3b, CLI-3c, CLI-4 |
+| M3 demo (section 8) | All stories |
+
 ## 3. Rules for every story
 
 - **The rules of M2** apply: [m2-story-plans.md](m2-story-plans.md), section 3. HRFlow writes no message while the link is off, migrations only add, test data is made up.

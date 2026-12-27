@@ -819,3 +819,10 @@ The following items are established architectural baseline rules or future roadm
 - **Status:** Accepted by the owner, December 27, 2026. Not implemented.
 - **Decision:** (1) Every HRFlow customer appears as a client, except group companies and those marked "distributor only". (2) A distributor is also an HRFlow customer, because it can be invoiced. (3) Cover and money columns stay off the client pages until their data exists (M5 and M6); no zeros are shown in their place. (4) Moving a duplicate client's records to the right client is a new story, CON-12, built in M5 before the real contracts are imported.
 - **Related References:** `docs/platform/m3-story-plans.md`, `docs/platform/implementation-plan.md` (CON-12).
+
+### D-081 — Development First, Deployment Last, with Checkpoints
+- **Status:** Accepted by the owner, December 27, 2026.
+- **Decision:** (1) All development milestones come first: M3, M5, M6, M8, M9, M10. The deployment milestones follow: M4 (laptop test), M7 (cloud and Contracts go-live), M11 (Support Desk go-live). Milestone numbers do not change. (2) Every development milestone has at least one checkpoint before its demo, where the owner tries finished work on the test stack with made-up data.
+- **Reason:** The owner wants to concentrate on development, and to verify it in small steps instead of once at the end.
+- **Consequence:** No real use of the new apps before M10 is accepted. HRFlow's own releases and backups are not part of this delay.
+- **Related References:** `docs/platform/implementation-plan.md` (sections 1 and 2a), `docs/platform/deployment-and-cloud-plan.md` (section 7), `AGENTS.md` (delivery rules).

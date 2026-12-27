@@ -460,19 +460,18 @@ Phases say **what** is built. Where it runs (PC, laptop, cloud) is in the [deplo
 
 | # | Phase | Milestones | Done when |
 |---|---|---|---|
-| 1 | Platform base: the Support service, sign-in with permissions, messages, home page, clients and sites | M1 to M4 | Staff sign in once and open both apps from the home page on the test laptop; stopping either service loses no message |
+| 1 | Platform base: the Support service, sign-in with permissions, messages, home page, clients and sites | M1 to M3 | Staff sign in once and open both apps from the home page on the test stack; stopping either service loses no message |
 | 2 | Contracts: agreements, cover, renewals, SLA policies, import, billing through Finance | M5, M6 | A renewal, a mid-year site, an instalment plan and a site with two contracts each go from deal to paid invoice |
-| | **Cloud move and Contracts go-live** | M7 | HRFlow and Contracts run in the cloud with real data |
 | 3a | Site systems and version records | M8 | Every supported site shows its products, their current versions, and whether each is covered |
 | 3b | Tickets, cover checks, SLA clocks, sessions, incidents, on-demand charging | M9, M10 | One covered, one on-demand and one critical request are completed end to end |
-| | **Support Desk go-live** | M11 | The team works from it every day |
+| | **Deployment, after all development (D-081)**: laptop test, cloud move, Contracts go-live, then Support Desk go-live | M4, M7, M11 | HRFlow, Contracts and Support Desk run in the cloud with real data, and the team works from them every day |
 | 4 | Email from the platform, upgrade planning, checklists, PDF site report, time reports | Later | One product release is rolled out to all its sites from the system |
 | 5 | Client portal | Later | Separate security review passed |
 | 6 | Live chat, if clients use the portal and ask for it | Later | Someone is on duty to answer |
 
 The milestones and their user stories are in [implementation-plan.md](implementation-plan.md). Feature work starts only after its screens are agreed ([ux-design-phase.md](ux-design-phase.md)).
 
-- **The move to the cloud falls between building phase 2 and using it for real.** After that, each phase is built locally and then released. The final import of real contracts and versions happens there.
+- **Phases 1 to 3b are built and checked on the test stack first; deployment comes after them (D-081).** Real contracts and versions are imported only then. Later phases are built locally and then released.
 - **3a comes before tickets** because knowing what is installed where is useful on its own and needs little else. It can start alongside phase 2 if you want results sooner.
 - **Client portal:** client contacts get their own identity and session, never a row in `users` or a staff role, and every query is limited to their `customer_id`.
 - **Internal staff chat:** use Google Chat instead of building one.

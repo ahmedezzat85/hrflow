@@ -55,6 +55,8 @@ M2 finishes under its own rules. These keep pull requests from blocking each oth
 - **Update a branch only when** it has a conflict, or `main` changed something the story uses. Do not rebase just because `main` moved.
 - **Review once.** A High-Risk pull request is reviewed by a session that did not write it. After a rebase, review only what the rebase changed (`git range-diff`).
 - **Merging:** merge, or turn on auto-merge if the owner allowed it, only after the review. GitHub requires the Support tests, module boundaries, test stack and secret scan on `main`. It does not yet wait for the dependency scan, image scan, page build and API client checks: read their results yourself before merging. The two scans become required before the first deployment.
+- **Checkpoints:** when the stories of a checkpoint are on `main` (`docs/platform/implementation-plan.md`, section 2a), the coordinator prepares the test stack, the made-up data and at most ten steps for the owner, then records the answer in the status page. No story that builds on it starts before the answer, and only one checkpoint waits at a time.
+- **Deployment comes last (D-081):** no story of M4, M7 or M11 starts before the owner accepts M10.
 - **If the checks on `main` fail,** merge nothing else until it is fixed or the last merge is reverted.
 
 ## Non-Negotiables
