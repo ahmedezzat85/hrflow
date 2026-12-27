@@ -1,8 +1,11 @@
 // SIGN-5b: a browser signed in to both services. A script on each hostname tries to read, change and frame the
 // other service, and all of it fails. Each service's own pages and a person opening a link still work.
-// The scripts run on a made-up page the test serves under each hostname (no page Content Security Policy), so
-// what stops them is the other service, not the page they run on.
+// The scripts run on an address of each hostname that has no page, with the pages' Content Security Policy
+// switched off for this file, so what stops them is the other service, not the page they run on.
 import { test, expect } from '@playwright/test';
+
+// The page's own policy would stop the script before the other service sees anything.
+test.use({ bypassCSP: true });
 
 const FAKE_GOOGLE = 'http://127.0.0.1:58082';
 const HRFLOW = 'https://hrflow.demo.localhost:58443';
@@ -40,11 +43,11 @@ function answers(page, origin) {
   return seen;
 }
 
-async function openMadeUpPage(context, page, origin) {
-  await context.route(`${origin}${MADE_UP_PAGE}`, (route) => route.fulfill({
-    status: 200, contentType: 'text/html', body: '<!doctype html><title>made-up page</title><p>made-up page</p>',
-  }));
+// A page answered by the service itself (whatever it answers for an unknown address). A page the test made up
+// with route.fulfill would not do: Chrome fails every request such a page sends to the other service.
+async function openMadeUpPage(page, origin) {
   await page.goto(`${origin}${MADE_UP_PAGE}`);
+  await page.evaluate(() => { if (!document.body) document.documentElement.appendChild(document.createElement('body')); });
 }
 
 // The answer to the framed page, from inside the frame: it must forbid other sites to frame it.
@@ -84,11 +87,11 @@ async function attack(page, target, readPath, changePath, framePath) {
   }, { target, readPath, changePath, framePath });
 }
 
-test('a script on the Support hostname cannot read, change or frame HRFlow', async ({ page, context }) => {
+test('a script on the Support hostname cannot read, change or frame HRFlow', async ({ page }) => {
   await signInToBoth(page);
   expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
   const seen = answers(page, HRFLOW);
-  await openMadeUpPage(context, page, SUPPORT);
+  await openMadeUpPage(page, SUPPORT);
 
   const framed = framedAnswer(page, `${HRFLOW}/`);
   const result = await attack(page, HRFLOW, '/api/auth/me', '/api/auth/logout', '/');
@@ -105,11 +108,11 @@ test('a script on the Support hostname cannot read, change or frame HRFlow', asy
   expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
 });
 
-test('a script on the HRFlow hostname cannot read, change or frame Support', async ({ page, context }) => {
+test('a script on the HRFlow hostname cannot read, change or frame Support', async ({ page }) => {
   await signInToBoth(page);
   expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
   const seen = answers(page, SUPPORT);
-  await openMadeUpPage(context, page, HRFLOW);
+  await openMadeUpPage(page, HRFLOW);
 
   const framed = framedAnswer(page, `${SUPPORT}/desk/`);
   const result = await attack(page, SUPPORT, '/api/session', '/api/session', '/desk/');
@@ -124,9 +127,9 @@ test('a script on the HRFlow hostname cannot read, change or frame Support', asy
   expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
 });
 
-test('a person opening an HRFlow link from the Support hostname still gets the page', async ({ page, context }) => {
+test('a person opening an HRFlow link from the Support hostname still gets the page', async ({ page }) => {
   await signInToBoth(page);
-  await openMadeUpPage(context, page, SUPPORT);
+  await openMadeUpPage(page, SUPPORT);
   await page.evaluate((href) => {
     const a = document.createElement('a');
     a.href = href;
