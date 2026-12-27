@@ -30,3 +30,4 @@ docs
 !docs/templates
 *.csv
 .env*
+support/fe/dist

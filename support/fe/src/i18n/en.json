@@ -1,0 +1,11 @@
+{
+  "contracts": {
+    "title": "Contracts"
+  },
+  "desk": {
+    "title": "Support Desk"
+  },
+  "common": {
+    "notFound": "Page not found"
+  }
+}
