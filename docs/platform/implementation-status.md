@@ -122,6 +122,13 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M11 | LIVE-2 Import | S | - | Planned | | |
 | M11 | LIVE-3 Two-week trial | M | - | Planned | | |
 | M11 | LIVE-4 Switch | S | - | Planned | | |
+| M12 | UI-1 Readable text in HRFlow | M | - | Planned | | |
+| M12 | UI-2 Outlines, small text and dark popups in HRFlow | M | - | Planned | | |
+| M12 | UI-3 The same in Contracts and Support Desk | M | - | Planned | | |
+| M12 | UI-4 Colours from tokens, and the theme choice | L | - | Planned: the way to choose needs the owner's approval | | |
+| M12 | UI-5 Midnight | M | - | Planned | | |
+| M12 | UI-6 Graphite | S | - | Planned | | |
+| M12 | UI-7 Repairs from the UI review | L | - | Planned: the owner chooses the list first | | |
 
 M2 demo (plan section 7) ran on the test stack at 276d8be on 2026-12-27: all six steps passed.
 
