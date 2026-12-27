@@ -378,6 +378,13 @@ def _login_cookie_for(app_client, email):
     return create_test_user(email, role_key=role_key, employee_id=employee_id)
 
 
+def _defined_in_config(value):
+    """Only config.py's own classes and functions are pointed back in other modules: those are what
+    `from config import ...` copies. Plain values (strings, module metadata) are left alone."""
+    import types
+    return isinstance(value, (type, types.FunctionType)) and getattr(value, "__module__", None) == "config"
+
+
 @pytest.fixture(autouse=True)
 def _keep_one_config():
     """Some tests reload config.py, which makes a new Config class (and new helper functions). Modules that did
@@ -389,7 +396,8 @@ def _keep_one_config():
     before = dict(vars(config_module))
     yield
     after = vars(config_module)
-    swapped = {id(after[k]): (after[k], before[k]) for k in before if k in after and after[k] is not before[k]}
+    swapped = {id(after[k]): (after[k], before[k]) for k in before
+               if k in after and after[k] is not before[k] and _defined_in_config(after[k])}
     for k in [k for k in after if k not in before]:
         del after[k]
     after.update(before)
