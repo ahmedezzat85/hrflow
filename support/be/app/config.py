@@ -27,6 +27,9 @@ class Settings:
     hrflow_public_url: str = ""
     sign_in_return_url: str = ""
     session_key_file: str = ""
+    # The address browsers use for this service, e.g. https://support.example.com (SIGN-5a). Required: changes under
+    # /api are accepted only with exactly this Origin.
+    public_origin: str = ""
 
 
 def load_settings() -> Settings:
@@ -44,4 +47,5 @@ def load_settings() -> Settings:
         hrflow_public_url=os.getenv("SUPPORT_HRFLOW_PUBLIC_URL", ""),
         sign_in_return_url=os.getenv("SUPPORT_SIGN_IN_RETURN_URL", ""),
         session_key_file=os.getenv("SUPPORT_SESSION_KEY_FILE", ""),
+        public_origin=os.getenv("SUPPORT_PUBLIC_ORIGIN", ""),
     )

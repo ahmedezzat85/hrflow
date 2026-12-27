@@ -3,10 +3,11 @@ from sqlalchemy import create_engine, text
 
 from app.config import Settings
 from app.main import create_app
+from tests.origins import TEST_ORIGIN
 
 
 def _settings(url: str) -> Settings:
-    return Settings(environment="test", database_url=url, migration_database_url="", app_role="unused")
+    return Settings(environment="test", public_origin=TEST_ORIGIN, database_url=url, migration_database_url="", app_role="unused")
 
 
 def test_health_reports_up(app_engine, migrated):

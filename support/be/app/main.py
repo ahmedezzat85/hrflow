@@ -14,6 +14,7 @@ from platform_kit.web import CorrelationMiddleware
 from app.config import Settings, load_settings
 from app.migrate import head_revision
 from app.pages import add_pages
+from app.request_checks import RequestChecks, public_origin
 from app.service import inbox as _inbox  # noqa: F401  (adds POST /internal/v1/messages)
 from app.service import internal, sign_in as sign_in_module
 from app.service.session import make_session_factory
@@ -33,6 +34,7 @@ def create_app(
     sign_in: "sign_in_module.SignIn | None" = None,
 ) -> FastAPI:
     settings = settings or load_settings()
+    own_origin = public_origin(settings.public_origin, settings.environment)  # refuses to start without it
     if engine is None:
         if not settings.database_url:
             raise RuntimeError("SUPPORT_DATABASE_URL is not set")
@@ -40,6 +42,7 @@ def create_app(
 
     configure_logging("support", settings.log_level)
     app = FastAPI(title="Support service", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(RequestChecks, own_origin=own_origin)
     app.add_middleware(CorrelationMiddleware)
     app.state.engine = engine
     app.state.sessions = make_session_factory(engine)

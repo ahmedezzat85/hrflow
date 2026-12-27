@@ -14,18 +14,17 @@ from fastapi.responses import FileResponse
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from app.request_checks import PAGE_CSP
+
 # Where support/Dockerfile puts the build output.
 DEFAULT_PAGES_DIR = Path(__file__).resolve().parent.parent / "pages"
 
 ENTRIES = {"contracts": "contracts.html", "desk": "desk.html"}
 
-# Pages load only their own scripts, styles and API; nothing else may frame or run in them.
+# The page policy lives with the other request checks (app/request_checks.py), so there is one source.
 PAGE_HEADERS = {
     "Cache-Control": "no-cache",
-    "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
-        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-    ),
+    "Content-Security-Policy": PAGE_CSP,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "same-origin",

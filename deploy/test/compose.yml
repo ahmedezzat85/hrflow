@@ -148,6 +148,7 @@ services:
       SUPPORT_HRFLOW_PUBLIC_URL: https://hrflow.demo.localhost:58443
       SUPPORT_SIGN_IN_RETURN_URL: https://support.demo.localhost:58443/api/session/callback
       SUPPORT_SESSION_KEY_FILE: /keys/support/support-session.key
+      SUPPORT_PUBLIC_ORIGIN: https://support.demo.localhost:58443  # front door, SIGN-2a
     volumes: ["keys:/keys:ro", "support-files:/data/files"]
     ports: ["127.0.0.1:58081:8000"]
     networks: [internal]

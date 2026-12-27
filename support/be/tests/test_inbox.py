@@ -18,6 +18,7 @@ from app.service import inbox, internal
 from app.service.audit import Rule
 from app.service.models import AuditLog, Inbox, RecordVersion
 from app.service.session import make_session_factory
+from tests.origins import TEST_ORIGIN
 
 
 def _keys():
@@ -70,7 +71,7 @@ def handlers(monkeypatch):
 @pytest.fixture()
 def client(app_engine, demo_table, handlers):
     verifier = ServiceVerifier("support", {"hrflow-1": ("hrflow", HR_PUB)}, internal.ALLOWED)
-    settings = Settings(environment="test", database_url="unused", migration_database_url="", app_role="x")
+    settings = Settings(environment="test", public_origin=TEST_ORIGIN, database_url="unused", migration_database_url="", app_role="x")
     return TestClient(create_app(settings, app_engine, verifier))
 
 

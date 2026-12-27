@@ -20,7 +20,7 @@ One Vue 3 project with two entry pages, `contracts.html` and `desk.html` (served
 
 ```bash
 npm ci
-npm run dev              # pages on Vite; /api goes to the API on port 8000
+npm run dev              # pages on Vite; /api goes to the API on port 8000 (run it with SUPPORT_PUBLIC_ORIGIN=http://localhost:5173)
 npm run lint             # includes the colour and v-html rules
 npm run test:lint-rules  # proves those rules fail on bad examples
 npm run typecheck

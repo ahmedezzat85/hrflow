@@ -10,6 +10,7 @@ from platform_kit import context
 from platform_kit.logs import configure_logging, redact
 from app.config import Settings
 from app.main import create_app
+from tests.origins import TEST_ORIGIN
 
 # A made-up token with the shape of a JWT, built here so no token-like text is stored in the repository.
 _FAKE_JWT = ".".join(base64.urlsafe_b64encode(p.encode()).decode().rstrip("=") for p in (
@@ -65,7 +66,7 @@ def test_log_lines_hold_no_secrets_even_when_code_passes_them():
 
 
 def test_requests_carry_a_correlation_id_and_log_no_query_or_headers(app_engine, migrated):
-    settings = Settings(environment="test", database_url=migrated.app_url, migration_database_url="", app_role="x")
+    settings = Settings(environment="test", public_origin=TEST_ORIGIN, database_url=migrated.app_url, migration_database_url="", app_role="x")
     client = TestClient(create_app(settings, app_engine))
     stream = _capture()  # after create_app, which configures logging itself
 

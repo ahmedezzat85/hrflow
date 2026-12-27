@@ -17,7 +17,8 @@ BROWSER_PREFIX = "/api/"
 
 
 def browser_schema() -> dict:
-    settings = Settings(environment="development", database_url="", migration_database_url="", app_role="unused")
+    settings = Settings(environment="development", database_url="", migration_database_url="", app_role="unused",
+                        public_origin="https://support.invalid")
     # Never connects: the engine is only needed to build the app.
     app = create_app(settings, create_engine("postgresql://unused@localhost/unused"), pages_dir=None)
     schema = app.openapi()

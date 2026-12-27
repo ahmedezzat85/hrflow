@@ -8,13 +8,16 @@ from sqlalchemy import create_engine
 
 from app.config import Settings
 from app.main import create_app
+from app.request_checks import PAGE_CSP
+from tests.origins import TEST_ORIGIN
 from tools import export_openapi
 
 FE = os.path.join(os.path.dirname(__file__), "..", "..", "fe")
 
 
 def _client(pages_dir) -> TestClient:
-    settings = Settings(environment="test", database_url="unused", migration_database_url="", app_role="unused")
+    settings = Settings(environment="test", database_url="unused", migration_database_url="", app_role="unused",
+                        public_origin=TEST_ORIGIN)
     # Never connects: these routes do not use the database.
     return TestClient(create_app(settings, create_engine("postgresql://unused@localhost/unused"), pages_dir=pages_dir))
 
@@ -54,6 +57,7 @@ def test_pages_are_never_cached_and_cannot_be_framed(built):
     assert h["cache-control"] == "no-cache"
     assert "frame-ancestors 'none'" in h["content-security-policy"]
     assert "script-src 'self'" in h["content-security-policy"]
+    assert h["content-security-policy"] == PAGE_CSP
     assert h["x-frame-options"] == "DENY"
     assert h["x-content-type-options"] == "nosniff"
 

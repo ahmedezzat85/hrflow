@@ -29,6 +29,7 @@ from app.config import Settings
 from app.main import create_app
 from app.service import sign_in as si
 from app.service.models import AppSession, AuditLog
+from tests.origins import TEST_ORIGIN
 
 # The test stack's front door origins (SIGN-2a).
 SUPPORT = "https://support.demo.localhost:58443"
@@ -110,7 +111,7 @@ SESSION_SECRET = secrets.token_bytes(32)
 
 
 def _settings() -> Settings:
-    return Settings(environment="test", database_url="unused", migration_database_url="", app_role="x")
+    return Settings(environment="test", public_origin=TEST_ORIGIN, database_url="unused", migration_database_url="", app_role="x")
 
 
 @pytest.fixture()

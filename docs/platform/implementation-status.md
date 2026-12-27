@@ -49,7 +49,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-3c Signed-out and unavailable screens | S | 0 | Planned | | |
 | M2 | SIGN-4a Access removal | M | - | Planned | | |
 | M2 | SIGN-4b Sign-out | M | 0 (buttons) | Planned | | |
-| M2 | SIGN-5a Support request checks | S | - | Planned | | |
+| M2 | SIGN-5a Support request checks | S | - | In review | [#296](https://github.com/ahmedezzat85/hrflow/pull/296) | 120 tests: changes refused without the exact own `Origin` (missing, `null`, sibling, other port, look-alikes) and accepted with it; reads from another site refused, sign-in addresses open as a navigation; CSP on every answer, no CORS header, `/internal` unchanged; `SUPPORT_PUBLIC_ORIGIN` required and checked at start; no GET route writes except the sign-in callback |
 | M2 | SIGN-5b HRFlow read checks and browser proof | M | - | Planned | | |
 | M2 | SIGN-6a Vue project base | M | - | In review | [#289](https://github.com/ahmedezzat85/hrflow/pull/289) | `support/fe` builds, type checks and lints in CI; 30 lint rule tests (v-html, `<style>`, colour values and named colours outside `tokens.css` fail; token references pass); `api:check` fails on an outdated client; 15 tests on serving the pages next to the API; 184 Support tests pass |
 | M2 | SIGN-6b App shell | M | 0 | Planned | | |
