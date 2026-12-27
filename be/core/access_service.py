@@ -29,6 +29,24 @@ from core.rbac_models import (
 )
 from models_db import UserDB, EmployeeDB
 from deps import audit_log
+from config import Config
+
+
+def _note_access_change(db: Session, *user_ids) -> None:
+    """SIGN-4a: tells company services that these people's access changes, in the same transaction. Nothing while
+    the link is off."""
+    if Config.PLATFORM_LINK_ENABLED:
+        from platform_link import access_changed
+        access_changed.note_many(db, user_ids)
+
+
+def _role_holder_ids(db: Session, role: RoleDB) -> list:
+    """Everyone whose access comes from this role: its assignments and, for the Employee role, every user linked to
+    an employee (the baseline is derived from the link, not assigned)."""
+    ids = {uid for (uid,) in db.query(UserRoleDB.user_id).filter(UserRoleDB.role_id == role.id).all()}
+    if role.system_key == "employee":
+        ids |= {uid for (uid,) in db.query(UserDB.id).filter(UserDB.employee_id.isnot(None)).all()}
+    return sorted(ids)
 
 
 RESERVED_ROLE_NAMES = {
@@ -272,6 +290,13 @@ class AccessService:
             # D-077: the area is fixed at creation; keys must belong to it.
             _check_role_area_keys(_role_area(role), full_closure)
             implied_added = sorted(list(full_closure - requested_set))
+
+            if Config.PLATFORM_LINK_ENABLED:
+                before = {k for (k,) in self.db.query(PermissionDB.key)
+                          .join(RolePermissionDB, RolePermissionDB.permission_id == PermissionDB.id)
+                          .filter(RolePermissionDB.role_id == role.id).all()}
+                if before != full_closure:
+                    _note_access_change(self.db, *_role_holder_ids(self.db, role))
 
             # Delete existing role permissions
             self.db.query(RolePermissionDB).filter(RolePermissionDB.role_id == role.id).delete()
@@ -584,6 +609,9 @@ class AccessService:
                         detail="Cannot revoke the last active Super-Admin.",
                     )
 
+        current = _assigned_role(user, slot)
+        if (current.id if current else None) != (new_role.id if new_role else None):
+            _note_access_change(self.db, user.id)
         # Replace only the rows of this area (including any legacy Employee row in the HRFlow area)
         self.db.query(UserRoleDB).filter(UserRoleDB.user_id == user.id, UserRoleDB.area == slot).delete(
             synchronize_session=False
@@ -648,9 +676,8 @@ class AccessService:
 
         user.archived_at = datetime.utcnow()
         user.archived_by = actor_email
-        self.db.commit()
         from auth import revoke_user_sessions
-        revoke_user_sessions(self.db, user.id)
+        revoke_user_sessions(self.db, user.id)  # commits the archive and the ended sessions together
 
         if self.audit_repo:
             audit_log(
@@ -692,6 +719,8 @@ class AccessService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail="An archived user already exists with this email.",
                 )
+            if existing.employee_id is None:
+                _note_access_change(self.db, existing.id)  # gains the derived Employee baseline
             existing.employee_id = employee_id
             if name and not existing.name:
                 existing.name = name
@@ -761,6 +790,7 @@ class AccessService:
         """
         user = self.db.query(UserDB).filter(UserDB.employee_id == employee_id).first()
         if user:
+            _note_access_change(self.db, user.id)
             self.db.delete(user)
             self.db.flush()
 

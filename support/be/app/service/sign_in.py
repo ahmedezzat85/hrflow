@@ -23,6 +23,11 @@ itself. The next request after a failed renewal tries again.
 | unavailable            | continues until the token expires, then 503 "sign-in unavailable"; session kept |
 |                        | (503 at once for a session marked "must renew")                                 |
 
+Access removal (SIGN-4a): HRFlow's `access.changed` message ends every session of a person who is no longer active,
+and marks the others "must renew", so their next request asks HRFlow first. A marked session is refused with 503
+while HRFlow cannot answer. The message is only a signal; the truth comes from the renewal, so a late, repeated or
+lost message does no harm.
+
 Last action: a request is a real action unless the screen sends `X-Background-Refresh: 1`. Its time is saved at most
 once a minute and sent with each renewal, for HRFlow's idle limit.
 """
@@ -510,6 +515,29 @@ def end_session(s, row: AppSession, now: dt.datetime | None = None) -> None:
     if row.ended_at is None:
         row.ended_at = now or dt.datetime.now(dt.timezone.utc)
         row.renewal_credential = ""
+
+
+def apply_access_change(s, envelope) -> None:
+    """Handler of `access.changed` v1 (SIGN-4a), in the inbox transaction. Not active: ends all the person's
+    sessions. Active: marks those whose token is older than this change "must renew". The rows are locked, so a
+    renewal running at the same moment finishes first and keeps this newer mark (see apply_person)."""
+    person_id, version = envelope.payload["person_id"], envelope.record_version
+    if person_id != envelope.record_id:
+        raise HTTPException(status_code=422, detail="message does not match its contract")
+    rows = s.scalars(select(AppSession).where(AppSession.person_id == person_id, AppSession.ended_at.is_(None))
+                     .order_by(AppSession.id).with_for_update()).all()
+    if not envelope.payload["active"]:
+        now = dt.datetime.now(dt.timezone.utc)
+        for row in rows:
+            end_session(s, row, now)
+        log.info("access removed: %d session(s) ended", len(rows), extra={"event": "access_removed"})
+        return
+    marked = 0
+    for row in rows:
+        if row.access_version < version and (row.must_renew_version or 0) < version:
+            row.must_renew_version = version
+            marked += 1
+    log.info("access changed: %d session(s) must renew", marked, extra={"event": "access_changed"})
 
 
 # ---- route coverage ---------------------------------------------------------------------------------------------

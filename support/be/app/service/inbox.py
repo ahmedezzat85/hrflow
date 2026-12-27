@@ -14,6 +14,7 @@ from platform_kit.service_auth import CallerIdentity
 
 from app.service.internal import router, service_caller
 from app.service.models import Inbox, RecordVersion
+from app.service.sign_in import apply_access_change
 
 log = logging.getLogger("support.inbox")
 
@@ -24,6 +25,7 @@ def _ping(session, envelope: Envelope) -> None:
 
 HANDLERS = {
     ("platform.ping", 1): _ping,
+    ("access.changed", 1): apply_access_change,  # SIGN-4a
 }
 
 
