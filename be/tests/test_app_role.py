@@ -265,6 +265,8 @@ def test_external_user_keeps_at_least_one_role_of_either_area(app_client):
 
 # ---------------------------------------------------------------------------
 # Migration 0097
+# The revision 0097 builds on (main's head before it; becomes 0096 once SIGN-2c merges).
+PREVIOUS_HEAD = "0095_user_public_id"
 # ---------------------------------------------------------------------------
 
 def _alembic_cfg(db_url, monkeypatch):
@@ -294,14 +296,15 @@ def _seed_before_0097(conn):
                      {"r": rid, "p": perm[key]})
     assignments = {1: role_ids["super_admin"], 2: role_ids["financial_admin"], 3: desk_id, 4: mixed_id}
     for uid, rid in assignments.items():
-        conn.execute(sa.text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"m{uid}@example.test"})
+        conn.execute(sa.text("INSERT INTO users (id, email, public_id) VALUES (:i, :e, :p)"),
+                     {"i": uid, "e": f"m{uid}@example.test", "p": f"00000000-0000-4000-8000-00000000000{uid}"})
         conn.execute(sa.text("INSERT INTO user_roles (user_id, role_id) VALUES (:u, :r)"), {"u": uid, "r": rid})
     return assignments, desk_id, mixed_id
 
 
 def _check_0097_roundtrip(url, cfg):
     from alembic import command
-    command.upgrade(cfg, "0094_platform_link_tables")
+    command.upgrade(cfg, PREVIOUS_HEAD)
     engine = sa.create_engine(url)
     try:
         with engine.begin() as conn:
@@ -327,13 +330,13 @@ def _check_0097_roundtrip(url, cfg):
                              {"r": mixed_id})
         # Downgrade refuses while user 2 holds two roles; nothing changes.
         with pytest.raises(RuntimeError, match="hold two roles"):
-            command.downgrade(cfg, "0094_platform_link_tables")
+            command.downgrade(cfg, PREVIOUS_HEAD)
         with engine.connect() as conn:
             assert conn.execute(sa.text("SELECT COUNT(*) FROM user_roles WHERE user_id = 2")).scalar() == 2
             assert "area" in {c["name"] for c in sa.inspect(conn).get_columns("user_roles")}
         with engine.begin() as conn:
             conn.execute(sa.text("DELETE FROM user_roles WHERE user_id = 2 AND area = 'apps'"))
-        command.downgrade(cfg, "0094_platform_link_tables")
+        command.downgrade(cfg, PREVIOUS_HEAD)
         with engine.connect() as conn:
             assert "area" not in {c["name"] for c in sa.inspect(conn).get_columns("user_roles")}
             assert "area" not in {c["name"] for c in sa.inspect(conn).get_columns("roles")}
