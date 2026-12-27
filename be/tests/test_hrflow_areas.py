@@ -128,3 +128,33 @@ def test_the_token_follows_the_role_and_holds_no_hrflow_permission_key(app_clien
         text = json.dumps(claims)
         assert not [k for k in all_keys() if not k.startswith(("contracts.", "desk.")) and k in text]
         assert set(claims["hrflow_areas"]) <= set(AREAS)
+
+
+def test_an_employee_with_app_keys_has_no_hrflow_area(app_client, signer):
+    """The Employee baseline (self.*, hr.company_document.read) with an app key stays in the employee portal, so
+    the token names no HRFlow area, and only the app key travels."""
+    from core.rbac_models import PermissionDB, RoleDB, RolePermissionDB, UserRoleDB
+    from core.permissions import get_user_permissions
+    from db import get_db_context
+    from models_db import UserDB
+    from platform_link.person_tokens import person_token
+
+    with get_db_context() as db:
+        role = RoleDB(name=f"Made-up desk role {uuid.uuid4().hex[:6]}")
+        db.add(role)
+        db.flush()
+        perm = db.query(PermissionDB).filter(PermissionDB.key == "desk.ticket.read").first()
+        db.add(RolePermissionDB(role_id=role.id, permission_id=perm.id))
+        user = UserDB(email=f"{uuid.uuid4().hex[:8]}@hrflow.test", name="Salma Example", employee_id=2)
+        db.add(user)
+        db.flush()
+        db.add(UserRoleDB(user_id=user.id, role_id=role.id))
+        db.commit()
+
+        held = get_user_permissions(user.id, db)
+        assert "hr.company_document.read" in held and "desk.ticket.read" in held
+        assert not has_admin_surface(held)
+        claims = _claims(person_token(db, signer, user, grant_id="g-2"))
+
+    assert claims["hrflow_areas"] == []
+    assert claims["permissions"] == ["desk.ticket.read"]
