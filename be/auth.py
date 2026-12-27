@@ -261,6 +261,39 @@ def _google_unreachable() -> HTTPException:
                          detail="Could not confirm your session with Google. Try again.")
 
 
+def _session_over(row, user_id: int) -> bool:
+    return (row is None or row.revoked_at is not None or row.user_id != user_id
+            or row.absolute_expires_at <= datetime.utcnow())
+
+
+def confirm_session(db: Session, row, user_id: int, *, required: bool) -> bool:
+    """The session check and the question to Google, shared by HRFlow's own renewal and the renewal of company
+    services (platform_link.sign_in, SIGN-3b). The caller holds `_renew_lock(row.id)`. Google is asked at most once
+    a minute per session. Raises 401 when the session is over, also when Google no longer honours it (the session is
+    then ended). When Google cannot be reached it raises 503 if `required`, else returns False."""
+    db.refresh(row)
+    if _session_over(row, user_id):
+        raise _unauthorized("Invalid or expired session. Please sign in again.")
+    if (datetime.utcnow() - row.last_refreshed_at).total_seconds() <= _RECENT_RENEWAL_SECONDS:
+        return True
+    refresh_token = decrypt_token(row.refresh_token_enc) if row.refresh_token_enc else None
+    try:
+        if not refresh_token:
+            raise google_oauth.GoogleGrantRevoked()
+        google_oauth.refresh_grant(refresh_token)
+    except google_oauth.GoogleGrantRevoked:
+        logger.info("Google no longer honours the refresh token of a session (user_id=%s); ending it", user_id)
+        revoke_session(db, row.id)
+        raise _unauthorized("Your Google session has ended. Please sign in again.")
+    except google_oauth.GoogleUnavailable:
+        if required:
+            raise _google_unreachable()
+        return False
+    row.last_refreshed_at = datetime.utcnow()
+    db.commit()
+    return True
+
+
 def _check_and_renew_session(db: Session, request: Request, payload: dict, user_id: int):
     """Validates the auth_sessions row behind a token and, when the token's `exp` is within half the access
     window (or past), renews it from Google. A renewed token is left on request.state for the cookie
@@ -269,8 +302,7 @@ def _check_and_renew_session(db: Session, request: Request, payload: dict, user_
 
     sid = payload["sid"]
     row = db.get(AuthSessionDB, sid)
-    if (row is None or row.revoked_at is not None or row.user_id != user_id
-            or row.absolute_expires_at <= datetime.utcnow()):
+    if _session_over(row, user_id):
         raise _unauthorized("Invalid or expired session. Please sign in again.")
 
     now = time.time()
@@ -286,25 +318,8 @@ def _check_and_renew_session(db: Session, request: Request, payload: dict, user_
             raise _google_unreachable()
         return
     try:
-        db.refresh(row)
-        if row.revoked_at is not None:
-            raise _unauthorized("Invalid or expired session. Please sign in again.")
-        if (datetime.utcnow() - row.last_refreshed_at).total_seconds() > _RECENT_RENEWAL_SECONDS:
-            refresh_token = decrypt_token(row.refresh_token_enc) if row.refresh_token_enc else None
-            try:
-                if not refresh_token:
-                    raise google_oauth.GoogleGrantRevoked()
-                google_oauth.refresh_grant(refresh_token)
-            except google_oauth.GoogleGrantRevoked:
-                logger.info("Google no longer honours the refresh token of a session (user_id=%s); ending it", user_id)
-                revoke_session(db, sid)
-                raise _unauthorized("Your Google session has ended. Please sign in again.")
-            except google_oauth.GoogleUnavailable:
-                if expired:
-                    raise _google_unreachable()
-                return
-            row.last_refreshed_at = datetime.utcnow()
-            db.commit()
+        if not confirm_session(db, row, user_id, required=expired):
+            return
         new_token = create_session_token(
             payload["email"], employee_id=payload.get("employee_id"), name=payload.get("name", ""),
             uid=payload.get("uid"), sid=sid,
