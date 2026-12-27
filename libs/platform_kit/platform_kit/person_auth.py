@@ -10,8 +10,9 @@ It holds no email, role name or HR permission.
 
 Person keys are separate from service keys (service_auth): a service token is never accepted here, and a person
 token is never accepted as a service identity. HRFlow publishes its public person keys as a JSON Web Key Set; two
-can be valid at once, so keys are replaced without signing people out. The verifier caches them and asks again
-when it meets an unknown key id, at most once a minute. With no usable key, no token is accepted.
+can be valid at once, so keys are replaced without signing people out. The verifier caches them for 5 minutes and
+asks again sooner when it meets an unknown key id, never more than once a minute. With no usable key, no token is
+accepted.
 """
 import json
 import secrets
@@ -31,6 +32,7 @@ LIFETIME = 3600
 LEEWAY = 30
 APP_PREFIXES = ("contracts.", "desk.")
 REFETCH_INTERVAL = 60
+KEYS_MAX_AGE = 300  # matches the Cache-Control HRFlow sends with its key set
 REQUIRED = ["iss", "aud", "sub", "iat", "exp", "jti", "name", "permissions", "grant_id", "access_version"]
 
 
@@ -138,30 +140,39 @@ def _keys_from_set(key_set_doc: dict) -> dict[str, Ed25519PublicKey]:
     return out
 
 
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 class PersonVerifier:
-    """Checks person tokens meant for `audience`. `fetch_keys()` returns HRFlow's key set (a dict) and may raise;
-    it is called at the first token, and again for an unknown key id at most once every `refetch_interval`
-    seconds. A failed fetch keeps the keys already known."""
+    """Checks person tokens meant for `audience`. `fetch_keys()` returns HRFlow's key set (a dict) and may raise.
+    It is called at the first token, when the keys are older than `max_age` seconds, and for an unknown key id,
+    but never more than once every `refetch_interval` seconds. A key HRFlow no longer publishes is dropped at the
+    next successful fetch; a failed fetch keeps the keys already known."""
 
     def __init__(self, audience: str, fetch_keys: Callable[[], dict], issuer: str = ISSUER,
-                 refetch_interval: float = REFETCH_INTERVAL, clock: Callable[[], float] = time.monotonic):
+                 refetch_interval: float = REFETCH_INTERVAL, max_age: float = KEYS_MAX_AGE,
+                 clock: Callable[[], float] = time.monotonic):
         self.audience, self.issuer = audience, issuer
-        self._fetch, self._interval, self._clock = fetch_keys, refetch_interval, clock
+        self._fetch, self._interval, self._max_age, self._clock = fetch_keys, refetch_interval, max_age, clock
         self._keys: dict[str, Ed25519PublicKey] = {}
-        self._fetched_at: float | None = None
+        self._tried_at: float | None = None
+        self._loaded_at: float | None = None
         self._lock = threading.Lock()
 
     def _key(self, kid: str) -> Ed25519PublicKey | None:
         with self._lock:
-            key = self._keys.get(kid)
-            if key is not None:
-                return key
             now = self._clock()
-            if self._fetched_at is not None and now - self._fetched_at < self._interval:
-                return None
-            self._fetched_at = now
+            key = self._keys.get(kid)
+            fresh = self._loaded_at is not None and now - self._loaded_at < self._max_age
+            if key is not None and fresh:
+                return key
+            if self._tried_at is not None and now - self._tried_at < self._interval:
+                return key
+            self._tried_at = now
             try:
                 self._keys = _keys_from_set(self._fetch())
+                self._loaded_at = now
             except Exception:
                 pass  # keep the keys already known; the next try waits for the interval
             return self._keys.get(kid)
@@ -181,7 +192,7 @@ class PersonVerifier:
             raise PersonAuthError("unknown signing key")
         try:
             claims = jwt.decode(token, key, algorithms=["EdDSA"], audience=self.audience, issuer=self.issuer,
-                                leeway=LEEWAY, options={"require": REQUIRED})
+                                leeway=LEEWAY, options={"require": REQUIRED, "strict_aud": True})
         except jwt.ExpiredSignatureError:
             raise PersonAuthError("person token expired")
         except jwt.InvalidAudienceError:
@@ -190,14 +201,19 @@ class PersonVerifier:
             raise PersonAuthError("person token from another issuer")
         except jwt.PyJWTError:
             raise PersonAuthError("invalid person token")
+        if not all(_is_int(claims[c]) for c in ("iat", "exp", "access_version")):
+            raise PersonAuthError("invalid person token")
+        if not all(isinstance(claims[c], str) and claims[c] for c in ("sub", "grant_id", "jti")) \
+                or not isinstance(claims["name"], str):
+            raise PersonAuthError("invalid person token")
         if claims["exp"] - claims["iat"] > LIFETIME:
             raise PersonAuthError("person token lives too long")
         perms = claims["permissions"]
-        if not isinstance(perms, list) or app_permissions(perms) != sorted(set(perms)):
+        if not isinstance(perms, list) or not all(isinstance(p, str) for p in perms):
+            raise PersonAuthError("invalid person token")
+        if app_permissions(perms) != sorted(set(perms)):
             raise PersonAuthError("person token carries permissions of another app")
         version = claims["access_version"]
-        if isinstance(version, bool) or not isinstance(version, int):
-            raise PersonAuthError("invalid person token")
         return Person(public_id=str(claims["sub"]), name=str(claims["name"]), permissions=frozenset(perms),
                       grant_id=str(claims["grant_id"]), access_version=version, expires_at=int(claims["exp"]),
                       token_id=str(claims["jti"]))

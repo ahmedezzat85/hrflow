@@ -79,6 +79,18 @@ def test_wrong_tokens_are_refused(change, reason):
         _verifier(old_signer).verify(_forge(serialization.load_pem_private_key(OLD, None), **change))
 
 
+@pytest.mark.parametrize("claims", [
+    {"aud": ["support"]}, {"aud": ["support", "hrflow"]}, {"aud": 7},
+    {"iat": "soon"}, {"iat": True}, {"exp": float(time.time() + 600)}, {"access_version": True},
+    {"permissions": [1]}, {"permissions": [None]}, {"permissions": [["contracts.view"]]}, {"permissions": "desk.x"},
+    {"permissions": [{"k": "desk.x"}]}, {"sub": 123}, {"sub": ""}, {"grant_id": ""}, {"grant_id": ["g"]},
+    {"jti": 5}, {"name": None},
+])
+def test_malformed_claims_are_always_refused_the_same_way(claims):
+    with pytest.raises(PersonAuthError):
+        _verifier(old_signer).verify(_forge(serialization.load_pem_private_key(OLD, None), claims=claims))
+
+
 @pytest.mark.parametrize("missing", ["sub", "grant_id", "access_version", "permissions", "jti"])
 def test_a_token_missing_a_claim_is_refused(missing):
     base = _claims(old_signer.token(**PERSON))
@@ -155,6 +167,55 @@ def test_keys_are_cached_and_asked_again_at_most_once_a_minute():
     now[0] += 31
     assert verifier.verify(new_signer.token(**PERSON)).public_id == PERSON["public_id"]
     assert len(calls) == 2
+
+
+def test_known_keys_are_refreshed_after_five_minutes_and_a_withdrawn_key_stops_working():
+    now = [0.0]
+    calls = []
+    published = [key_set(old_signer)]
+
+    def fetch():
+        calls.append(now[0])
+        return published[0]
+
+    verifier = PersonVerifier("support", fetch, clock=lambda: now[0])
+    token = old_signer.token(**PERSON)
+    verifier.verify(token)
+    now[0] = 299
+    verifier.verify(token)
+    assert calls == [0.0]  # still fresh: no request
+    published[0] = key_set(new_signer)  # HRFlow withdrew the old key
+    now[0] = 300
+    with pytest.raises(PersonAuthError, match="unknown signing key"):
+        verifier.verify(token)
+    assert calls == [0.0, 300]
+    now[0] = 330  # within the minute: no new request, even for unknown or stale keys
+    with pytest.raises(PersonAuthError):
+        verifier.verify(token)
+    assert verifier.verify(new_signer.token(**PERSON)).grant_id == "g-123"
+    assert calls == [0.0, 300]
+
+
+def test_stale_keys_still_work_while_hrflow_cannot_be_reached_and_retries_wait_a_minute():
+    now = [0.0]
+    calls = []
+
+    def fetch():
+        calls.append(now[0])
+        if len(calls) > 1:
+            raise OSError("HRFlow unavailable")
+        return key_set(old_signer)
+
+    verifier = PersonVerifier("support", fetch, clock=lambda: now[0])
+    token = old_signer.token(**PERSON)
+    verifier.verify(token)
+    now[0] = 400
+    verifier.verify(token)
+    now[0] = 430
+    verifier.verify(token)
+    now[0] = 461
+    verifier.verify(token)
+    assert calls == [0.0, 400, 461]
 
 
 def test_with_no_usable_key_no_token_is_accepted():

@@ -164,6 +164,8 @@ def test_a_person_token_carries_only_app_permissions_and_is_checked_by_support(a
 
 
 def test_the_real_permissions_are_read_from_the_database(app_client, person_key):
+    """Rows are inserted here, so the test needs no app catalog; the app keys used are ones the catalog
+    (SIGN-1a) knows, so they survive its check of unknown app keys. A real HR key must stay out."""
     from core.rbac_models import PermissionDB, RoleDB, RolePermissionDB, UserRoleDB
     from db import get_db_context
     from platform_link.person_tokens import make_person_signer, person_token, published_keys
@@ -173,7 +175,7 @@ def test_the_real_permissions_are_read_from_the_database(app_client, person_key)
         role = RoleDB(name=f"Made-up desk role {uuid.uuid4().hex[:6]}")
         db.add(role)
         db.flush()
-        for key in ("desk.madeup.reply", "contracts.madeup.view", "hr.madeup.view"):
+        for key in ("desk.ticket.read", "contracts.client.read", "hr.employee.read"):
             perm = db.query(PermissionDB).filter(PermissionDB.key == key).first() or PermissionDB(key=key)
             db.add(perm)
             db.flush()
@@ -183,7 +185,8 @@ def test_the_real_permissions_are_read_from_the_database(app_client, person_key)
         db.commit()
         token = person_token(db, signer, user, grant_id="grant-2")
     perms = _support_verifier(_client(published_keys(signer))).verify(token).permissions
-    assert {"desk.madeup.reply", "contracts.madeup.view"} <= perms
+    assert {"desk.ticket.read", "contracts.client.read"} <= perms
+    assert "hr.employee.read" not in perms
     assert all(p.startswith(("contracts.", "desk.")) for p in perms)
 
 
