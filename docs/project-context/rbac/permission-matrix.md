@@ -188,7 +188,7 @@ Catalog size: **63 keys** = 35 existing kept, 25 new, 3 replacing `finance.payro
 
 ### Contracts and Support Desk (added December 2026, SIGN-1a)
 
-The Support service checks these keys; HRFlow only holds them in roles. Only the Super-Admin holds them by default (D-077 decision 2). They never open the admin portal and no API token scope includes them. Other people get them through an app role (area `apps`, SIGN-1b), held next to their HRFlow role. Which suggested role gets which key is in `docs/platform/m2-story-plans.md` (SIGN-1a, SIGN-1c).
+The Support service checks these keys; HRFlow only holds them in roles. Of the HRFlow roles, only the Super-Admin holds them (D-077 decision 2). They never open the admin portal and no API token scope includes them. Other people get them through an app role (area `apps`, SIGN-1b), held next to their HRFlow role. Which suggested role gets which key is in `docs/platform/m2-story-plans.md` (SIGN-1a, SIGN-1c). Migration `0099_suggested_app_roles` adds four such app roles, Support agent, Support manager, Contracts officer and Viewer, unlocked and assigned to nobody (SIGN-1c). A role that already has one of those names, in any letter case, is left alone. Nothing re-creates them at start, so an administrator may change or delete them.
 
 | Key | Super | HR-Adm | Fin-Adm | Pay-Mkr | Emp | Note |
 |---|---|---|---|---|---|---|
