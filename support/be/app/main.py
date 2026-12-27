@@ -1,4 +1,6 @@
-"""Support service API. Pages for Contracts and Support Desk come later (screens are designed separately)."""
+"""Support service API and the built Contracts and Support Desk pages (app/pages.py)."""
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -11,6 +13,7 @@ from platform_kit.web import CorrelationMiddleware
 
 from app.config import Settings, load_settings
 from app.migrate import head_revision
+from app.pages import add_pages
 from app.service import inbox as _inbox  # noqa: F401  (adds POST /internal/v1/messages)
 from app.service import internal
 from app.service.session import make_session_factory
@@ -23,7 +26,10 @@ def build_verifier(settings: Settings) -> ServiceVerifier:
 
 
 def create_app(
-    settings: Settings | None = None, engine: Engine | None = None, verifier: ServiceVerifier | None = None
+    settings: Settings | None = None,
+    engine: Engine | None = None,
+    verifier: ServiceVerifier | None = None,
+    pages_dir: Path | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     if engine is None:
@@ -61,6 +67,7 @@ def create_app(
             return JSONResponse({"status": "not ready", "reason": "migrations pending"}, status_code=503)
         return {"status": "ready", "schema": current}
 
+    add_pages(app, pages_dir)
     return app
 
 

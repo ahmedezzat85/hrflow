@@ -1,0 +1,7 @@
+/* Colours: only the tokens of HRFlow's fe/src/styles/tokens.css (see tailwind.config.js). No colour values here. */
+@import "@tokens/tokens.css";
+@import "tailwindcss";
+@config "../../tailwind.config.js";
+
+/* HRFlow switches themes with data-theme="dark" on <html>; the tokens change with it. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
