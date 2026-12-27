@@ -1,6 +1,4 @@
-import AppRoot from "@/shared/AppRoot.vue";
+// The Support Desk app (base /desk/).
 import { mountApp } from "@/shared/mount";
 
-import HomeView from "./HomeView.vue";
-
-mountApp(AppRoot, "/desk/", [{ path: "/", name: "desk-home", component: HomeView }]);
+mountApp("desk");

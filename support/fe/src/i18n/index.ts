@@ -11,8 +11,9 @@ export type TextKey = Leaves<Messages>;
 
 const messages: Messages = en;
 
-export function t(key: TextKey): string {
+/** The text for `key`; `{name}` style places are filled from `values` (as plain text, never HTML). */
+export function t(key: TextKey, values: Record<string, string> = {}): string {
   let node: unknown = messages;
   for (const part of key.split(".")) node = (node as Record<string, unknown>)[part];
-  return node as string;
+  return (node as string).replace(/\{(\w+)\}/g, (place, name: string) => values[name] ?? place);
 }

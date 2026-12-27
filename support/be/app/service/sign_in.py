@@ -429,11 +429,15 @@ class SessionInfo(BaseModel):
     permissions: list[str]
     # The HRFlow areas the app shell may link to: names from finance, payroll, hr, system.
     hrflow_areas: list[str]
+    # HRFlow's address as the browser sees it (SUPPORT_HRFLOW_PUBLIC_URL), for the shell's links; null hides them.
+    hrflow_url: str | None
 
 
 @router.get("", response_model=SessionInfo)
-async def session_info(response: Response, signed_in: SignedIn = Depends(current_session)) -> SessionInfo:
-    """The person's name, app permissions and HRFlow areas, for the screens."""
+async def session_info(request: Request, response: Response,
+                       signed_in: SignedIn = Depends(current_session)) -> SessionInfo:
+    """The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b)."""
     response.headers["Cache-Control"] = "no-store"
     return SessionInfo(name=signed_in.name, permissions=sorted(signed_in.permissions),
-                       hrflow_areas=sorted(signed_in.hrflow_areas))
+                       hrflow_areas=sorted(signed_in.hrflow_areas),
+                       hrflow_url=request.app.state.sign_in.hrflow_public_url or None)
