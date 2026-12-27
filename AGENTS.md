@@ -28,7 +28,7 @@ This section describes HRFlow (`be/`, `fe/`). The planned Support service has it
 
 ## Support Service (base built, not deployed, D-076)
 
-A second service will run two apps, Contracts and Support Desk. The approved baseline is in `docs/platform/`: `architecture-plan.md` (rules), `implementation-plan.md` (stories), `implementation-status.md` (progress), `m2-story-plans.md` (details of the next milestone), `ux-design-phase.md` (screens). Do not reopen its decisions unless the code proves one impossible; then stop and ask the owner.
+A second service will run two apps, Contracts and Support Desk. The approved baseline is in `docs/platform/`: `architecture-plan.md` (rules), `implementation-plan.md` (stories), `implementation-status.md` (progress), `m2-story-plans.md` (details of the next milestone), `ux-design-phase.md` and `mocks/` (accepted screens). Do not reopen its decisions unless the code proves one impossible; then stop and ask the owner.
 
 - **Do not start:** a coding milestone without the owner's go-ahead, a screen without an approved design, or a large (L) story before it is split.
 - **Folders:** `support/be` (FastAPI, modules `clients`, `contracts`, `desk`), `support/fe` (Vue 3, TypeScript, Tailwind mapped to `fe/src/styles/tokens.css`), `libs/platform_kit` (shared code without business rules).

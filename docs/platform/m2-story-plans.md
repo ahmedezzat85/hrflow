@@ -1,6 +1,6 @@
 # M2 story plans: sign-in and permissions
 
-**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). Design round 0 was accepted the same day ([screens](mocks/round-0/README.md)). No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Sign-in across services"), [implementation-plan.md](implementation-plan.md) (M2), [sign-in-security-fixes.md](sign-in-security-fixes.md).
 
 This page splits the six M2 stories into small ones, one pull request each. The approved rules are not repeated here; section 1 lists what the owner decided on top of them.
@@ -176,6 +176,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-3c Signed-out and unavailable screens (S)
 
 - **Delivers:** the round 0 screens for signed out, no access and sign-in unavailable.
+- **Design:** signed out and no access are accepted. **"Sign-in unavailable" is not drawn yet;** draw it first.
 - **Rules:** text typed in a form stays on the screen while sign-in is unavailable. Signing in again returns to the same page.
 - **Tests:** browser tests for each state, light and dark, including typed text that survives.
 
@@ -192,6 +193,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-4b Sign-out (M)
 
 - **Delivers:** "Sign out" and "Sign out everywhere", in both services.
+- **Design:** **the account menu that holds these is not drawn yet;** draw it before building the buttons.
 
 | Action | Ends | Also |
 |---|---|---|
@@ -231,12 +233,15 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-6b App shell (M)
 
 - **Delivers:** the shared frame of both apps from round 0: name, menu, app switcher, account menu, light and dark.
-- **Rules:** the menu shows only what the person may open; the backend still checks everything. The switcher lists HRFlow and the permitted apps.
+- **Rules:** the menu shows only what the person may open; the backend still checks everything. The switcher is the accepted strip on the left: Contracts, Support Desk, Finance, Payroll, HR and System, as permitted.
+- **Design:** the account menu (sign out, light and dark) is not drawn yet; draw it first.
 - **Tests:** each suggested role sees the right menu; keyboard use; light and dark; the design's screen sizes.
 
 ### SIGN-6c Home page (M)
 
-- **Delivers:** HRFlow's home page with one card per app.
+- **Delivers:** HRFlow's home page with the [accepted cards](mocks/round-0/README.md): Contracts, Support Desk, Finance, Payroll, HR and System, each with what waits for the person. HRFlow's pages also get the app strip on the left.
+- **Size:** these two additions were not in the story when it was sized M. Split it before it starts.
+- **Open:** how HRFlow learns what waits in Support (architecture plan, section 9).
 - **Changes:** `/api/auth/me` also returns the person's apps, worked out on the backend. A new page in `fe/`, in plain JavaScript as the rules for HRFlow require. Mock mode with one, two and three apps.
 - **Rules:** a person with one app opens it directly, so today's users see no change. Saved links to HRFlow pages still open those pages. With the link off, no cards appear.
 - **Tests:** the cards of each suggested role; a single-app person sees no home page; a saved link still works; an app-only person reaches their app; light and dark.

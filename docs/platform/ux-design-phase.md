@@ -1,18 +1,18 @@
 # UI/UX design phase: Contracts and Support Desk
 
-**Status:** Started December 25, 2026, with round 0.
+**Status:** Initial design accepted by the owner, December 27, 2026 (D-078). Screens: [mocks](mocks/README.md). Round 2 is accepted in part; try-outs and the accessibility check are still to do.
 
 **Goal:** you click through every screen, with realistic made-up data, and agree it before anyone builds it.
 
 ## 1. Rounds
 
-| Round | Covers | Unlocks |
-|---|---|---|
-| 0 Foundations | Home page, app switcher, menus of both apps, tables, forms, empty, loading and error states | M2, and all later rounds |
-| 1 Clients and Contracts | Clients, sites, contracts, cover, renewals, import | M3, M5 |
-| 2 Finance side, in HRFlow | Drafts from Contracts, clients to review, reissue, daily check | M6 |
-| 3 Installed systems | Systems, versions, connection details, version report | M8 |
-| 4 Support Desk | Tickets, cover, deadlines, sessions, incidents, on-demand charging | M9, M10 |
+| Round | Covers | Unlocks | State (December 27, 2026) |
+|---|---|---|---|
+| 0 Foundations | Home page, app switcher, menus of both apps, tables, forms, empty, loading and error states | M2, and all later rounds | Accepted; account menu and "sign-in unavailable" not drawn |
+| 1 Clients and Contracts | Clients, sites, contracts, cover, renewals, import | M3, M5 | Accepted, with gaps listed in mocks |
+| 2 Finance side, in HRFlow | Drafts from Contracts, clients to review, reissue, daily check | M6 | Accepted in part: reissue and daily check not drawn |
+| 3 Installed systems | Systems, versions, connection details, version report | M8 | Accepted, with gaps listed in mocks |
+| 4 Support Desk | Tickets, cover, deadlines, sessions, incidents, on-demand charging | M9, M10 | Accepted; file purge not drawn |
 
 Rounds run in this order. **A screen is built only after its round is approved.** Building may follow each approved round, with one limit: step 1 (the work flow) of **all five rounds** is agreed before M5 starts, so a surprise in tickets cannot force changes to finished contracts.
 
@@ -26,7 +26,7 @@ Rounds run in this order. **A screen is built only after its round is approved.*
 | 4 Try-out | The scenarios in section 4 | Do them yourself, ideally with one colleague |
 | 5 Approval | Final pages and a list of what was agreed | Approve |
 
-**Deliverables** are stored in `docs/platform/mocks/<round>/`: the clickable pages, a screenshot of each screen, and a table linking each screen to its user stories. An approved design is the reference for the build, and tests compare against it.
+**Deliverables** are stored in `docs/platform/mocks/`: one clickable prototype for all rounds, and for each round (`round-<n>/`) a screenshot of each screen and a table linking it to its user stories. An approved design is the reference for the build, and tests compare against it.
 
 ## 3. Screens
 
@@ -128,7 +128,7 @@ Screens are tried with difficult data: long product names, Arabic names, many in
 
 ## 7. The phase is complete when
 
-- [ ] All five rounds are approved by you, and the date is in [implementation-status.md](implementation-status.md).
-- [ ] Every story with a screen in the implementation plan points to its approved design.
-- [ ] Rules that changed during design are updated in the architecture plan.
+- [ ] All five rounds are approved by you, and the date is in [implementation-status.md](implementation-status.md). (Round 2: reissue and daily check still open.)
+- [ ] Every story with a screen in the implementation plan points to its approved design. (Done through [mocks](mocks/README.md), except the screens listed there as not drawn.)
+- [x] Rules that changed during design are updated in the architecture plan.
 - [ ] The scenarios were done by you and at least one other person.

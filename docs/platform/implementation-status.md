@@ -8,11 +8,11 @@ One row per story of the [implementation plan](implementation-plan.md). Update i
 
 | Round | State | Approved on |
 |---|---|---|
-| 0 Foundations | In progress | |
-| 1 Clients and Contracts | Planned | |
-| 2 Finance side | Planned | |
-| 3 Installed systems | Planned | |
-| 4 Support Desk | Planned | |
+| 0 Foundations | Approved; [some screens not drawn](mocks/round-0/README.md) | December 27, 2026 |
+| 1 Clients and Contracts | Approved; [some screens not drawn](mocks/round-1/README.md) | December 27, 2026 |
+| 2 Finance side | Approved in part; [reissue and daily check not drawn](mocks/round-2/README.md) | December 27, 2026 |
+| 3 Installed systems | Approved; [some screens not drawn](mocks/round-3/README.md) | December 27, 2026 |
+| 4 Support Desk | Approved; [file purge not drawn](mocks/round-4/README.md) | December 27, 2026 |
 
 ## Stories
 
@@ -59,6 +59,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
 | M3 | CLI-3 New client | M | 1, 2 | Planned | | |
 | M3 | CLI-4 Supported products | S | 1 | Planned | | |
+| M3 | CLI-5 Distributors | S | 1 | Planned | | |
 | M4 | LAP-1 Laptop installation | M | - | Planned | | |
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |
@@ -73,6 +74,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M5 | CON-8 Contracts dashboard | M | 1 | Planned | | |
 | M5 | CON-9 Import | M | 1 | Planned | | |
 | M5 | CON-10 Contract documents | S | 1 | Planned | | |
+| M5 | CON-11 Free first year | M | 1 | Planned | | |
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
@@ -91,6 +93,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M8 | SYS-3 Version history | M | 3 | Planned | | |
 | M8 | SYS-4 Connection details | S | 3 | Planned | | |
 | M8 | SYS-5 Import and version report | M | 3 | Planned | | |
+| M8 | SYS-6 Site follow-ups | M | 3 | Planned | | |
 | M9 | TKT-1 Open a ticket | M | 4 | Planned | | |
 | M9 | TKT-2 Cover check | M | 4 | Planned | | |
 | M9 | TKT-3 Queue | M | 4 | Planned | | |
