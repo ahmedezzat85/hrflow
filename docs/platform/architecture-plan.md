@@ -1,6 +1,6 @@
 # Company platform: architecture plan
 
-**Status:** Baseline approved by the owner, December 25, 2026. The base (M1) is built and merged; nothing is deployed. Progress: [implementation-status.md](implementation-status.md).
+**Status:** Baseline approved by the owner, December 25, 2026. Updated December 27, 2026 with what the owner accepted in the design phase (D-078; [mock-ups](mocks/README.md)). The base (M1) is built and merged; nothing is deployed. Progress: [implementation-status.md](implementation-status.md).
 **Last reviewed:** December 25, 2026. Corrected after a third external review; what was accepted, changed or refused is in [plan-review-response.md](plan-review-response.md).
 **Where and how it runs** (same PC, old laptop, cloud, security, backups) is a separate document: [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md).
 **What gets built, in which order:** [implementation-plan.md](implementation-plan.md). **Screens:** [ux-design-phase.md](ux-design-phase.md).
@@ -266,6 +266,19 @@ Rules:
 - The Support service sends Finance the customer, lines, currency and period. Finance sets the invoice number, tax and dates.
 - Money is stored as exact decimals with its currency, never as floating point.
 
+### Distributors and the free first year
+
+Most clients buy through a distributor; direct sales are rare. New clients get one year of free support.
+
+- The hospital or clinic is the **client**. It records who it **bought through** (a distributor, or "direct from us") and, optionally, when the product was installed.
+- A contract or charge records who it is **billed to**. It is filled with the distributor and can be changed to the client. A distributor who is billed is a customer in HRFlow like any other.
+- **Free first year:** cover without a billing request. The client's page and the cover answer say "free first year until ...". It appears in Renewals 60 days before it ends, so a yearly contract can be offered.
+- Assumed until the owner confirms (section 9): the distributor pays by default, and the free year starts on the installation date.
+
+### Payments
+
+Contracts are paid by direct bank transfer or through a Stripe payment link. Finance may add the link to the invoice. Paid status is set by hand when the money arrives; a Stripe fee is recorded separately, so the client does not look short. Automatic status from Stripe comes later.
+
 ### When a ticket is opened
 
 Four separate facts sit on the ticket. Mixing them is what makes "started but not yet paid" confusing.
@@ -292,6 +305,24 @@ Four separate facts sit on the ticket. Mixing them is what makes "started but no
 - **If the fault turns out to be in another product,** staff change the product on the ticket and cover is checked again for the same day. The old and new decisions stay in the history.
 - **One product per ticket.** Work on a second product gets its own linked ticket, because its cover may differ.
 - Waivers and early releases are logged with a reason.
+- If a payment for on-demand work is reversed after the work started, a manager decides: continue and follow the money, or pause until paid. A reason is required.
+
+### The life of a ticket
+
+| Status | Meaning |
+|---|---|
+| New | Nobody owns it |
+| Open | It is our move. Taking a ticket accepts it |
+| Waiting | For the client's reply, a price or payment, or remote access |
+| Resolved | Fixed; the client can still object. Closes by itself after 3 working days; a client reply reopens it |
+| Closed | Finished. It is not reopened; new trouble gets a linked ticket |
+
+- There is no status menu: **Take it**, **Wait**, **Resolve** and **Close** set the status.
+- Waiting on a software or scanner vendor stays Open, and the deadline keeps running.
+- **Close reasons:** solved, duplicate, client declined, not our work, no answer, cancelled. Any engineer may close as "not our work"; the manager sees the reason. A duplicate links to the first ticket of the same client; the same fault at different clients is a shared fault.
+- **Set when logging:** came by (phone, email, chat including WhatsApp, internal), type (problem, request, planned work), priority (critical: the hospital cannot work; high: work is slowed; normal: the rest).
+- The thread has two parts: the **client conversation** (messages in and out, and system lines) and the **team discussion**, never seen by the client, where "@name" notifies a colleague. Entries are not edited after saving.
+- Left out on purpose: custom workflows, sprints, story points, tags, many custom fields, and separate "in progress" or "on hold" statuses.
 
 ### SLA clocks
 
@@ -333,15 +364,18 @@ Installed systems and history belong to Support, because the engineer doing the 
 | Configuration change | What changed and why |
 | Remote session | Engineer, client contact, tool, start and end time, summary |
 | Incident report | Impact, timeline, cause, fix, dates, follow-up actions |
+| Follow-up | A planned check on a site or one of its products: who, when, how often, and what was found |
 
 Rules:
 
 - **Every piece of work has a ticket**, including planned installs and upgrades.
 - **The current version is never typed in.** It is calculated from version records. "Found on inspection" and "correction" exist because clients sometimes change things without us; both need a note.
 - An install or upgrade ticket cannot close without a version record. A critical incident cannot close without an incident report.
-- **Major incident:** one fault can affect many clients. A major incident links many tickets, and each client's ticket keeps its own SLA. It is the only record without a single `customer_id`, and one client's report never names another.
+- **Major incident** (called **shared fault** on screen): one fault can affect many clients. A major incident links many tickets, and each client's ticket keeps its own SLA. It is the only record without a single `customer_id`, and one client's report never names another.
 - Time spent is the total of the session times, plus manual entries.
 - Versions are picked from a product release list, so "which sites are still on version X?" is a simple report.
+- A release can be marked "known fault" or "no longer supported". The newest release is the current one, and sites are compared with it.
+- A follow-up can repeat monthly, every 3 or 6 months or yearly; the next one is planned when it is marked done. It can open a ticket.
 - Each site has one timeline, exportable to PDF for the client.
 - Past work can be entered with its real date and is marked as imported. Imports show a preview with errors before anything is saved.
 - Records are kept for former customers. Closed records are corrected by an added note. Deleting a customer never deletes its history; records are archived.
@@ -384,9 +418,9 @@ First version, for staff. The backend enforces every line.
 
 ## 6. Core data model (first pass)
 
-- **clients:** `customer_ref` (copy from HRFlow, with the version received), `product_ref` (copy from HRFlow, plus the two support settings), `client_site` (with time zone), `client_contact`.
+- **clients:** `customer_ref` (copy from HRFlow, with the version received), `product_ref` (copy from HRFlow, plus the two support settings), `client_site` (with time zone), `client_contact`; for each client, its distributor (or direct) and installation date.
 - **contracts:** `agreement`, `agreement_line` (site, product and amount), `entitlement` (site, product, kind, work included, dates, status), `coverage_decision`, `client_credit` (limit per currency), `credit_reservation`, `billing_request`, `billing_request_line`, `invoice_ref` (state copied from Finance), `sla_policy`, `sla_target`, `business_calendar`.
-- **desk:** `ticket` (site and product), `ticket_message` (public or internal), `attachment`, `ticket_event`, `sla_clock` and its pauses, `product_release`, `site_system`, `version_record`, `configuration_change`, `remote_session`, `time_entry`, `incident_report`, `major_incident`, `checklist_template`, later `conversation`.
+- **desk:** `ticket` (site and product), `ticket_message` (public or internal), `attachment`, `ticket_event`, `sla_clock` and its pauses, `product_release`, `site_system`, `version_record`, `configuration_change`, `remote_session`, `site_follow_up`, `time_entry`, `incident_report`, `major_incident`, `checklist_template`, later `conversation`.
 - **shared by the service:** `staff_ref`, `app_session`, `outbox`, `inbox`, `audit_log`.
 
 Choices that are cheap now and costly later:
@@ -401,6 +435,10 @@ Choices that are cheap now and costly later:
 
 ## 7. Frontend
 
+- **Clients and Distributors are shared pages, not an app:** a "Directory" group in the side menus of both apps, over the same records. Money and contract actions show only to people with that permission.
+- **Apps are switched from a strip on the left,** which HRFlow's pages get too. The home page is used only to choose an app.
+- **Settings for both apps are one place:** products and versions, SLA and support hours, trusted clients. Users and roles stay on HRFlow's Access page.
+- A ticket opens full screen, with a way back to the list it came from and to the next and previous ticket.
 - The home page is served by HRFlow. Contracts and Support are one Vue project with two entry pages, so each loads only its own screens and both share components. Shared tokens, components and shell move to `fe/shared/`.
 - **Framework:** Vue 3, TypeScript, Vite, Vue Router, Pinia, and an API client generated from the FastAPI OpenAPI schema. `AGENTS.md` allows this in `support/fe` only (PREP-1, done).
 - **Styling:** Tailwind in the new apps, with its theme mapped to `tokens.css` and its default palette turned off. Repeated UI is a Vue component, not a copied class list.
@@ -491,4 +529,14 @@ Each go-live needs only the tests for what it switches on, plus all earlier ones
 | Existing contracts and versions | Imported from a spreadsheet template, one row per site and product |
 | Volume | Up to a few hundred sites |
 
-**Open questions:** none for the design. Budget and region are in the [deployment plan](deployment-and-cloud-plan.md).
+**Open questions from the design phase.** Each has a default, used until the owner decides. Budget and region are in the [deployment plan](deployment-and-cloud-plan.md).
+
+| Question | Default | Needed by |
+|---|---|---|
+| Who pays by default? | The distributor | M5 |
+| When does the free year start? | On the installation date | M5 |
+| May grace be given before cover ends? | Yes, so it starts with no gap | M5 |
+| Instalments: one request per part (as above), or part payments on one invoice (simpler, proposed)? | One request per part | M6 |
+| After Finance refuses a request, "send again" needs a new request, because a repeated one returns the same answer | A new request linked to the refused one (proposed) | M6 |
+| Who fills in a new client's billing details? | The accountant, on the draft invoice | M6 |
+| How does the home page, served by HRFlow, learn what waits in Contracts and Support Desk? | HRFlow's backend asks Support, with a short timeout; if that fails the card says it cannot check (proposed) | M2 (SIGN-6c) |

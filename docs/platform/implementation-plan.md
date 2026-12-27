@@ -1,6 +1,6 @@
 # Implementation plan: Contracts and Support Desk
 
-**Status:** Order and stages approved by the owner, December 25, 2026. Corrected after the final review. M1 is written and merged, and waits for the owner's acceptance. Progress: [implementation-status.md](implementation-status.md).
+**Status:** Order and stages approved by the owner, December 25, 2026. Corrected after the final review. Updated December 27, 2026 with the accepted design (D-078): three new stories (CLI-5, CON-11, SYS-6). M1 is written and merged, and waits for the owner's acceptance. Progress: [implementation-status.md](implementation-status.md).
 **Based on:** [architecture-plan.md](architecture-plan.md) (rules), [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md) (where it runs), [ux-design-phase.md](ux-design-phase.md) (screens).
 
 ## 1. The path
@@ -23,12 +23,12 @@ flowchart LR
 | D | UI/UX design | Click through every screen before it exists | see design plan | This plan approved |
 | M1 | Service skeleton | See an empty Support service pass its checks and exchange messages with HRFlow | 7 | M0, your go-ahead to code |
 | M2 | Sign-in and permissions | Sign in once and open both (empty) apps | 6 | M1, design round 0 |
-| M3 | Clients and sites | Manage client sites, with clients coming from Finance | 5 | M2, design round 1 |
+| M3 | Clients and sites | Manage client sites, with clients coming from Finance | 6 | M2, design round 1 |
 | M4 | Laptop test | Use it from your phone, outside the office | 4 | M3 |
-| M5 | Contracts | Enter contracts, see what is covered, renew | 10 | M3, design round 1, all work flows agreed |
+| M5 | Contracts | Enter contracts, see what is covered, renew | 11 | M3, design round 1, all work flows agreed |
 | M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 6 | M5, design round 2 |
 | M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M6 |
-| M8 | Installed systems | See what runs at each site, and which version | 5 | M5, design round 3 |
+| M8 | Installed systems | See what runs at each site, and which version | 6 | M5, design round 3 |
 | M9 | Tickets | Log and work every request, with cover checked | 8 | M8, design round 4 |
 | M10 | Deadlines and paid work | Track SLAs, sessions and incidents; charge for on-demand work | 7 | M9, M6 |
 | M11 | Support Desk go-live | Run support from the system every day | 4 | M7, M10 |
@@ -38,6 +38,7 @@ M8 to M10 can be built while M7 is prepared, because M7 is mostly infrastructure
 ## 2. How we work
 
 - **One story, one pull request.** Large stories (L) are split before they start.
+- **The accepted screens** for each story are listed in [mocks](mocks/README.md), one page per design round. A screen marked there as not drawn or missing is designed before its story is built.
 - **Sizes:** S = a few files; M = one feature with its tests; L = several parts, to be split. They compare stories; they are not dates.
 - **Your review points:** the plan, each design round, and a demo at the end of each milestone, using made-up data. Work that depends on a milestone starts after you accept its demo (see "Needs" above); other work may continue. At most one design round and one milestone wait for you at a time.
 - **Changes after approval** are fine. They are written into the story first, and into the design if the screen changes.
@@ -156,7 +157,8 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 **SIGN-6 Home page and app shell (M).** As a staff member, I want one home page with a card for each app I may use.
 - Only permitted cards appear. With a single app, HRFlow opens as today.
-- Both Vue apps share one shell: name, menu, app switcher, light and dark.
+- The cards are Contracts, Support Desk, and HRFlow's areas: Finance, Payroll, HR and System. Each says what waits for the person, or that it cannot be checked. Counts for Contracts and Support Desk arrive with the milestones that create the work.
+- Both Vue apps share one shell: name, menu, app switcher, light and dark. The switcher is a strip on the left, and HRFlow's pages get it too.
 
 ### M3 Clients and sites
 
@@ -177,6 +179,10 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 **CLI-4 Supported products (S).** As a contracts officer, I want to mark which products we support.
 - Products come from HRFlow. I set "we support this" and "invoice its support as".
+
+**CLI-5 Distributors (S).** As a contracts officer, I want to know who sold our product to each client, so that the right party is billed.
+- A list of distributors with their contacts, clients and unpaid amount. A client records "bought through" (a distributor or direct) and an optional installation date.
+- Contracts and charges are "billed to" the distributor unless I change it.
 
 ### M4 Laptop test
 
@@ -209,6 +215,7 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 **CON-4 Several contracts and mid-year additions (M).** As a contracts officer, I want separate contracts for different products at one site, and to add a site or product during the year.
 - Each line has its own dates. Adding one leaves the others unchanged.
+- An added line ends with the contract unless I change it, with a suggested price for the days left.
 
 **CON-5 Early release and grace (S).** As a support manager, I want to start cover before payment, or keep it for up to 30 days after expiry.
 - Both need a reason and appear in the monthly list. Nobody else can do it.
@@ -241,6 +248,10 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 **CON-10 Contract documents (S).** As a contracts officer, I want the signed contract kept with the deal.
 - Uses BASE-5. Only people with contract permission can open it. Replacing a file keeps the earlier version.
 
+**CON-11 Free first year (M).** As a contracts officer, I want new clients covered for a year without a contract to bill, so that support sees them as covered.
+- The cover check says "free first year until ..." and no billing request is made.
+- It appears in Renewals 60 days before it ends, so a yearly contract can be offered.
+
 ### M6 Billing through Finance
 
 **BIL-1 Request an invoice (L).** As a contracts officer, I want an agreed contract to reach Finance as a draft invoice.
@@ -249,11 +260,13 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 **BIL-2 Finance completes the draft (M).** As an accountant, I want to check a draft from Contracts before sending it.
 - It is marked with its source and contract number. It cannot be sent with a `DRAFT-` number or an unreviewed client.
-- I can refuse it with a reason, which Contracts sees.
+- I can refuse it with a reason, which Contracts sees. Contracts can correct who is billed and send it again.
+- I can add a Stripe payment link to the invoice (optional). Without one, the client pays by bank transfer.
 
 **BIL-3 Payment status (M).** As a contracts officer, I want to see payment without asking Finance.
 - Sent, part paid, paid, reversed and voided appear within a minute. Full payment starts cover.
 - A reversed payment alerts a manager and does not stop cover.
+- Finance marks payments by hand, as bank transfer or Stripe link; a Stripe fee is recorded separately. Automatic status from Stripe is later.
 
 **BIL-4 Instalments (M).** As a contracts officer, I want to bill a contract in parts.
 - Each part has its own date and request, and they add up to the contract. Overdue parts alert a manager.
@@ -292,12 +305,14 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 **SYS-1 Product versions (S).** As a support manager, I want a list of released versions for each product.
 - Versions sort correctly (2.10 after 2.9).
+- A release can be marked "known fault" or "no longer supported". Releases are managed inside Supported products.
 
 **SYS-2 Systems at a site (M).** As a support agent, I want to see what is installed at a site.
 - Product, environment, current version, cover and last check. A site can have several.
 
 **SYS-3 Version history (M).** As a support agent, I want each install, upgrade, rollback or correction recorded.
 - The current version is calculated, never typed. Past records can be added with their real date.
+- The history sits in the site's details pane; there is no separate installed-versions tab.
 
 **SYS-4 Connection details (S).** As a support manager, I want access details protected.
 - Hidden until opened, need a permission, and each view is logged. The form warns against entering passwords.
@@ -305,30 +320,37 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 **SYS-5 Import and version report (M).** As a support manager, I want to load current systems and see which sites run an old version.
 - Same preview rules as CON-9. The report filters by product and version.
 
+**SYS-6 Site follow-ups (M).** As a support agent, I want planned checks on a site, so that nobody has to remember them.
+- About the whole site or one product, assigned to a person, once or repeating (monthly, 3 or 6 months, yearly).
+- Marking it done records what was found and plans the next one. It can open a ticket. Overdue ones stand out.
+
 ### M9 Tickets
 
 **TKT-1 Open a ticket (M).** As a support agent, I want to log a request in under a minute.
 - Client, site, product, type, priority, how it arrived, and when the client first contacted us.
 - Missing details are allowed and marked "to confirm".
+- "Came by" is phone, email, chat or internal; type is problem, request or planned work; priority is critical, high or normal.
 
 **TKT-2 Cover check (M).** As a support agent, I want to know at once whether I may start.
 - The result and its reason are shown. Changing the product checks again and keeps both answers.
 
 **TKT-3 Queue (M).** As a support agent, I want my work in order of urgency.
-- Views: mine, unassigned, team, waiting, overdue. Search covers number, client and text.
+- Views: mine, unassigned, waiting, all open, done, with an overdue count. Search covers number, client and text.
 
 **TKT-4 Work a ticket (M).** As a support agent, I want one page with everything about the ticket.
 - Status, owner, priority, history, client and site details, installed systems, earlier tickets.
+- Statuses, close reasons and duplicates follow "The life of a ticket" in the architecture plan. The ticket opens full screen.
 
 **TKT-5 Messages (M).** As a support agent, I want internal notes kept apart from what the client was told.
 - The two look clearly different. "Copy reply" adds the ticket number, and I record when it was sent.
+- They are two tabs, newest first: client conversation and team discussion. "Log what they said" records calls and chats.
 
 **TKT-6 Attachments (L).** As a support agent, I want to attach files safely.
 - Uses BASE-5, plus: DICOM is refused, and I confirm that patient details were removed.
 - A manager can purge a file for good, including older versions.
 
 **TKT-7 Notices (M).** As a support agent, I want to know when something needs me.
-- New, assigned, deadline near, deadline missed, answer due. An open screen updates by itself.
+- New, assigned, mentioned, deadline near, deadline missed, answer due. An open screen updates by itself.
 
 **TKT-8 Tickets inside Contracts (S).** As a contracts officer, I want to see and open tickets from the client page.
 - The list shows only with ticket permission. A new ticket starts with the client filled in.
@@ -349,6 +371,7 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 **OPS-3 Incidents (M).** As a support manager, I want a report for each critical incident, and one record for a fault that affects many clients.
 - A critical ticket cannot close without its report. No client's report names another client.
+- On screen a major incident is a "shared fault", with its own menu item. It starts from a ticket and can copy one message per client.
 
 **PAY-1 On-demand price (L).** As a support agent, I want to price uncovered work and start when it is allowed.
 - Price, client answer, billing request, payment, start. Extra hours need a new acceptance and get their own invoice.
@@ -356,6 +379,7 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 **PAY-2 Trusted clients, waivers and critical starts (M).** As a support manager, I want exceptions controlled and visible.
 - Trusted limits are per currency and hold when two jobs start together. Waivers need a reason.
 - Work started before payment appears in one list with an owner and a date.
+- After a reversed payment on started work, a manager chooses to continue or to pause, with a reason.
 
 ### M11 Support Desk go-live
 
