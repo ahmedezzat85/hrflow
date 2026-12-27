@@ -234,9 +234,12 @@ def test_unknown_app_key_is_refused_on_role_save(app_client):
     from conftest import create_test_user
     admin = create_test_user("sa.save@example.test", role_key="super_admin")
     for bad in ("desk.ticket.delete", "contracts.everything.manage"):
-        resp = app_client.post("/api/access/roles", json={"name": f"Bad {bad}", "permissions": [bad]}, cookies=admin)
+        resp = app_client.post("/api/access/roles", json={"name": f"Bad {bad}", "permissions": [bad], "area": "apps"},
+                               cookies=admin)
         assert resp.status_code == 422, bad
-    ok = app_client.post("/api/access/roles", json={"name": "Desk reader test", "permissions": ["desk.ticket.write"]},
+    # SIGN-1b: app keys live in an "apps" area role (D-077).
+    ok = app_client.post("/api/access/roles",
+                         json={"name": "Desk reader test", "permissions": ["desk.ticket.write"], "area": "apps"},
                          cookies=admin)
     assert ok.status_code == 201
     assert set(ok.json()["permissions"]) == {"desk.ticket.write", "desk.ticket.read"}

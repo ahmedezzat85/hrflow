@@ -15,7 +15,7 @@ with get_db_context() as db:
         db.flush()
     role = db.query(RoleDB).filter(RoleDB.name == ROLE).first()
     if role is None:
-        role = RoleDB(name=ROLE)
+        role = RoleDB(name=ROLE, area="apps")  # an app role (D-077, SIGN-1b): app keys only
         db.add(role)
         db.flush()
     for key in KEYS:
@@ -27,5 +27,5 @@ with get_db_context() as db:
         if not db.query(RolePermissionDB).filter_by(role_id=role.id, permission_id=perm.id).first():
             db.add(RolePermissionDB(role_id=role.id, permission_id=perm.id))
     if not db.query(UserRoleDB).filter_by(user_id=user.id, role_id=role.id).first():
-        db.add(UserRoleDB(user_id=user.id, role_id=role.id))
+        db.add(UserRoleDB(user_id=user.id, role_id=role.id, area=role.area))
 print(f"app person ready: {EMAIL}")

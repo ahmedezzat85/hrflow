@@ -31,7 +31,7 @@ async function loadWithSession(page, session) {
 }
 
 const appOnlySession = (extra = {}) => ({
-  portal: 'employee', roles: ['Support agent'], employee_id: null, name: 'Sam Field', permissions: APP_KEYS, ...extra,
+  portal: 'employee', roles: ['Sample desk role'], employee_id: null, name: 'Sam Field', permissions: APP_KEYS, ...extra,
 });
 
 test('App-only person sees a plain page naming their apps as text when no Support address is set', async ({ page }) => {
@@ -125,6 +125,8 @@ test('Access page lists the Contracts and Support Desk permissions', async ({ pa
 
   await page.click('#btnCreateRole');
   await expect(modal).toHaveClass(/active/);
+  // SIGN-1b: app keys belong to a Contracts and Support Desk role (D-077).
+  await modal.locator('#fRoleArea').selectOption('apps');
   await expect(modal.locator('.perm-group-section', { hasText: 'Support Desk' })).toBeVisible();
   await expect(modal.locator('.perm-group-section', { hasText: 'Contracts' }).first()).toBeVisible();
   await modal.locator('input[data-perm-key="desk.ticket.write"]').check();
