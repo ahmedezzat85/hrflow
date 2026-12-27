@@ -469,26 +469,20 @@ def test_every_route_needs_a_permission_unless_it_is_public(app):
     assert si.unguarded_routes(app) == []
 
 
-def _add_built_pages(app, folder):
-    """The same routes and mount SIGN-6a's app/pages.py adds when the pages are built."""
-    from starlette.staticfiles import StaticFiles
-
-    (folder / "assets").mkdir()
-    (folder / "assets" / "app-1234.js").write_text("// made-up build")
-
-    def page():
-        return {}
-
-    for name in ("contracts", "desk"):
-        app.add_api_route(f"/{name}", page, methods=["GET"], include_in_schema=False)
-        app.add_api_route(f"/{name}/{{path:path}}", page, methods=["GET"], include_in_schema=False)
-    app.mount("/assets", StaticFiles(directory=folder / "assets"), name="assets")
-
-
 def test_the_built_pages_and_their_assets_are_classified(app_engine, sign_in, tmp_path):
-    app = create_app(_settings(), app_engine, sign_in=sign_in)
-    _add_built_pages(app, tmp_path)
+    """With a build in place, app/pages.py (SIGN-6a) adds the page routes and the /assets mount."""
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "app-1234.js").write_text("// made-up build")
+    for name in ("contracts", "desk"):
+        (tmp_path / f"{name}.html").write_text(f"<!doctype html><title>made-up {name}</title>")
+    app = create_app(_settings(), app_engine, pages_dir=tmp_path, sign_in=sign_in)
+    paths = {getattr(r, "path", None) for r in app.routes}
+    assert {"/contracts", "/contracts/{path:path}", "/desk", "/desk/{path:path}", "/assets"} <= paths
     assert si.unguarded_routes(app) == []
+    browser = _browser(app)
+    assert browser.get("/desk/tickets/7").status_code == 200  # the page itself; its screen then asks /api/session
+    assert browser.get("/api/session").status_code == 401
+
     from starlette.staticfiles import StaticFiles
 
     app.mount("/uploads", StaticFiles(directory=tmp_path), name="uploads")
