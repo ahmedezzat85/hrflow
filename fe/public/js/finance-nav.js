@@ -249,7 +249,8 @@ function updateFinanceNavVisibility() {
 }
 
 
-function runFinanceLoader(pageId) {
+// opts.billsTab ('bills' | 'vendors', SIGN-6e, router.js): open the Bills page on that tab.
+function runFinanceLoader(pageId, opts) {
   if (!pageId) return undefined;
   let loading;
 
@@ -257,9 +258,8 @@ function runFinanceLoader(pageId) {
     loading = loadFinanceDashboard();
   } else if (pageId === "a-finance-sales" || pageId === "a-finance-invoices") {
     loading = loadFinanceInvoices();
-  } else if (pageId === "a-finance-bills" && typeof takeBillsOpenOnVendors === "function" && takeBillsOpenOnVendors()) {
-    switchBillSubTab("vendors");  // SIGN-6e: #/finance/bills/vendors (Home's "payment details to verify")
-    loading = Promise.resolve();
+  } else if (pageId === "a-finance-bills" && opts && (opts.billsTab === "bills" || opts.billsTab === "vendors")) {
+    loading = switchBillSubTab(opts.billsTab);  // SIGN-6e: Home's "bills to approve" / "payment details to verify"
   } else if (pageId === "a-finance-spend" || pageId === "a-finance-bills") {
     loading = loadFinanceBills();
   } else if (pageId === "a-finance-payroll" || pageId === "a-finance-payroll-runs") {

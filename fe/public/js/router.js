@@ -93,9 +93,9 @@ const Router = (() => {
   }
 
   // Navigation entry for user clicks and restores: showSection plus the domain loader, exactly once.
-  function navigate(pageId, portal, params) {
+  function navigate(pageId, portal, params, opts) {
     showSection(pageId, portal, params);
-    if (portal === 'admin' && typeof window.runFinanceLoader === 'function') return window.runFinanceLoader(pageId);
+    if (portal === 'admin' && typeof window.runFinanceLoader === 'function') return window.runFinanceLoader(pageId, opts);
     if (pageId === 'e-payslips' && typeof window.runFinanceLoader === 'function') return window.runFinanceLoader(pageId);
     return undefined;
   }
@@ -168,12 +168,15 @@ const Router = (() => {
     const pageId = resolvePage(route.module, route.page);
     if (!pageId) return fallback('unknown');
     if (portal !== activePortal || !canSee(route.module)) return fallback('forbidden');
-    // SIGN-6e: #/finance/bills/vendors opens the Vendors tab; the page then loads vendors only, not bills, so a
-    // person who may verify vendor payment details but not read bills (Home's line) gets a page they can use.
-    if (pageId === 'a-finance-bills' && route.params[0] === 'vendors' && typeof openBillsOnVendors === 'function') openBillsOnVendors();
+    // SIGN-6e: for a person who signed in to Home, #/finance/bills/bills and #/finance/bills/vendors (Home's lines)
+    // open that tab of the Bills page, and only that tab's list loads: a person who may verify vendor payment details
+    // but not read bills gets a page they can use. Without Home, the address opens the page as today.
+    const opts = {};
+    if (pageId === 'a-finance-bills' && ['bills', 'vendors'].includes(route.params[0])
+        && window.HomePage && HomePage.available()) opts.billsTab = route.params[0];
     state.applying = true;
     try {
-      const loaded = navigate(pageId, portal);
+      const loaded = navigate(pageId, portal, undefined, opts);
       if (loaded && typeof loaded.then === 'function') await loaded.catch(() => {});
       await openEntity(pageId, route.params);
     } finally {

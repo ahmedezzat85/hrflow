@@ -196,6 +196,60 @@ test('A vendor payment verifier opens the Vendors tab from Home, and no bills ar
   expect(errors).toEqual([]);
 });
 
+test('Both Finance lines, one after the other, each open their own tab of the Bills page', async ({ page }) => {
+  const errors = collectErrors(page);
+  const waits = await serve(page, person(['finance'], { permissions: ['finance.report.read', 'finance.bill.approve',
+    'finance.vendor.read', 'finance.vendor_payment.verify'] }),
+    [{ body: { cards: { finance: ok(['bills_to_approve', 1], ['payment_details_to_verify', 1]) } } }],
+    { '/api/finance/vendors': [{ id: 7, name: 'Made-up Supplies', is_active: true }] });
+  const vendorsTab = page.locator('#tabFinanceVendors');
+  const billsTab = page.locator('#tabFinanceBills');
+
+  await linesOf(page, 'finance').filter({ hasText: 'vendor payment detail' }).click();
+  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(vendorsTab).toHaveClass(/active/);
+  await expect(page.locator('#financeVendorsContainer')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#home-screen')).toBeVisible();
+
+  const billsAsked = waits.paths.filter((p) => p.startsWith('/api/finance/bills')).length;
+  const line = linesOf(page, 'finance').filter({ hasText: 'bill to approve' });
+  await expect(line).toHaveAttribute('href', '#/finance/bills/bills');
+  await line.click();
+  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(billsTab).toHaveClass(/active/);
+  await expect(vendorsTab).not.toHaveClass(/active/);
+  await expect(page.locator('#financeBillsContainer')).toBeVisible();
+  await expect(page.locator('#financeVendorsContainer')).toBeHidden();
+  await expect.poll(() => waits.paths.filter((p) => p.startsWith('/api/finance/bills')).length).toBeGreaterThan(billsAsked);
+
+  await page.goBack();
+  await expect(page.locator('#home-screen')).toBeVisible();
+  await linesOf(page, 'finance').filter({ hasText: 'vendor payment detail' }).click();
+  await expect(vendorsTab).toHaveClass(/active/, { timeout: 15000 });
+  await expect(page.locator('#financeBillsContainer')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('Without Home (today\'s portal landing), a #/finance/bills/vendors address opens the Bills page as today', async ({ page }) => {
+  const paths = [];
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    paths.push(url.pathname);
+    const body = url.pathname === '/api/auth/me'
+      ? person(['finance'], { landing: 'portal', apps: [], hrflow_areas: [], permissions: ['finance.report.read',
+        'finance.bill.read', 'finance.vendor.read', 'finance.vendor_payment.verify'] })
+      : [];
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/#/finance/bills/vendors', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(page.locator('#tabFinanceBills')).toHaveClass(/active/);
+  await expect(page.locator('#tabFinanceVendors')).not.toHaveClass(/active/);
+  await expect.poll(() => paths.filter((p) => p.startsWith('/api/finance/bills')).length).toBeGreaterThan(0);
+  expect(paths).not.toContain('/api/home/waiting');
+});
+
 test('An external request approver sees the pending requests from Home, without other HR calls', async ({ page }) => {
   const errors = collectErrors(page);
   const waits = await serve(page, person(['hr'], { permissions: ['hr.request.read', 'hr.request.write'] }),

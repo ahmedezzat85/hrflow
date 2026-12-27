@@ -21,7 +21,7 @@ const HomePage = (() => {
   const AREAS = ['finance', 'payroll', 'hr', 'system'];
   // What a count means and where it opens. tone: the colour of the line (warning for money, info for people).
   const WAITING = {
-    bills_to_approve: { one: 'bill to approve', many: 'bills to approve', href: '#/finance/bills', tone: 'warning' },
+    bills_to_approve: { one: 'bill to approve', many: 'bills to approve', href: '#/finance/bills/bills', tone: 'warning' },
     payment_details_to_verify: { one: 'vendor payment detail to verify', many: 'vendor payment details to verify', href: '#/finance/bills/vendors', tone: 'warning' },
     payroll_runs_to_approve: { one: 'payroll run to approve', many: 'payroll runs to approve', href: '#/payroll/payroll-runs', tone: 'warning' },
     requests_to_approve: { one: 'request to approve', many: 'requests to approve', href: '#/hr/requests', tone: 'info' },

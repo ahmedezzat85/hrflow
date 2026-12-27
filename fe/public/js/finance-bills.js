@@ -2170,12 +2170,6 @@ async function confirmReverseBillPayment(billId, paymentId, amount) {
   }
 }
 
-// SIGN-6e: set by the router for #/finance/bills/vendors; the next Bills page load opens the Vendors tab instead of
-// loading bills (finance-nav.js), once.
-let _billsOpenOnVendors = false;
-function openBillsOnVendors() { _billsOpenOnVendors = true; }
-function takeBillsOpenOnVendors() { const v = _billsOpenOnVendors; _billsOpenOnVendors = false; return v; }
-
 function switchBillSubTab(subTab) {
   const tabBill = document.getElementById("tabFinanceBills");
   const tabVend = document.getElementById("tabFinanceVendors");
@@ -2212,7 +2206,7 @@ function switchBillSubTab(subTab) {
     if (recordBillBtn) recordBillBtn.style.display = "none";
     if (uploadBtn) uploadBtn.style.display = "none";
     if (bookSwitch) bookSwitch.style.display = "none"; // vendors are not split by book
-    loadFinanceVendors();
+    return loadFinanceVendors();  // returned for the router (SIGN-6e); the tab buttons ignore it
   } else {
     if (tabBill) {
       tabBill.classList.add("active");
@@ -2233,7 +2227,7 @@ function switchBillSubTab(subTab) {
     if (recordBillBtn) recordBillBtn.style.display = "inline-flex";
     if (uploadBtn) uploadBtn.style.display = "inline-flex";
     if (bookSwitch) bookSwitch.style.display = "";
-    loadFinanceBills();
+    return loadFinanceBills();
   }
 }
 
