@@ -12,7 +12,7 @@
     "build": "vite build",
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && vue-tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint --max-warnings 0 .",
-    "test:lint-rules": "node --test tests/",
+    "test:lint-rules": "node --test tests/lint-rules.test.mjs",
     "api:schema": "cd ../be && ${PYTHON:-python} -m tools.export_openapi ../fe/openapi.json",
     "api:generate": "openapi-typescript openapi.json -o src/api/schema.d.ts",
     "api:check": "node scripts/check-api-client.mjs"
