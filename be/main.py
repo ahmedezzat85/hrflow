@@ -258,8 +258,9 @@ app.include_router(analytics_router.router)
 if Config.PLATFORM_LINK_ENABLED:
     from db import get_db_context
     from platform_link.link import build_router, make_verifier
+    from platform_link.person_tokens import make_person_signer, published_keys
 
-    app.include_router(build_router(make_verifier(), get_db_context))
+    app.include_router(build_router(make_verifier(), get_db_context, published_keys(make_person_signer())))
     logger.info("Platform link on: /internal/v1 accepts calls from listed services")
 
 

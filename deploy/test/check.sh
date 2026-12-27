@@ -14,6 +14,10 @@ code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:58081/internal/v1
 [ "$code" = 401 ] || fail "an internal call without a service identity got $code, not 401"
 echo "OK: internal calls without a service identity are refused"
 
+code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:58080/internal/v1/sign-in/keys)
+[ "$code" = 401 ] || fail "HRFlow's person keys without a service identity got $code, not 401"
+echo "OK: HRFlow publishes its person keys to services only"
+
 # Passwords are passed through the container environment, never printed.
 if dc exec -T db sh -c 'PGPASSWORD="$SUPPORT_APP_PASSWORD" psql -h 127.0.0.1 -U "$SUPPORT_APP_USER" -d "$HRFLOW_DB_NAME" -c "select 1"' >/dev/null 2>&1; then
   fail "the Support login could open the HRFlow database"

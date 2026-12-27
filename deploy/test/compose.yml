@@ -92,6 +92,8 @@ services:
       PLATFORM_SIGNING_KEY_FILE: /keys/hrflow/hrflow.key
       PLATFORM_SIGNING_KEY_ID: hrflow-test-1
       PLATFORM_SUPPORT_URL: http://support:8000
+      PLATFORM_PERSON_SIGNING_KEY_FILE: /keys/hrflow/hrflow-person.key
+      PLATFORM_PERSON_SIGNING_KEY_ID: hrflow-person-test-1
     volumes: ["keys:/keys:ro"]
     ports: ["127.0.0.1:58080:8000"]
     networks: [internal]

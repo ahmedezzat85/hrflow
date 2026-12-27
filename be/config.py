@@ -193,6 +193,11 @@ class Config:
     PLATFORM_SIGNING_KEY_ID = os.getenv("PLATFORM_SIGNING_KEY_ID", "")
     # Where the delivery worker reaches the Support service, e.g. http://support:8000
     PLATFORM_SUPPORT_URL = os.getenv("PLATFORM_SUPPORT_URL", "")
+    # HRFlow's private key for person tokens (SIGN-2b): a secret file separate from the service key, and its key id.
+    PLATFORM_PERSON_SIGNING_KEY_FILE = os.getenv("PLATFORM_PERSON_SIGNING_KEY_FILE", "")
+    PLATFORM_PERSON_SIGNING_KEY_ID = os.getenv("PLATFORM_PERSON_SIGNING_KEY_ID", "")
+    # Optional, during a key change only: JSON list of older public person keys still published (not secret).
+    PLATFORM_PERSON_PREVIOUS_KEYS_FILE = os.getenv("PLATFORM_PERSON_PREVIOUS_KEYS_FILE", "")
 
 
     @classmethod
@@ -247,6 +252,12 @@ class Config:
 
         if cls.PLATFORM_LINK_ENABLED and not cls.PLATFORM_TRUSTED_KEYS_FILE:
             errors.append("PLATFORM_LINK_ENABLED is on but PLATFORM_TRUSTED_KEYS_FILE is not set.")
+        if cls.PLATFORM_LINK_ENABLED:
+            if not cls.PLATFORM_PERSON_SIGNING_KEY_FILE or not cls.PLATFORM_PERSON_SIGNING_KEY_ID:
+                errors.append("PLATFORM_LINK_ENABLED is on but PLATFORM_PERSON_SIGNING_KEY_FILE or "
+                              "PLATFORM_PERSON_SIGNING_KEY_ID is not set.")
+            elif not os.path.isfile(cls.PLATFORM_PERSON_SIGNING_KEY_FILE):
+                errors.append("PLATFORM_PERSON_SIGNING_KEY_FILE does not point to a readable file.")
 
         if cls.IS_PRODUCTION:
             if not cls.GOOGLE_OAUTH_CLIENT_SECRET:
