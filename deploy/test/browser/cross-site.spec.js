@@ -1,11 +1,9 @@
 // SIGN-5b: a browser signed in to both services. A script on each hostname tries to read, change and frame the
 // other service, and all of it fails. Each service's own pages and a person opening a link still work.
-// The scripts run on an address of each hostname that has no page, with the pages' Content Security Policy
-// switched off for this file, so what stops them is the other service, not the page they run on.
+// The two attack tests run their scripts on an address of each hostname that has no page, with that page's own
+// Content Security Policy off for those two tests only, so what stops them is the other service, not the page
+// they run on. Every other browser test, including the link test here, runs with the normal browser and CSP on.
 import { test, expect } from '@playwright/test';
-
-// The page's own policy would stop the script before the other service sees anything.
-test.use({ bypassCSP: true });
 
 const FAKE_GOOGLE = 'http://127.0.0.1:58082';
 const HRFLOW = 'https://hrflow.demo.localhost:58443';
@@ -87,44 +85,49 @@ async function attack(page, target, readPath, changePath, framePath) {
   }, { target, readPath, changePath, framePath });
 }
 
-test('a script on the Support hostname cannot read, change or frame HRFlow', async ({ page }) => {
-  await signInToBoth(page);
-  expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
-  const seen = answers(page, HRFLOW);
-  await openMadeUpPage(page, SUPPORT);
+test.describe('page policy off on the attacking page only', () => {
+  // Without this the attacking page's own connect-src would stop the script before the other service sees it.
+  test.use({ bypassCSP: true });
 
-  const framed = framedAnswer(page, `${HRFLOW}/`);
-  const result = await attack(page, HRFLOW, '/api/auth/me', '/api/auth/logout', '/');
-  expect(result.read).toBe('blocked');
-  expect(['opaque', 'blocked']).toContain(result.readNoCors);
-  expect(result.frame).toBe('not readable');
-  // HRFlow itself refused every read that reached it, and the change; the page refused to be framed.
-  await expect.poll(() => seen.filter((s) => s === 'GET /api/auth/me 403').length).toBeGreaterThanOrEqual(1);
-  expect(seen.filter((s) => s.startsWith('GET /api/auth/me ') && !s.endsWith(' 403'))).toEqual([]);
-  await expect.poll(() => seen).toContain('POST /api/auth/logout 403');
-  expect(forbidsFraming(await framed)).toBe(true);
+  test('a script on the Support hostname cannot read, change or frame HRFlow', async ({ page }) => {
+    await signInToBoth(page);
+    expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
+    const seen = answers(page, HRFLOW);
+    await openMadeUpPage(page, SUPPORT);
 
-  // Still signed in to HRFlow: the change did not happen.
-  expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
-});
+    const framed = framedAnswer(page, `${HRFLOW}/`);
+    const result = await attack(page, HRFLOW, '/api/auth/me', '/api/auth/logout', '/');
+    expect(result.read).toBe('blocked');
+    expect(['opaque', 'blocked']).toContain(result.readNoCors);
+    expect(result.frame).toBe('not readable');
+    // HRFlow itself refused every read that reached it, and the change; the page refused to be framed.
+    await expect.poll(() => seen.filter((s) => s === 'GET /api/auth/me 403').length).toBeGreaterThanOrEqual(1);
+    expect(seen.filter((s) => s.startsWith('GET /api/auth/me ') && !s.endsWith(' 403'))).toEqual([]);
+    await expect.poll(() => seen).toContain('POST /api/auth/logout 403');
+    expect(forbidsFraming(await framed)).toBe(true);
 
-test('a script on the HRFlow hostname cannot read, change or frame Support', async ({ page }) => {
-  await signInToBoth(page);
-  expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
-  const seen = answers(page, SUPPORT);
-  await openMadeUpPage(page, HRFLOW);
+    // Still signed in to HRFlow: the change did not happen.
+    expect(await ownRead(page, HRFLOW, '/', '/api/auth/me')).toBe(200);
+  });
 
-  const framed = framedAnswer(page, `${SUPPORT}/desk/`);
-  const result = await attack(page, SUPPORT, '/api/session', '/api/session', '/desk/');
-  expect(result.read).toBe('blocked');
-  expect(['opaque', 'blocked']).toContain(result.readNoCors);
-  expect(result.frame).toBe('not readable');
-  await expect.poll(() => seen.filter((s) => s === 'GET /api/session 403').length).toBeGreaterThanOrEqual(1);
-  expect(seen.filter((s) => s.startsWith('GET /api/session ') && !s.endsWith(' 403'))).toEqual([]);
-  await expect.poll(() => seen).toContain('POST /api/session 403');
-  expect(forbidsFraming(await framed)).toBe(true);
+  test('a script on the HRFlow hostname cannot read, change or frame Support', async ({ page }) => {
+    await signInToBoth(page);
+    expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
+    const seen = answers(page, SUPPORT);
+    await openMadeUpPage(page, HRFLOW);
 
-  expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
+    const framed = framedAnswer(page, `${SUPPORT}/desk/`);
+    const result = await attack(page, SUPPORT, '/api/session', '/api/session', '/desk/');
+    expect(result.read).toBe('blocked');
+    expect(['opaque', 'blocked']).toContain(result.readNoCors);
+    expect(result.frame).toBe('not readable');
+    await expect.poll(() => seen.filter((s) => s === 'GET /api/session 403').length).toBeGreaterThanOrEqual(1);
+    expect(seen.filter((s) => s.startsWith('GET /api/session ') && !s.endsWith(' 403'))).toEqual([]);
+    await expect.poll(() => seen).toContain('POST /api/session 403');
+    expect(forbidsFraming(await framed)).toBe(true);
+
+    expect(await ownRead(page, SUPPORT, '/desk/', '/api/session')).toBe(200);
+  });
 });
 
 test('a person opening an HRFlow link from the Support hostname still gets the page', async ({ page }) => {

@@ -56,7 +56,9 @@ Google through HRFlow and landing in Support, cancel and unknown person on that 
 line of HRFlow, Support, the fake Google or the front door holds a sign-in code or state.
 `cross-site.spec.js` (SIGN-5b) signs in to both services, then runs a script on a made-up page under each hostname
 that tries to read, change and frame the other service; each attempt must fail, while each service's own pages and a
-person opening an HRFlow link still work. `check.sh` also checks `/internal`
+person opening an HRFlow link still work. The two attack tests turn off the attacking page's own Content Security
+Policy (`bypassCSP`, in their own `describe` block) so that only the other service can stop the script; every other
+browser test, including the link test, runs with the normal browser and CSP on. `check.sh` also checks `/internal`
 on both names and that the images built from the production Dockerfiles hold none of these test-only files.
 
 To add a name to the front door, copy one `server` block in `frontdoor/nginx.conf` and add the name to
