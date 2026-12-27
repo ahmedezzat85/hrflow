@@ -40,7 +40,22 @@ A second service will run two apps, Contracts and Support Desk. The approved bas
 - **Internal calls:** every `/internal/v1` route needs a service identity (`platform_kit.service_auth`) and a line in `app/service/internal.py` `ALLOWED`; anything unlisted is refused.
 - **Files:** modules store and serve files only through `app/service/files.py` (`Files.upload` / `download` / `delete`). It checks the real type and size, refuses DICOM and programs, and serves only clean files that pass the module's permission check. Never write uploads to disk yourself or use a user's file name as a path.
 - **Migrations:** run as a separate step (`python -m app.migrate`, owner login). The service itself runs with a login that cannot change the schema and never migrates at start.
-- **Status:** update `implementation-status.md` in the same pull request as the story. Only the owner sets a story to Accepted.
+- **Status:** M2 stories update `implementation-status.md` in their own pull request. From M3 on, follow "Delivery rules for milestones" below. Only the owner sets a story to Accepted.
+
+### Delivery rules for milestones (from M3 on)
+
+M2 finishes under its own rules. These keep pull requests from blocking each other. The coordinator is the session the owner gives the milestone to.
+
+- **Base story first.** Each milestone starts with one story that holds what the others share: tables and migrations, message contracts, known settings. Nothing else starts until it is merged.
+- **Start from `main`.** Do not stack a pull request on another open one. If a story needs unmerged work, take the next story in the plan. A plan keeps its longest chain at four stories or fewer.
+- **Two builders at once;** a third only if the owner agrees. Two open pull requests never add a migration to the same service. Each builder has its own worktree.
+- **Story size:** aim for 300 to 800 changed lines, without generated and lock files. Tell the owner before going far beyond 1,000. Join small neighbours that touch the same files; never join a High-Risk change with something else.
+- **Do not edit `implementation-status.md` in a story's pull request.** Put the test evidence in the pull request description, under "Test evidence". The coordinator updates the page in one documents-only pull request, at the end of each working day with merges and before the milestone demo. Only the owner sets Accepted.
+- **Settings** that the base story missed go into every template and compose in the same pull request, as a block of their own next to related settings, not at the end of the file.
+- **Update a branch only when** it has a conflict, or `main` changed something the story uses. Do not rebase just because `main` moved.
+- **Review once.** A High-Risk pull request is reviewed by a session that did not write it. After a rebase, review only what the rebase changed (`git range-diff`).
+- **Merging:** merge, or turn on auto-merge if the owner allowed it, only after the review. GitHub requires the Support tests, module boundaries, test stack and secret scan on `main`. It does not yet wait for the dependency scan, image scan, page build and API client checks: read their results yourself before merging. The two scans become required before the first deployment.
+- **If the checks on `main` fail,** merge nothing else until it is fixed or the last merge is reverted.
 
 ## Non-Negotiables
 
