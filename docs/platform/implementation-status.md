@@ -113,5 +113,5 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 ## Notes for M2
 
-- The detailed plans, their order and four open owner decisions are in [m2-story-plans.md](m2-story-plans.md). M2 has not started; it needs the owner's go-ahead.
+- The detailed plans, their order and the owner's four decisions (D-077) are in [m2-story-plans.md](m2-story-plans.md). M2 has not started; it needs the owner's go-ahead.
 - `tools/check_raw_sql.py` does not catch every form of raw SQL write. Reviewers check for the rest.

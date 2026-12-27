@@ -793,7 +793,13 @@ The following items are established architectural baseline rules or future roadm
 - **Related References:** `apply_taxable_variable_pay` in `be/finance/services/payroll_calculation_helper.py`, `be/tests/test_payroll_variable_pay_tax.py`, D-072.
 
 ### D-076 — Platform With a Separate Support Service
-- **Status:** Accepted by the owner, December 25, 2026. Not implemented.
+- **Status:** Accepted by the owner, December 25, 2026. The base (M1) is built; nothing is deployed.
 - **Decision:** (1) HRFlow stays one service for HR, Finance and sign-in, and gains a home page with app cards. (2) One new Support service runs two apps, Contracts and Support Desk, with its own PostgreSQL database. A split into three services was considered and refused. (3) Staff sign in through HRFlow with company Google accounts; Support receives a 1-hour token and keeps its own session. (4) One hostname per service shares pages and API: `hrflow.` and `support.`; `help.` is reserved for a later client portal. (5) Support cover belongs to a product at a site, and one site can have several contracts. (6) HRFlow owns customers, products and invoices; Support sends billing requests and Finance issues the invoice. (7) A manager can mark a client as trusted, with a limit per currency, to start on-demand work before payment. (8) `support/fe` uses Vue 3, TypeScript and Tailwind; `fe/` keeps its no-framework rule. (9) No screen is built before its design is approved.
 - **Left out by the owner:** Egyptian data protection law, a formal complaint procedure, and credit notes.
 - **Related References:** `docs/platform/architecture-plan.md`, `docs/platform/implementation-plan.md`, `docs/platform/deployment-and-cloud-plan.md`, `docs/platform/ux-design-phase.md`.
+
+### D-077 — Sign-in and Permission Choices for the New Apps
+- **Status:** Accepted by the owner, December 27, 2026. Not implemented; until SIGN-1b is merged, a person still has one role.
+- **Decision:** (1) A person may hold two roles: one for HRFlow and one for Contracts and Support Desk. This replaces the single-role rule of D-011 and D-012 for the new apps only; there is still at most one role per area. (2) Super Admins receive the new permissions automatically. Nobody else does. (3) M2 records the last real action in Support but does not end idle sessions; the limit is built with CLD-3. (4) "Sign out everywhere" keeps a person's API tokens when they do it themselves, and says so. When an administrator does it, the tokens are cancelled.
+- **Why:** (1) combined roles would multiply with every mix of jobs; (2) a Super Admin can take any role's rights anyway; (3) the limit also needs a change in HRFlow's own screens; (4) signing out of a browser should not break a person's other tools.
+- **Related References:** `docs/platform/m2-story-plans.md`.

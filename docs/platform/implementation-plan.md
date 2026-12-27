@@ -130,11 +130,11 @@ The owner moved this story from before M1 to the deployment phase (December 25, 
 
 ### M2 Sign-in and permissions
 
-Split into small stories, with details and open decisions, in [m2-story-plans.md](m2-story-plans.md).
+Split into small stories, with details and the owner's decisions (D-077), in [m2-story-plans.md](m2-story-plans.md).
 
 **SIGN-1 Permissions for the new apps (M).** As an administrator, I want to give staff access to Contracts and Support Desk on the existing Access page.
 - New keys exist for both apps, including: waive charges, release early, set trusted clients, view connection details, purge files.
-- Suggested roles exist: Support agent, Support manager, Contracts officer, Viewer. Nobody receives a new permission automatically.
+- Suggested roles exist: Support agent, Support manager, Contracts officer, Viewer. Nobody receives a new permission automatically, except Super Admins (D-077).
 
 **SIGN-2 HRFlow issues sign-in codes (L).** As a staff member, I want one sign-in for every app.
 - The standard code flow with `state` and PKCE. Codes work once, expire within a minute, and go only to listed addresses.

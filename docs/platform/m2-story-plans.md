@@ -1,13 +1,13 @@
 # M2 story plans: sign-in and permissions
 
-**Status:** Draft for the owner's review, December 27, 2026. No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Sign-in across services"), [implementation-plan.md](implementation-plan.md) (M2), [sign-in-security-fixes.md](sign-in-security-fixes.md).
 
-This page splits the six M2 stories into small ones, one pull request each. The approved rules are not repeated or changed here, except where section 1 asks the owner.
+This page splits the six M2 stories into small ones, one pull request each. The approved rules are not repeated here; section 1 lists what the owner decided on top of them.
 
-## 1. Decisions for the owner
+## 1. Decisions of the owner
 
-| # | Question | Recommendation | Needed before |
+| # | Question | Decision | Used in |
 |---|---|---|---|
 | 1 | A person has exactly **one role** in HRFlow, and the database enforces it. Someone in Finance could not also be a Contracts officer without a combined role. Allow a second role, only for Contracts and Support Desk? | Yes: one HRFlow role plus one app role. Combined roles would multiply with every mix of jobs | SIGN-1b |
 | 2 | Super Admins receive every new permission automatically. The story says nobody does. Keep it for them? | Yes, as the only exception. They can give themselves any role's rights anyway | SIGN-1a |
@@ -19,18 +19,18 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 | Story | Size | Depends on | Design round 0 |
 |---|---|---|---|
 | LOG-1 Log fixes from the M1 review | S | - | No |
-| SIGN-1a App permissions | M | Decision 2 | No |
-| SIGN-1b App role on the Access page | M | 1a, decision 1 | No (existing page) |
+| SIGN-1a App permissions | M | - | No |
+| SIGN-1b App role on the Access page | M | 1a | No (existing page) |
 | SIGN-1c Suggested roles | S | 1b | No |
 | SIGN-2a Test sign-in stack | M | - | No |
 | SIGN-2b Person tokens and keys | M | 1a | No |
 | SIGN-2c Sign-in codes | M | LOG-1, 2b | No |
 | SIGN-2d Waiting sign-in survives Google | S | 2a, 2c | No |
 | SIGN-3a Support session | M | 2c | No |
-| SIGN-3b Renewal and last action | M | 3a, decision 3 | No |
+| SIGN-3b Renewal and last action | M | 3a | No |
 | SIGN-3c Signed-out and unavailable screens | S | 3b, 6b | **Yes** |
 | SIGN-4a Access removal | M | 3b | No |
-| SIGN-4b Sign-out | M | 4a, decision 4 | Buttons only |
+| SIGN-4b Sign-out | M | 4a | Buttons only |
 | SIGN-5a Support request checks | S | 3a | No |
 | SIGN-5b HRFlow read checks and browser proof | M | 2a, 5a | No |
 | SIGN-6a Vue project base | M | - | No (no screens) |
@@ -82,17 +82,16 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 - **The admin portal:** `has_admin_surface` counts every permission outside self-service, so one Support Desk permission would open HRFlow's admin portal. Keys starting with `contracts.` or `desk.` must not count.
 - **A person with app permissions only,** with no employee record, would land in the employee portal, which fails to load without one and shows an error and empty pages. They get a plain page that says HRFlow has nothing for them and links to their apps. SIGN-6c replaces it.
 - **Fails safely:** a permission HRFlow does not know is refused. API tokens gain nothing, because a token is limited to its own scopes.
-- **Tests:** app keys alone give the employee portal, and app keys with an HR key give the admin portal; app-only external user signs in and sees no error; no existing role changes; Super Admin follows decision 2; no API token scope includes the new keys.
+- **Tests:** app keys alone give the employee portal, and app keys with an HR key give the admin portal; app-only external user signs in and sees no error; no existing role changes; a Super Admin has all the new keys, and nobody else has any; no API token scope includes the new keys.
 
 ### SIGN-1b App role on the Access page (M)
 
 - **Delivers:** a second, optional role choice for Contracts and Support Desk, beside the HRFlow role.
-- **Changes:** migration: `roles.area` and `user_roles.area` (`hrflow` or `apps`, existing rows `hrflow`); the unique rule changes from one role per user to one per user and area. `access_service.py`: `set_user_role` replaces only the role of the same area. Access page and its mock data. A decision-log entry, because this replaces the single-role rule of D-011 and D-012.
+- **Changes:** migration: `roles.area` and `user_roles.area` (`hrflow` or `apps`, existing rows `hrflow`); the unique rule changes from one role per user to one per user and area. `access_service.py`: `set_user_role` replaces only the role of the same area. Access page and its mock data. The RBAC documents follow D-077, which replaces the single-role rule of D-011 and D-012.
 - **Rules:** a role holds permissions of its own area only, checked on save. The existing protections stay: nobody changes their own access, and the last Super Admin stays. An external user must keep at least one role of either area.
 - **Fails safely:** the permissions of both roles are already combined by `resolve_access`; a role with keys of the wrong area is refused with 422.
 - **Going back:** the downgrade refuses while anyone holds two roles, instead of dropping one silently.
 - **Tests:** a Finance user gains and loses an app role with the Finance role untouched; two roles of one area refused by the database; wrong-area key refused; migration keeps every current role; UI test for choosing, changing and clearing it.
-- **If decision 1 is "no":** this story is dropped, and combined roles are made by hand.
 
 ### SIGN-1c Suggested roles (S)
 
@@ -198,8 +197,8 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 |---|---|---|
 | Sign out in Contracts or Support Desk | The Support session, for both apps | HRFlow stays signed in, so opening an app signs in again at once. The screen says so |
 | Sign out in HRFlow | That HRFlow session and the Support sessions opened from it | - |
-| Sign out everywhere (own) | All the person's sessions, in every browser and both services | API tokens follow decision 4 |
-| Sign out everywhere (administrator) | The same, for the chosen person | Needs `system.users.manage`; API tokens follow decision 4 |
+| Sign out everywhere (own) | All the person's sessions, in every browser and both services | API tokens stay, and the screen says so |
+| Sign out everywhere (administrator) | The same, for the chosen person | Needs `system.users.manage`; API tokens are cancelled |
 
 - **Changes:** `POST /api/session/end` and `/end-everywhere` in Support; one internal HRFlow endpoint that ends a grant or all sessions; HRFlow endpoints for its own account menu and the Access page. `revoke_user_sessions` stops cancelling API tokens by itself: each caller says what it wants, and archiving still cancels them.
 - **This also delivers** fix 3 of the deferred sign-in fixes.
@@ -246,7 +245,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 
 | Approved point | Covered by |
 |---|---|
-| SIGN-1: keys exist; suggested roles; nobody receives a permission automatically | 1a, 1c; decision 2 |
+| SIGN-1: keys exist; suggested roles; nobody receives a permission automatically | 1a, 1c; Super Admins are the exception (decision 2) |
 | SIGN-2: `state` and PKCE; codes once, within a minute, to listed addresses | 2c |
 | SIGN-2: tokens name one service, last 1 hour, private key, two keys at once | 2b |
 | SIGN-2: HRFlow and other services refuse them | 2b |
