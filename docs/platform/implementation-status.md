@@ -8,7 +8,7 @@ One row per story of the [implementation plan](implementation-plan.md). Update i
 
 | Round | State | Approved on |
 |---|---|---|
-| 0 Foundations | Approved; [some screens not drawn](mocks/round-0/README.md) | December 27, 2026 |
+| 0 Foundations | Approved; [account menu and sign-in screens](mocks/round-0/README.md) wait for review | December 27, 2026 |
 | 1 Clients and Contracts | Approved; [some screens not drawn](mocks/round-1/README.md) | December 27, 2026 |
 | 2 Finance side | Approved in part; [reissue and daily check not drawn](mocks/round-2/README.md) | December 27, 2026 |
 | 3 Installed systems | Approved; [some screens not drawn](mocks/round-3/README.md) | December 27, 2026 |
@@ -53,7 +53,9 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-5b HRFlow read checks and browser proof | M | - | Planned | | |
 | M2 | SIGN-6a Vue project base | M | - | Planned | | |
 | M2 | SIGN-6b App shell | M | 0 | Planned | | |
-| M2 | SIGN-6c Home page | M | 0 | Planned | | |
+| M2 | SIGN-6c Home page and app cards | M | 0 | Planned | | |
+| M2 | SIGN-6d Apps on HRFlow's left strip | S | 0 | Planned | | |
+| M2 | SIGN-6e What waits on each card | S | 0 | Planned | | |
 | M3 | MSG-3 Staff, client, product and holiday copies | M | 0 | Planned | | |
 | M3 | CLI-1 Client page | M | 1 | Planned | | |
 | M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
