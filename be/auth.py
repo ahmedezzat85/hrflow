@@ -221,11 +221,19 @@ def sign_in_with_google_code(code: str, redirect_uri: str, verifier: str, db: Se
     }
 
 
+def _note_access_change(db: Session, user_id) -> None:
+    """SIGN-4a: a session ending tells company services, in the same transaction. Nothing while the link is off."""
+    if Config.PLATFORM_LINK_ENABLED:
+        from platform_link import access_changed
+        access_changed.note(db, user_id)
+
+
 def revoke_session(db: Session, sid: str):
     """Ends one session and deletes its stored refresh token."""
     from models_db import AuthSessionDB
     row = db.get(AuthSessionDB, sid)
     if row is not None and row.revoked_at is None:
+        _note_access_change(db, row.user_id)
         row.revoked_at = datetime.utcnow()
         row.refresh_token_enc = None
         db.commit()
@@ -234,6 +242,7 @@ def revoke_session(db: Session, sid: str):
 def revoke_user_sessions(db: Session, user_id: int):
     """Ends every session of a user (used when the user is archived) and deletes their stored refresh tokens."""
     from models_db import AuthSessionDB
+    _note_access_change(db, user_id)
     db.query(AuthSessionDB).filter(
         AuthSessionDB.user_id == user_id, AuthSessionDB.revoked_at.is_(None)
     ).update({"revoked_at": datetime.utcnow(), "refresh_token_enc": None}, synchronize_session=False)

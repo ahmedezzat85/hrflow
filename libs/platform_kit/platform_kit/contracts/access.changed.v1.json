@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "access.changed.v1",
+  "title": "A person's access changed in HRFlow (SIGN-4a). Only a signal: the receiver asks HRFlow at its next renewal. The record id is the person's public id, the record version users.access_version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["person_id", "active"],
+  "properties": {
+    "person_id": {"type": "string", "minLength": 1, "maxLength": 64},
+    "active": {"type": "boolean"}
+  }
+}
