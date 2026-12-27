@@ -160,8 +160,9 @@ def test_a_token_that_runs_out_while_hrflow_is_asked_gives_503_and_the_session_i
     expires = _now() + dt.timedelta(minutes=1)
     _change(app, token_expires_at=expires)
     hrflow.renew_answer = "unavailable"
-    calls = iter([expires - dt.timedelta(seconds=5)])  # before the call; every later reading is past the expiry
-    app.state.sign_in = dataclasses.replace(sign_in, clock=lambda: next(calls, expires + dt.timedelta(seconds=1)))
+    # every reading before HRFlow is asked is still in time; every reading after it is past the expiry
+    before, after = expires - dt.timedelta(seconds=5), expires + dt.timedelta(seconds=1)
+    app.state.sign_in = dataclasses.replace(sign_in, clock=lambda: after if hrflow.renewals else before)
     r = browser.get("/api/session")
     assert r.status_code == 503 and r.json() == {"detail": "sign-in unavailable"}
     assert len(hrflow.renewals) == 1 and _row(app).ended_at is None
@@ -224,15 +225,30 @@ def test_20_requests_at_once_cause_one_renewal(app, hrflow):
 
 @pytest.mark.parametrize("left", [dt.timedelta(minutes=4), -dt.timedelta(seconds=1)])
 def test_20_requests_at_once_while_hrflow_is_unavailable_make_one_attempt_and_the_next_request_recovers(
-        app, hrflow, left):
+        app, hrflow, left, monkeypatch):
     browser = _signed_in(app, hrflow)
     _due(app, left)
-    hrflow.renew_answer, hrflow.renew_delay = "unavailable", 0.3
+    hrflow.renew_answer = "unavailable"
+    joined, all_joined, lock = [], threading.Event(), threading.Lock()
+    join = si._join_flight
+
+    def counted_join(row_id):
+        flight = join(row_id)
+        with lock:
+            joined.append(flight)
+            if len(joined) == 20:
+                all_joined.set()
+        return flight
+
+    monkeypatch.setattr(si, "_join_flight", counted_join)
+    hrflow.renew_gate = all_joined  # HRFlow answers only once all 20 wait on the same renewal
     expected = 200 if left > dt.timedelta(0) else 503
     assert _together(app, browser) == [expected] * 20
+    assert sum(leading for _, leading in joined) == 1
+    hrflow.renew_gate = None
     assert len(hrflow.renewals) == 1
     assert si._flights == {}  # nothing is kept per session after a renewal
-    hrflow.renew_answer, hrflow.renew_delay = "token", 0
+    hrflow.renew_answer = "token"
     assert browser.get("/api/session").status_code == 200
     assert len(hrflow.renewals) == 2 and _row(app).token_expires_at > _now() + dt.timedelta(minutes=55)
 

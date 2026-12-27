@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -78,6 +79,7 @@ class FakeHRFlow:
         self.renew_permissions: list[str] | None = None
         self.renew_areas: list[str] | None = None
         self.renew_delay = 0.0
+        self.renew_gate: threading.Event | None = None  # when set, renew waits for it (bounded)
         self.access_version = 7
 
     def approve(self, authorize_url: str, person: dict) -> dict:
@@ -124,6 +126,8 @@ class FakeHRFlow:
         self.renewals.append(form)
         if self.renew_delay:
             time.sleep(self.renew_delay)
+        if self.renew_gate is not None:
+            assert self.renew_gate.wait(10), "made-up HRFlow: the other requests never joined"
         if self.raise_error:
             raise self.raise_error
         grant_id, person = self.grants.get(form.get("refresh_token"), (None, None))

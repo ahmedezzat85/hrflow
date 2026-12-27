@@ -289,6 +289,7 @@ def test_a_late_report_never_replaces_a_newer_last_action(link_on, google):
         last_action_at = str(now - 300)
 
     with get_db_context() as db:
+        db.add(stale)  # the old reading, not refreshed: a plain compare-and-assign would write it back
         SignInValidator(db)._note_last_action(stale, Report())
         db.commit()
     assert _session(sid)["last_action_at"] == datetime.utcfromtimestamp(now - 10)
@@ -329,6 +330,8 @@ def test_hrflow_s_own_renewal_and_the_service_renewal_use_the_same_session_check
 
 def test_credentials_and_tokens_never_reach_the_logs_or_an_error(link_on, google, caplog, monkeypatch):
     monkeypatch.setattr(logging.getLogger("hrflow"), "propagate", True)  # HRFlow's logger does not pass to caplog
+    from platform_link import sign_in
+    monkeypatch.setattr(sign_in.log, "disabled", False)  # a migration test's alembic log set-up may turn it off
     caplog.set_level(logging.DEBUG)
     _, sid, first = _signed_in(link_on)
     ok = _renew(link_on, first["refresh_token"]).json()

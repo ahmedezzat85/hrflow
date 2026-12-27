@@ -11,8 +11,9 @@ neither, and a test fails on it.
 
 Renewal (SIGN-3b): on a request, when the token has under 5 minutes left (or has run out) or the session is marked
 "must renew", this backend asks HRFlow's /internal/v1/sign-in/renew for a new token with the kept renewal credential.
-One request renews and the others in this process wait and share its outcome; a row lock does the same between
-processes. The next request after a failed renewal tries again.
+One request renews and the others in this process wait and share its outcome, also "unavailable". Between
+processes a row lock lets one renew and the others then use its new token; each process learns "unavailable" for
+itself. The next request after a failed renewal tries again.
 
 | HRFlow answers         | Support does                                                                      |
 |------------------------|-----------------------------------------------------------------------------------|
