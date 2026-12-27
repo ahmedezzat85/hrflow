@@ -406,6 +406,27 @@ def test_a_used_code_goes_once_its_hrflow_session_has_ended(link_on, monkeypatch
     assert sign_in._hash(used) not in {c["code_hash"] for c in _rows()[0]}
 
 
+def test_a_grant_is_deleted_30_days_after_it_or_its_hrflow_session_ended(link_on, monkeypatch):
+    from platform_link import sign_in
+
+    ended_uid, ended_cookie, ended_sid = _person()
+    verifier, challenge = _pkce()
+    assert _exchange(link_on, _code(link_on, ended_cookie, challenge), verifier).status_code == 200
+    _, live_cookie, _ = _person()
+    verifier, challenge = _pkce()
+    assert _exchange(link_on, _code(link_on, live_cookie, challenge), verifier).status_code == 200
+    _end_session(ended_uid, ended_sid)
+
+    def grants_after(days):
+        monkeypatch.setattr(sign_in, "_now", lambda: datetime.utcnow() + timedelta(days=days))
+        _, cookie, _ = _person()
+        _code(link_on, cookie, _pkce()[1])  # a new code cleans up
+        return [g["user_id"] for g in _rows()[1]]
+
+    assert ended_uid in grants_after(29) and len(grants_after(29)) == 2
+    assert ended_uid not in grants_after(31) and len(grants_after(31)) == 1
+
+
 def test_an_unknown_code_is_refused(link_on):
     r = _exchange(link_on, "made-up-code", _pkce()[0])
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"

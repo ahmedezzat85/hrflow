@@ -15,7 +15,8 @@ Rules:
 - A signed-out person signs in with Google first; the checked request waits in the signed sign-in cookie and is
   checked again here afterwards (SIGN-2d, routers/auth.py).
 - The service proves itself with its service identity (checked by link.build_router); there is no client secret.
-- Permissions, the person and the HRFlow session are read again at the exchange.
+- Permissions, the person and the HRFlow session are read again at the exchange, with the person's row locked, so a
+  change of access at the same moment is either seen here or sends its message to the service (access_changed.py).
 - The code is used up by one atomic update after the PKCE check, so two exchanges at the same moment give one token.
   A code used again is refused and the grant it made is ended.
 
@@ -69,6 +70,8 @@ _CHALLENGE = re.compile(r"^[A-Za-z0-9_-]{43}$")  # base64url of a SHA-256, witho
 # Old codes are deleted a day after they expire, unless they made a grant that may still be live: a second use of
 # such a code must still end that grant. Those stay until the grant or its HRFlow session has ended.
 _KEEP_USED_CODES = timedelta(days=1)
+# A grant that can no longer be renewed (it or its HRFlow session ended) is deleted after this long.
+_KEEP_ENDED_GRANTS = timedelta(days=30)
 
 
 def return_addresses() -> dict[str, frozenset[str]]:
@@ -143,6 +146,10 @@ class SignInValidator(RequestValidator):
             created_at=now, expires_at=now + timedelta(seconds=CODE_SECONDS)))
 
     def _clean_up(self, now: datetime) -> None:
+        old = now - _KEEP_ENDED_GRANTS
+        over = select(AuthSessionDB.id).where((AuthSessionDB.revoked_at < old) | (AuthSessionDB.absolute_expires_at < old))
+        self.db.execute(AppGrant.__table__.delete().where(
+            (AppGrant.ended_at < old) | AppGrant.auth_session_id.in_(over)))
         ended_grants = (select(AppGrant.id).join(AuthSessionDB, AuthSessionDB.id == AppGrant.auth_session_id)
                         .where((AppGrant.ended_at.isnot(None)) | (AuthSessionDB.revoked_at.isnot(None))
                                | (AuthSessionDB.absolute_expires_at <= now)))
@@ -195,8 +202,10 @@ class SignInValidator(RequestValidator):
 
     def use_code(self, request):
         """Runs inside oauthlib's checks, after PKCE and the return address: uses the code up with one atomic update,
-        then reads the person, the HRFlow session and the permissions again and makes the grant."""
+        then reads the person, the HRFlow session and the permissions again and makes the grant. The person's row is
+        locked first and until the commit, as in access_changed.note_many."""
         code = request.sign_in_code
+        user = self.db.get(UserDB, code.user_id, populate_existing=True, with_for_update={"key_share": True})
         now = _now()
         used = self.db.execute(update(AppSignInCode).where(AppSignInCode.id == code.id, AppSignInCode.used_at.is_(None),
                                                            AppSignInCode.expires_at > now)
@@ -208,8 +217,7 @@ class SignInValidator(RequestValidator):
             else:
                 log.info("sign-in code refused: expired before use")
             raise errors.InvalidGrantError(request=request)
-        user = self.db.get(UserDB, code.user_id)
-        session = self.db.get(AuthSessionDB, code.auth_session_id)
+        session = self.db.get(AuthSessionDB, code.auth_session_id, populate_existing=True)
         if user is None or user.archived_at is not None:
             log.info("sign-in code refused: person archived or removed")
             raise errors.InvalidGrantError(request=request)
