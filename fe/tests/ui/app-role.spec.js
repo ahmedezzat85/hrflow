@@ -229,7 +229,9 @@ test('API mode: a slow save and a slow modal load never touch the user picked af
   const calls = await openUsersApiMode(page, users, async (userId, body) => {
     await putHeld;
     const i = users.findIndex(u => u.id === userId);
-    users[i] = { ...users[i], app_role: body.role_id === 11 ? deskRole : null };
+    users[i] = body.area === 'apps'
+      ? { ...users[i], app_role: body.role_id === 11 ? deskRole : null }
+      : { ...users[i], role: null };
     return { status: 200, body: users[i] };
   }, { delayRoles: () => (holdRoles ? new Promise((resolve) => { releaseRoles = resolve; }) : null) });
 
@@ -240,6 +242,7 @@ test('API mode: a slow save and a slow modal load never touch the user picked af
   await page.locator('#systemUsersTableBody tr:has-text("Priya Field") .btn-assign-roles').click();
   await expect(title).toHaveText(/Priya Field/);
   await modal.locator('#assignAppRoleChecklist input[data-app-role-name="Sample desk role"]').check();
+  await modal.locator('#assignRolesChecklist label:has-text("No HRFlow role") input').check();
   await page.click('#assignRolesSaveBtn');
   await expect.poll(() => calls.put.length).toBe(1);
 
@@ -248,9 +251,13 @@ test('API mode: a slow save and a slow modal load never touch the user picked af
   await expect(title).toHaveText(/Omar Hale/);
   releasePut();
 
-  // Priya's save went to Priya only, and finishing it does not close Omar's modal.
+  // Both of Priya's changes went to Priya only, and finishing them does not close Omar's modal.
   await expect(page.locator('#systemUsersTableBody tr:has-text("Priya Field") .badge-app-role')).toHaveText('Apps: Sample desk role');
-  expect(calls.put).toEqual([{ userId: 21, role_id: 11, area: 'apps' }]);
+  expect(calls.put).toEqual([
+    { userId: 21, role_id: 11, area: 'apps' },
+    { userId: 21, role_id: null, area: 'hrflow' },
+  ]);
+  expect(users.find(u => u.id === 22)).toMatchObject({ role: hrAdmin, app_role: null });
   await expect(modal).toHaveClass(/active/);
   await expect(title).toHaveText(/Omar Hale/);
   await expect(page.locator('#systemUsersTableBody tr:has-text("Omar Hale") .badge-app-role')).toHaveCount(0);
@@ -266,4 +273,37 @@ test('API mode: a slow save and a slow modal load never touch the user picked af
   await slowOpen;
   await expect(title).toHaveText(/Omar Hale/);
   await expect(modal.locator('#assignAppRoleChecklist label:has-text("No app role") input')).toBeChecked();
+});
+
+test('API mode: a refused change does not reopen a dialog the person already closed', async ({ page }) => {
+  const users = [externalUser(21, 'Priya Field', hrAdmin, null)];
+  let releaseRefusal;
+  const refusalHeld = new Promise((resolve) => { releaseRefusal = resolve; });
+  const calls = await openUsersApiMode(page, users, async (userId, body) => {
+    if (body.area === 'apps') {
+      users[0] = { ...users[0], app_role: deskRole };
+      return { status: 200, body: users[0] };
+    }
+    await refusalHeld;
+    return { status: 409, body: { detail: 'Made-up refusal for the test.' } };
+  });
+  const modal = page.locator('#assignRolesModal');
+  await page.locator('#systemUsersTableBody tr:has-text("Priya Field") .btn-assign-roles').click();
+  await expect(modal).toHaveClass(/active/);
+  await modal.locator('#assignAppRoleChecklist input[data-app-role-name="Sample desk role"]').check();
+  await modal.locator('#assignRolesChecklist label:has-text("No HRFlow role") input').check();
+  await page.click('#assignRolesSaveBtn');
+  await expect.poll(() => calls.put.length).toBe(2);
+
+  // The person closes the dialog while the second change is still on its way.
+  await page.evaluate(() => closeModal('assignRolesModal'));
+  await expect(modal).not.toHaveClass(/active/);
+  releaseRefusal();
+
+  await expect(page.locator('.toast-error').last())
+    .toHaveText(/App role saved\. HRFlow role not saved: Made-up refusal for the test\./);
+  await expect(page.locator('#systemUsersTableBody tr:has-text("Priya Field") .badge-app-role')).toHaveText('Apps: Sample desk role');
+  // The save has finished (its button is back) and the dialog stayed closed.
+  await expect(page.locator('#assignRolesSaveBtn')).toBeEnabled();
+  await expect(modal).not.toHaveClass(/active/);
 });

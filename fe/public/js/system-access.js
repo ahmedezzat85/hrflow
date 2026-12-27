@@ -918,7 +918,9 @@
     const seq = _assignModalSeq;
     const user = _systemUsers.find(u => u.id === userId);
     if (!user) return;
-    const stillOpenForUser = () => seq === _assignModalSeq && _currentAssignUserId === userId;
+    // ...and only while the person has not closed the dialog meanwhile.
+    const stillOpenForUser = () => seq === _assignModalSeq && _currentAssignUserId === userId
+      && !!document.getElementById('assignRolesModal')?.classList.contains('active');
 
     const roleId = selectedRoleId('#assignRolesChecklist input[name="assignRoleChoice"]:checked');
     const appRoleId = selectedRoleId('#assignAppRoleChecklist input[name="assignAppRoleChoice"]:checked');
