@@ -54,7 +54,7 @@ M2 finishes under its own rules. These keep pull requests from blocking each oth
 - **Settings** that the base story missed go into every template and compose in the same pull request, as a block of their own next to related settings, not at the end of the file.
 - **Update a branch only when** it has a conflict, or `main` changed something the story uses. Do not rebase just because `main` moved.
 - **Review once.** A High-Risk pull request is reviewed by a session that did not write it. After a rebase, review only what the rebase changed (`git range-diff`).
-- **Merging:** merge, or turn on auto-merge if the owner allowed it, only after the review. Until GitHub requires the Support checks on `main`, auto-merge does not wait for them: use it only after they have passed on the latest commit.
+- **Merging:** merge, or turn on auto-merge if the owner allowed it, only after the review. GitHub requires the Support tests, module boundaries, test stack and secret scan on `main`. It does not yet wait for the dependency scan, image scan, page build and API client checks: read their results yourself before merging. The two scans become required before the first deployment.
 - **If the checks on `main` fail,** merge nothing else until it is fixed or the last merge is reverted.
 
 ## Non-Negotiables
