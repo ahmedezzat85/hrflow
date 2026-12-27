@@ -91,7 +91,7 @@ def test_unknown_area_names_are_dropped_and_logged_once(caplog):
         ["person token names an unknown HRFlow area 'reports'; it is ignored"]
 
 
-@pytest.mark.parametrize("areas", ["hr", {"hr": 1}, [1], ["hr"] * 17, [["hr"]]])
+@pytest.mark.parametrize("areas", [None, "hr", {"hr": 1}, [1], ["hr"] * 17, [["hr"]]])
 def test_a_malformed_area_list_refuses_the_token(areas):
     with pytest.raises(PersonAuthError, match="invalid"):
         _verifier(old_signer).verify(_forge(serialization.load_pem_private_key(OLD, None), {"hrflow_areas": areas}))

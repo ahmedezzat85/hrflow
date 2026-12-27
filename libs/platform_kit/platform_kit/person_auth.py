@@ -78,9 +78,8 @@ _unknown_lock = threading.Lock()
 
 def _read_areas(value) -> frozenset[str]:
     """The `hrflow_areas` claim: a list of names. Unknown names are dropped and logged once each (a newer HRFlow
-    may know more areas); anything that is not a short list of strings refuses the token."""
-    if value is None:
-        return frozenset()
+    may know more areas); anything that is not a short list of strings, null included, refuses the token. Only a
+    token without the claim (made before it existed) means no areas."""
     if not isinstance(value, list) or len(value) > MAX_AREAS or not all(isinstance(n, str) for n in value):
         raise PersonAuthError("invalid person token")
     unknown = {n for n in value if n not in HRFLOW_AREAS}
@@ -252,7 +251,7 @@ class PersonVerifier:
             raise PersonAuthError("invalid person token")
         if app_permissions(perms) != sorted(set(perms)):
             raise PersonAuthError("person token carries permissions of another app")
-        areas = _read_areas(claims.get("hrflow_areas"))
+        areas = _read_areas(claims.get("hrflow_areas", []))
         version = claims["access_version"]
         return Person(public_id=str(claims["sub"]), name=str(claims["name"]), permissions=frozenset(perms),
                       grant_id=str(claims["grant_id"]), access_version=version, expires_at=int(claims["exp"]),

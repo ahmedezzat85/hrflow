@@ -61,7 +61,7 @@ def test_areas_are_names_only():
     assert hrflow_areas(set(all_keys())) == AREAS
     assert hrflow_areas({"self.profile.read", "hr.company_document.read"}) == []
     assert hrflow_areas({"finance.payroll.read"}) == ["payroll"]
-    assert hrflow_areas({"contracts.view"}) == []
+    assert hrflow_areas({"desk.ticket.read"}) == []
 
 
 @pytest.fixture()
