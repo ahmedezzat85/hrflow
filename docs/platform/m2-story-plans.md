@@ -1,6 +1,6 @@
 # M2 story plans: sign-in and permissions
 
-**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). Design round 0 was accepted the same day ([screens](mocks/round-0/README.md)). The account menu, sign-out and sign-in screens were drawn afterwards and wait for the owner's review. The home page story is split into SIGN-6c, 6d and 6e. No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. The owner accepted the four decisions in section 1 the same day (D-077). Design round 0 was accepted the same day ([screens](mocks/round-0/README.md)). The account menu, sign-out and sign-in screens were drawn afterwards and approved by the owner the same day. The home page story is split into SIGN-6c, 6d and 6e. No M2 code is written. Coding starts after M1 is accepted and the owner gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Sign-in across services"), [implementation-plan.md](implementation-plan.md) (M2), [sign-in-security-fixes.md](sign-in-security-fixes.md).
 
 This page splits the six M2 stories into small ones, one pull request each. The approved rules are not repeated here; section 1 lists what the owner decided on top of them.
@@ -178,7 +178,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-3c Signed-out and unavailable screens (S)
 
 - **Delivers:** the round 0 screens for signed out, no access and sign-in unavailable.
-- **Design:** signed out and no access are accepted. "Sign-in unavailable" and "sign-in is back" are [drawn](mocks/round-0/README.md) and wait for the owner's review.
+- **Design:** signed out and no access are accepted. "Sign-in unavailable" and "sign-in is back" are [accepted](mocks/round-0/README.md).
 - **Rules:** text typed in a form stays on the screen while sign-in is unavailable. Signing in again returns to the same page.
 - **Tests:** browser tests for each state, light and dark, including typed text that survives.
 
@@ -195,7 +195,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 ### SIGN-4b Sign-out (M)
 
 - **Delivers:** "Sign out" and "Sign out everywhere", in both services.
-- **Design:** the account menu, the confirmation and the signed-out screens are [drawn](mocks/round-0/README.md) and wait for the owner's review.
+- **Design:** the account menu, the confirmation and the signed-out screens are [accepted](mocks/round-0/README.md).
 
 | Action | Ends | Also |
 |---|---|---|
@@ -236,7 +236,7 @@ This page splits the six M2 stories into small ones, one pull request each. The 
 
 - **Delivers:** the shared frame of both apps from round 0: name, menu, app switcher, account menu, light and dark.
 - **Rules:** the menu shows only what the person may open; the backend still checks everything. The switcher is the accepted strip on the left: Contracts, Support Desk, Finance, Payroll, HR and System, as permitted.
-- **Design:** the account menu is [drawn](mocks/round-0/README.md) and waits for the owner's review.
+- **Design:** the account menu is [accepted](mocks/round-0/README.md).
 - **Tests:** each suggested role sees the right menu; keyboard use; light and dark; the design's screen sizes.
 
 ### SIGN-6c Home page and app cards (M)

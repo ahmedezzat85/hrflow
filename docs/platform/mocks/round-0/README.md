@@ -5,7 +5,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - Home is used only to choose an app. After that, apps are switched from the strip on the left, which also appears on HRFlow pages.
 - Cards: Contracts, Support Desk, Finance, Payroll, HR, System. Each says what is waiting for the person, or that it cannot be checked.
 - **Account menu** (initials, top right): light and dark, sign out, sign out everywhere. "Sign-in unavailable" keeps what was typed on the screen.
-- **Drawn after the design was accepted, so not yet reviewed by the owner:** the account menu, the sign-out screens and the two sign-in screens.
+- The account menu, the sign-out screens and the two sign-in screens were added and accepted on December 27, 2026.
 
 ## Start: home, app switching and menus
 
