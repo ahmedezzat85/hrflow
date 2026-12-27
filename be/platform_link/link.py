@@ -23,6 +23,7 @@ ALLOWED: dict[str, set[tuple[str, str]]] = {
         ("GET", f"{PREFIX}/ping"),
         ("POST", f"{PREFIX}/messages"),
         ("GET", f"{PREFIX}/sign-in/keys"),
+        ("POST", f"{PREFIX}/sign-in/token"),
     },
 }
 
@@ -56,9 +57,11 @@ def send(session, *, type: str, schema_version: int, record_id: str, record_vers
     return enqueue(session, PlatformOutbox, envelope, destination)
 
 
-def build_router(verifier: ServiceVerifier, session_context, person_keys: dict | None = None) -> APIRouter:
+def build_router(verifier: ServiceVerifier, session_context, person_keys: dict | None = None,
+                 person_signer=None) -> APIRouter:
     """`session_context()` gives a database session (HRFlow's get_db_context). `person_keys` is the public key set
-    for person tokens (person_tokens.published_keys); without it the keys endpoint does not exist."""
+    for person tokens (person_tokens.published_keys); without it the keys endpoint does not exist. `person_signer`
+    signs the tokens a sign-in code is exchanged for (SIGN-2c); without it the token endpoint does not exist."""
 
     async def service_caller(request: Request) -> CallerIdentity:
         route = request.scope.get("route")
@@ -85,6 +88,22 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
             """Public keys only. Callers cache them and ask again for an unknown key id."""
             response.headers["Cache-Control"] = "max-age=300"
             return keys
+
+    if person_signer is not None:
+        from platform_link import sign_in
+
+        @router.post("/sign-in/token")
+        async def sign_in_token(request: Request, caller: CallerIdentity = Depends(service_caller)) -> Response:
+            """Exchanges a sign-in code for a person token and a renewal credential (OAuth 2, form body)."""
+            body = (await request.body()).decode("utf-8", errors="replace")
+
+            def run():
+                with session_context() as session:
+                    return sign_in.exchange(session, person_signer, caller.service, body)
+
+            status, headers, content = await run_in_threadpool(run)
+            return Response(content=content, status_code=status, media_type="application/json",
+                            headers={k: v for k, v in headers.items() if k.lower() != "content-type"})
 
     @router.post("/messages")
     async def receive_message(request: Request, caller: CallerIdentity = Depends(service_caller)) -> dict:

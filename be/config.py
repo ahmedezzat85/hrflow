@@ -198,6 +198,9 @@ class Config:
     PLATFORM_PERSON_SIGNING_KEY_ID = os.getenv("PLATFORM_PERSON_SIGNING_KEY_ID", "")
     # Optional, during a key change only: JSON list of older public person keys still published (not secret).
     PLATFORM_PERSON_PREVIOUS_KEYS_FILE = os.getenv("PLATFORM_PERSON_PREVIOUS_KEYS_FILE", "")
+    # Sign-in codes (SIGN-2c): the exact addresses HRFlow may send the browser back to with a code, comma-separated.
+    # Empty: no company service can sign in through HRFlow.
+    PLATFORM_SUPPORT_RETURN_URLS = os.getenv("PLATFORM_SUPPORT_RETURN_URLS", "")
 
 
     @classmethod
