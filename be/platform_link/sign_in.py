@@ -5,6 +5,7 @@ The standard OAuth 2 code flow with `state` and PKCE, run by oauthlib's own endp
                                     to the service with a one-time code (or with an error and no code)
   POST /internal/v1/sign-in/token   the service's backend: exchanges the code for a person token and a renewal
                                     credential (mounted by link.build_router)
+  POST /internal/v1/sign-in/renew   the service's backend: a new person token for a renewal credential (SIGN-3b)
 
 Rules:
 - A code lives 60 seconds and works once. Only its SHA-256 is stored, as is the renewal credential's.
@@ -17,6 +18,14 @@ Rules:
 - Permissions, the person and the HRFlow session are read again at the exchange.
 - The code is used up by one atomic update after the PKCE check, so two exchanges at the same moment give one token.
   A code used again is refused and the grant it made is ended.
+
+Renewal (OAuth 2 refresh grant, SIGN-3b): the grant, the HRFlow session, its 30-day end and Google are checked by
+auth.confirm_session, exactly as for HRFlow's own renewal; then the person and the permissions are read again.
+The renewal credential is not replaced, so a lost reply signs no one out; it works only with the service identity.
+Answers: a new token; `invalid_grant` (400) when the session ended; `access_denied` (403) when no app permission is
+left; `temporarily_unavailable` (503) when the session cannot be confirmed now. The service may send
+`last_action_at` (Unix seconds): the latest is kept on the HRFlow session, a time in the future is ignored.
+
 Codes, verifiers, tokens and renewal credentials are never logged or returned in an error.
 """
 import hashlib
@@ -32,7 +41,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from oauthlib.oauth2 import BearerToken, RequestValidator
 from oauthlib.oauth2.rfc6749 import errors
 from oauthlib.oauth2.rfc6749.endpoints import AuthorizationEndpoint, TokenEndpoint
-from oauthlib.oauth2.rfc6749.grant_types import AuthorizationCodeGrant
+from oauthlib.oauth2.rfc6749.grant_types import AuthorizationCodeGrant, RefreshTokenGrant
 from oauthlib.oauth2.rfc6749.grant_types.authorization_code import code_challenge_method_s256
 from platform_kit.person_auth import LIFETIME, PersonSigner, app_permissions
 from sqlalchemy import select, update
@@ -50,6 +59,7 @@ logging.getLogger("oauthlib").setLevel(logging.WARNING)
 
 AUTHORIZE_PATH = "/api/auth/app/authorize"
 TOKEN_PATH = "/internal/v1/sign-in/token"
+RENEW_PATH = "/internal/v1/sign-in/renew"
 # oauthlib reads only the query or body of these addresses. TLS ends at the front door, so the address the app sees
 # is plain HTTP; a fixed https base keeps oauthlib's transport check without trusting forwarded headers.
 _BASE = "https://hrflow"
@@ -84,12 +94,21 @@ class _S256Only(AuthorizationCodeGrant):
     _code_challenge_methods = {"S256": code_challenge_method_s256}
 
 
+class _NoAppPermission(errors.AccessDeniedError):
+    status_code = 403
+
+
+class _Unavailable(errors.TemporarilyUnavailableError):
+    status_code = 503
+
+
 class SignInValidator(RequestValidator):
     """oauthlib's questions, answered from HRFlow's database. One per request. `caller_service` is the service
     identity already checked for the token request; it is the only way a service authenticates."""
 
-    def __init__(self, db: Session, signer: PersonSigner | None = None, caller_service: str | None = None):
-        self.db, self.signer, self.caller_service = db, signer, caller_service
+    def __init__(self, db: Session, signer: PersonSigner | None = None, caller_service: str | None = None,
+                 grant_type: str = "authorization_code"):
+        self.db, self.signer, self.caller_service, self.grant_type = db, signer, caller_service, grant_type
         self.services = return_addresses()
 
     # ---- authorize ----------------------------------------------------------------------------------------------
@@ -149,7 +168,7 @@ class SignInValidator(RequestValidator):
         return False  # never without the service identity
 
     def validate_grant_type(self, client_id, grant_type, client, request, *args, **kwargs):
-        return grant_type == "authorization_code"
+        return grant_type == self.grant_type
 
     def validate_code(self, client_id, code, client, request, *args, **kwargs):
         row = self.db.execute(select(AppSignInCode).where(AppSignInCode.code_hash == _hash(code))).scalar_one_or_none()
@@ -217,6 +236,72 @@ class SignInValidator(RequestValidator):
                             .values(ended_at=_now()).execution_options(synchronize_session=False))
         log.warning("sign-in code refused: %s; its grant ended", why)
 
+    # ---- renewal ------------------------------------------------------------------------------------------------
+    def validate_refresh_token(self, refresh_token, client, request, *args, **kwargs):
+        grant = self.db.execute(select(AppGrant).where(AppGrant.renewal_hash == _hash(refresh_token))).scalar_one_or_none()
+        if grant is None or grant.service != client.client_id:
+            log.warning("renewal refused: unknown credential")
+            return False
+        if grant.ended_at is not None:
+            log.info("renewal refused: grant ended")
+            return False
+        request.app_grant, request.user, request.grant_id = grant, grant.user_id, grant.id
+        return True
+
+    def get_original_scopes(self, refresh_token, request, *args, **kwargs):
+        return [SCOPE]
+
+    def rotate_refresh_token(self, request):
+        return False  # a lost reply must not sign anyone out
+
+    def renew(self, request):
+        """Runs after the credential is checked: the HRFlow session and Google (as for HRFlow's own renewal), then
+        the person and the permissions. Ends the grant when the session or the app permissions are gone."""
+        from auth import _renew_lock, confirm_session
+        from core.permissions import get_user_permissions
+
+        grant = request.app_grant
+        session = self.db.get(AuthSessionDB, grant.auth_session_id)
+        user = self.db.get(UserDB, grant.user_id)
+        if session is None or user is None or user.archived_at is not None:
+            self._end(grant, "session or person gone")
+            raise errors.InvalidGrantError(request=request)
+        lock = _renew_lock(session.id)
+        if not lock.acquire(timeout=15):
+            log.warning("renewal not possible now: session busy")
+            raise _Unavailable(request=request)
+        try:
+            confirm_session(self.db, session, user.id, required=True)
+        except HTTPException as refused:
+            if refused.status_code == 503:
+                log.warning("renewal not possible now: Google unreachable")
+                raise _Unavailable(request=request)
+            self._end(grant, "HRFlow session ended")
+            raise errors.InvalidGrantError(request=request)
+        finally:
+            lock.release()
+        if not app_permissions(get_user_permissions(user.id, self.db)):
+            self._end(grant, "no app permission left")
+            raise _NoAppPermission(request=request)
+        self._note_last_action(session, request)
+        request.person = user
+
+    def _note_last_action(self, session, request) -> None:
+        raw = getattr(request, "last_action_at", None)
+        try:
+            at = datetime.utcfromtimestamp(int(raw)) if raw and len(raw) <= 12 else None
+        except (ValueError, OverflowError, OSError):
+            at = None
+        if at is None or at > _now():
+            return  # missing, not a time or in the future: ignored
+        if session.last_action_at is None or at > session.last_action_at:
+            session.last_action_at = at
+
+    def _end(self, grant: AppGrant, why: str) -> None:
+        if grant.ended_at is None:
+            grant.ended_at = _now()
+        log.info("renewal refused: %s; grant ended", why)
+
     def save_bearer_token(self, token, request, *args, **kwargs):
         pass  # the grant was stored by use_code; the token itself is never kept
 
@@ -243,6 +328,30 @@ def endpoints(validator: SignInValidator) -> tuple[AuthorizationEndpoint, TokenE
                                   response_types={"code": grant}),
             TokenEndpoint(default_grant_type="authorization_code", default_token_type=bearer,
                           grant_types={"authorization_code": grant}))
+
+
+def renewal_endpoint(validator: SignInValidator) -> TokenEndpoint:
+    grant = RefreshTokenGrant(validator, post_token=[validator.renew])
+
+    def token_for(request) -> str:
+        return person_token(validator.db, validator.signer, request.person, grant_id=request.grant_id,
+                            audience=request.client_id)
+
+    bearer = BearerToken(validator, token_generator=token_for, expires_in=LIFETIME)
+    return TokenEndpoint(default_grant_type="refresh_token", default_token_type=bearer,
+                         grant_types={"refresh_token": grant})
+
+
+def renew(db: Session, signer: PersonSigner, caller_service: str, body: str) -> tuple[int, dict, str]:
+    """The renewal request of a service whose identity is already checked. Returns (status, headers, JSON body) and
+    commits what it did: the last action, or the ending of a grant."""
+    validator = SignInValidator(db, signer, caller_service, grant_type="refresh_token")
+    headers, response, status = renewal_endpoint(validator).create_token_response(
+        _BASE + RENEW_PATH, "POST", body, {"Content-Type": "application/x-www-form-urlencoded"})
+    db.commit()
+    if status == 200:
+        log.info("person token renewed for %s", caller_service)
+    return status, headers, response
 
 
 def exchange(db: Session, signer: PersonSigner, caller_service: str, body: str) -> tuple[int, dict, str]:

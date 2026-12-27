@@ -56,6 +56,8 @@ class AuthSessionDB(Base):
     last_refreshed_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     absolute_expires_at = Column(DateTime, nullable=False)
     revoked_at = Column(DateTime, nullable=True)
+    # The latest real action a company service reported at a renewal (SIGN-3b), for the idle limit (CLD-3).
+    last_action_at = Column(DateTime, nullable=True)
 
 
 class ApiTokenDB(Base):
