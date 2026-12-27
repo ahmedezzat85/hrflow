@@ -1,9 +1,10 @@
-"""Outbox, inbox and newest-version tables for messages between HRFlow and other company services.
+"""Outbox, inbox and newest-version tables for messages between HRFlow and other company services, and the
+sign-in codes and grants of SIGN-2c (app_sign_in_codes, app_grants).
 
 The columns match platform_kit's OutboxColumns, InboxColumns and RecordVersionColumns (checked by
 tests/test_platform_link.py). They are declared here so HRFlow does not need platform_kit to start.
 """
-from sqlalchemy import JSON, BigInteger, Column, DateTime, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Column, DateTime, ForeignKey, Index, Integer, String, Text
 
 from db import Base
 
@@ -56,3 +57,36 @@ class PlatformRecordVersion(Base):
     kind = Column(String(64), primary_key=True)
     record_id = Column(String(100), primary_key=True)
     version = Column(BigInteger, nullable=False)
+
+
+class AppSignInCode(Base):
+    """A one-time sign-in code for a company service (SIGN-2c). Only the SHA-256 of the code is kept. It lives 60
+    seconds and works once: `used_at` is set by one atomic update, and `grant_id` is the grant that use made."""
+    __tablename__ = "app_sign_in_codes"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    code_hash = Column(String(64), nullable=False, unique=True)
+    service = Column(String(32), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    auth_session_id = Column(String(32), ForeignKey("auth_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    redirect_uri = Column(String(500), nullable=False)
+    code_challenge = Column(String(128), nullable=False)
+    code_challenge_method = Column(String(10), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    grant_id = Column(String(36), nullable=True)
+
+
+class AppGrant(Base):
+    """What a sign-in code gave a company service: a person, the HRFlow session it came from, and the hash of the
+    renewal credential (never the credential itself). Ended when the code is used again, later also at sign-out."""
+    __tablename__ = "app_grants"
+
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    auth_session_id = Column(String(32), ForeignKey("auth_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    service = Column(String(32), nullable=False)
+    renewal_hash = Column(String(64), nullable=False, unique=True)
+    created_at = Column(DateTime, nullable=False)
+    ended_at = Column(DateTime, nullable=True)

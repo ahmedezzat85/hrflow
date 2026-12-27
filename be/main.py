@@ -259,8 +259,11 @@ if Config.PLATFORM_LINK_ENABLED:
     from db import get_db_context
     from platform_link.link import build_router, make_verifier
     from platform_link.person_tokens import make_person_signer, published_keys
+    from platform_link.sign_in import build_authorize_router
 
-    app.include_router(build_router(make_verifier(), get_db_context, published_keys(make_person_signer())))
+    _person_signer = make_person_signer()
+    app.include_router(build_router(make_verifier(), get_db_context, published_keys(_person_signer), _person_signer))
+    app.include_router(build_authorize_router())  # GET /api/auth/app/authorize, the browser's sign-in step (SIGN-2c)
     logger.info("Platform link on: /internal/v1 accepts calls from listed services")
 
 
