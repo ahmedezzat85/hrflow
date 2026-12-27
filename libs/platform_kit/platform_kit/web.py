@@ -3,6 +3,7 @@ import logging
 import time
 
 from platform_kit import context
+from platform_kit.logs import mark_logged
 
 log = logging.getLogger("platform_kit.request")
 
@@ -11,7 +12,8 @@ HEADER = b"x-correlation-id"
 
 class CorrelationMiddleware:
     """Accepts a caller's X-Correlation-Id if it is well formed, otherwise makes one, and returns it.
-    Logs method, path and status only: never the query string, headers or body."""
+    Logs method, path and status only: never the query string, headers or body. An unexpected error is logged once,
+    with the tracking id."""
 
     def __init__(self, app):
         self.app = app
@@ -36,6 +38,13 @@ class CorrelationMiddleware:
 
         try:
             await self.app(scope, receive, send_with_id)
+        except Exception as exc:
+            # Logged here, once, while the tracking id is still set; the server's own report comes after it is
+            # cleared and is dropped (platform_kit.logs).
+            log.error("unexpected error", exc_info=exc,
+                      extra={"event": "unexpected_error", "method": scope.get("method"), "path": scope.get("path")})
+            mark_logged(exc)
+            raise
         finally:
             log.info(
                 "request",

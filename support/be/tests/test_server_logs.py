@@ -18,9 +18,9 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _get(url: str) -> int:
+def _get(url: str, headers: dict | None = None) -> int:
     try:
-        with urllib.request.urlopen(url, timeout=5) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=5) as r:
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
@@ -45,7 +45,7 @@ def test_a_real_uvicorn_process_logs_only_redacted_json():
         else:
             raise AssertionError("uvicorn did not start")
         assert _get(f"{base}/api/health?code=SIGNIN1234&email=jane.doe@example.com") == 200
-        assert _get(f"{base}/api/fail?access_token=abc123xyz") == 500
+        assert _get(f"{base}/api/fail?access_token=abc123xyz", {"X-Correlation-Id": "trace-fail-0001"}) == 500
         time.sleep(0.5)
     finally:
         proc.terminate()
@@ -64,6 +64,8 @@ def test_a_real_uvicorn_process_logs_only_redacted_json():
     assert not any(e["logger"] == "uvicorn.access" for e in entries)
     requests = [e for e in entries if e.get("event") == "request"]
     assert {e["path"] for e in requests} >= {"/api/health", "/api/fail"}
-    failures = [e for e in entries if e["logger"].startswith("uvicorn") and "error" in e]
-    assert failures and "ValueError: [message hidden]" in failures[0]["error"]
+    failures = [e for e in entries if "error" in e]
+    assert len(failures) == 1, "the error must be logged once"
+    assert failures[0]["correlation_id"] == "trace-fail-0001" and failures[0]["event"] == "unexpected_error"
+    assert failures[0]["path"] == "/api/fail" and "ValueError: [message hidden]" in failures[0]["error"]
     assert any(e["logger"] == "uvicorn.error" and "Uvicorn running" in e["message"] for e in entries)

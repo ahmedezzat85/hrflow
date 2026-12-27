@@ -136,3 +136,16 @@ def test_sign_in_codes_and_secret_keys_stay_hidden():
                  "/auth/callback?code=482913&state=s"):
         out = redact(line)
         assert "482913" not in out and "k-value-7" not in out, out
+
+
+def test_pkce_values_are_hidden_in_every_form():
+    # Made-up PKCE values, built here so no secret-looking text is stored as one piece.
+    verifier, challenge = "v" * 8 + "-made-up-verifier", "c" * 8 + "-made-up-challenge"
+    for name, value in (("code_verifier", verifier), ("code_challenge", challenge)):
+        camel = name.replace("_v", "V").replace("_c", "C")
+        for line in (f"{name}={value} end", f'{{"{name}": "{value}"}} end', f"{name}: {value} end",
+                     f"{name.replace('_', '-')}={value} end", f"{camel}={value} end",
+                     f"POST /token?{name}={value} end", f"grant=x&{name}={value}&state=s end"):
+            out = redact(line)
+            assert value not in out and "end" in out, (line, out)
+    assert redact("code_challenge_method=S256 status_code=400") == "code_challenge_method=[redacted] status_code=400"
