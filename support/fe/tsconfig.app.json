@@ -18,5 +18,5 @@
     "types": [],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "src/**/*.json"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "src/**/*.json", "tests/ui/page/*.ts", "tests/ui/page/*.vue"]
 }

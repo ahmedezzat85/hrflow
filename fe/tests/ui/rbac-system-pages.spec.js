@@ -21,9 +21,10 @@ test.describe('RBAC Slice 7b: Roles and Users Management Pages', () => {
     await page.click('#systemNavRoles');
     await expect(page.locator('#a-system-roles')).toBeVisible();
 
-    // Five seeded roles, each with the System badge (is_locked / system_key come from the API shape)
+    // Five seeded roles, each with the System badge (is_locked / system_key come from the API shape),
+    // plus two custom app roles in the mock data (SIGN-1b, D-077)
     const tbody = page.locator('#rolesTableBody');
-    await expect(tbody.locator('tr')).toHaveCount(5);
+    await expect(tbody.locator('tr')).toHaveCount(7);
     await expect(tbody.locator('.badge:has-text("System")')).toHaveCount(5);
 
     // Super-Admin: locked. Edit opens a read-only view with the banner; delete is disabled.
@@ -185,7 +186,7 @@ test.describe('RBAC Slice 7b: Roles and Users Management Pages', () => {
     // One role per user: radio buttons, and the derived Employee role is never offered
     await expect(assignModal.locator('#assignRolesChecklist input[type="checkbox"]')).toHaveCount(0);
     await expect(assignModal.locator('input[data-role-name="Employee"]')).toHaveCount(0);
-    await expect(assignModal.locator('#assignRolesChecklist label:has-text("No additional role") input')).toBeChecked();
+    await expect(assignModal.locator('#assignRolesChecklist label:has-text("No HRFlow role") input')).toBeChecked();
 
     // Selecting a second role replaces the first
     await assignModal.locator('input[data-role-name="HR-Admin"]').check();

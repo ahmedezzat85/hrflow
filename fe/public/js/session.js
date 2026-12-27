@@ -67,64 +67,78 @@ const MOCK_PERMISSIONS_ALL = [
   ...MOCK_PERMISSIONS_APPS,
 ];
 
-// SIGN-1a: a person whose only permissions are for the Contracts or Support Desk apps and who has no employee
-// record would land in an employee portal that cannot load. They get a plain page naming their apps instead.
-const APP_NAMES = [
-  { prefix: 'contracts.', name: 'Contracts' },
-  { prefix: 'desk.', name: 'Support Desk' },
-];
-
-function appsOfPermissions(perms){
-  const list = Array.isArray(perms) ? perms : [];
-  return APP_NAMES.filter(a => list.some(p => typeof p === 'string' && p.startsWith(a.prefix))).map(a => a.name);
-}
+// A person whose only permissions are for the Contracts or Support Desk apps and who has no employee record (SIGN-1a)
+// would land in an employee portal that cannot load. Since SIGN-6c they open their one app or the home page instead.
+const APP_KEY_PREFIXES = ['contracts.', 'desk.'];
 
 function isAppsOnlySession(data){
   if (!data || (data.portal || 'employee') !== 'employee') return false;
   if (data.employee_id !== null && data.employee_id !== undefined) return false;
-  return appsOfPermissions(data.permissions).length > 0;
+  const perms = Array.isArray(data.permissions) ? data.permissions : [];
+  return perms.some(p => typeof p === 'string' && APP_KEY_PREFIXES.some(prefix => p.startsWith(prefix)));
 }
 
-function showAppsOnlyScreen(data){
-  const list = document.getElementById('appsOnlyList');
-  if (list) {
-    // Links come from the server only when the Support browser address is configured.
-    const links = Array.isArray(data.app_links) ? data.app_links : [];
-    list.replaceChildren(...appsOfPermissions(data.permissions).map(name => {
-      const li = document.createElement('li');
-      const link = links.find(l => l && l.name === name && typeof l.url === 'string' && l.url.startsWith('https://'));
-      if (link) {
-        const a = document.createElement('a');
-        a.href = link.url;
-        a.rel = 'noopener';
-        a.textContent = name;
-        li.appendChild(a);
-      } else {
-        li.textContent = name;
-      }
-      return li;
-    }));
+// SIGN-6c: hands the session to the home page, then sends an app-only person to their one app, or shows the home
+// page (no cards while the link is off). Returns true when the portals are not loaded.
+function openAppsOnlyLanding(data){
+  if (window.HomePage) HomePage.setSession(data);
+  if (!isAppsOnlySession(data)) return false;
+  const app = window.HomePage ? HomePage.directApp() : null;
+  if (app) {
+    showAppLoader('Opening ' + app.name, 'Taking you to your app...');
+    window.location.assign(app.url);
+    return true;
   }
-  const hint = document.getElementById('appsOnlyHint');
-  if (hint) {
-    hint.textContent = (list && list.querySelector('a'))
-      ? 'Select an app to open it.'
-      : 'Open them from the address your administrator gave you.';
-  }
-  const screen = document.getElementById('apps-only-screen');
-  if (screen) screen.hidden = false;
+  hideAppLoader();
+  if (window.HomePage) HomePage.show({ appsOnly: true });
+  return true;
 }
 
-function hideAppsOnlyScreen(){
-  const screen = document.getElementById('apps-only-screen');
-  if (screen) screen.hidden = true;
+// SIGN-6c: the admin portal and its data, loaded once, when a person who signed in to Home first opens an HRFlow
+// page. Until then Home has asked the server for nothing but the session. The HR data (employees, requests, claims)
+// loads only for a person who may read the employee list (the rule of GET /api/employees); a Finance-only person's
+// pages load their own data.
+function mayReadHrData(){
+  return SessionInfo.hasPermission('hr.employee.read') || SessionInfo.hasPermission('self.profile.read');
+}
+
+async function loadAdminPortalFromHome(){
+  showAppLoader('Opening HRFlow', 'Loading your workspace...');
+  try{
+    currentPortal = 'admin';
+    document.getElementById('admin-app').classList.add('active');
+    if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
+    if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
+    if (mayReadHrData()) await loadAdminData();
+    else {
+      fillAccountIdentity('admin', { name: SessionInfo.getName() || '', role: '' });
+      // SIGN-6e: a person who may act on requests but not read the employee list (Home's "requests to approve")
+      // gets the request list alone.
+      if (SessionInfo.hasPermission('hr.request.read')) await loadRequestsOnly();
+    }
+  } catch(err){
+    toast(err.message, 'fa-solid fa-triangle-exclamation');
+  } finally {
+    try { initCharts(); } catch(chartErr){ console.error('Chart init failed:', chartErr); }
+    hideAppLoader();
+  }
+}
+
+// SIGN-6c: an admin-portal person whose landing is Home and who opened no saved link sees Home at once; the portal
+// loads when they open an HRFlow page (router.js). Returns true when Home is shown.
+function openHomeFirst(data){
+  if (!window.HomePage || !window.Router || !HomePage.available() || !HomePage.holdsPortal(data)) return false;
+  hideAppLoader();
+  HomePage.deferPortal(loadAdminPortalFromHome);
+  Router.boot();
+  return true;
 }
 
 async function handleLoginSuccess(data){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
-  if (isAppsOnlySession(data)) { hideAppLoader(); showAppsOnlyScreen(data); return; }
+  if (openAppsOnlyLanding(data) || openHomeFirst(data)) return;
   showAppLoader('Signing you in', 'Loading your HR workspace...');
   try{
     const portal = data.portal || 'employee';
@@ -388,8 +402,57 @@ async function bootstrapAppFromSession(){
       if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
       if (window.Router) Router.boot();
       return;
-    } else if (mockParam === 'employee') {
-      SessionInfo.set({ portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE });
+    } else if (/^home([0-3]|3down)$/.test(mockParam)) {
+      // SIGN-6c mock: the home page with 0 to 3 apps (home0: link off, no cards; home3: HRFlow with every area).
+      // The mock always shows the page, also for one app, which a real sign-in opens directly.
+      // SIGN-6e: home3 shows what waits on the HRFlow cards; home3down has a Payroll card that cannot be checked.
+      const n = Number(mockParam.charAt(4));
+      if (n === 3) {
+        HomePage.setMockWaiting({
+          finance: { state: 'ok', items: [] },
+          payroll: mockParam === 'home3down' ? { state: 'failed', items: [] } : { state: 'ok', items: [{ id: 'payroll_runs_to_approve', count: 1 }] },
+          hr: { state: 'ok', items: [{ id: 'requests_to_approve', count: 3 }] },
+          system: { state: 'ok', items: [] },
+        });
+      }
+      const apps = [
+        { id: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk' },
+        { id: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts' },
+      ].slice(0, n === 0 ? 0 : Math.min(n, 2)).reverse();
+      hideAppLoader();
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('loginThemeToggle').style.display = 'none';
+      if (n === 3) {
+        const mock = { portal: 'admin', roles: ['Super-Admin'], employee_id: 1, name: 'Sarah Connor', permissions: MOCK_PERMISSIONS_ALL,
+          apps: [{ id: 'hrflow', name: 'HRFlow', url: null }, ...apps], hrflow_areas: ['finance', 'hr', 'payroll', 'system'], landing: 'home' };
+        SessionInfo.set(mock);
+        HomePage.setSession(mock);
+        document.getElementById('admin-app').classList.add('active');
+        currentPortal = 'admin';
+        initMockAdminData();
+        if (window.AdminNav && typeof window.AdminNav.syncModuleVisibility === 'function') window.AdminNav.syncModuleVisibility();
+        if (typeof updateFinanceNavVisibility === 'function') updateFinanceNavVisibility();
+        if (window.Router) Router.boot();
+      } else {
+        const perms = n === 0 ? ['desk.ticket.read', 'contracts.agreement.read'] : MOCK_PERMISSIONS_APPS;
+        const mock = { portal: 'employee', roles: [], employee_id: null, name: 'Dana Field', permissions: perms,
+          apps, hrflow_areas: [], landing: 'home' };
+        SessionInfo.set(mock);
+        HomePage.setSession(mock);
+        HomePage.show({ appsOnly: true });
+      }
+      return;
+    } else if (mockParam === 'employee' || mockParam === 'employee_apps') {
+      // SIGN-6d mock: employee_apps is the employee who also has Contracts and Support Desk (side-menu links).
+      const mock = { portal: 'employee', roles: [], employee_id: 2, name: 'John Doe', permissions: MOCK_PERMISSIONS_EMPLOYEE };
+      if (mockParam === 'employee_apps') {
+        Object.assign(mock, { permissions: [...MOCK_PERMISSIONS_EMPLOYEE, ...MOCK_PERMISSIONS_APPS], apps: [
+          { id: 'hrflow', name: 'HRFlow', url: null },
+          { id: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts/' },
+          { id: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk/' },
+        ], hrflow_areas: [], landing: 'portal' });
+      }
+      SessionInfo.set(mock);
       hideAppLoader();
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('loginThemeToggle').style.display = 'none';
@@ -415,7 +478,7 @@ async function bootstrapAppFromSession(){
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('loginThemeToggle').style.display = 'none';
   document.getElementById('loginErr').style.display = 'none';
-  if (isAppsOnlySession(session)) { hideAppLoader(); showAppsOnlyScreen(session); return; }
+  if (openAppsOnlyLanding(session) || openHomeFirst(session)) return;
   try{
     const portal = session.portal || 'employee';
     if(portal === 'admin'){
@@ -455,19 +518,90 @@ function setLoginNotice(visible){
   if (el) el.hidden = !visible;
 }
 
+// SIGN-4b, with the platform link on: the signed-out screens of the round-0 mocks (SignedOutHome, SignedOutAll).
+const SIGNED_OUT = {
+  here: { title: 'You are signed out', text: 'You are signed out of HRFlow, Contracts and Support Desk in this browser.' },
+  everywhere: { title: 'You are signed out everywhere', text: 'Every browser and every app. Your API tokens still work.' },
+};
+
+// "Sign out everywhere" shows only when the server offers it (the platform link is on).
+window.addEventListener('hrflow:session-changed', () => {
+  const show = typeof SessionInfo !== 'undefined' && SessionInfo.canSignOutEverywhere();
+  document.querySelectorAll('[data-sign-out-everywhere]').forEach(el => { el.style.display = show ? '' : 'none'; });
+});
+
 async function logout(){
-  setLoginNotice(false);
-  await Api.logout();
-  employees = []; requests = []; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
+  if (!SessionInfo.canSignOutEverywhere()) {
+    // The platform link is off: exactly as before SIGN-4b.
+    setLoginNotice(false);
+    await Api.logout();
+    leaveApp();
+    showLoginScreen();
+    return;
+  }
+  await signOutLinked(() => Api.logoutLinked(), 'here', 'Sign-out did not finish. Try again.');
+}
+
+// SIGN-4b: asks first, then ends every session of the person. On failure the person stays signed in.
+async function logoutEverywhere(){
+  const answer = await FinanceCommand.confirmAction({
+    title: 'Sign out everywhere?',
+    subtitle: 'Every browser and phone, in every app.',
+    consequence: 'Use this if you lost a device or used a shared computer. API tokens are not cancelled.',
+    actionLabel: 'Sign out everywhere',
+    icon: 'fa-solid fa-laptop',
+    severity: 'warning',
+  });
+  if (!answer.confirmed) return;
+  await signOutLinked(() => Api.logoutEverywhere(), 'everywhere', 'Sign-out everywhere did not finish. Try again.');
+}
+
+// The signed-out screen only after the server confirmed it. A session that had already ended goes to the
+// session-expired login screen (the request's 401 does that); any other failure keeps the person signed in.
+async function signOutLinked(request, kind, failed){
+  try {
+    await request();
+  } catch (err) {
+    if (!SessionInfo.isKnown()) return; // 401: the session-expired screen is shown
+    toast(failed, 'fa-solid fa-triangle-exclamation');
+    return;
+  }
+  leaveApp();
+  showSignedOutScreen(kind);
+}
+
+function leaveApp(){
+  employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
   document.getElementById('employee-app').classList.remove('active');
-  hideAppsOnlyScreen();
+  if (window.HomePage) HomePage.reset();
   hideAppLoader();
+}
+
+function showLoginScreen(){
+  hideSignedOutScreen();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';
   document.getElementById('loginErr').style.display = 'none';
+}
+
+function showSignedOutScreen(kind){
+  const copy = SIGNED_OUT[kind];
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('loginThemeToggle').style.display = 'none';
+  document.getElementById('signedOutTitle').textContent = copy.title;
+  document.getElementById('signedOutText').textContent = copy.text;
+  const screen = document.getElementById('signed-out-screen');
+  screen.dataset.kind = kind;
+  screen.hidden = false;
+  document.getElementById('signedOutTitle').focus();
+}
+
+function hideSignedOutScreen(){
+  const screen = document.getElementById('signed-out-screen');
+  if (screen) screen.hidden = true;
 }
 
 // Listens for the 'hrflow:session-expired' event dispatched by
@@ -480,13 +614,14 @@ async function logout(){
 // return the user to the Sign-In screen without a hard reload.
 window.addEventListener('hrflow:session-expired', (e) => {
   e.preventDefault();
-  employees = []; requests = []; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
+  employees = []; requests = []; requestsOnly = false; insuranceClaims = []; empVacationHistory = []; empInsuranceHistory = []; currentLoggedInEmployee = null;
   insuranceCategories = []; insuranceConsumption = [];
   if (window.AdminNav) AdminNav.resetMemory();
   document.getElementById('admin-app').classList.remove('active');
   document.getElementById('employee-app').classList.remove('active');
-  hideAppsOnlyScreen();
+  if (window.HomePage) HomePage.reset();
   hideAppLoader();
+  hideSignedOutScreen();
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('loginThemeToggle').style.display = 'flex';
   document.getElementById('loginErr').style.display = 'none';

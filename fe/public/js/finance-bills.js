@@ -2206,7 +2206,7 @@ function switchBillSubTab(subTab) {
     if (recordBillBtn) recordBillBtn.style.display = "none";
     if (uploadBtn) uploadBtn.style.display = "none";
     if (bookSwitch) bookSwitch.style.display = "none"; // vendors are not split by book
-    loadFinanceVendors();
+    return loadFinanceVendors();  // returned for the router (SIGN-6e); the tab buttons ignore it
   } else {
     if (tabBill) {
       tabBill.classList.add("active");
@@ -2227,7 +2227,7 @@ function switchBillSubTab(subTab) {
     if (recordBillBtn) recordBillBtn.style.display = "inline-flex";
     if (uploadBtn) uploadBtn.style.display = "inline-flex";
     if (bookSwitch) bookSwitch.style.display = "";
-    loadFinanceBills();
+    return loadFinanceBills();
   }
 }
 

@@ -62,6 +62,17 @@ function filterRequests(val) {
 }
 window.filterRequests = filterRequests;
 
+// SIGN-6e: the request list alone, for a person who may act on requests but not read the HR data loadAdminData
+// asks for (set when the portal opens from Home, session.js). After an approval only the list reloads.
+async function loadRequestsOnly() {
+  requestsOnly = true;
+  const raw = await Api.getRequests();
+  requests = (Array.isArray(raw) ? raw : []).map(normalizeRequest);
+  const badge = document.getElementById('reqBadge');
+  if (badge) badge.textContent = requests.filter(r => r.status === 'Pending').length;
+  renderRequestsTable();
+}
+
 function renderRequestsTable(filter) {
   if (filter) {
     currentRequestsFilter = filter;
@@ -173,7 +184,8 @@ async function actionRequest(id, status, btn) {
   try {
     await Api.actionRequest(id, status);
     toast(`Request marked as ${status}.`, status === 'Approved' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark');
-    await loadAdminData();
+    if (requestsOnly) await loadRequestsOnly();
+    else await loadAdminData();
   } catch (err) {
     toast(err.message, 'fa-solid fa-triangle-exclamation');
   } finally {

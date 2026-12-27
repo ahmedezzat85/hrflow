@@ -10,6 +10,17 @@
             "title": "Hrflow Areas",
             "type": "array"
           },
+          "hrflow_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hrflow Url"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -25,9 +36,28 @@
         "required": [
           "name",
           "permissions",
-          "hrflow_areas"
+          "hrflow_areas",
+          "hrflow_url"
         ],
         "title": "SessionInfo",
+        "type": "object"
+      },
+      "SignedOut": {
+        "properties": {
+          "signed_out": {
+            "enum": [
+              "apps",
+              "everywhere",
+              "here_only"
+            ],
+            "title": "Signed Out",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signed_out"
+        ],
+        "title": "SignedOut",
         "type": "object"
       }
     }
@@ -78,7 +108,7 @@
     },
     "/api/session": {
       "get": {
-        "description": "The person's name, app permissions and HRFlow areas, for the screens.",
+        "description": "The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b).",
         "operationId": "session_info_api_session_get",
         "responses": {
           "200": {
@@ -93,6 +123,44 @@
           }
         },
         "summary": "Session Info"
+      }
+    },
+    "/api/session/end": {
+      "post": {
+        "description": "Signs this browser out of Contracts and Support Desk (one session serves both). HRFlow stays signed in; it is\nasked to end this session's grant, and when it does not answer the session here is ended all the same.",
+        "operationId": "sign_out_api_session_end_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sign Out"
+      }
+    },
+    "/api/session/end-everywhere": {
+      "post": {
+        "description": "Signs the person out everywhere: this session ends first, then HRFlow ends every HRFlow session and grant of\nthe person, and the person's other sessions here end too. If HRFlow does not answer, the reply says that only\nthis browser is signed out.",
+        "operationId": "sign_out_everywhere_api_session_end_everywhere_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sign Out Everywhere"
       }
     }
   }

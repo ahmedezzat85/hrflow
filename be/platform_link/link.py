@@ -2,6 +2,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
@@ -24,6 +25,8 @@ ALLOWED: dict[str, set[tuple[str, str]]] = {
         ("POST", f"{PREFIX}/messages"),
         ("GET", f"{PREFIX}/sign-in/keys"),
         ("POST", f"{PREFIX}/sign-in/token"),
+        ("POST", f"{PREFIX}/sign-in/renew"),
+        ("POST", f"{PREFIX}/sign-in/end"),
     },
 }
 
@@ -61,7 +64,8 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
                  person_signer=None) -> APIRouter:
     """`session_context()` gives a database session (HRFlow's get_db_context). `person_keys` is the public key set
     for person tokens (person_tokens.published_keys); without it the keys endpoint does not exist. `person_signer`
-    signs the tokens a sign-in code is exchanged for (SIGN-2c); without it the token endpoint does not exist."""
+    signs the tokens a sign-in code is exchanged for (SIGN-2c) and renewed tokens (SIGN-3b); without it the token
+    and renewal endpoints do not exist."""
 
     async def service_caller(request: Request) -> CallerIdentity:
         route = request.scope.get("route")
@@ -104,6 +108,33 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
             status, headers, content = await run_in_threadpool(run)
             return Response(content=content, status_code=status, media_type="application/json",
                             headers={k: v for k, v in headers.items() if k.lower() != "content-type"})
+
+        @router.post("/sign-in/renew")
+        async def sign_in_renew(request: Request, caller: CallerIdentity = Depends(service_caller)) -> Response:
+            """A new person token for a renewal credential (OAuth 2 refresh grant, form body). The credential stays."""
+            body = (await request.body()).decode("utf-8", errors="replace")
+
+            def run():
+                with session_context() as session:
+                    return sign_in.renew(session, person_signer, caller.service, body)
+
+            status, headers, content = await run_in_threadpool(run)
+            return Response(content=content, status_code=status, media_type="application/json",
+                            headers={k: v for k, v in headers.items() if k.lower() != "content-type"})
+
+        from platform_link import sign_out
+
+        @router.post("/sign-in/end")
+        async def sign_in_end(request: Request, caller: CallerIdentity = Depends(service_caller)) -> Response:
+            """Ends the grant of a session the service ended, or every session of the person (SIGN-4b, form body)."""
+            body = (await request.body()).decode("utf-8", errors="replace")
+
+            def run():
+                with session_context() as session:
+                    return sign_out.end(session, caller.service, body)
+
+            status, content = await run_in_threadpool(run)
+            return JSONResponse(content, status_code=status, headers={"Cache-Control": "no-store"})
 
     @router.post("/messages")
     async def receive_message(request: Request, caller: CallerIdentity = Depends(service_caller)) -> dict:

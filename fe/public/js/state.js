@@ -1,5 +1,6 @@
 let employees = [];
 let requests = [];
+let requestsOnly = false; // SIGN-6e: only the request list was loaded (requests.js loadRequestsOnly)
 let allVacationHistory = [];
 
 // An employee is on leave today if their status says so or an approved

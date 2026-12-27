@@ -165,6 +165,22 @@ async def refuse_cross_site_writes(request: Request, call_next):
 
 
 @app.middleware("http")
+async def refuse_cross_site_reads(request: Request, call_next):
+    """SIGN-5b, link on only: a page on another hostname cannot read under /api (browser_reads.py). Skipped, like
+    the write check, when ALLOWED_ORIGINS is "*" (local prototyping; refused in production)."""
+    if Config.PLATFORM_LINK_ENABLED and Config.ALLOWED_ORIGINS != "*":
+        from browser_reads import allowed_origins, read_refusal
+        headers = {k: request.headers[k] for k in ("origin", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest")
+                   if k in request.headers}
+        reason = read_refusal(request.method, request.url.path, headers, request.headers.get("host", ""),
+                              allowed_origins(Config.ALLOWED_ORIGINS))
+        if reason:
+            logger.warning("Refused cross-site %s %s: %s", request.method, request.url.path, reason)
+            return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -264,6 +280,11 @@ if Config.PLATFORM_LINK_ENABLED:
     _person_signer = make_person_signer()
     app.include_router(build_router(make_verifier(), get_db_context, published_keys(_person_signer), _person_signer))
     app.include_router(build_authorize_router())  # GET /api/auth/app/authorize, the browser's sign-in step (SIGN-2c)
+    from routers import home as home_router
+
+    app.include_router(home_router.router)  # GET /api/home/waiting, what waits on each home card (SIGN-6e)
+    from platform_link.sign_out import build_router as build_sign_out_router
+    app.include_router(build_sign_out_router())  # sign out everywhere, own and by an administrator (SIGN-4b)
     logger.info("Platform link on: /internal/v1 accepts calls from listed services")
 
 

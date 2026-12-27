@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -54,14 +55,16 @@ def _public_pem(key: Ed25519PrivateKey) -> bytes:
 SUPPORT_KEY = Ed25519PrivateKey.generate()
 support_signer = ServiceSigner("support", "support-test-1", _private_pem(SUPPORT_KEY))
 person_signer = PersonSigner("hrflow-person-test", _private_pem(Ed25519PrivateKey.generate()))
-# HRFlow's side of the service identity check: Support may call exactly these two endpoints.
+# HRFlow's side of the service identity check: Support may call exactly these endpoints.
 hrflow_checks = ServiceVerifier("hrflow", {"support-test-1": ("support", _public_pem(SUPPORT_KEY))},
-                                {"support": {("POST", si.TOKEN_PATH), ("GET", si.KEYS_PATH)}})
+                                {"support": {("POST", si.TOKEN_PATH), ("GET", si.KEYS_PATH), ("POST", si.RENEW_PATH),
+                                             ("POST", si.END_PATH)}})
 
 
 class FakeHRFlow:
     """Answers like HRFlow: the authorize step is done by the test (`approve`), the code exchange checks the service
-    identity, the redirect address and the PKCE verifier, and a code works once."""
+    identity, the redirect address and the PKCE verifier, and a code works once. A renewal (SIGN-3b) answers with
+    `renew_answer`: "token" (with `renew_permissions` when set), "ended", "no_access" or "unavailable"."""
 
     def __init__(self):
         self.codes: dict[str, tuple[str, dict]] = {}
@@ -71,6 +74,16 @@ class FakeHRFlow:
         self.raise_error: Exception | None = None
         self.audience = "support"
         self.answer_override: dict | None = None
+        self.grants: dict[str, tuple[str, dict]] = {}  # renewal credential -> (grant id, person)
+        self.renewals: list[dict] = []
+        self.renew_answer = "token"
+        self.renew_permissions: list[str] | None = None
+        self.renew_areas: list[str] | None = None
+        self.renew_delay = 0.0
+        self.renew_gate: threading.Event | None = None  # when set, renew waits for it (bounded)
+        self.access_version = 7
+        self.ends: list[dict] = []  # sign-out calls (SIGN-4b)
+        self.end_answer = "ok"  # or "unavailable"
 
     def approve(self, authorize_url: str, person: dict) -> dict:
         q = {k: v[0] for k, v in parse_qs(urlparse(authorize_url).query).items()}
@@ -85,6 +98,10 @@ class FakeHRFlow:
             return httpx.Response(refused.status, json={"detail": "service call refused"})
         if request.url.path == si.KEYS_PATH:
             return httpx.Response(200, json=key_set(person_signer))
+        if request.url.path == si.RENEW_PATH:
+            return self.renew(request)
+        if request.url.path == si.END_PATH:
+            return self.end(request)
         self.exchanges += 1
         if self.raise_error:
             raise self.raise_error
@@ -97,13 +114,59 @@ class FakeHRFlow:
         if (person is None or challenge != expected or form.get("redirect_uri") != RETURN_URL
                 or form.get("grant_type") != "authorization_code" or form.get("client_id") != "support"):
             return httpx.Response(400, json={"error": "invalid_grant"})
-        answer = {"access_token": person_signer.token(audience=self.audience, grant_id=f"g-{secrets.token_hex(4)}",
-                                                      access_version=7, **person),
-                  "token_type": "Bearer", "expires_in": 3600, "refresh_token": secrets.token_urlsafe(32),
+        grant_id, credential = f"g-{secrets.token_hex(4)}", secrets.token_urlsafe(32)
+        self.grants[credential] = (grant_id, person)
+        answer = {"access_token": person_signer.token(audience=self.audience, grant_id=grant_id,
+                                                      access_version=self.access_version, **person),
+                  "token_type": "Bearer", "expires_in": 3600, "refresh_token": credential,
                   "scope": "apps"}
         if self.answer_override is not None:
             answer.update(self.answer_override)
             answer = {k: v for k, v in answer.items() if v is not ...}
+        self.issued.append(answer)
+        return httpx.Response(200, json=answer)
+
+    def end(self, request: httpx.Request) -> httpx.Response:
+        """Like HRFlow's sign-in/end: ends the grant, or with everywhere=1 every grant of the person."""
+        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        self.ends.append(form)
+        if self.raise_error:
+            raise self.raise_error
+        if self.end_answer == "unavailable":
+            return httpx.Response(503, json={"error": "temporarily_unavailable"})
+        grant = self.grants.pop(form.get("token"), None)
+        if form.get("everywhere") != "1":
+            return httpx.Response(200, json={"ended": "grant"})
+        if grant is None:
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        for credential, (_, person) in list(self.grants.items()):
+            if person["public_id"] == grant[1]["public_id"]:
+                del self.grants[credential]
+        return httpx.Response(200, json={"ended": "everywhere", "hrflow_sessions": 1})
+
+    def renew(self, request: httpx.Request) -> httpx.Response:
+        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        self.renewals.append(form)
+        if self.renew_delay:
+            time.sleep(self.renew_delay)
+        if self.renew_gate is not None:
+            assert self.renew_gate.wait(10), "made-up HRFlow: the other requests never joined"
+        if self.raise_error:
+            raise self.raise_error
+        grant_id, person = self.grants.get(form.get("refresh_token"), (None, None))
+        if person is None or form.get("grant_type") != "refresh_token" or self.renew_answer == "ended":
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        if self.renew_answer == "no_access":
+            return httpx.Response(403, json={"error": "access_denied"})
+        if self.renew_answer == "unavailable":
+            return httpx.Response(503, json={"error": "temporarily_unavailable"})
+        if self.renew_permissions is not None:
+            person = dict(person, permissions=self.renew_permissions)
+        if self.renew_areas is not None:
+            person = dict(person, hrflow_areas=self.renew_areas)
+        answer = {"access_token": person_signer.token(audience=self.audience, grant_id=grant_id,
+                                                      access_version=self.access_version, **person),
+                  "token_type": "Bearer", "expires_in": 3600, "refresh_token": form["refresh_token"], "scope": "apps"}
         self.issued.append(answer)
         return httpx.Response(200, json=answer)
 
@@ -185,7 +248,7 @@ def test_sign_in_makes_a_session_and_opens_the_wanted_page(app, hrflow):
     me = browser.get("/api/session")
     assert me.status_code == 200
     assert me.json() == {"name": "Mona Example", "permissions": ["contracts.agreement.read", "desk.ticket.read"],
-                         "hrflow_areas": ["finance", "hr"]}
+                         "hrflow_areas": ["finance", "hr"], "hrflow_url": HRFLOW}
     assert browser.get("/api/contracts/items/c-1").json() == {"id": "c-1"}
 
 
@@ -376,7 +439,8 @@ def _latest(s) -> AppSession:
                      .order_by(AppSession.created_at.desc())).first()
 
 
-def test_an_ended_or_run_out_session_is_signed_out(app, hrflow):
+def test_an_ended_session_or_a_run_out_one_hrflow_will_not_renew_is_signed_out(app, hrflow):
+    hrflow.renew_answer = "ended"
     sessions = app.state.sessions
     run_out, ended = _browser(app), _browser(app)
     token = context.set_actor(context.Actor(kind="system", service="support"))

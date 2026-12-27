@@ -45,12 +45,32 @@ class LoginResponse(BaseModel):
     # Contracts and Support Desk links for the apps this person has (SIGN-1a). Empty unless
     # PLATFORM_LINK_ENABLED is on and PLATFORM_SUPPORT_PUBLIC_URL is set; the page then shows names as text.
     app_links: List["AppLink"] = Field(default_factory=list)
+    # SIGN-6c, for the home page. While PLATFORM_LINK_ENABLED is off, apps and hrflow_areas are empty and landing is
+    # "portal", except "home" for a person with app permissions only (the home page then has no cards):
+    # - apps: the apps this person may use (hrflow, contracts, desk). HRFlow counts as one app. A Contracts or
+    #   Support Desk url (the first page this person may open there) is set only when PLATFORM_SUPPORT_PUBLIC_URL
+    #   is; HRFlow's is null (this site).
+    # - hrflow_areas: the HRFlow areas for the cards (finance, payroll, hr, system), the strip's own rule.
+    # - landing: where the page goes after sign-in when no saved link is open: "portal" (as today), "home", or
+    #   "app" (the only app, apps[0].url).
+    apps: List["HomeApp"] = Field(default_factory=list)
+    hrflow_areas: List[str] = Field(default_factory=list)
+    landing: str = "portal"
+    # True only while PLATFORM_LINK_ENABLED is on (SIGN-4b): the account menu and the Access page then offer
+    # "Sign out everywhere". Off, the screens stay as they were.
+    sign_out_everywhere: bool = False
 
 
 class AppLink(BaseModel):
     app: str
     name: str
     url: str
+
+
+class HomeApp(BaseModel):
+    id: str
+    name: str
+    url: Optional[str] = None
 
 
 LoginResponse.model_rebuild()

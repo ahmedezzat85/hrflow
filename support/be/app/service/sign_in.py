@@ -9,7 +9,27 @@ started it.
 Every route needs a permission, unless it is on the short public lists below; `unguarded_routes` finds any route on
 neither, and a test fails on it.
 
-Renewal (SIGN-3b) is not here yet: when the token runs out, the session gives 401 until the person signs in again.
+Renewal (SIGN-3b): on a request, when the token has under 5 minutes left (or has run out) or the session is marked
+"must renew", this backend asks HRFlow's /internal/v1/sign-in/renew for a new token with the kept renewal credential.
+One request renews and the others in this process wait and share its outcome, also "unavailable". Between
+processes a row lock lets one renew and the others then use its new token; each process learns "unavailable" for
+itself. The next request after a failed renewal tries again.
+
+| HRFlow answers         | Support does                                                                      |
+|------------------------|-----------------------------------------------------------------------------------|
+| a new token            | continues with the new permissions                                                |
+| session ended          | ends its session: 401 "signed out"                                                |
+| no app permission left | ends its session: 403 "no access"                                                 |
+| unavailable            | continues until the token expires, then 503 "sign-in unavailable"; session kept |
+|                        | (503 at once for a session marked "must renew")                                 |
+
+Access removal (SIGN-4a): HRFlow's `access.changed` message ends every session of a person who is no longer active,
+and marks the others "must renew", so their next request asks HRFlow first. A marked session is refused with 503
+while HRFlow cannot answer. The message is only a signal; the truth comes from the renewal, so a late, repeated or
+lost message does no harm.
+
+Last action: a request is a real action unless the screen sends `X-Background-Refresh: 1`. Its time is saved at most
+once a minute and sent with each renewal, for HRFlow's idle limit.
 """
 import base64
 import dataclasses
@@ -20,9 +40,11 @@ import json
 import logging
 import re
 import secrets
+import threading
 import time
 import uuid
 from collections.abc import Callable
+from typing import Literal
 from urllib.parse import urlencode
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -38,6 +60,7 @@ from platform_kit import context
 from platform_kit.person_auth import PersonAuthError, PersonVerifier, http_key_source, known_areas
 from platform_kit.service_auth import ServiceSigner
 
+from app.service import audit
 from app.service.internal import service_caller
 from app.service.models import AppSession
 
@@ -51,6 +74,11 @@ DEFAULT_PAGE = "/contracts"
 AUTHORIZE_PATH = "/api/auth/app/authorize"
 TOKEN_PATH = "/internal/v1/sign-in/token"
 KEYS_PATH = "/internal/v1/sign-in/keys"
+RENEW_PATH = "/internal/v1/sign-in/renew"
+END_PATH = "/internal/v1/sign-in/end"
+RENEW_BEFORE = dt.timedelta(minutes=5)  # renew when the token has less than this left
+ACTION_EVERY = dt.timedelta(minutes=1)  # the last action is saved at most this often
+BACKGROUND_HEADER = "X-Background-Refresh"  # "1" on requests that are not a person's action
 
 # Routes that need no permission. Keep these lists short; everything else needs require_permission/require_app.
 PUBLIC_ROUTES = {
@@ -72,6 +100,11 @@ PUBLIC_MOUNTS = {"/assets"}
 # Routes that need a session but no particular permission.
 SIGNED_IN_ROUTES = {
     ("GET", "/api/session"),
+}
+# Sign-out (SIGN-4b): needs the browser's session id but no renewal, so a person can sign out while HRFlow is down.
+SIGN_OUT_ROUTES = {
+    ("POST", "/api/session/end"),
+    ("POST", "/api/session/end-everywhere"),
 }
 
 # A wanted page: a plain path under /contracts or /desk, with an optional simple query. No other host, no "//",
@@ -136,7 +169,8 @@ class Crypto:
 
 
 class SignInFailed(Exception):
-    """`kind` is "refused" (the code or the person was refused) or "unavailable" (HRFlow could not answer)."""
+    """`kind` is "refused" (the code or the person was refused), "no_access" (no app permission left, at renewal) or
+    "unavailable" (HRFlow could not answer)."""
 
     def __init__(self, kind: str, reason: str):
         super().__init__(reason)
@@ -178,6 +212,59 @@ class HRFlowSignIn:
             return body
         if r.status_code == 400:
             raise SignInFailed("refused", "HRFlow refused the code")
+        if r.status_code in (401, 403, 404, 405):
+            log.warning("HRFlow refused this service's identity (HTTP %s): check the keys, the address and that the "
+                        "link is on there", r.status_code, extra={"event": "sign_in_setup_problem"})
+        raise SignInFailed("unavailable", f"HTTP {r.status_code}")
+
+
+    def renew(self, credential: str, last_action_at: dt.datetime, person_id: str) -> dict:
+        """A new token for the renewal credential. The credential stays the same; HRFlow does not replace it."""
+        import httpx
+
+        form = {"grant_type": "refresh_token", "refresh_token": credential, "client_id": SERVICE,
+                "last_action_at": str(int(last_action_at.timestamp()))}
+        try:
+            r = self.client.post(f"{self.base}{RENEW_PATH}", data=form,
+                                 headers=self.signer.headers("hrflow", person_id))
+        except httpx.HTTPError as exc:
+            raise SignInFailed("unavailable", type(exc).__name__)
+        try:
+            body = r.json()
+        except ValueError:
+            body = None
+        if r.status_code == 200:
+            if not isinstance(body, dict) or not isinstance(body.get("access_token"), str) or not body["access_token"]:
+                raise SignInFailed("unavailable", "HRFlow's answer lacks the token")
+            return body
+        error = body.get("error") if isinstance(body, dict) else None
+        if r.status_code == 400 and error == "invalid_grant":
+            raise SignInFailed("refused", "HRFlow: the session ended")
+        if r.status_code == 403 and error == "access_denied":
+            raise SignInFailed("no_access", "HRFlow: no app permission left")
+        if r.status_code in (401, 403, 404, 405):
+            log.warning("HRFlow refused this service's identity (HTTP %s): check the keys, the address and that the "
+                        "link is on there", r.status_code, extra={"event": "sign_in_setup_problem"})
+        raise SignInFailed("unavailable", f"HTTP {r.status_code}")
+
+    def end(self, credential: str, person_id: str, everywhere: bool = False) -> None:
+        """Tells HRFlow this session ended: HRFlow ends its grant, or with `everywhere` every session of the person.
+        Raises SignInFailed: "refused" when HRFlow no longer knows the grant, "unavailable" when it did not answer."""
+        import httpx
+
+        form = {"token": credential, **({"everywhere": "1"} if everywhere else {})}
+        try:
+            r = self.client.post(f"{self.base}{END_PATH}", data=form, headers=self.signer.headers("hrflow", person_id))
+        except httpx.HTTPError as exc:
+            raise SignInFailed("unavailable", type(exc).__name__)
+        if r.status_code == 200:
+            return
+        try:
+            error = r.json().get("error")
+        except (ValueError, AttributeError):
+            error = None
+        if r.status_code == 400 and error == "invalid_grant":
+            raise SignInFailed("refused", "HRFlow: the grant had ended")
         if r.status_code in (401, 403, 404, 405):
             log.warning("HRFlow refused this service's identity (HTTP %s): check the keys, the address and that the "
                         "link is on there", r.status_code, extra={"event": "sign_in_setup_problem"})
@@ -234,6 +321,8 @@ def apply_person(row: AppSession, person) -> None:
     row.grant_id = person.grant_id
     row.token_expires_at = dt.datetime.fromtimestamp(person.expires_at, dt.timezone.utc)
     row.access_version = person.access_version
+    if row.must_renew_version is not None and row.must_renew_version <= person.access_version:
+        row.must_renew_version = None  # a newer mark stays (SIGN-3b)
 
 
 def _set_cookie(response, name: str, value: str, max_age: int | None) -> None:
@@ -249,25 +338,181 @@ def _no_store(response):
     return response
 
 
-def _load_session(request: Request, raw: str) -> SignedIn | None:
-    now = request.app.state.sign_in.clock()
-    with request.app.state.sessions() as s:
-        row = s.scalars(select(AppSession).where(AppSession.session_hash == session_hash(raw),
-                                                 AppSession.ended_at.is_(None))).first()
-    if row is None or row.token_expires_at <= now:
-        return None
+def _signed_in(row: AppSession) -> SignedIn:
     return SignedIn(row.id, row.person_id, row.person_name, frozenset(row.permissions), row.grant_id,
                     frozenset(known_areas(row.hrflow_areas or [])))
 
 
+def _renewal_due(row: AppSession, now: dt.datetime) -> bool:
+    return row.must_renew_version is not None or row.token_expires_at - now < RENEW_BEFORE
+
+
+def _action_due(row: AppSession, now: dt.datetime, background: bool) -> bool:
+    return not background and now - row.last_action_at >= ACTION_EVERY
+
+
+def _locked(s, row_id: str) -> AppSession | None:
+    """The live session row, locked until the end of the transaction: other processes wait for it."""
+    return s.scalars(select(AppSession).where(AppSession.id == row_id, AppSession.ended_at.is_(None))
+                     .with_for_update()).first()
+
+
+def _record_action(sessions, row_id: str, now: dt.datetime) -> None:
+    """Saves the last action, checked again under the row lock, so concurrent requests write it once a minute."""
+    with sessions() as s:
+        row = _locked(s, row_id)
+        if row is not None and _action_due(row, now, False):
+            row.last_action_at = now
+        s.commit()
+
+
+class _Refused(Exception):
+    def __init__(self, status: int, detail: str):
+        self.status, self.detail = status, detail
+
+
+class _Flight:
+    """One renewal of one session in this process. Requests that arrive while it runs wait and share its outcome
+    (a SignedIn or a _Refused). It is forgotten when it ends, so the next request after it may try again."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.outcome: SignedIn | _Refused | None = None
+
+
+_flights: dict[str, _Flight] = {}
+_flights_guard = threading.Lock()
+FLIGHT_WAIT = 30  # seconds a request waits for another one's renewal
+
+
+def _join_flight(row_id: str) -> tuple[_Flight, bool]:
+    """The running renewal of this session and False, or a new one and True (this request then renews)."""
+    with _flights_guard:
+        flight = _flights.get(row_id)
+        if flight is not None:
+            return flight, False
+        flight = _flights[row_id] = _Flight()
+        return flight, True
+
+
+def _land(row_id: str, flight: _Flight, outcome) -> None:
+    flight.outcome = outcome
+    with _flights_guard:
+        if _flights.get(row_id) is flight:
+            del _flights[row_id]
+    flight.done.set()
+
+
+def _unavailable_now(row: AppSession, sign_in: "SignIn") -> bool:
+    """Whether a request must stop when HRFlow cannot renew: the token has run out (the clock is read again, as the
+    call may have taken a while), or the session is marked "must renew" (its permissions may be out of date)."""
+    return row.must_renew_version is not None or row.token_expires_at <= sign_in.clock()
+
+
+def _renew(s, row: AppSession, sign_in: SignIn, now: dt.datetime) -> None:
+    """Asks HRFlow for a new token and applies the answer. Raises _Refused after ending the session, or when HRFlow
+    cannot answer and the session cannot go on with what it has (the session is then kept)."""
+    try:
+        answer = sign_in.hrflow.renew(sign_in.crypto.open_credential(row.renewal_credential), row.last_action_at,
+                                      row.person_id)
+        person = sign_in.verifier.verify(answer["access_token"])
+    except SignInFailed as failed:
+        if failed.kind in ("refused", "no_access"):
+            end_session(s, row, now)
+            s.commit()
+            log.info("session ended at renewal: %s", failed.reason, extra={"event": "session_end"})
+            if failed.kind == "no_access":
+                raise _Refused(403, "no access")
+            raise _Refused(401, "signed out")
+        reason = failed.reason
+    except PersonAuthError as refused:
+        reason = f"token refused: {refused.reason}"
+    else:
+        if person.public_id != row.person_id or person.grant_id != row.grant_id:
+            end_session(s, row, now)
+            s.commit()
+            log.warning("session ended at renewal: the token names another person or grant",
+                        extra={"event": "session_end"})
+            raise _Refused(401, "signed out")
+        if not person.permissions:
+            end_session(s, row, now)
+            s.commit()
+            log.info("session ended at renewal: no app permission left", extra={"event": "session_end"})
+            raise _Refused(403, "no access")
+        apply_person(row, person)
+        log.info("session renewed", extra={"event": "session_renewed"})
+        return
+    log.warning("renewal not possible now: %s", reason, extra={"event": "renewal_unavailable"})
+    if _unavailable_now(row, sign_in):
+        s.commit()  # the last action, if it moved
+        raise _Refused(503, "sign-in unavailable")
+
+
+def _renew_leading(request: Request, row_id: str, background: bool) -> SignedIn:
+    sign_in: SignIn = request.app.state.sign_in
+    with request.app.state.sessions() as s:
+        row = _locked(s, row_id)
+        if row is None:
+            raise _Refused(401, "signed out")
+        now = sign_in.clock()
+        if _action_due(row, now, background):
+            row.last_action_at = now
+        if _renewal_due(row, now):  # another process may have renewed it while this one waited for the lock
+            _renew(s, row, sign_in, now)
+        s.commit()
+        return _signed_in(row)
+
+
+def _load_session(request: Request, raw: str, background: bool) -> SignedIn:
+    """The session behind the browser's id, renewed when due. Raises _Refused."""
+    sign_in: SignIn = request.app.state.sign_in
+    sessions = request.app.state.sessions
+    now = sign_in.clock()
+    with sessions() as s:
+        row = s.scalars(select(AppSession).where(AppSession.session_hash == session_hash(raw),
+                                                 AppSession.ended_at.is_(None))).first()
+        if row is None:
+            raise _Refused(401, "signed out")
+        context.set_actor(context.Actor(kind="person", person_id=row.person_id))
+        row_id, due, acted = row.id, _renewal_due(row, now), _action_due(row, now, background)
+        signed_in = _signed_in(row)
+    if not due:
+        if acted:
+            _record_action(sessions, row_id, now)
+        return signed_in
+
+    flight, leading = _join_flight(row_id)
+    if leading:
+        try:
+            outcome = _renew_leading(request, row_id, background)
+        except _Refused as refused:
+            _land(row_id, flight, refused)
+            raise
+        except BaseException:
+            _land(row_id, flight, _Refused(503, "sign-in unavailable"))
+            raise
+        _land(row_id, flight, outcome)
+        return outcome
+    if not flight.done.wait(FLIGHT_WAIT):
+        raise _Refused(503, "sign-in unavailable")
+    if isinstance(flight.outcome, _Refused):
+        raise flight.outcome
+    if acted:
+        _record_action(sessions, row_id, sign_in.clock())
+    return flight.outcome
+
+
 async def current_session(request: Request) -> SignedIn:
-    """The signed-in person, or 401. Async on purpose: the person it sets as actor reaches the request log."""
+    """The signed-in person, or 401 (403 when renewal found no app permission left, 503 when the token ran out and
+    HRFlow cannot renew it). Async on purpose: the person it sets as actor reaches the request log."""
     raw = request.cookies.get(SESSION_COOKIE)
     if request.app.state.sign_in is None or not raw or len(raw) > 200:
         raise HTTPException(status_code=401, detail="signed out")
-    signed_in = await run_in_threadpool(_load_session, request, raw)
-    if signed_in is None:
-        raise HTTPException(status_code=401, detail="signed out")
+    background = request.headers.get(BACKGROUND_HEADER) == "1"
+    try:
+        signed_in = await run_in_threadpool(_load_session, request, raw, background)
+    except _Refused as refused:
+        raise HTTPException(status_code=refused.status, detail=refused.detail)
     context.set_actor(context.Actor(kind="person", person_id=signed_in.person_id))
     request.state.signed_in = signed_in
     return signed_in
@@ -296,11 +541,42 @@ def require_app(app: str):
     return _guard(lambda perms: any(p.startswith(prefix) for p in perms), f"{app}.*")
 
 
+async def session_to_end(request: Request) -> str | None:
+    """The browser's session id for sign-out, or None. No renewal: signing out works while HRFlow is down."""
+    raw = request.cookies.get(SESSION_COOKIE)
+    if request.app.state.sign_in is None or not raw or len(raw) > 200:
+        return None
+    return raw
+
+
 def end_session(s, row: AppSession, now: dt.datetime | None = None) -> None:
-    """Ends a session (sign-out and fast removal use this later). The audit records it with the current actor."""
+    """Ends a session (sign-out, access removal, a refused renewal). The audit records it with the current actor."""
     if row.ended_at is None:
         row.ended_at = now or dt.datetime.now(dt.timezone.utc)
         row.renewal_credential = ""
+
+
+def apply_access_change(s, envelope) -> None:
+    """Handler of `access.changed` v1 (SIGN-4a), in the inbox transaction. Not active: ends all the person's
+    sessions. Active: marks those whose token is older than this change "must renew". The rows are locked, so a
+    renewal running at the same moment finishes first and keeps this newer mark (see apply_person)."""
+    person_id, version = envelope.payload["person_id"], envelope.record_version
+    if person_id != envelope.record_id:
+        raise HTTPException(status_code=422, detail="message does not match its contract")
+    rows = s.scalars(select(AppSession).where(AppSession.person_id == person_id, AppSession.ended_at.is_(None))
+                     .order_by(AppSession.id).with_for_update()).all()
+    if not envelope.payload["active"]:
+        now = dt.datetime.now(dt.timezone.utc)
+        for row in rows:
+            end_session(s, row, now)
+        log.info("access removed: %d session(s) ended", len(rows), extra={"event": "access_removed"})
+        return
+    marked = 0
+    for row in rows:
+        if row.access_version < version and (row.must_renew_version or 0) < version:
+            row.must_renew_version = version
+            marked += 1
+    log.info("access changed: %d session(s) must renew", marked, extra={"event": "access_changed"})
 
 
 # ---- route coverage ---------------------------------------------------------------------------------------------
@@ -331,6 +607,8 @@ def unguarded_routes(app) -> list[str]:
                 ok = True
             elif (method, path) in SIGNED_IN_ROUTES:
                 ok = current_session in calls
+            elif (method, path) in SIGN_OUT_ROUTES:
+                ok = session_to_end in calls
             else:
                 ok = any(getattr(c, "__support_permission__", None) for c in calls)
             if not ok:
@@ -429,11 +707,111 @@ class SessionInfo(BaseModel):
     permissions: list[str]
     # The HRFlow areas the app shell may link to: names from finance, payroll, hr, system.
     hrflow_areas: list[str]
+    # HRFlow's address as the browser sees it (SUPPORT_HRFLOW_PUBLIC_URL), for the shell's links; null hides them.
+    hrflow_url: str | None
 
 
 @router.get("", response_model=SessionInfo)
-async def session_info(response: Response, signed_in: SignedIn = Depends(current_session)) -> SessionInfo:
-    """The person's name, app permissions and HRFlow areas, for the screens."""
+async def session_info(request: Request, response: Response,
+                       signed_in: SignedIn = Depends(current_session)) -> SessionInfo:
+    """The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b)."""
     response.headers["Cache-Control"] = "no-store"
     return SessionInfo(name=signed_in.name, permissions=sorted(signed_in.permissions),
-                       hrflow_areas=sorted(signed_in.hrflow_areas))
+                       hrflow_areas=sorted(signed_in.hrflow_areas),
+                       hrflow_url=request.app.state.sign_in.hrflow_public_url or None)
+
+
+# ---- sign-out (SIGN-4b) -----------------------------------------------------------------------------------------
+
+
+class SignedOut(BaseModel):
+    # "apps": this session ended and HRFlow is still signed in, so opening an app signs in again at once.
+    # "everywhere": every session of the person ended, in every browser and both services; API tokens stay.
+    # "here_only": this session ended, but HRFlow did not answer, so the person may still be signed in elsewhere.
+    signed_out: Literal["apps", "everywhere", "here_only"]
+
+
+# The audit reason of each sign-out: the person is the actor and the ended session the row. This browser's session
+# ends with its reason before HRFlow is asked, so "sign out everywhere" is recorded also when HRFlow does not answer.
+SIGN_OUT_REASON = "sign out"
+EVERYWHERE_REASON = "sign out everywhere"
+EVERYWHERE_OTHERS_REASON = "sign out everywhere: another session of the person"
+
+
+def _end_here(request: Request, raw: str, reason: str) -> tuple[str | None, str] | None:
+    """Ends this browser's session first and commits; returns (renewal credential, person id), or None when there
+    was no live session. The credential is None when it cannot be read; the session ends all the same."""
+    sign_in: SignIn = request.app.state.sign_in
+    with request.app.state.sessions() as s:
+        row = s.scalars(select(AppSession).where(AppSession.session_hash == session_hash(raw),
+                                                 AppSession.ended_at.is_(None)).with_for_update()).first()
+        if row is None:
+            return None
+        context.set_actor(context.Actor(kind="person", person_id=row.person_id))
+        try:
+            credential: str | None = sign_in.crypto.open_credential(row.renewal_credential)
+        except (InvalidToken, ValueError, TypeError, AttributeError):
+            credential = None
+        person_id = row.person_id
+        with audit.reason(s, reason):
+            end_session(s, row, sign_in.clock())
+        s.commit()
+    return credential, person_id
+
+
+def _end_others(request: Request, person_id: str) -> int:
+    sign_in: SignIn = request.app.state.sign_in
+    with request.app.state.sessions() as s:
+        rows = s.scalars(select(AppSession).where(AppSession.person_id == person_id, AppSession.ended_at.is_(None))
+                         .order_by(AppSession.id).with_for_update()).all()
+        with audit.reason(s, EVERYWHERE_OTHERS_REASON):
+            for row in rows:
+                end_session(s, row, sign_in.clock())
+        s.commit()
+    return len(rows)
+
+
+
+def _signed_out(kind: str) -> JSONResponse:
+    response = JSONResponse({"signed_out": kind})
+    _clear_cookie(response, SESSION_COOKIE)
+    return _no_store(response)
+
+
+@router.post("/end", response_model=SignedOut)
+def sign_out(request: Request, raw: str | None = Depends(session_to_end)):
+    """Signs this browser out of Contracts and Support Desk (one session serves both). HRFlow stays signed in; it is
+    asked to end this session's grant, and when it does not answer the session here is ended all the same."""
+    ended = _end_here(request, raw, SIGN_OUT_REASON) if raw else None
+    if ended is not None:
+        credential, person_id = ended
+        try:
+            if credential is None:
+                raise SignInFailed("unavailable", "the renewal credential could not be read")
+            request.app.state.sign_in.hrflow.end(credential, person_id)
+        except SignInFailed as failed:
+            log.warning("signed out; HRFlow not told: %s", failed.reason, extra={"event": "sign_out_not_told"})
+        log.info("signed out", extra={"event": "sign_out"})
+    return _signed_out("apps")
+
+
+@router.post("/end-everywhere", response_model=SignedOut)
+def sign_out_everywhere(request: Request, raw: str | None = Depends(session_to_end)):
+    """Signs the person out everywhere: this session ends first, then HRFlow ends every HRFlow session and grant of
+    the person, and the person's other sessions here end too. If HRFlow does not answer, the reply says that only
+    this browser is signed out."""
+    ended = _end_here(request, raw, EVERYWHERE_REASON) if raw else None
+    if ended is None:
+        return _no_store(JSONResponse({"detail": "signed out"}, status_code=401))
+    credential, person_id = ended
+    try:
+        if credential is None:
+            raise SignInFailed("unavailable", "the renewal credential could not be read")
+        request.app.state.sign_in.hrflow.end(credential, person_id, everywhere=True)
+    except SignInFailed as failed:
+        log.warning("signed out here only: %s", failed.reason, extra={"event": "sign_out_here_only"})
+        return _signed_out("here_only")
+    others = _end_others(request, person_id)
+    log.info("signed out everywhere: %d other session(s) here ended", others,
+             extra={"event": "sign_out_everywhere"})
+    return _signed_out("everywhere")

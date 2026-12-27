@@ -22,6 +22,14 @@
               <label class="ui-lbl" for="fRoleDescription">Description</label>
               <input id="fRoleDescription" placeholder="What people with this role do" style="height: 36px; padding: 0 10px; border: 1px solid var(--fv-input-border); border-radius: 9px; font-size: 14px; background: var(--fv-surface); color: var(--ink-strong);">
             </div>
+            <div class="form-field access-role-area-field" id="roleAreaField">
+              <label class="ui-lbl" for="fRoleArea">Area</label>
+              <select id="fRoleArea" class="access-role-area-select" onchange="handleRoleAreaChange(event)">
+                <option value="hrflow">HRFlow</option>
+                <option value="apps">Contracts and Support Desk</option>
+              </select>
+              <span class="access-role-area-note">A role holds permissions of one area. A user can have one HRFlow role and one Contracts and Support Desk role. The area cannot be changed later.</span>
+            </div>
           </div>
         </div>
 

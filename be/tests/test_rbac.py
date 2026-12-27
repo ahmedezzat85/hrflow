@@ -2736,7 +2736,10 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path, monkeypatch):
     assert "system_key" not in [c["name"] for c in sa.inspect(engine).get_columns("roles")]
     command.upgrade(cfg, "head")
     with engine.connect() as conn:
-        assert conn.execute(sa.text("SELECT COUNT(*) FROM roles WHERE system_key IS NOT NULL")).scalar() == 5
+        # The five seeded HRFlow roles and the four suggested app roles (SIGN-1c, 0099).
+        keys = {k for (k,) in conn.execute(sa.text("SELECT system_key FROM roles WHERE system_key IS NOT NULL"))}
+        assert keys == {"super_admin", "hr_admin", "financial_admin", "payroll_maker", "employee",
+                        "support_agent", "support_manager", "contracts_officer", "apps_viewer"}
     engine.dispose()
 
 

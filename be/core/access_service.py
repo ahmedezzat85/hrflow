@@ -16,10 +16,37 @@ from core.permission_catalog import (
     CATALOG_BY_KEY,
     closure,
     all_keys,
+    is_app_key,
 )
-from core.rbac_models import RoleDB, PermissionDB, RolePermissionDB, UserRoleDB
+from core.rbac_models import (
+    RoleDB,
+    PermissionDB,
+    RolePermissionDB,
+    UserRoleDB,
+    ROLE_AREAS,
+    ROLE_AREA_HRFLOW,
+    ROLE_AREA_APPS,
+)
 from models_db import UserDB, EmployeeDB
 from deps import audit_log
+from config import Config
+
+
+def _note_access_change(db: Session, *user_ids) -> None:
+    """SIGN-4a: tells company services that these people's access changes, in the same transaction. Nothing while
+    the link is off."""
+    if Config.PLATFORM_LINK_ENABLED:
+        from platform_link import access_changed
+        access_changed.note_many(db, user_ids)
+
+
+def _role_holder_ids(db: Session, role: RoleDB) -> list:
+    """Everyone whose access comes from this role: its assignments and, for the Employee role, every user linked to
+    an employee (the baseline is derived from the link, not assigned)."""
+    ids = {uid for (uid,) in db.query(UserRoleDB.user_id).filter(UserRoleDB.role_id == role.id).all()}
+    if role.system_key == "employee":
+        ids |= {uid for (uid,) in db.query(UserDB.id).filter(UserDB.employee_id.isnot(None)).all()}
+    return sorted(ids)
 
 
 RESERVED_ROLE_NAMES = {
@@ -31,13 +58,25 @@ RESERVED_ROLE_NAMES = {
     "system_admin",
 }
 
-def _assigned_role(user: UserDB) -> Optional[RoleDB]:
+def key_area(key: str) -> str:
+    """The area a permission key belongs to (D-077): Contracts and Support Desk keys are "apps"."""
+    return ROLE_AREA_APPS if is_app_key(key) else ROLE_AREA_HRFLOW
+
+
+def _role_area(role: RoleDB) -> str:
+    return getattr(role, "area", None) or ROLE_AREA_HRFLOW
+
+
+def _assigned_role(user: UserDB, area: str = ROLE_AREA_HRFLOW) -> Optional[RoleDB]:
     """
-    Returns the user's single assigned role (D-011 amendment: one assigned role per user).
-    The derived Employee baseline is never an assigned role. If legacy data still holds
-    more than one row, Super-Admin wins, then the lowest role id.
+    Returns the user's assigned role of one area (D-077: one HRFlow role and one optional
+    app role per user). The derived Employee baseline is never an assigned role. If legacy
+    data still holds more than one row in the area, Super-Admin wins, then the lowest role id.
     """
-    roles = [ur.role for ur in (user.user_roles or []) if ur.role is not None and ur.role.system_key != "employee"]
+    roles = [
+        ur.role for ur in (user.user_roles or [])
+        if ur.role is not None and ur.role.system_key != "employee" and _role_area(ur.role) == area
+    ]
     if not roles:
         return None
     roles.sort(key=lambda r: (0 if r.system_key == "super_admin" else 1, r.id))
@@ -47,7 +86,17 @@ def _assigned_role(user: UserDB) -> Optional[RoleDB]:
 def _role_summary(role: Optional[RoleDB]) -> Optional[Dict[str, Any]]:
     if role is None:
         return None
-    return {"id": role.id, "name": role.name, "system_key": role.system_key}
+    return {"id": role.id, "name": role.name, "system_key": role.system_key, "area": _role_area(role)}
+
+
+def _check_role_area_keys(area: str, keys: Set[str]) -> None:
+    """A role holds permissions of its own area only (D-077). Wrong-area keys are refused with 422."""
+    wrong = sorted(k for k in keys if key_area(k) != area)
+    if wrong:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid permission keys: not part of the role's area '{area}' {wrong}",
+        )
 
 
 class AccessService:
@@ -69,6 +118,7 @@ class AccessService:
                 "description": p.description,
                 "implies": list(p.implies),
                 "assignable": p.assignable,
+                "area": key_area(p.key),
             })
         return [{"group": group, "permissions": perms} for group, perms in grouped.items()]
 
@@ -93,6 +143,7 @@ class AccessService:
                 "description": r.description or "",
                 "system_key": r.system_key,
                 "is_locked": r.is_locked,
+                "area": _role_area(r),
                 "permissions": sorted(perm_keys),
                 "user_count": user_count,
             })
@@ -104,12 +155,23 @@ class AccessService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Role #{role_id} not found")
         return role
 
-    def create_role(self, name: str, description: Optional[str], permissions: List[str], actor_email: str) -> Dict[str, Any]:
+    def create_role(
+        self,
+        name: str,
+        description: Optional[str],
+        permissions: List[str],
+        actor_email: str,
+        area: str = ROLE_AREA_HRFLOW,
+    ) -> Dict[str, Any]:
         """
         Creates a custom role enforcing R8 and R13.
         R13: Name unique, 1-100 chars, not reserved.
         R8: Normalize to closure, reject unknown/non-assignable keys, return implied_added.
+        D-077: the role belongs to one area and holds keys of that area only.
         """
+        area = area or ROLE_AREA_HRFLOW
+        if area not in ROLE_AREAS:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown role area '{area}'.")
         clean_name = (name or "").strip()
         if not (1 <= len(clean_name) <= 100):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Role name must be between 1 and 100 characters.")
@@ -132,6 +194,7 @@ class AccessService:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Invalid permission keys: non-assignable {non_assignable}")
 
         full_closure = closure(requested_set)
+        _check_role_area_keys(area, full_closure)
         implied_added = sorted(list(full_closure - requested_set))
 
         # Insert Role
@@ -140,6 +203,7 @@ class AccessService:
             description=description or "",
             system_key=None,
             is_locked=False,
+            area=area,
             created_at=datetime.utcnow(),
         )
         self.db.add(role)
@@ -166,7 +230,7 @@ class AccessService:
                 actor_email,
                 "role",
                 role.id,
-                f"name={role.name}, perms_count={len(full_closure)}, implied_added={len(implied_added)}",
+                f"name={role.name}, area={area}, perms_count={len(full_closure)}, implied_added={len(implied_added)}",
             )
 
         return {
@@ -175,6 +239,7 @@ class AccessService:
             "description": role.description,
             "system_key": role.system_key,
             "is_locked": role.is_locked,
+            "area": area,
             "permissions": sorted(list(full_closure)),
             "user_count": 0,
             "implied_added": implied_added,
@@ -222,7 +287,16 @@ class AccessService:
                 raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Invalid permission keys: non-assignable {non_assignable}")
 
             full_closure = closure(requested_set)
+            # D-077: the area is fixed at creation; keys must belong to it.
+            _check_role_area_keys(_role_area(role), full_closure)
             implied_added = sorted(list(full_closure - requested_set))
+
+            if Config.PLATFORM_LINK_ENABLED:
+                before = {k for (k,) in self.db.query(PermissionDB.key)
+                          .join(RolePermissionDB, RolePermissionDB.permission_id == PermissionDB.id)
+                          .filter(RolePermissionDB.role_id == role.id).all()}
+                if before != full_closure:
+                    _note_access_change(self.db, *_role_holder_ids(self.db, role))
 
             # Delete existing role permissions
             self.db.query(RolePermissionDB).filter(RolePermissionDB.role_id == role.id).delete()
@@ -261,6 +335,7 @@ class AccessService:
             "description": role.description,
             "system_key": role.system_key,
             "is_locked": role.is_locked,
+            "area": _role_area(role),
             "permissions": sorted(final_perms),
             "user_count": user_count,
             "implied_added": implied_added,
@@ -316,7 +391,7 @@ class AccessService:
         """
         Lists users with search and filter.
         Filters: all | employees | external | archived
-        Row: id, email, name, employee_id, employee_name, is_external, role (single assigned role or null; Employee baseline never listed), archived_at, is_self (the row is the acting user).
+        Row: id, email, name, employee_id, employee_name, is_external, role (HRFlow role or null; Employee baseline never listed), app_role (Contracts and Support Desk role or null), archived_at, is_self (the row is the acting user).
         """
         actor_uid = (actor_user or {}).get("uid") or (actor_user or {}).get("id")
         actor_email = ((actor_user or {}).get("email") or "").strip().lower()
@@ -346,7 +421,7 @@ class AccessService:
             emp_name = u.employee.name if u.employee else None
             is_external = (u.employee_id is None)
 
-            # One assigned role per user; the Employee baseline is derived and never listed
+            # One HRFlow role and one optional app role (D-077); the Employee baseline is derived and never listed
             result.append({
                 "id": u.id,
                 "email": u.email,
@@ -354,7 +429,8 @@ class AccessService:
                 "employee_id": u.employee_id,
                 "employee_name": emp_name,
                 "is_external": is_external,
-                "role": _role_summary(_assigned_role(u)),
+                "role": _role_summary(_assigned_role(u, ROLE_AREA_HRFLOW)),
+                "app_role": _role_summary(_assigned_role(u, ROLE_AREA_APPS)),
                 "archived_at": u.archived_at.isoformat() if u.archived_at else None,
                 "is_self": bool(actor_user) and ((actor_uid is not None and u.id == actor_uid) or (bool(actor_email) and u.email.strip().lower() == actor_email)),
             })
@@ -364,6 +440,21 @@ class AccessService:
         user = self.db.query(UserDB).filter(UserDB.id == user_id).first()
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User #{user_id} not found")
+        return user
+
+    def _lock_user_for_role_change(self, user_id: int) -> UserDB:
+        """Loads the user with a row lock held until commit (PostgreSQL; SQLite has one writer anyway)
+        and reloads its role rows, so checks see the roles as they are after any other change commits."""
+        user = (
+            self.db.query(UserDB)
+            .filter(UserDB.id == user_id)
+            .populate_existing()
+            .with_for_update()
+            .first()
+        )
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User #{user_id} not found")
+        self.db.expire(user, ["user_roles"])
         return user
 
     def _get_assignable_role(self, role_id: int) -> RoleDB:
@@ -381,7 +472,7 @@ class AccessService:
     def create_external_user(self, email: str, name: str, role_id: Optional[int], actor_email: str) -> Dict[str, Any]:
         """
         Creates an external user without linked employee.
-        Requires exactly one role (R3). Rejects duplicate email.
+        Requires one role (R3), of either area (D-077). Rejects duplicate email.
         """
         clean_email = (email or "").strip().lower()
         if not clean_email or "@" not in clean_email:
@@ -411,7 +502,7 @@ class AccessService:
         self.db.add(user)
         self.db.flush()
 
-        self.db.add(UserRoleDB(user_id=user.id, role_id=role.id))
+        self.db.add(UserRoleDB(user_id=user.id, role_id=role.id, area=_role_area(role)))
 
         self.db.commit()
         self.db.refresh(user)
@@ -433,7 +524,8 @@ class AccessService:
             "employee_id": None,
             "employee_name": None,
             "is_external": True,
-            "role": _role_summary(role),
+            "role": _role_summary(role) if _role_area(role) == ROLE_AREA_HRFLOW else None,
+            "app_role": _role_summary(role) if _role_area(role) == ROLE_AREA_APPS else None,
             "archived_at": None,
         }
 
@@ -448,13 +540,26 @@ class AccessService:
         )
         return {r[0] for r in rows}
 
-    def set_user_role(self, user_id: int, role_id: Optional[int], actor_user: dict) -> Dict[str, Any]:
+    def set_user_role(
+        self,
+        user_id: int,
+        role_id: Optional[int],
+        actor_user: dict,
+        area: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """
-        Sets the user's single assigned role, enforcing R1, R2, R3, R9, R11.
-        role_id=None clears the assigned role and is allowed only for a user with a linked
-        employee (who keeps the derived Employee baseline).
+        Sets one of the user's two role slots (D-077), enforcing R1, R2, R3, R9, R11.
+        With a role, the role's own area picks the slot and only that slot is replaced;
+        the other area's role stays untouched. role_id=None clears the slot of `area`
+        (default "hrflow", as before D-077). A user without a linked employee must keep
+        at least one role of either area.
         """
-        user = self.get_user_by_id(user_id)
+        if area is not None and area not in ROLE_AREAS:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown role area '{area}'.")
+
+        # Role changes for one user run one at a time: the user's row is locked before its
+        # roles are read, so two edits of different slots cannot both pass the R3 check.
+        user = self._lock_user_for_role_change(user_id)
         actor_email = (actor_user.get("email") or "").strip().lower()
         actor_uid = actor_user.get("uid") or actor_user.get("id")
 
@@ -472,33 +577,52 @@ class AccessService:
                 detail="Cannot modify roles for an archived user.",
             )
 
-        # R3: External user without employee must always have a role
-        if user.employee_id is None and role_id is None:
+        new_role = self._get_assignable_role(role_id) if role_id is not None else None
+        if new_role is not None:
+            slot = _role_area(new_role)
+            if area is not None and area != slot:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Role '{new_role.name}' belongs to the '{slot}' area, not '{area}'.",
+                )
+        else:
+            slot = area or ROLE_AREA_HRFLOW
+
+        other_slot = ROLE_AREA_APPS if slot == ROLE_AREA_HRFLOW else ROLE_AREA_HRFLOW
+        other_role = _assigned_role(user, other_slot)
+
+        # R3: A user without a linked employee must keep at least one role of either area
+        if user.employee_id is None and new_role is None and other_role is None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A user without a linked employee must always have a role. Archive the user instead.",
             )
 
-        new_role = self._get_assignable_role(role_id) if role_id is not None else None
+        # R2: Last active Super-Admin cannot be revoked (Super-Admin is an HRFlow-area role)
+        if slot == ROLE_AREA_HRFLOW:
+            active_sa_ids = self._get_active_super_admin_user_ids()
+            if user.id in active_sa_ids:
+                will_have_sa = new_role is not None and new_role.system_key == "super_admin"
+                if not will_have_sa and len(active_sa_ids) <= 1:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Cannot revoke the last active Super-Admin.",
+                    )
 
-        # R2: Last active Super-Admin cannot be revoked
-        active_sa_ids = self._get_active_super_admin_user_ids()
-        if user.id in active_sa_ids:
-            will_have_sa = new_role is not None and new_role.system_key == "super_admin"
-            if not will_have_sa and len(active_sa_ids) <= 1:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Cannot revoke the last active Super-Admin.",
-                )
-
-        # Replace every existing row (including any legacy Employee row) with the single role
-        self.db.query(UserRoleDB).filter(UserRoleDB.user_id == user.id).delete()
+        current = _assigned_role(user, slot)
+        if (current.id if current else None) != (new_role.id if new_role else None):
+            _note_access_change(self.db, user.id)
+        # Replace only the rows of this area (including any legacy Employee row in the HRFlow area)
+        self.db.query(UserRoleDB).filter(UserRoleDB.user_id == user.id, UserRoleDB.area == slot).delete(
+            synchronize_session=False
+        )
         self.db.flush()
 
         if new_role is not None:
-            self.db.add(UserRoleDB(user_id=user.id, role_id=new_role.id))
+            self.db.add(UserRoleDB(user_id=user.id, role_id=new_role.id, area=slot))
 
         self.db.commit()
+        self.db.expire(user)
         self.db.refresh(user)
 
         if self.audit_repo:
@@ -508,7 +632,7 @@ class AccessService:
                 actor_email,
                 "user",
                 user.id,
-                f"role={new_role.name if new_role else None}",
+                f"area={slot}, role={new_role.name if new_role else None}",
             )
 
         emp_name = user.employee.name if user.employee else None
@@ -519,7 +643,8 @@ class AccessService:
             "employee_id": user.employee_id,
             "employee_name": emp_name,
             "is_external": user.employee_id is None,
-            "role": _role_summary(new_role),
+            "role": _role_summary(_assigned_role(user, ROLE_AREA_HRFLOW)),
+            "app_role": _role_summary(_assigned_role(user, ROLE_AREA_APPS)),
             "archived_at": None,
         }
 
@@ -551,9 +676,8 @@ class AccessService:
 
         user.archived_at = datetime.utcnow()
         user.archived_by = actor_email
-        self.db.commit()
         from auth import revoke_user_sessions
-        revoke_user_sessions(self.db, user.id)
+        revoke_user_sessions(self.db, user.id, cancel_api_tokens=True)  # commits the archive and the ended sessions
 
         if self.audit_repo:
             audit_log(
@@ -595,6 +719,8 @@ class AccessService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail="An archived user already exists with this email.",
                 )
+            if existing.employee_id is None:
+                _note_access_change(self.db, existing.id)  # gains the derived Employee baseline
             existing.employee_id = employee_id
             if name and not existing.name:
                 existing.name = name
@@ -664,6 +790,7 @@ class AccessService:
         """
         user = self.db.query(UserDB).filter(UserDB.employee_id == employee_id).first()
         if user:
+            _note_access_change(self.db, user.id)
             self.db.delete(user)
             self.db.flush()
 

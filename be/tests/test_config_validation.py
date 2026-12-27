@@ -11,15 +11,13 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _restore_config_after_each_test():
-    """Every test here reloads config.py with made-up settings. Afterwards the environment is put back
-    and config.py reloaded again, so later tests in the same worker (which reload main.py and run
-    Config.validate()) never see a Config left behind by this file."""
+    """Every test here reloads config.py with made-up settings, and a reload can add values from the
+    developer .env file to the environment. Afterwards the environment is put back; conftest's
+    _keep_one_config puts back the Config class the rest of the suite holds."""
     saved = dict(os.environ)
     yield
     os.environ.clear()
     os.environ.update(saved)
-    import config as config_module
-    importlib.reload(config_module)
 
 
 def _fresh_config(monkeypatch, **env_overrides):

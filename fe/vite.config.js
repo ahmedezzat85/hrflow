@@ -14,6 +14,7 @@ const APP_SCRIPT_ORDER = [
   'ui.js',
   'admin-nav.js',
   'router.js',
+  'home.js',
   'session.js',
   'employees.js',
   'employee-pay-analytics.js',

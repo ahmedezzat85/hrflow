@@ -1,11 +1,114 @@
 {
   "contracts": {
-    "title": "Contracts"
+    "title": "Contracts",
+    "subtitle": "Support contracts and renewals"
   },
   "desk": {
-    "title": "Support Desk"
+    "title": "Support Desk",
+    "subtitle": "Tickets and deadlines"
+  },
+  "apps": {
+    "label": "Apps",
+    "home": "Home",
+    "contracts": "Contracts",
+    "desk": "Support Desk",
+    "finance": "Finance",
+    "payroll": "Payroll",
+    "hr": "HR",
+    "system": "System",
+    "opensHrflow": "Opens in HRFlow"
+  },
+  "menu": {
+    "contractsLabel": "Contracts menu",
+    "deskLabel": "Support Desk menu",
+    "directory": "Directory",
+    "setup": "Setup",
+    "dashboard": "Dashboard",
+    "contracts": "Contracts",
+    "renewals": "Renewals",
+    "billing": "Billing requests",
+    "clients": "Clients",
+    "distributors": "Distributors",
+    "import": "Import",
+    "settings": "Settings",
+    "newTicket": "New ticket",
+    "tickets": "Tickets",
+    "faults": "Shared faults",
+    "decisions": "Decisions and unpaid",
+    "collapse": "Collapse",
+    "collapseLabel": "Collapse menu",
+    "expandLabel": "Expand menu",
+    "open": "Menu",
+    "openLabel": "Open the menu",
+    "closeLabel": "Close the menu",
+    "skip": "Skip to content"
+  },
+  "account": {
+    "label": "Account menu, {name}",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "signOut": "Sign out",
+    "signOutHint": "HRFlow stays signed in",
+    "signOutAll": "Sign out everywhere",
+    "signOutAllHint": "Every browser, every app",
+    "signOutFailed": "Sign-out did not finish. Try again."
+  },
+  "states": {
+    "loading": "Loading",
+    "emptyTitle": "Nothing here yet",
+    "plannedText": "This page comes in a later release.",
+    "errorTitle": "The page did not load",
+    "errorText": "Check your connection, then try again.",
+    "retry": "Try again",
+    "noAccessTitle": "You do not have access to this page",
+    "noAccessText": "Ask an administrator if you need it.",
+    "noAppTitle": "You do not have access to {app}",
+    "goHome": "Go home"
   },
   "common": {
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "notFoundText": "The address may be wrong, or the page has moved."
+  },
+  "signIn": {
+    "downTitle": "We cannot check your sign-in right now",
+    "downText": "What you typed stays here. Nothing can be saved until sign-in is back. You can still copy it.",
+    "retry": "Try again",
+    "checking": "Checking",
+    "backTitle": "Sign-in is back",
+    "backText": "What you typed is still here. Save it when ready.",
+    "savesOff": "Saving is switched off until sign-in is back",
+    "downPageTitle": "Sign-in is unavailable",
+    "downPageText": "We cannot check your sign-in right now. Try again in a moment.",
+    "signedOutTitle": "You are signed out",
+    "signedOutText": "Sign in again to go back to {page}.",
+    "signInButton": "Sign in",
+    "onceForAll": "You sign in once for all your apps.",
+    "brandName": "HRFlow",
+    "brandShort": "HF",
+    "brandLine": "One sign-in for HR, Finance, Contracts and Support.",
+    "noAppAccessText": "Your access to this app has ended. Ask an administrator if you need it."
+  },
+  "signOut": {
+    "allTitle": "Sign out everywhere?",
+    "allText": "Every browser and phone, in every app.",
+    "allNote": "Use this if you lost a device or used a shared computer. API tokens are not cancelled.",
+    "allAction": "Sign out everywhere",
+    "cancel": "Cancel",
+    "close": "Close",
+    "failed": "Sign-out did not finish. Try again.",
+    "appsTitle": "You signed out of Contracts and Support",
+    "appsText": "HRFlow is still signed in, so opening an app signs you in again.",
+    "appsNote": "You sign in once for all your apps.",
+    "openAgain": "Open again",
+    "goHome": "Go to Home",
+    "everywhereTitle": "You are signed out everywhere",
+    "everywhereText": "Every browser and every app. Your API tokens still work.",
+    "signIn": "Sign in",
+    "partialTitle": "Signed out here only",
+    "partialText": "HRFlow did not answer, so you may still be signed in elsewhere. Sign in and try again in a moment.",
+    "partialNote": "Contracts and Support Desk in this browser are signed out.",
+    "tryAgain": "Try again",
+    "brand": "One sign-in for HR, Finance, Contracts and Support."
   }
 }

@@ -9,14 +9,10 @@ from unittest.mock import patch, MagicMock
 
 
 @pytest.fixture(autouse=True)
-def _restore_config_after_reload():
-    """_fresh_config reloads the config module, which swaps in a new Config class. Without this,
-    the last reloaded Config (e.g. a postgres URL) leaks into every later test module that reads
-    config.Config, and those tests try to reach PostgreSQL."""
-    import config as config_module
-    original = config_module.Config
+def _reset_engine_after_reload():
+    """_fresh_config reloads config.py (conftest's _keep_one_config puts the original Config back);
+    the engine built from the reloaded settings is dropped too, so later tests never reach PostgreSQL."""
     yield
-    config_module.Config = original
     import db
     db.reset_engine_for_testing(None)
 

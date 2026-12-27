@@ -21,6 +21,19 @@ test.describe('U6 URLs and navigation', () => {
     await expect(page.locator('#adminPageTitle')).toHaveText('Sales & Receivables');
   });
 
+  test('a saved link wins over the page the first data load shows (a person without HR)', async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const url = new URL(route.request().url());
+      const body = url.pathname === '/api/auth/me'
+        ? { portal: 'admin', roles: ['Finance sample'], employee_id: 3, name: 'Hany Nasser', permissions: ['finance.invoice.read', 'finance.payroll.read'] }
+        : [];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await page.goto('/#/payroll', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#a-finance-payroll')).toHaveClass(/active/, { timeout: 15000 });
+    await expect(page).toHaveURL(/#\/payroll/);
+  });
+
   test('reload returns to an employee profile, a report and payroll run step 4', async ({ page }) => {
     await ready(page);
     await page.evaluate(() => viewProfile(1));

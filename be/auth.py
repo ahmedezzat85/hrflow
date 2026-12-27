@@ -221,24 +221,38 @@ def sign_in_with_google_code(code: str, redirect_uri: str, verifier: str, db: Se
     }
 
 
+def _note_access_change(db: Session, user_id) -> None:
+    """SIGN-4a: a session ending tells company services, in the same transaction. Nothing while the link is off."""
+    if Config.PLATFORM_LINK_ENABLED:
+        from platform_link import access_changed
+        access_changed.note(db, user_id)
+
+
 def revoke_session(db: Session, sid: str):
     """Ends one session and deletes its stored refresh token."""
     from models_db import AuthSessionDB
     row = db.get(AuthSessionDB, sid)
     if row is not None and row.revoked_at is None:
+        _note_access_change(db, row.user_id)
         row.revoked_at = datetime.utcnow()
         row.refresh_token_enc = None
         db.commit()
 
 
-def revoke_user_sessions(db: Session, user_id: int):
-    """Ends every session of a user (used when the user is archived) and deletes their stored refresh tokens."""
+def revoke_user_sessions(db: Session, user_id: int, *, cancel_api_tokens: bool, commit: bool = True) -> int:
+    """Ends every session of a user and deletes their stored refresh tokens; returns how many were live. The caller
+    says whether the user's API tokens are cancelled too: yes when archiving or for an administrator's "sign out
+    everywhere", no for a person's own (SIGN-4b). With commit=False everything stays in the caller's transaction."""
     from models_db import AuthSessionDB
-    db.query(AuthSessionDB).filter(
+    _note_access_change(db, user_id)
+    ended = db.query(AuthSessionDB).filter(
         AuthSessionDB.user_id == user_id, AuthSessionDB.revoked_at.is_(None)
     ).update({"revoked_at": datetime.utcnow(), "refresh_token_enc": None}, synchronize_session=False)
-    db.commit()
-    api_tokens.revoke_user_tokens(db, user_id)
+    if cancel_api_tokens:
+        api_tokens.revoke_user_tokens(db, user_id, commit=False)
+    if commit:
+        db.commit()
+    return ended
 
 
 # One in-process lock per session, so concurrent requests carrying the same due token ask Google once.
@@ -261,6 +275,39 @@ def _google_unreachable() -> HTTPException:
                          detail="Could not confirm your session with Google. Try again.")
 
 
+def _session_over(row, user_id: int) -> bool:
+    return (row is None or row.revoked_at is not None or row.user_id != user_id
+            or row.absolute_expires_at <= datetime.utcnow())
+
+
+def confirm_session(db: Session, row, user_id: int, *, required: bool) -> bool:
+    """The session check and the question to Google, shared by HRFlow's own renewal and the renewal of company
+    services (platform_link.sign_in, SIGN-3b). The caller holds `_renew_lock(row.id)`. Google is asked at most once
+    a minute per session. Raises 401 when the session is over, also when Google no longer honours it (the session is
+    then ended). When Google cannot be reached it raises 503 if `required`, else returns False."""
+    db.refresh(row)
+    if _session_over(row, user_id):
+        raise _unauthorized("Invalid or expired session. Please sign in again.")
+    if (datetime.utcnow() - row.last_refreshed_at).total_seconds() <= _RECENT_RENEWAL_SECONDS:
+        return True
+    refresh_token = decrypt_token(row.refresh_token_enc) if row.refresh_token_enc else None
+    try:
+        if not refresh_token:
+            raise google_oauth.GoogleGrantRevoked()
+        google_oauth.refresh_grant(refresh_token)
+    except google_oauth.GoogleGrantRevoked:
+        logger.info("Google no longer honours the refresh token of a session (user_id=%s); ending it", user_id)
+        revoke_session(db, row.id)
+        raise _unauthorized("Your Google session has ended. Please sign in again.")
+    except google_oauth.GoogleUnavailable:
+        if required:
+            raise _google_unreachable()
+        return False
+    row.last_refreshed_at = datetime.utcnow()
+    db.commit()
+    return True
+
+
 def _check_and_renew_session(db: Session, request: Request, payload: dict, user_id: int):
     """Validates the auth_sessions row behind a token and, when the token's `exp` is within half the access
     window (or past), renews it from Google. A renewed token is left on request.state for the cookie
@@ -269,8 +316,7 @@ def _check_and_renew_session(db: Session, request: Request, payload: dict, user_
 
     sid = payload["sid"]
     row = db.get(AuthSessionDB, sid)
-    if (row is None or row.revoked_at is not None or row.user_id != user_id
-            or row.absolute_expires_at <= datetime.utcnow()):
+    if _session_over(row, user_id):
         raise _unauthorized("Invalid or expired session. Please sign in again.")
 
     now = time.time()
@@ -286,25 +332,8 @@ def _check_and_renew_session(db: Session, request: Request, payload: dict, user_
             raise _google_unreachable()
         return
     try:
-        db.refresh(row)
-        if row.revoked_at is not None:
-            raise _unauthorized("Invalid or expired session. Please sign in again.")
-        if (datetime.utcnow() - row.last_refreshed_at).total_seconds() > _RECENT_RENEWAL_SECONDS:
-            refresh_token = decrypt_token(row.refresh_token_enc) if row.refresh_token_enc else None
-            try:
-                if not refresh_token:
-                    raise google_oauth.GoogleGrantRevoked()
-                google_oauth.refresh_grant(refresh_token)
-            except google_oauth.GoogleGrantRevoked:
-                logger.info("Google no longer honours the refresh token of a session (user_id=%s); ending it", user_id)
-                revoke_session(db, sid)
-                raise _unauthorized("Your Google session has ended. Please sign in again.")
-            except google_oauth.GoogleUnavailable:
-                if expired:
-                    raise _google_unreachable()
-                return
-            row.last_refreshed_at = datetime.utcnow()
-            db.commit()
+        if not confirm_session(db, row, user_id, required=expired):
+            return
         new_token = create_session_token(
             payload["email"], employee_id=payload.get("employee_id"), name=payload.get("name", ""),
             uid=payload.get("uid"), sid=sid,

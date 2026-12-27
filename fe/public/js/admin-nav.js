@@ -314,10 +314,109 @@
       }
     });
 
-    window.addEventListener('hrflow:session-changed', () => {
+    window.addEventListener('hrflow:session-changed', (e) => {
+      syncAppLinks(e.detail);
       resetMemory();
+      if (window.HomePage && HomePage.holdsPortal(e.detail)) return;
       syncModuleVisibility();
     });
+  }
+
+  // SIGN-6d: Contracts and Support Desk next to HRFlow's own areas, and a way back to Home. The apps come from the
+  // session (/api/auth/me apps, SIGN-6c): only apps with a safe https address get a link, so with the link off, or
+  // for a person without app permissions, nothing is added and the strip and menus stay exactly as today (D-010,
+  // D-015). Admin portal: buttons on the strip above HRFlow's areas, and the logo opens Home when the person has it.
+  // Employee portal: links in its side menu (the owner's interim choice; that portal has no Home).
+  const APP_LINKS = [
+    { id: 'contracts', label: 'Contracts', icon: 'fa-file-lines' },
+    { id: 'desk', label: 'Support Desk', icon: 'fa-headset' },
+  ];
+
+  function appLinksOf(session) {
+    const apps = (session && Array.isArray(session.apps)) ? session.apps : [];
+    return APP_LINKS.map((def) => {
+      const app = apps.find((a) => a && a.id === def.id);
+      const url = app && typeof app.url === 'string' && app.url.startsWith('https://') ? app.url : null;
+      return url ? { ...def, url } : null;
+    }).filter(Boolean);
+  }
+
+  function faIcon(name) {
+    const i = document.createElement('i');
+    i.className = 'fa-solid ' + name;
+    i.setAttribute('aria-hidden', 'true');
+    return i;
+  }
+
+  function stripButton(link) {
+    const a = document.createElement('a');
+    a.className = 'rail-btn rail-app';
+    a.href = link.url;
+    a.dataset.app = link.id;
+    a.title = link.label + ' (Support)';
+    const label = document.createElement('span');
+    label.textContent = link.label;
+    a.append(faIcon(link.icon), label);
+    return a;
+  }
+
+  function menuLink(link) {
+    const a = document.createElement('a');
+    a.className = 'nav-item nav-app';
+    a.href = link.url;
+    a.dataset.app = link.id;
+    a.title = link.label + ' (Support)';
+    const tile = document.createElement('span');
+    tile.className = 'nav-tile fv-hue-blue';
+    tile.appendChild(faIcon(link.icon));
+    const label = document.createElement('span');
+    label.className = 'nav-label';
+    label.textContent = link.label;
+    a.append(tile, document.createTextNode(' '), label);
+    return a;
+  }
+
+  // The admin strip's logo: a link to Home for a person who has Home, else the plain logo as today.
+  function syncHomeLogo(hasHome) {
+    const rail = document.querySelector('#adminSidebar .rail');
+    const logo = rail && rail.querySelector('.rail-logo');
+    if (!logo) return;
+    const isLink = logo.tagName === 'A';
+    if (hasHome === isLink) return;
+    const next = document.createElement(hasHome ? 'a' : 'span');
+    next.className = 'rail-logo';
+    next.title = hasHome ? 'Home' : 'HRFlow';
+    if (hasHome) {
+      next.id = 'adminHomeLink';
+      next.href = '#/home';
+      next.setAttribute('aria-label', 'Home');
+    }
+    while (logo.firstChild) next.appendChild(logo.firstChild);
+    logo.replaceWith(next);
+  }
+
+  function syncAppLinks(session) {
+    document.querySelectorAll('#adminSidebar .rail-app, #empAppsNavGroup').forEach((el) => el.remove());
+    const links = appLinksOf(session);
+    const portal = session && session.portal;
+    syncHomeLogo(portal === 'admin' && session.landing === 'home');
+    if (!links.length) return;
+    if (portal === 'admin') {
+      const first = document.querySelector('#adminSidebar .rail .rail-btn[data-module]');
+      if (first) links.forEach((link) => first.before(stripButton(link)));
+    } else if (portal === 'employee') {
+      const nav = document.querySelector('#empSidebar .sidebar-nav');
+      if (!nav) return;
+      const group = document.createElement('div');
+      group.id = 'empAppsNavGroup';
+      group.className = 'nav-group';
+      const head = document.createElement('div');
+      head.className = 'nav-section-label';
+      head.textContent = 'Apps';
+      group.appendChild(head);
+      links.forEach((link) => group.appendChild(menuLink(link)));
+      nav.appendChild(group);
+    }
   }
 
   if (document.readyState === 'loading') {
@@ -336,6 +435,7 @@
     go,
     syncBadges,
     syncModuleVisibility,
+    syncAppLinks,
     resetMemory,
     getActiveModule: () => activeModuleId,
   };

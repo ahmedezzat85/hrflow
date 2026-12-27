@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 
 BE = pathlib.Path(__file__).resolve().parents[1]
+START_TIMEOUT = 60
 
 
 def _free_port() -> int:
@@ -36,14 +37,19 @@ def test_a_real_uvicorn_process_logs_only_redacted_json():
     )
     try:
         base = f"http://127.0.0.1:{port}"
-        for _ in range(100):
+        # A fresh process imports the whole app; on a busy machine (a full parallel run) that can take a while.
+        deadline = time.monotonic() + START_TIMEOUT
+        while True:
             try:
                 if _get(f"{base}/api/health") == 200:
                     break
             except OSError:
-                time.sleep(0.1)
-        else:
-            raise AssertionError("uvicorn did not start")
+                pass
+            if proc.poll() is not None:
+                raise AssertionError(f"uvicorn stopped with code {proc.returncode}")
+            if time.monotonic() > deadline:
+                raise AssertionError(f"uvicorn did not start within {START_TIMEOUT} seconds")
+            time.sleep(0.1)
         assert _get(f"{base}/api/health?code=SIGNIN1234&email=jane.doe@example.com") == 200
         assert _get(f"{base}/api/fail?access_token=abc123xyz", {"X-Correlation-Id": "trace-fail-0001"}) == 500
         time.sleep(0.5)

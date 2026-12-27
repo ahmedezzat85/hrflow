@@ -54,11 +54,54 @@ export interface paths {
         };
         /**
          * Session Info
-         * @description The person's name, app permissions and HRFlow areas, for the screens.
+         * @description The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b).
          */
         get: operations["session_info_api_session_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out
+         * @description Signs this browser out of Contracts and Support Desk (one session serves both). HRFlow stays signed in; it is
+         *     asked to end this session's grant, and when it does not answer the session here is ended all the same.
+         */
+        post: operations["sign_out_api_session_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session/end-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Everywhere
+         * @description Signs the person out everywhere: this session ends first, then HRFlow ends every HRFlow session and grant of
+         *     the person, and the person's other sessions here end too. If HRFlow does not answer, the reply says that only
+         *     this browser is signed out.
+         */
+        post: operations["sign_out_everywhere_api_session_end_everywhere_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -73,10 +116,20 @@ export interface components {
         SessionInfo: {
             /** Hrflow Areas */
             hrflow_areas: string[];
+            /** Hrflow Url */
+            hrflow_url: string | null;
             /** Name */
             name: string;
             /** Permissions */
             permissions: string[];
+        };
+        /** SignedOut */
+        SignedOut: {
+            /**
+             * Signed Out
+             * @enum {string}
+             */
+            signed_out: "apps" | "everywhere" | "here_only";
         };
     };
     responses: never;
@@ -145,6 +198,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+        };
+    };
+    sign_out_api_session_end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+        };
+    };
+    sign_out_everywhere_api_session_end_everywhere_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
                 };
             };
         };
