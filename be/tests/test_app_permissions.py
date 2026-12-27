@@ -102,6 +102,8 @@ def test_app_only_external_user_signs_in_without_error(app_client, monkeypatch):
         sync_catalog(db)
         _external_user(db, "agent.field@example.test",
                        _role_with(db, "Agent sign-in test", {"desk.ticket.write", "contracts.client.read"}))
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_LINK_ENABLED", False)
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_SUPPORT_PUBLIC_URL", "")
 
     from oauth_helpers import fake_google, google_sign_in, login_error
     fake_google(monkeypatch, {"email": "agent.field@example.test", "name": "Sam Field", "email_verified": True})
@@ -116,24 +118,42 @@ def test_app_only_external_user_signs_in_without_error(app_client, monkeypatch):
     assert data["app_links"] == []  # no Support browser address configured
 
 
-@pytest.mark.parametrize("value", ["https://support.demo.localhost", "https://support.demo.localhost/"])
-def test_me_links_only_the_apps_the_person_has_when_the_support_address_is_set(app_client, monkeypatch, value):
+def _desk_only_me(app_client, monkeypatch, link_on, url):
     with get_db_context() as db:
         sync_catalog(db)
         _external_user(db, "desk.only@example.test", _role_with(db, "Desk link test", {"desk.ticket.read"}))
-    monkeypatch.setattr("routers.auth.Config.PLATFORM_SUPPORT_PUBLIC_URL", value)
-
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_LINK_ENABLED", link_on)
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_SUPPORT_PUBLIC_URL", url)
     from oauth_helpers import fake_google, google_sign_in
     fake_google(monkeypatch, {"email": "desk.only@example.test", "name": "Dana Desk", "email_verified": True})
     google_sign_in(app_client)
-    data = app_client.get("/api/auth/me").json()
-    assert data["app_links"] == [
-        {"app": "desk", "name": "Support Desk", "url": "https://support.demo.localhost/desk"},
-    ]
+    return app_client.get("/api/auth/me").json()
+
+
+@pytest.mark.parametrize("url,expected", [
+    ("https://support.demo.localhost", "https://support.demo.localhost/desk"),
+    ("https://support.demo.localhost/", "https://support.demo.localhost/desk"),
+    ("https://support.demo.localhost:58443", "https://support.demo.localhost:58443/desk"),
+])
+def test_me_links_only_the_apps_the_person_has_when_the_link_is_on_and_the_address_set(
+        app_client, monkeypatch, url, expected):
+    data = _desk_only_me(app_client, monkeypatch, True, url)
+    assert data["app_links"] == [{"app": "desk", "name": "Support Desk", "url": expected}]
+
+
+def test_me_has_no_links_while_the_link_is_off_even_with_an_address(app_client, monkeypatch):
+    data = _desk_only_me(app_client, monkeypatch, False, "https://support.demo.localhost:58443")
+    assert data["app_links"] == []
+    assert data["permissions"] == ["desk.ticket.read"]  # the plain page still lists the app
+
+
+def test_me_has_no_links_while_the_link_is_on_without_an_address(app_client, monkeypatch):
+    assert _desk_only_me(app_client, monkeypatch, True, "")["app_links"] == []
 
 
 def test_me_has_no_links_for_a_person_without_app_keys(app_client, monkeypatch):
     from conftest import create_test_user
+    monkeypatch.setattr("routers.auth.Config.PLATFORM_LINK_ENABLED", True)
     monkeypatch.setattr("routers.auth.Config.PLATFORM_SUPPORT_PUBLIC_URL", "https://support.demo.localhost")
     cookies = create_test_user("plain.employee@example.test", role_key="hr_admin")
     data = app_client.get("/api/auth/me", cookies=cookies).json()

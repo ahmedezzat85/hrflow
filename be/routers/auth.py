@@ -209,7 +209,9 @@ _APP_PAGES = (("contracts", "Contracts", "contracts."), ("desk", "Support Desk",
 
 
 def _app_links(permissions):
-    """Links to the apps the person has, only when PLATFORM_SUPPORT_PUBLIC_URL is set."""
+    """Links to the apps the person has, only while the link is on and PLATFORM_SUPPORT_PUBLIC_URL is set."""
+    if not Config.PLATFORM_LINK_ENABLED:
+        return []
     base = support_public_url(Config.PLATFORM_SUPPORT_PUBLIC_URL)
     if not base:
         return []

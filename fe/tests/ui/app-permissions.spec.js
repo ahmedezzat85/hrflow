@@ -11,7 +11,7 @@ function collectErrors(page) {
   return errors;
 }
 
-const APP_KEYS = ['contracts.contract.read', 'desk.ticket.read'];
+const APP_KEYS = ['contracts.agreement.read', 'desk.ticket.read'];
 
 // Normal page load (no mock): answers GET /api/auth/me with the given session and refuses every
 // other API call, recording it, so the page goes through its real session check.
@@ -60,14 +60,14 @@ test('App-only person gets links only to the apps they have when the Support add
   const errors = collectErrors(page);
   const otherApiCalls = await loadWithSession(page, appOnlySession({
     permissions: ['desk.ticket.read'],
-    app_links: [{ app: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost/desk' }],
+    app_links: [{ app: 'desk', name: 'Support Desk', url: 'https://support.demo.localhost:58443/desk' }],
   }));
 
   await expect(page.locator('#apps-only-screen')).toBeVisible({ timeout: 10000 });
   await expect(page.locator('#appsOnlyList li')).toHaveText(['Support Desk']);
   const link = page.locator('#appsOnlyList a');
   await expect(link).toHaveCount(1);
-  await expect(link).toHaveAttribute('href', 'https://support.demo.localhost/desk');
+  await expect(link).toHaveAttribute('href', 'https://support.demo.localhost:58443/desk');
   await expect(page.locator('#appsOnlyHint')).toHaveText('Select an app to open it.');
   expect(otherApiCalls).toEqual([]);
   expect(errors).toEqual([]);
@@ -86,7 +86,7 @@ test('An employee who also has app permissions gets the employee portal, not the
   const otherApiCalls = await loadWithSession(page, {
     portal: 'employee', roles: ['Employee'], employee_id: 2, name: 'John Doe',
     permissions: ['self.profile.read', ...APP_KEYS],
-    app_links: [{ app: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost/contracts' }],
+    app_links: [{ app: 'contracts', name: 'Contracts', url: 'https://support.demo.localhost:58443/contracts' }],
   });
   await expect(page.locator('#employee-app')).toHaveClass(/active/, { timeout: 10000 });
   await expect(page.locator('#apps-only-screen')).toBeHidden();

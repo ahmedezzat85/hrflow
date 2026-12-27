@@ -97,7 +97,7 @@ services:
       PLATFORM_PERSON_SIGNING_KEY_FILE: /keys/hrflow/hrflow-person.key
       PLATFORM_PERSON_SIGNING_KEY_ID: hrflow-person-test-1
       PLATFORM_SUPPORT_RETURN_URLS: https://support.demo.localhost:58443/api/session/callback  # front door port, SIGN-2a
-      PLATFORM_SUPPORT_PUBLIC_URL: https://support.demo.localhost
+      PLATFORM_SUPPORT_PUBLIC_URL: https://support.demo.localhost:58443
       # Read only by deploy/test/hrflow-start/start.py, never by HRFlow itself.
       FAKE_GOOGLE_BROWSER_URL: http://127.0.0.1:58082
       FAKE_GOOGLE_INTERNAL_URL: http://fake-google:8000
