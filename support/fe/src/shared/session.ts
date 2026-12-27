@@ -1,7 +1,7 @@
 // The signed-in person, from GET /api/session, and what the backend says about sign-in on every answer (SIGN-3c).
 // - First load without a session: the browser goes to sign-in and comes back to the same page.
 // - A session that ends later (401): the "You are signed out" screen; "Sign in" comes back to the same page.
-// - No app permission left (403 on /api/session): the No access screen.
+// - No app permission left (403 on /api/session, at the first load or any later check): the No access screen.
 // - Sign-in unavailable (503): the page stays, with what was typed; buttons that save are switched off until
 //   sign-in is back. "Try again" and a check every 30 seconds ask again, marked as a background refresh.
 // Any other failure of the first load shows the Error state with "Try again".
@@ -23,9 +23,10 @@ export type SignInState = "ok" | "unavailable" | "back";
 
 export const RECHECK_MS = 30_000;
 
-/** The sign-in address for the page now open (the backend accepts only paths under /contracts and /desk). */
-export function signInAddress(location: Location = window.location): string {
-  return `/api/session/start?${new URLSearchParams({ next: location.pathname + location.search })}`;
+/** The sign-in address that comes back to `next`, a path and query (the backend accepts only paths under
+ *  /contracts and /desk). Without `next`, the page now open. */
+export function signInAddress(next: string = window.location.pathname + window.location.search): string {
+  return `/api/session/start?${new URLSearchParams({ next })}`;
 }
 
 function isSignInDown(error: unknown): boolean {
@@ -106,8 +107,14 @@ export const useSession = defineStore("session", () => {
     if (checking.value) return;
     checking.value = true;
     try {
-      const { data } = await api.GET("/api/session", { headers: BACKGROUND });
-      if (data && status.value === "ready") take(data);
+      const { data, response } = await api.GET("/api/session", { headers: BACKGROUND });
+      if (status.value !== "ready") return;
+      if (response.status === 403) {
+        // No app permission left: the session has ended. Other APIs' 403s stay with their screens.
+        stopRecheck();
+        signIn.value = "ok";
+        status.value = "no-access";
+      } else if (data) take(data);
     } catch {
       // Still unreachable: the banner stays.
     } finally {

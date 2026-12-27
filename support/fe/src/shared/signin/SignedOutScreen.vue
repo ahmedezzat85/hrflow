@@ -2,6 +2,7 @@
 // "You are signed out" (round 0, accepted): the session ended while the page was open. "Sign in" signs in again
 // through HRFlow and comes back to the same page.
 import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import { t } from "@/i18n";
 
@@ -11,7 +12,10 @@ defineProps<{ page: string }>();
 
 const MARK = "\u0000";
 const parts = computed(() => t("signIn.signedOutText", { page: MARK }).split(MARK));
-const href = computed(() => signInAddress());
+// From the route, so Back and Forward while signed out move the link with the page name.
+const route = useRoute();
+const base = useRouter().options.history.base;
+const href = computed(() => signInAddress(base + route.fullPath.split("#")[0]));
 </script>
 
 <template>

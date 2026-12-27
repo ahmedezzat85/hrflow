@@ -56,6 +56,59 @@ for (const theme of ["light", "dark"] as const) {
       expect(answers.background.at(-1)).toBe("1");
     });
 
+    test("signed out, then Back: the page name and the Sign in link follow the page", async ({ page }) => {
+      const answers = await sessionAnswers(page, OK);
+      await page.goto("/desk/");
+      await page.getByTestId("account-button").waitFor();
+      await page.locator("[data-menu='desk-faults']").click();
+      await expect(page).toHaveURL(/\/desk\/faults$/);
+
+      answers.now = SIGNED_OUT;
+      await backOnTab(page);
+      const screen = page.locator("[data-state='signed-out']");
+      await expect(screen.locator("strong")).toHaveText("Shared faults");
+      await page.goBack();
+      await expect(page).toHaveURL(/\/desk\/$/);
+      await expect(screen.locator("strong")).toHaveText("Tickets");
+      await expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/session/start?next=%2Fdesk%2F");
+      await page.goForward();
+      await expect(screen.locator("strong")).toHaveText("Shared faults");
+      await expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+        "href",
+        "/api/session/start?next=%2Fdesk%2Ffaults",
+      );
+    });
+
+    test("no app permission left while the page is open: the no access screen", async ({ page }) => {
+      const answers = await sessionAnswers(page, OK);
+      await page.goto("/desk/");
+      await page.getByTestId("account-button").waitFor();
+      answers.now = NO_ACCESS;
+      await backOnTab(page);
+      await expect(page.locator("[data-state='no-access']")).toContainText("You do not have access to Support Desk");
+      await expect(page.locator("[data-state='no-access']")).toContainText("Your access to this app has ended.");
+      await expect(page.getByTestId("account-button")).toHaveCount(0);
+      await expect(page.locator("[data-page='desk-home']")).toHaveCount(0);
+    });
+
+    test("sign-in unavailable, then no app permission left: the banner goes, no access shows", async ({ page }) => {
+      await page.clock.install();
+      const answers = await sessionAnswers(page, OK);
+      await page.goto("/desk/");
+      await page.getByTestId("account-button").waitFor();
+      answers.now = DOWN;
+      await backOnTab(page);
+      await expect(page.locator("[data-sign-in='unavailable']")).toBeVisible();
+      answers.now = NO_ACCESS;
+      await page.locator("[data-sign-in='unavailable']").getByRole("button", { name: "Try again" }).click();
+      await expect(page.locator("[data-state='no-access']")).toContainText("You do not have access to Support Desk");
+      await expect(page.locator("[data-sign-in]")).toHaveCount(0);
+      // The 30-second check has stopped: no more requests.
+      const asked = answers.background.length;
+      await page.clock.runFor(95_000);
+      expect(answers.background.length).toBe(asked);
+    });
+
     test("no app permission left: the no access screen", async ({ page }) => {
       await sessionAnswers(page, NO_ACCESS);
       await page.goto("/contracts/");
@@ -180,12 +233,31 @@ test("sign-in unavailable: checked again every 30 seconds without a click", asyn
   expect(answers.background.at(-1)).toBe("1");
 });
 
-test("a 503 that is not about sign-in does not show the banner", async ({ page }) => {
+test("a 503 that is not about sign-in changes nothing", async ({ page }) => {
   const answers = await sessionAnswers(page, OK);
   await page.goto("/desk/");
   await page.getByTestId("account-button").waitFor();
+  // While ready: an unrelated 503 on a check shows no banner. A new check starts only once the previous one has
+  // finished (checks never overlap), so a third request proves the 503 was handled.
   answers.now = { status: 503, detail: "something else" };
   await backOnTab(page);
   await expect.poll(() => answers.background.length).toBe(2);
+  answers.now = OK;
+  await expect.poll(async () => {
+    await backOnTab(page);
+    return answers.background.length;
+  }).toBeGreaterThanOrEqual(3);
   await expect(page.locator("[data-sign-in]")).toHaveCount(0);
+  await expect(page.getByTestId("account-button")).toBeVisible();
+
+  // While down: an unrelated 503 on Try again leaves the banner as it is, once the check has finished.
+  answers.now = DOWN;
+  await backOnTab(page);
+  const down = page.locator("[data-sign-in='unavailable']");
+  await expect(down).toBeVisible();
+  answers.now = { status: 503, detail: "something else" };
+  await down.getByRole("button", { name: "Try again" }).click();
+  await expect(down.getByRole("button", { name: "Try again" })).toBeEnabled();
+  await expect(down).toBeVisible();
+  await expect(page.locator("[data-sign-in='back']")).toHaveCount(0);
 });
