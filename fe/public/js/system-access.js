@@ -355,9 +355,10 @@
       const isSystem = !!role.system_key;
       const isEmployee = role.system_key === 'employee';
       const noDelete = isLocked || isEmployee;
+      // The label follows whether the button works: built-in roles that are not locked can be deleted.
       const deleteTitle = isLocked
         ? "Protected role, cannot be deleted"
-        : (isSystem ? "Built-in role, cannot be deleted" : (isEmployee ? "The baseline Employee role cannot be deleted" : "Delete role"));
+        : (isEmployee ? "The baseline Employee role cannot be deleted" : "Delete role");
 
       const perms = role.permissions || [];
       const permText = isLocked ? `All ${_permissionCatalog.length}` : `${perms.length} permission${perms.length === 1 ? '' : 's'}`;

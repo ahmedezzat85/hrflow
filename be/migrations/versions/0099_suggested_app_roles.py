@@ -7,8 +7,8 @@ assigned to nobody, so an administrator can change or delete them. Like the
 seeded HR-Admin, each carries a system key, which marks it as made by this
 migration. Nothing re-creates them at start (sync_catalog only touches Super-Admin).
 
-A role whose name matches one of these in any letter case, or that already has
-the system key, is left alone. Missing permission rows for the keys are added
+A role whose name matches one of these in any letter case is left alone. If a
+role already has one of the four system keys, the upgrade stops before any write. Missing permission rows for the keys are added
 (startup would add them too).
 
 The downgrade removes the roles this migration made (found by system key) while
@@ -105,11 +105,20 @@ def upgrade() -> None:
     rows = bind.execute(text("SELECT name, system_key FROM roles")).fetchall()
     # Role names are unique without regard to case (AccessService R13).
     taken_names = {(n or "").strip().lower() for n, _k in rows}
-    taken_keys = {k for _n, k in rows if k}
+    # The four system keys are new and cannot be set on the Access page; a role that already has one
+    # would later be taken for this migration's own. Stop before any write.
+    ours = {k for k, _d, _keys in SUGGESTED_ROLES.values()}
+    clash = sorted(n for n, k in rows if k in ours)
+    if clash:
+        raise RuntimeError(
+            "0099_suggested_app_roles stopped: the role(s) " + ", ".join(f"'{n}'" for n in clash)
+            + " already use a system key reserved for the suggested app roles. Clear that system key, then run it "
+            "again. Nothing was changed."
+        )
     perm_ids = _permission_ids(bind)
     now = datetime.utcnow()
     for name, (system_key, desc, keys) in SUGGESTED_ROLES.items():
-        if name.lower() in taken_names or system_key in taken_keys:
+        if name.lower() in taken_names:
             continue
         bind.execute(
             text("INSERT INTO roles (name, system_key, is_locked, description, area, created_at) "

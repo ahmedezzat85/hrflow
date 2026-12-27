@@ -220,3 +220,29 @@ def test_downgrade_removes_only_untouched_unassigned_roles_sqlite(tmp_path, monk
     cfg = _alembic_cfg(url, monkeypatch)
     _check_upgrade(url, cfg)
     _check_downgrade(url, cfg)
+
+
+def test_a_role_that_already_has_a_reserved_system_key_stops_the_upgrade(tmp_path, monkeypatch):
+    from alembic import command
+    url = f"sqlite:///{tmp_path / 'key.db'}"
+    cfg = _alembic_cfg(url, monkeypatch)
+    command.upgrade(cfg, PREVIOUS)
+    engine = sa.create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(sa.text("INSERT INTO roles (name, system_key, is_locked, description, area) "
+                                 "VALUES ('Made-up desk team', 'support_agent', false, 'x', 'apps')"))
+            team_id = conn.execute(sa.text("SELECT id FROM roles WHERE name = 'Made-up desk team'")).scalar()
+            _grant(conn, team_id, "desk.ticket.read")
+            roles_before = conn.execute(sa.text("SELECT id, name, system_key FROM roles ORDER BY id")).fetchall()
+            perms_before = conn.execute(sa.text("SELECT COUNT(*) FROM permissions")).scalar()
+            grants_before = conn.execute(sa.text("SELECT COUNT(*) FROM role_permissions")).scalar()
+        with pytest.raises(RuntimeError, match="'Made-up desk team' already use a system key reserved"):
+            command.upgrade(cfg, REVISION)
+        with engine.connect() as conn:
+            assert conn.execute(sa.text("SELECT id, name, system_key FROM roles ORDER BY id")).fetchall() == roles_before
+            assert conn.execute(sa.text("SELECT COUNT(*) FROM permissions")).scalar() == perms_before
+            assert conn.execute(sa.text("SELECT COUNT(*) FROM role_permissions")).scalar() == grants_before
+            assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == PREVIOUS
+    finally:
+        engine.dispose()

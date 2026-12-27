@@ -153,7 +153,7 @@ function externalUser(id, name, role, appRole) {
 }
 
 // users: the stored state, changed by the PUT handler. onPut(request, body) returns { status, body } or a promise.
-async function openUsersApiMode(page, users, onPut, { delayRoles } = {}) {
+async function openUsersApiMode(page, users, onPut, { delayRoles, roles = API_ROLES } = {}) {
   const calls = { put: [], usersLoads: 0 };
   await page.route('**/api/**', async (route) => {
     const req = route.request();
@@ -163,7 +163,7 @@ async function openUsersApiMode(page, users, onPut, { delayRoles } = {}) {
     if (url.pathname === '/api/access/catalog') return json(200, []);
     if (url.pathname === '/api/access/roles') {
       if (delayRoles) await delayRoles();
-      return json(200, API_ROLES);
+      return json(200, roles);
     }
     if (url.pathname === '/api/access/users' && req.method() === 'GET') { calls.usersLoads += 1; return json(200, users); }
     const m = url.pathname.match(/^\/api\/access\/users\/(\d+)\/role$/);
@@ -306,4 +306,20 @@ test('API mode: a refused change does not reopen a dialog the person already clo
   // The save has finished (its button is back) and the dialog stayed closed.
   await expect(page.locator('#assignRolesSaveBtn')).toBeEnabled();
   await expect(modal).not.toHaveClass(/active/);
+});
+
+test('API mode: a suggested app role is built in but can be deleted, and its button says so', async ({ page }) => {
+  const agent = { id: 31, name: 'Support agent', description: 'Suggested: works tickets and contracts, with amounts',
+    system_key: 'support_agent', area: 'apps', is_locked: false, user_count: 0, permissions: ['desk.ticket.read'] };
+  await openUsersApiMode(page, [], () => ({ status: 200, body: {} }), { roles: [...API_ROLES, agent] });
+  await page.click('#systemNavRoles');
+  await expect(page.locator('#a-system-roles')).toBeVisible();
+  const agentRow = page.locator('#rolesTableBody tr[data-role-id="31"]');
+  await expect(agentRow).toContainText('Built-in role');
+  const del = agentRow.locator('.btn-delete-role');
+  await expect(del).toBeEnabled();
+  await expect(del).toHaveAttribute('aria-label', 'Delete role');
+  await expect(del).toHaveAttribute('title', 'Delete role');
+  // The seeded HR-Admin is unlocked too and says the same.
+  await expect(page.locator('#rolesTableBody tr[data-role-id="2"] .btn-delete-role')).toHaveAttribute('aria-label', 'Delete role');
 });
