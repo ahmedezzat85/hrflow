@@ -233,7 +233,7 @@ test("sign-in unavailable: checked again every 30 seconds without a click", asyn
   expect(answers.background.at(-1)).toBe("1");
 });
 
-test("a 503 that is not about sign-in changes nothing", async ({ page }) => {
+test("while ready, a 503 that is not about sign-in changes nothing", async ({ page }) => {
   const answers = await sessionAnswers(page, OK);
   await page.goto("/desk/");
   await page.getByTestId("account-button").waitFor();
@@ -249,8 +249,12 @@ test("a 503 that is not about sign-in changes nothing", async ({ page }) => {
   }).toBeGreaterThanOrEqual(3);
   await expect(page.locator("[data-sign-in]")).toHaveCount(0);
   await expect(page.getByTestId("account-button")).toBeVisible();
+});
 
-  // While down: an unrelated 503 on Try again leaves the banner as it is, once the check has finished.
+test("while sign-in is unavailable, an unrelated 503 on Try again leaves the banner as it is", async ({ page }) => {
+  const answers = await sessionAnswers(page, OK);
+  await page.goto("/desk/");
+  await page.getByTestId("account-button").waitFor();
   answers.now = DOWN;
   await backOnTab(page);
   const down = page.locator("[data-sign-in='unavailable']");
