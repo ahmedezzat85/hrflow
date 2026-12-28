@@ -279,13 +279,15 @@ def _check_free(db: Session, matched: list[PreviewRow]) -> None:
                                     "A free year starts on the installation date")
 
 
-def _counts_as_cover(cover: Entitlement, time_zone: ZoneInfo) -> bool | None:
+def counts_as_cover(cover: Entitlement, time_zone: ZoneInfo) -> bool | None:
     """Booked or given cover counts. Cancelled cover counts only if it had started when it was ended: a release for a
     later day that was cancelled first keeps its dates, and gave nothing.
 
     Only stored facts decide, never today's date, so the answer for a record does not change as time passes. None: it
     was due to start and no end time is stored, so it cannot be told.
     """
+    if cover.kind == "on_demand":  # work for one ticket is not cover
+        return False
     if cover.status != "cancelled":
         return True
     if cover.covered_from is None:
@@ -314,7 +316,7 @@ def _check_saved_cover(db: Session, matched: list[PreviewRow]) -> None:
             saved[(site, cover.product_id)][cover.id] = cover
     for found in new:
         row = found.row
-        earlier = [(c, _counts_as_cover(c, found.time_zone))
+        earlier = [(c, counts_as_cover(c, found.time_zone))
                    for site in found.site_family for c in saved.get((site, found.product_id), {}).values()]
         had = [c for c, counts in earlier if counts]
         if row.situation == "free_first_year" and had:

@@ -5,7 +5,7 @@
 - **Bought through:** a distributor, direct from us, or "not set", which is not the same as direct. A distributor is a
   client record like any other; a client cannot buy through itself, and an archived one stays only on its old lines.
 - **One line per product and site** among those not archived; the same product is allowed at another site.
-- **The installation date** starts nothing yet (the free first year is CON-11).
+- **The installation date** starts nothing by itself. Staff start the free first year from it (CON-11).
 """
 import datetime as dt
 import uuid
@@ -100,6 +100,19 @@ def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) 
     for field, value in fields.items():
         setattr(line, field, value)
     db.flush()
+
+
+def seen_line(db: Session, client_id: str, line_id: str, version: int) -> None:
+    """Raises RecordChanged unless the line is still as the person saw it. The caller has locked the client."""
+    read(db, ClientProduct, client_id, line_id, version)
+
+
+def set_installed_on(db: Session, line_id: str, installed_on: dt.date) -> None:
+    """Saves the installation date of a line that has none (CON-11). The caller has locked the client."""
+    line = db.get(ClientProduct, line_id, populate_existing=True)
+    if line.installed_on is None:
+        line.installed_on = installed_on
+        db.flush()
 
 
 def archive_line(db: Session, client_id: str, line_id: str, version: int) -> None:

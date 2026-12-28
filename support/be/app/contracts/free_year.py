@@ -4,6 +4,8 @@ from datetime import date, timedelta
 
 def free_year_end(start: date) -> date:
     """The last day: the day before the same date a year later. Installed on 29 February, it ends on 28 February."""
+    if start.year == date.max.year:  # a mistyped installation date must not break the cover answer
+        return date.max
     try:
         anniversary = start.replace(year=start.year + 1)
     except ValueError:  # 29 February
