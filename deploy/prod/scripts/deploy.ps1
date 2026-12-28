@@ -37,7 +37,12 @@ if ($appId) {
     $img = (& docker inspect --format '{{.Config.Image}}' $appId 2>$null)
     if ($img -match ':(.+)$') { $prev = $Matches[1] }
 }
-Write-Host "Deploying $Version (currently running: $(if ($prev) { $prev } else { 'nothing' }))"
+# Not running, for example after an earlier failure: the env file has the last version that was healthy
+if (-not $prev -and $script:Cfg['HRFLOW_VERSION'] -match '^v\d+\.\d+\.\d+$') {
+    & docker image inspect "hrflow-app:$($script:Cfg['HRFLOW_VERSION'])" *> $null
+    if ($LASTEXITCODE -eq 0) { $prev = $script:Cfg['HRFLOW_VERSION'] }
+}
+Write-Host "Deploying $Version (previous version: $(if ($prev) { $prev } else { 'nothing' }))"
 
 # 2. Backup first (uses the image that is running now)
 if ($prev) { $env:HRFLOW_VERSION = $prev }
