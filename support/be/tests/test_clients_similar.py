@@ -138,6 +138,15 @@ def test_the_same_tax_number_is_found_in_any_writing(db, writer):
         assert _similar(writer, tax_number=typed) == ["Example"], typed
 
 
+def test_leading_zeros_are_part_of_a_tax_number(db, writer):
+    _client(db, "Example", tax_number="000-001-234")
+    _client(db, "Other", tax_number="1234")
+    _client(db, "Small", tax_number="000000043")
+    for typed, name in {"000-001-234": "Example", "000001234": "Example", "٠٠٠٠٠١٢٣٤": "Example", "000000043": "Small"}.items():
+        assert _similar(writer, tax_number=typed) == [name], typed
+    assert tax_number_to_compare("00012") == "00012" and tax_number_to_compare("0012") is None
+
+
 def test_a_stand_in_for_a_number_is_no_number(db, writer):
     phones = ["01", "00000000000", "+20", "11111111111"]
     for n, (phone, tax) in enumerate(zip(phones, ("N/A", "000-000-000", "0", "00001"), strict=True)):
@@ -284,7 +293,7 @@ def crowd(owner, names):  # noqa: F811
         client_id, phone, legal = str(uuid.uuid4()), f"+20 100 {n:07}", f"{name} LLC"
         clients.append(dict(id=client_id, name=name, name_ar=name_ar, legal_name=legal, phone=phone, name_clean=clean_name(name),
                             name_ar_clean=clean_name(name_ar), legal_name_clean=clean_name(legal), phone_clean=clean_phone(phone),
-                            tax_number_clean=f"{100_000_000 + n}"))
+                            tax_number_clean=f"{n:09}"))
         for kind in (1, 2):
             phone = f"+20 1{kind}0 {n:07}"
             contacts.append(dict(id=str(uuid.uuid4()), client_id=client_id, name=f"Person {n}", phone=phone,
@@ -302,7 +311,7 @@ def test_common_words_do_not_flood_the_list_and_the_answer_is_quick(crowd, names
     asked = [(dict(name=n), []) for kind, kind_ar in KINDS for n in (kind, kind_ar.format(""), f"Al Xyqwj {kind}",
                                                                      kind_ar.format("الظغذث"))]
     asked += [(dict(name=names[7][0]), [names[7][0]]), (dict(name=names[8][1]), [names[8][0]]),
-              (dict(name="x", phone="0120 000 0042", tax_number="100000043"), [names[42][0], names[43][0]]),
+              (dict(name="x", phone="0120 000 0042", tax_number="000000043"), [names[42][0], names[43][0]]),
               (dict(name=long, name_ar=long[::-1], legal_name=long.upper()), [])]
     for body, wanted in asked:
         tries = []
@@ -320,7 +329,7 @@ def test_common_words_do_not_flood_the_list_and_the_answer_is_quick(crowd, names
 
 
 def test_the_indexes_are_used(crowd, names, db):  # noqa: F811
-    numbers = similar._same_number("201200000042", "100000043")
+    numbers = similar._same_number("201200000042", "000000043")
 
     def plan(query) -> str:
         sql = query.compile(db.connection(), compile_kwargs={"literal_binds": True})
