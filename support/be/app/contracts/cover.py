@@ -9,7 +9,7 @@ import datetime as dt
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
@@ -51,11 +51,17 @@ class CoverAnswer:
     refused_on: dt.date | None = None
 
 
+# Columns, not Entitlement objects: a session keeps those after a commit and would answer from what it loaded before.
+_READ = (Entitlement.id, Entitlement.client_product_id, Entitlement.site_id, Entitlement.kind, Entitlement.status,
+         Entitlement.start_date, Entitlement.end_date, Entitlement.covered_from, Entitlement.capped_on,
+         Entitlement.cancel_kind, Entitlement.not_renewing_at)
+
+
 @dataclass(frozen=True)
 class Cover:
     """One entitlement as read for an answer."""
 
-    row: Entitlement
+    row: Row  # the columns of _READ
     agreement_id: str | None
     agreement_number: str | None
     installations: bool  # its contract includes new installations
@@ -77,13 +83,13 @@ def includes(cover: Cover, work_kind: str) -> bool:
 
 
 def covers(db: Session, line_ids) -> list[Cover]:
+    """The cover of these lines as the database has it now (a change not yet flushed is not seen)."""
     rows = db.execute(
-        select(Entitlement, Agreement.id, Agreement.number, Agreement.includes_new_installations)
+        select(*_READ, Agreement.id.label("agreement_id"), Agreement.number, Agreement.includes_new_installations)
         .outerjoin(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .outerjoin(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.client_product_id.in_(set(line_ids)), Entitlement.kind != "on_demand")).all()
-    return [Cover(row, agreement_id, number, bool(installations))
-            for row, agreement_id, number, installations in rows]
+    return [Cover(row, row.agreement_id, row.number, bool(row.includes_new_installations)) for row in rows]
 
 
 def _answer(result: str, reason_code: str, cover: Cover, **more) -> CoverAnswer:
@@ -96,7 +102,7 @@ def _until(cover: Cover) -> dt.date | None:
 
 
 def judge(line: clients.CoverLine, found: list[Cover], day: dt.date, work_kind: str,
-          refused: dict[str, dt.date]) -> CoverAnswer:
+          refused: dict[str, dt.datetime]) -> CoverAnswer:
     """The answer from the cover of one line's family. Reads nothing."""
     def best(rows: list[Cover]) -> Cover:
         # The site's own cover before that of a joined site, then the latest end.
@@ -130,7 +136,10 @@ def judge(line: clients.CoverLine, found: list[Cover], day: dt.date, work_kind: 
 
     # Nothing now or later: say what was last.
     past = [(c.last_day, c.row.id, c) for c in live if c.last_day < day]
-    past += [(refused[c.row.id], c.row.id, c) for c in found if c.row.id in refused and refused[c.row.id] <= day]
+    zone = ZoneInfo(line.time_zone)  # of the site that counts
+    refused_days = {entitlement_id: at.astimezone(zone).date() for entitlement_id, at in refused.items()}
+    past += [(refused_days[c.row.id], c.row.id, c) for c in found
+             if c.row.id in refused_days and refused_days[c.row.id] <= day]
     if past:
         when, _, chosen = max(past, key=lambda p: p[:2])
         if chosen.row.id in refused:
@@ -143,21 +152,27 @@ def judge(line: clients.CoverLine, found: list[Cover], day: dt.date, work_kind: 
     return CoverAnswer(NOT_COVERED, FREE_YEAR_OVER if free_year_over else NO_COVER)
 
 
-def _refusals(db: Session, found: list[Cover]) -> dict[str, dt.date]:
-    """The day each refused cloud or free cover was refused, in Cairo time."""
+def _refusals(db: Session, found: list[Cover]) -> dict[str, dt.datetime]:
+    """When each refused cloud or free cover was refused."""
     ids = [c.row.id for c in found if c.row.cancel_kind == "refused"]
     if not ids:
         return {}
-    return {entitlement_id: at.astimezone(ZoneInfo("Africa/Cairo")).date() for entitlement_id, at in db.execute(
+    return dict(db.execute(
         select(Event.entitlement_id, Event.at)
         .where(Event.entitlement_id.in_(ids), Event.kind.in_(("cloud_refused", "import_refused")))
-        .order_by(Event.at))}
+        .order_by(Event.at)).all())
 
 
 def check_cover_many(db: Session, client_product_ids, day: dt.date | None = None,
                      work_kind: str = "problem") -> dict[str, CoverAnswer]:
     """The answer for each product line, by id. `day` empty: today at each line's site. Changes nothing. The number of
     queries does not grow with the number of lines. An unknown id raises UnknownLine."""
+    return _answers(db, client_product_ids, day, work_kind)[1]
+
+
+def _answers(db: Session, client_product_ids, day: dt.date | None,
+             work_kind: str) -> tuple[dict[str, clients.CoverLine], dict[str, CoverAnswer]]:
+    """The lines as read, and the answer for each."""
     if work_kind not in WORK_KINDS:
         raise ValueError(f"not a kind of work: {work_kind}")
     ids = set(client_product_ids)
@@ -169,9 +184,9 @@ def check_cover_many(db: Session, client_product_ids, day: dt.date | None = None
     by_line: dict[str, list[Cover]] = {}
     for cover in found:
         by_line.setdefault(cover.row.client_product_id, []).append(cover)
-    return {line.id: judge(line, [c for member in line.family for c in by_line.get(member, ())],
-                           day or today_in(line.time_zone), work_kind, refused)
-            for line in lines.values()}
+    return lines, {line.id: judge(line, [c for member in line.family for c in by_line.get(member, ())],
+                                  day or today_in(line.time_zone), work_kind, refused)
+                   for line in lines.values()}
 
 
 def check_cover(db: Session, client_product_id: str, day: dt.date, work_kind: str) -> CoverAnswer:
@@ -184,8 +199,8 @@ def decide_cover(db: Session, client_product_id: str, day: dt.date, work_kind: s
     """The same as check_cover, and keeps the answer. Name the person or the rule that decided, one of the two."""
     if (decided_by is None) == (decided_rule is None):
         raise ValueError("a decision is made by a person or by a rule")
-    answer = check_cover(db, client_product_id, day, work_kind)
-    line = clients.cover_lines(db, [client_product_id])[client_product_id]
+    lines, answers = _answers(db, [client_product_id], day, work_kind)
+    line, answer = lines[client_product_id], answers[client_product_id]
     decision = CoverageDecision(
         client_product_id=line.id, site_id=line.site_id, product_id=line.product_id, day=day, work_kind=work_kind,
         result=answer.result, reason_code=answer.reason_code, entitlement_id=answer.entitlement_id,

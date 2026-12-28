@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts.cover import covers, today_in
-from app.contracts.models import Agreement, AgreementLine, Entitlement
+from app.contracts.cover import today_in
+from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement
 
 STARTS_BY = ("release", "payment", "paid_outside")
 
@@ -27,7 +27,10 @@ class Started:
 def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date | None = None,
                 line_ids=None, seen_version: int | None = None) -> Started:
     """Makes the contract's waiting cover active; the whole contract, or the given agreement lines. It is covered from
-    `day` (empty: today at each site), or from the start date when that is later. End dates never move.
+    today at each site, or from the start date when that is later. End dates never move.
+
+    `day`: only for payment and paid outside, the day the money came; cover is then from that day, and whether it had
+    already ended is judged on that day. A release is always today (a `day` is refused).
 
     It takes the client's lock and the contract's, and the caller commits. `seen_version`: the contract as the person
     saw it; another version raises StaleDataError. Do not call changes.touch_agreement before: this does it. Nothing
@@ -38,10 +41,13 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
     """
     if start_kind not in STARTS_BY:
         raise ValueError(f"cover does not start by {start_kind}")
+    if start_kind == "release" and day is not None:
+        raise ValueError("a release covers from today; no day can be given")
     client_id = db.scalar(select(Agreement.client_id).where(Agreement.id == agreement_id))
     if client_id is None:
         raise CannotStart("no such contract")
     clients.lock_client(db, client_id)
+    db.flush()  # the locked reads below refresh rows: what the caller changed must be saved first
     agreement = db.scalar(select(Agreement).where(Agreement.id == agreement_id).with_for_update()
                           .execution_options(populate_existing=True))
     if agreement.client_id != client_id:  # moved to another client while we waited (CON-12)
@@ -59,6 +65,13 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
                          .execution_options(populate_existing=True)).all()
     lines = clients.cover_lines(db, {cover.client_product_id for cover in waiting})
 
+    # All the grace a renewal could replace: read once, locked and fresh, before any cover is changed.
+    renewed = {member for cover in waiting if cover.kind in STANDING_KINDS
+               for member in lines[cover.client_product_id].family}
+    graces = db.scalars(select(Entitlement).where(
+        Entitlement.client_product_id.in_(renewed), Entitlement.kind == "grace", Entitlement.status != "cancelled")
+        .order_by(Entitlement.id).with_for_update().execution_options(populate_existing=True)).all()
+
     started, expired = [], []
     for cover in waiting:
         line = lines[cover.client_product_id]
@@ -73,17 +86,18 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
         cover.covered_from = cover.covered_from or covered_from  # the first activation is never overwritten
         cover.start_kind = start_kind
         cover.released_early = start_kind == "release"
-        _cap_grace(db, line, cover)
+        if cover.kind in STANDING_KINDS:  # work for one ticket replaces nothing
+            _cap_grace(graces, line, cover)
         started.append(cover.id)
     db.flush()
     return Started(tuple(started), tuple(expired))
 
 
-def _cap_grace(db: Session, line: clients.CoverLine, renewal: Entitlement) -> None:
+def _cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
     """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back."""
     last_day = renewal.covered_from - dt.timedelta(days=1)
-    for found in covers(db, line.family):
-        grace = found.row
-        if (grace.kind == "grace" and grace.status != "cancelled" and grace.grace_for_id != renewal.id
-                and grace.start_date <= renewal.end_date and found.last_day >= renewal.covered_from):
+    for grace in graces:
+        if (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
+                and grace.start_date <= renewal.end_date
+                and min(grace.end_date, grace.capped_on or dt.date.max) >= renewal.covered_from):
             grace.capped_on = last_day

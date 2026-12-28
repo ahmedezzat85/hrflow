@@ -2,6 +2,7 @@
 import datetime as dt
 import threading
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import event, func, select
@@ -13,7 +14,7 @@ from app.clients.models import ClientProduct, ClientSite, ProductSetting
 from app.contracts import api as contracts
 from app.contracts import cover as rules
 from app.contracts import events
-from app.contracts.models import Agreement, AgreementLine, CoverageDecision, Entitlement
+from app.contracts.models import Agreement, AgreementLine, CoverageDecision, Entitlement, Event
 from app.service import audit
 from app.service.session import make_session_factory
 from tests.test_clients_editing import editor  # noqa: F401  (fixture)
@@ -320,6 +321,112 @@ def test_two_starting_at_once_start_it_once(db, line, app_engine):  # noqa: F811
     start(False)
     second.join(10)
     assert sorted(len(r.started) for r in results) == [0, 1]
+
+
+def test_a_session_that_loaded_cover_before_answers_from_what_is_saved_now(db, line, app_engine):  # noqa: F811
+    source = _annual(db, line, start=START - 100 * DAY, end=TODAY - 10 * DAY, status="active")
+    grace = _active(db, line, "grace", TODAY - 9 * DAY, TODAY + 20 * DAY, grace_for_id=source.id)
+    renewal = _annual(db, line, start=TODAY - 9 * DAY)
+    agreement_id = db.get(AgreementLine, renewal.agreement_line_id).agreement_id
+    db.commit()
+    with make_session_factory(app_engine)() as first:
+        held = first.scalars(select(Entitlement)).all()  # kept by the session after its commit
+        first.commit()
+        assert contracts.check_cover(first, line.id, TODAY, "problem").entitlement_id == grace.id
+        _release(db, db.get(Agreement, agreement_id))
+        db.commit()
+        answer = contracts.check_cover(first, line.id, TODAY, "problem")
+        assert (answer.reason_code, answer.entitlement_id) == ("active", renewal.id)
+        assert contracts.decide_cover(first, line.id, TODAY, "problem", decided_rule="ticket").entitlement_id == renewal.id
+        assert len(held) == 3
+
+
+def test_starting_reads_locked_rows_fresh_and_keeps_what_the_caller_changed(db, line, app_engine):  # noqa: F811
+    source = _annual(db, line, start=START - 100 * DAY, end=TODAY - 10 * DAY, status="active")
+    grace = _active(db, line, "grace", TODAY - 9 * DAY, TODAY + 20 * DAY, grace_for_id=source.id)
+    renewal = _annual(db, line, start=TODAY - 9 * DAY)
+    agreement_id = db.get(AgreementLine, renewal.agreement_line_id).agreement_id
+    db.commit()
+    with make_session_factory(app_engine)() as first:
+        old = first.get(Entitlement, grace.id)
+        first.commit()
+        grace.capped_on = TODAY - 5 * DAY  # another session cuts it first
+        db.commit()
+        token = context.set_actor(context.Actor(kind="person", person_id="u-1001"))
+        try:
+            mine = first.get(Agreement, agreement_id)
+            mine.external_ref = "EXAMPLE-REF"  # not flushed by the caller
+            contracts.start_cover(first, agreement_id, start_kind="payment", day=TODAY - 2 * DAY)
+            first.commit()
+        finally:
+            context.reset_actor(token)
+        assert (old.capped_on, mine.external_ref) == (TODAY - 5 * DAY, "EXAMPLE-REF")  # never raised again
+    db.expire_all()
+    assert db.get(Entitlement, grace.id).capped_on == TODAY - 5 * DAY
+
+
+def test_a_release_takes_no_day_and_a_payment_is_judged_on_its_day(db, line):  # noqa: F811
+    cover = _annual(db, line, end=TODAY - DAY)
+    agreement = db.scalar(select(Agreement))
+    db.commit()
+    with pytest.raises(ValueError):
+        _release(db, agreement, day=TODAY - 3 * DAY)
+    assert _release(db, agreement) == contracts.Started((), (cover.id,))
+    paid = contracts.start_cover(db, agreement.id, start_kind="payment", day=TODAY - 3 * DAY)
+    assert (paid.started, cover.covered_from) == ((cover.id,), TODAY - 3 * DAY)
+
+
+def test_work_for_one_ticket_cuts_no_grace(db, line):  # noqa: F811
+    source = _annual(db, line, start=START - 100 * DAY, end=TODAY - 10 * DAY, status="active")
+    grace = _active(db, line, "grace", TODAY - 9 * DAY, TODAY + 20 * DAY, grace_for_id=source.id)
+    agreement = _contract(db, line, start=TODAY, end=TODAY + DAY)
+    booked = _booked(db, line, agreement)
+    ticket = _cover(db, line, "on_demand", TODAY, TODAY + DAY, status="waiting", agreement_line_id=booked.id)
+    assert _release(db, agreement).started == (ticket.id,)
+    assert grace.capped_on is None and _ask(db, line).kind == "grace"
+
+
+def test_starting_reads_as_often_for_many_lines_as_for_one(db, client, products, app_engine):  # noqa: F811
+    agreements = []
+    for size in (1, 6):
+        lines = [_product_line(db, client, products(f"Example {size}-{n}")) for n in range(size)]
+        agreement = _contract(db, lines[0])
+        for each in lines:
+            _annual(db, each, agreement)
+        agreements.append(agreement.id)
+    db.commit()
+    counted = []
+
+    def count(conn, cursor, statement, *_):
+        if statement.lstrip().upper().startswith(("SELECT", "WITH")):
+            counted.append(1)
+
+    event.listen(app_engine, "before_cursor_execute", count)
+    try:
+        reads = []
+        for agreement_id in agreements:
+            counted.clear()
+            contracts.start_cover(db, agreement_id, start_kind="payment")
+            reads.append(len(counted))
+            db.commit()
+        assert reads[0] == reads[1]
+    finally:
+        event.remove(app_engine, "before_cursor_execute", count)
+
+
+def test_the_refusal_day_is_that_of_the_sites_time_zone(db, client, line):  # noqa: F811
+    days = []
+    for zone in ("Pacific/Kiritimati", "Pacific/Pago_Pago"):  # their dates always differ
+        site = _new(db, ClientSite(client_id=client.id, name=zone, time_zone=zone))
+        there = _product_line(db, client, line.product_id, site.id)
+        cover = _cover(db, there, "cloud", TODAY, None, status="to_confirm")
+        with events.decision(db, "cloud_refused", WHY, entitlement_id=cover.id):
+            cover.status, cover.cancel_kind = "cancelled", "refused"
+        at = db.scalar(select(Event.at).where(Event.entitlement_id == cover.id))
+        answer = _ask(db, there, TODAY + 5 * DAY)
+        assert answer.refused_on == at.astimezone(ZoneInfo(zone)).date()
+        days.append(answer.refused_on)
+    assert days[0] > days[1]
 
 
 # ---- Ending soon -----------------------------------------------------------------------------------------------------
