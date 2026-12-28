@@ -1,16 +1,18 @@
 """CON-5b: a manager ends cover before its date, for a whole contract or for some of its lines, or cancels a contract
 that never started. **All the rules for it are here.**
 
-With `last_day` as the last covered day (today at the site, or later), for each chosen line:
+Only lines that still count today (cover or grace) can be chosen; what is over is never touched. With `last_day` as the
+last covered day (today at the site, or later), for each chosen line:
 
-- cover that is over is left as it is;
 - cover that has started by then ends on `last_day` (one that already ends sooner does not change);
 - cover that has not started by then (waiting, or released for a later day) is cancelled and its line set aside;
 - its grace ends the same day, and grace that would start later is cancelled.
 
 Earlier days stay covered, and the contract's dates and total do not change: a refund is Finance's to record. A
-contract left with no cover at all is **cancelled**; one ended as a whole otherwise stays active and keeps its last day.
-An open request about cover that changes is closed. The caller commits; a refusal leaves nothing behind.
+contract left with no cover at all is **cancelled**. One ended as a whole otherwise stays active and keeps the last day
+it really counts, which later reductions lower and later grace cannot pass (app/contracts/grace.py).
+An open request about cover that changes is closed. If a site's day turns over while the decision is being saved, all
+of it is refused. The caller commits; a refusal leaves nothing behind.
 """
 import datetime as dt
 from collections.abc import Collection
@@ -18,6 +20,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
@@ -53,11 +56,17 @@ class _Line:
     cover: Entitlement
     grace: Entitlement | None
 
+    def grace_ends_on(self) -> dt.date | None:
+        if self.grace is None or self.grace.status == "cancelled":
+            return None
+        return min(self.grace.end_date, self.grace.capped_on or dt.date.max)
+
     def ends_on(self) -> dt.date:
-        ends = self.cover.end_date
-        if self.grace is not None:
-            ends = max(ends, min(self.grace.end_date, self.grace.capped_on or dt.date.max))
-        return ends
+        return max(self.cover.end_date, self.grace_ends_on() or self.cover.end_date)
+
+    def counts(self) -> bool:
+        """Still counts today or later: what can be ended."""
+        return self.ends_on() >= self.today
 
     def started(self, by: dt.date) -> bool:
         return self.cover.covered_from is not None and self.cover.covered_from <= by
@@ -104,8 +113,6 @@ def _why(reason: str) -> str:
 
 def _cancel_cover(cover: Entitlement, kind: str) -> None:
     cover.status, cover.cancel_kind = "cancelled", kind
-    if kind == "ended_early":
-        cover.ended_early_at = dt.datetime.now(dt.timezone.utc)
 
 
 def _cutoff(found: _Line, last_day: dt.date | None) -> dt.date:
@@ -120,16 +127,19 @@ def _changes(found: _Line, last_day: dt.date | None) -> bool:
 
 def _end_line(found: _Line, last_day: dt.date | None) -> None:
     cover, grace, cutoff = found.cover, found.grace, _cutoff(found, last_day)
+    now, grace_ends = dt.datetime.now(dt.timezone.utc), found.grace_ends_on()
     if not found.started(cutoff):
         _cancel_cover(cover, "contract_cancelled")
         found.line.state = "void"
-        if grace is not None:
+        if grace_ends is not None:
+            grace.ended_early_at = now
             _cancel_cover(grace, "contract_cancelled")
         return
     if cutoff < cover.end_date:
-        cover.end_date, cover.ended_early_at = cutoff, dt.datetime.now(dt.timezone.utc)
+        cover.end_date, cover.ended_early_at = cutoff, now
         cover.guard_site_id, cover.guard_from = deals._guard_of(found.place, cutoff)
-    if grace is not None and min(grace.end_date, grace.capped_on or dt.date.max) > cutoff:
+    if grace_ends is not None and grace_ends > cutoff:
+        grace.ended_early_at = now
         if grace.start_date > cutoff:
             _cancel_cover(grace, "ended_early")
         else:
@@ -146,19 +156,37 @@ def _close_requests(db: Session, cover_ids: Collection[str], why: str) -> None:
         request.answered_at = dt.datetime.now(dt.timezone.utc)
 
 
+def _record(found: _Line, place: clients.Place, ends_before: dt.date, grace_before: dt.date | None) -> dict:
+    """What happened to one line, for the history. `old_end_date` and `end_date`: the last day that counted and counts,
+    grace included. A cancelled line keeps its cover's own end."""
+    cancelled = found.cover.status == "cancelled"
+    said = {"line_id": found.line.id, "entitlement_id": found.cover.id, "site_id": place.site_id,
+            "site_name": place.site_name, "product_id": place.product_id, "product_name": place.product_name,
+            "old_end_date": ends_before, "end_date": found.cover.end_date if cancelled else found.ends_on(),
+            "cancelled": cancelled}
+    if grace_before is not None and grace_before != found.grace_ends_on():
+        said["grace"] = {"grace_id": found.grace.id, "old_end_date": grace_before, "end_date": found.grace_ends_on(),
+                         "cancelled": found.grace.status == "cancelled", "ended_at": found.grace.ended_early_at}
+    return said
+
+
 def _apply(db: Session, agreement: Agreement, chosen: list[_Line], every: list[_Line], last_day: dt.date | None,
-           why: str) -> None:
+           why: str, *, whole: bool) -> None:
     changed = [found for found in chosen if _changes(found, last_day)]
     if not changed and last_day is not None:  # a contract without any cover can still be cancelled
         raise deals.Refused("nothing to end")
-    whole = len(chosen) == len(every)
-    left = len(every) > sum(not found.started(_cutoff(found, last_day)) for found in changed)
+    dropped = {found.cover.id for found in changed if not found.started(_cutoff(found, last_day))}
+    # Cover that waited until it was over never was any.
+    left = any(found.cover.id not in dropped and (found.cover.covered_from or found.counts()) for found in every)
+    if not left:
+        changed += [found for found in every if found not in changed]
     places = clients.places(db, [found.cover.client_product_id for found in changed])
     client_name = clients.client_names(db, [agreement.client_id])[agreement.client_id]
     detail: dict = {}
+    person_id, now = context.current_actor().person_id, dt.datetime.now(dt.timezone.utc)
     with events.decision(db, "cover_ended" if left else "contract_cancelled", why, detail=detail,
                          client_id=agreement.client_id, agreement_id=agreement.id):
-        before = {found.cover.id: found.cover.end_date for found in changed}
+        before = {found.cover.id: (found.ends_on(), found.grace_ends_on()) for found in changed}
         for found in changed:
             _end_line(found, last_day)
         if not left:
@@ -167,23 +195,22 @@ def _apply(db: Session, agreement: Agreement, chosen: list[_Line], every: list[_
                                                                AgreementLine.state == "live")):
                 line.state = "void"
             agreement.status, agreement.closed_reason = "cancelled", why
-            agreement.closed_at = dt.datetime.now(dt.timezone.utc)
-            agreement.closed_by = context.current_actor().person_id
+            agreement.closed_at, agreement.closed_by = now, person_id
             agreement.end_scheduled_on = agreement.end_scheduled_at = agreement.end_scheduled_by = None
-        elif whole:
-            agreement.end_scheduled_on = last_day
-            agreement.end_scheduled_at = dt.datetime.now(dt.timezone.utc)
-            agreement.end_scheduled_by = context.current_actor().person_id
+        elif whole or agreement.end_scheduled_on is not None:
+            real = max(found.ends_on() for found in every
+                       if found.cover.status != "cancelled" and found.cover.covered_from)
+            if agreement.end_scheduled_on is None or real < agreement.end_scheduled_on:
+                agreement.end_scheduled_on = real
+                agreement.end_scheduled_at, agreement.end_scheduled_by = now, person_id
         _close_requests(db, [c.id for f in changed for c in (f.cover, f.grace) if c is not None], why)
         detail.update({
             "number": agreement.number, "client_name": client_name, "whole": whole, "last_day": last_day,
-            "lines": [{"line_id": f.line.id, "entitlement_id": f.cover.id,
-                       "site_id": places[f.cover.client_product_id].site_id,
-                       "site_name": places[f.cover.client_product_id].site_name,
-                       "product_id": places[f.cover.client_product_id].product_id,
-                       "product_name": places[f.cover.client_product_id].product_name,
-                       "old_end_date": before[f.cover.id], "end_date": f.cover.end_date,
-                       "cancelled": f.cover.status == "cancelled"} for f in changed]})
+            "lines": [_record(f, places[f.cover.client_product_id], *before[f.cover.id]) for f in changed]})
+        db.flush()
+        # The last thing before the caller saves: what was checked and decided by the day must still be that day.
+        if any(today_in(found.place.time_zone) != found.today for found in every):
+            raise StaleDataError("the day changed while this was being saved")
 
 
 def end_early(db: Session, agreement_id: str, version: int, last_day: dt.date, reason: str,
@@ -192,13 +219,16 @@ def end_early(db: Session, agreement_id: str, version: int, last_day: dt.date, r
     why = _why(reason)
     agreement = _open(db, agreement_id, version)
     every = _lines(db, agreement_id, lock=True)
-    wanted = {found.line.id for found in every} if line_ids is None else set(line_ids)
-    chosen = [found for found in every if found.line.id in wanted]
-    if not chosen or len(chosen) != len(wanted):
+    running = [found for found in every if found.counts()]
+    wanted = {found.line.id for found in running} if line_ids is None else set(line_ids)
+    if wanted - {found.line.id for found in every}:
         raise deals.Refused("unknown line")
+    chosen = [found for found in running if found.line.id in wanted]
+    if not chosen or len(chosen) != len(wanted):
+        raise deals.Refused("nothing to end")
     if any(last_day < found.today for found in chosen):
         raise deals.Refused("date before today")
-    _apply(db, agreement, chosen, every, last_day, why)
+    _apply(db, agreement, chosen, every, last_day, why, whole=len(chosen) == len(running))
 
 
 def cancel(db: Session, agreement_id: str, version: int, reason: str) -> None:
@@ -208,7 +238,7 @@ def cancel(db: Session, agreement_id: str, version: int, reason: str) -> None:
     every = _lines(db, agreement_id, lock=True)
     if any(found.started(found.today) for found in every):
         raise deals.Refused("cover has started")
-    _apply(db, agreement, every, every, None, why)
+    _apply(db, agreement, every, every, None, why, whole=True)
 
 
 def state(db: Session, agreement_id: str) -> EndState:
@@ -217,7 +247,7 @@ def state(db: Session, agreement_id: str) -> EndState:
     if agreement is None:
         raise deals.UnknownAgreement
     every = _lines(db, agreement_id) if agreement.status in RUNNING else []
-    open_ones = [found for found in every if found.ends_on() >= found.today]
+    open_ones = [found for found in every if found.counts()]
     places = {line.id: place for line, place in deals.lines_of(db, agreement_id)}
     lines = sorted((Endable(f.line.id, places[f.line.id].site_name, places[f.line.id].product_name, f.ends_on())
                     for f in open_ones), key=lambda e: (e.site_name, e.product_name, e.line_id))

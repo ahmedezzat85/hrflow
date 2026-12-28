@@ -5,7 +5,8 @@
 - **When it may be given:** from the last 30 days of the cover (the days shown as "ending soon") until the latest day
   grace could reach has passed.
 - **How long:** from the day after the cover ends, at most 30 days, the last day included; never ending before today.
-- **Once** for each cover that ended. One call: the covers of one contract, or a single free first year.
+- **A contract ended early as a whole** (CON-5b) binds later grace: none reaches past its last day.
+- **Once** for each cover that ended. Grace that was cancelled still counts as given, and is not shown. One call: the covers of one contract, or a single free first year.
 - **A renewal replaces it:** grace can reach no further than the day before an active renewal covers, so none is given
   when the renewal covers from the very next day or those days are past. A renewal that starts after the grace was
   given cuts it the same way (app/contracts/starting.py).
@@ -68,9 +69,10 @@ class Candidate:
     given: Given | None
 
 
-def _latest(source: Entitlement, renewal: Entitlement | None) -> dt.date:
-    """The last day grace could count: a renewal takes over from the day it covers."""
-    latest = source.end_date + dt.timedelta(days=GRACE_DAYS)
+def _latest(source: Entitlement, renewal: Entitlement | None, contract_ends: dt.date | None) -> dt.date:
+    """The last day grace could count: a renewal takes over from the day it covers, and a contract ended early as a whole
+    counts no longer than its last day."""
+    latest = min(source.end_date + dt.timedelta(days=GRACE_DAYS), contract_ends or dt.date.max)
     return latest if renewal is None else min(latest, renewal.covered_from - dt.timedelta(days=1))
 
 
@@ -120,6 +122,14 @@ def _agreements(db: Session, covers: Sequence[Entitlement]) -> dict[str, tuple[s
     return {line_id: (agreement_id, number) for line_id, agreement_id, number in rows}
 
 
+def _ended_as_a_whole(db: Session, covers: Sequence[Entitlement]) -> dict[str, dt.date]:
+    """Agreement line id to the last day of its contract, for contracts ended early as a whole."""
+    return dict(db.execute(select(AgreementLine.id, Agreement.end_scheduled_on)
+                           .join(Agreement, Agreement.id == AgreementLine.agreement_id)
+                           .where(AgreementLine.id.in_({c.agreement_line_id for c in covers if c.agreement_line_id}),
+                                  Agreement.end_scheduled_on.is_not(None))).all())
+
+
 def candidates(db: Session, client_id: str) -> list[Candidate]:
     """For the screens: the client's covers that may get grace today, and those of the same days that had it."""
     line_ids = clients.lines_in_use(db, client_id)
@@ -130,9 +140,10 @@ def candidates(db: Session, client_id: str) -> list[Candidate]:
     today = {c.id: today_in(lines[c.client_product_id].time_zone) for c in covers}
     covers = [c for c in covers if _can_have_grace(c, today[c.id]) and _in_time(c, today[c.id])]
     given = _given(db, [c.id for c in covers])
-    renewals = _renewals(db, covers, lines)
-    covers = [c for c in covers
-              if c.id in given or _earliest(c, today[c.id]) <= _latest(c, renewals.get(c.id))]
+    renewals, ends = _renewals(db, covers, lines), _ended_as_a_whole(db, covers)
+    latest = {c.id: _latest(c, renewals.get(c.id), ends.get(c.agreement_line_id)) for c in covers}
+    covers = [c for c in covers if (given[c.id].status != "cancelled" if c.id in given
+                                    else _earliest(c, today[c.id]) <= latest[c.id])]
     places = clients.places(db, [c.client_product_id for c in covers])
     agreements = _agreements(db, covers)
     names = names_of(db, [grace.created_by for grace in given.values()])
@@ -142,7 +153,7 @@ def candidates(db: Session, client_id: str) -> list[Candidate]:
         agreement_id, number = agreements.get(cover.agreement_line_id, (None, None))
         found.append(Candidate(
             cover.id, cover.version, agreement_id, number, place.site_name, place.product_name, cover.end_date,
-            _earliest(cover, today[cover.id]), _latest(cover, renewals.get(cover.id)),
+            _earliest(cover, today[cover.id]), latest[cover.id],
             None if grace is None else Given(min(grace.end_date, grace.capped_on or dt.date.max),
                                              names.get(grace.created_by), grace.created_at)))
     return sorted(found, key=lambda c: (c.ends_on, c.site_name, c.product_name, c.entitlement_id))
@@ -151,7 +162,8 @@ def candidates(db: Session, client_id: str) -> list[Candidate]:
 def _repeated(db: Session, given: dict[str, Entitlement], wanted: dict[str, int], until: dt.date, why: str) -> bool:
     """Whether this very grace is saved already: the second press of one button."""
     person_id = context.current_actor().person_id
-    if set(given) != set(wanted) or any(g.end_date != until or g.created_by != person_id for g in given.values()):
+    if set(given) != set(wanted) or any(
+            g.status == "cancelled" or g.end_date != until or g.created_by != person_id for g in given.values()):
         return False
     details = db.scalars(select(Event.detail).where(
         Event.kind == "grace_given", Event.actor_id == person_id, Event.manager_reason == why))
@@ -196,13 +208,17 @@ def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> No
     if len(contracts) != 1 or (contracts == {None} and len(sources) > 1):
         raise deals.Refused("not one contract")
 
-    renewals = _renewals(db, sources, lines)
+    renewals, ends = _renewals(db, sources, lines), _ended_as_a_whole(db, sources)
     graces = []
     for source in sources:
         line, start = lines[source.client_product_id], source.end_date + dt.timedelta(days=1)
         if not _in_time(source, today[source.id]):
             raise deals.Refused("not the time for grace")
-        earliest, latest = _earliest(source, today[source.id]), _latest(source, renewals.get(source.id))
+        contract_ends = ends.get(source.agreement_line_id)
+        earliest = _earliest(source, today[source.id])
+        latest = _latest(source, renewals.get(source.id), contract_ends)
+        if contract_ends is not None and contract_ends < earliest:
+            raise deals.Refused("contract was ended")
         if latest < earliest and source.id in renewals:
             raise deals.Refused("already renewed")
         if not earliest <= until <= latest:
