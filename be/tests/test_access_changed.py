@@ -363,6 +363,26 @@ def test_an_access_change_in_a_begin_block(on, depth):
     assert _state(uid) == (True, before[1] + 1, [(before[1] + 1, False)]) and len(on.sent) == 1
 
 
+def test_a_kind_registered_during_a_save_leaves_the_save_as_it_is(on, monkeypatch):
+    from db import get_session_factory
+    from platform_link import access_changed, save_notes
+
+    uid = _signed_in_to_support(on)[0]
+    _, version, _ = _state(uid)
+    monkeypatch.setattr(save_notes, "_KINDS", dict(save_notes._KINDS))
+    write, after_save = save_notes._KINDS[access_changed._KIND]
+
+    def write_and_register(session, notes):
+        save_notes.register("example", lambda session, notes: None)
+        return write(session, notes)
+
+    save_notes.register(access_changed._KIND, write_and_register, after_save)
+    with get_session_factory()() as db:
+        _archive_in(db, uid)
+        db.commit()
+    assert _state(uid) == (True, version + 1, [(version + 1, False)])
+
+
 def test_a_crash_between_the_change_and_the_delivery_loses_nothing(on):
     """Nothing is sent right after the commit (the process stopped): the worker delivers the message later."""
     from db import get_session_factory

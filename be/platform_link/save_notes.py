@@ -58,7 +58,7 @@ def _write_messages(session: Session) -> None:
         return
     try:
         session.flush()  # may note more changes
-        for kind, (write, after_save) in _KINDS.items():
+        for kind, (write, after_save) in tuple(_KINDS.items()):  # a kind may be registered meanwhile
             notes = noted(session, kind)
             if notes:
                 result = write(session, notes)
