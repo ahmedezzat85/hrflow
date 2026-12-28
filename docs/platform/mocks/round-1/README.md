@@ -1,13 +1,14 @@
 # Round 1: Clients and Contracts
 
+**The M5 screens (contracts and cover) are on [their own page](m5-screens.md)**, approved December 28, 2026 (D-087).
+
 Screens and the user stories they serve ([implementation plan](../../implementation-plan.md)). Click through them in [prototype.html](../prototype.html) ("All screens" list, id in brackets).
 
 - **Changed by D-083, and the plan wins:** clients are found with one search box, and the Clients page in Contracts lists only those with a contract or a deal. The tabs "No contract" and "Cover ended" and the Clients page in Support Desk's menu are not built. Cover and "bought through" are shown on each product, not on the client.
 - Clients and distributors are the same records in both apps. In Support Desk their pages show no money and no contract actions, to keep them short. It is not a restriction: support staff see the amounts and work on contracts in Contracts (D-079).
 - **New client is not a long form any more:** a client is added from the [search box](#client-search-box) or with the "New client" button, with only a name (CLI-3c, D-086). Similar names appear in both (CLI-3a).
 - **M3 screens** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5, with the open points.
-- **Missing from the SLA screen:** the "not confirmed" mark on targets (CON-7).
-- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4); moving a duplicate client (CON-12); cloud and free cover (CON-13).
+- **Not drawn:** instalments (BIL-4). The other gaps of this round are drawn on the [M5 page](m5-screens.md).
 
 ## Client search box
 
@@ -38,7 +39,7 @@ Approved December 28, 2026 (D-085). One component, used in a new ticket, a new c
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Contracts dashboard](screens/Dashboard.webp) | `Dashboard` | CON-8 |
+| [Contracts dashboard](screens/Dashboard.webp) (replaced by `DashMgr`, [M5](m5-screens.md)) | `Dashboard` | CON-8 |
 | [Dashboard on a phone](screens/Phone.webp) | `Phone` | CON-8 |
 
 ## Client screens (D-086)
@@ -85,9 +86,9 @@ Approved December 28, 2026 (D-085). One component, used in a new ticket, a new c
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Client page, later: cover on each product](screens/Client.webp) | `Client` | CON-3b |
-| [Client page, later: to confirm](screens/ClientToConfirm.webp) | `ClientToConfirm` | CON-3b |
-| [Client page, later, in Support Desk](screens/DClient.webp) | `DClient` | CON-3b |
+| [Client page, later: cover on each product](screens/Client.webp) (replaced by `CovSite`, [M5](m5-screens.md)) | `Client` | CON-3b |
+| [Client page, later: to confirm](screens/ClientToConfirm.webp) (replaced by `CovCloud`, [M5](m5-screens.md)) | `ClientToConfirm` | CON-3b |
+| [Client page, later, in Support Desk](screens/DClient.webp) (replaced by `CovDesk`, [M5](m5-screens.md)) | `DClient` | CON-3b |
 
 ### Sites
 
@@ -141,52 +142,52 @@ Approved December 28, 2026 (D-085). One component, used in a new ticket, a new c
 |---|---|---|
 | [Found by phone: a hospital](screens/SearchPhoneHospital.webp) | `SearchPhoneHospital` | CLI-1b |
 | ["Bought through": choose a distributor](screens/ProductAddPick.webp) | `ProductAddPick` | CLI-6 |
-| [New contract: choose the client](screens/New1.webp) | `New1` | CON-1d |
+| [New contract: choose the client](screens/New1.webp) (replaced by `N1`, [M5](m5-screens.md)) | `New1` | CON-1d |
 
 ## Contracts
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Contract list](screens/Contracts.webp) | `Contracts` | CON-1, CON-3, BIL-3 |
-| [Quick view panel](screens/Panel.webp) | `Panel` | CON-1, BIL-3 |
-| [not covered yet](screens/Contract.webp) | `Contract` | CON-1, CON-3, CON-10, BIL-3 |
-| [Release cover early](screens/Release.webp) | `Release` | CON-5 |
-| [covered](screens/Contract298.webp) | `Contract298` | CON-3, CON-4, CON-10 |
-| [Add a site or product](screens/AddSite.webp) | `AddSite` | CON-4 |
+| [Contract list](screens/Contracts.webp) (replaced by `CList`, [M5](m5-screens.md)) | `Contracts` | CON-1, CON-3, BIL-3 |
+| [Quick view panel](screens/Panel.webp) (replaced by `PAgreed`, [M5](m5-screens.md)) | `Panel` | CON-1, BIL-3 |
+| [not covered yet](screens/Contract.webp) (replaced by `CAgreed`, [M5](m5-screens.md)) | `Contract` | CON-1, CON-3, CON-10, BIL-3 |
+| [Release cover early](screens/Release.webp) (replaced by `RelNow`, [M5](m5-screens.md)) | `Release` | CON-5 |
+| [covered](screens/Contract298.webp) (replaced by `CActive`, [M5](m5-screens.md)) | `Contract298` | CON-3, CON-4, CON-10 |
+| [Add a site or product](screens/AddSite.webp) (replaced by `AddLines`, [M5](m5-screens.md)) | `AddSite` | CON-4 |
 
 ## New contract, step by step
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Client](screens/New1.webp) | `New1` | CON-1, CON-4 |
-| [Sites and products](screens/New2.webp) | `New2` | CON-1, CON-4 |
-| [Prices](screens/New3.webp) | `New3` | CON-1, CON-2 |
-| [Dates and file](screens/New4.webp) | `New4` | CON-1, CON-10 |
-| [Check and save](screens/New5.webp) | `New5` | CON-1, CON-4 |
+| [Client](screens/New1.webp) (replaced by `N1`, [M5](m5-screens.md)) | `New1` | CON-1, CON-4 |
+| [Sites and products](screens/New2.webp) (replaced by `N2`, [M5](m5-screens.md)) | `New2` | CON-1, CON-4 |
+| [Prices](screens/New3.webp) (replaced by `N3`, [M5](m5-screens.md)) | `New3` | CON-1, CON-2 |
+| [Dates and file](screens/New4.webp) (replaced by `N4`, [M5](m5-screens.md)) | `New4` | CON-1, CON-10 |
+| [Check and save](screens/New5.webp) (replaced by `N5`, [M5](m5-screens.md)) | `New5` | CON-1, CON-4 |
 
 ## Renewals and billing
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Renewals](screens/Renewals.webp) | `Renewals` | CON-6 |
-| [Renew a contract](screens/Renew.webp) | `Renew` | CON-6 |
+| [Renewals](screens/Renewals.webp) (replaced by `RenYear`, [M5](m5-screens.md)) | `Renewals` | CON-6 |
+| [Renew a contract](screens/Renew.webp) (replaced by `RenS2`, [M5](m5-screens.md)) | `Renew` | CON-6 |
 | [Billing requests](screens/Billing.webp) | `Billing` | BIL-1, BIL-3 |
 
 ## Setup
 
 | Screen | Id | Stories |
 |---|---|---|
-| [SLA policies](screens/SLA.webp) | `SLA` | CON-7 |
+| [SLA policies](screens/SLA.webp) (replaced by `SlaList`, [M5](m5-screens.md)) | `SLA` | CON-7 |
 | [Supported products](screens/Products.webp) | `Products` | CLI-4, SYS-1 |
-| [Import](screens/Import.webp) | `Import` | CON-9 |
-| [Import preview](screens/ImportPreview.webp) | `ImportPreview` | CON-9 |
+| [Import](screens/Import.webp) (replaced by `ImpStart`, [M5](m5-screens.md)) | `Import` | CON-9 |
+| [Import preview](screens/ImportPreview.webp) (replaced by `ImpPreview`, [M5](m5-screens.md)) | `ImportPreview` | CON-9 |
 
 ## Contracts: grace, Finance answers, free year, distributors
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Renewals: free first year](screens/RenewalsFree.webp) | `RenewalsFree` | CON-6, CON-11 |
-| [Give grace](screens/GraceGive.webp) | `GraceGive` | CON-5 |
+| [Renewals: free first year](screens/RenewalsFree.webp) (replaced by `RenFree`, [M5](m5-screens.md)) | `RenewalsFree` | CON-6, CON-11 |
+| [Give grace](screens/GraceGive.webp) (replaced by `Grace`, [M5](m5-screens.md)) | `GraceGive` | CON-5 |
 | [Renewals: grace given](screens/RenewalsGrace.webp) | `RenewalsGrace` | CON-5 |
 | [Billing: waiting for Finance](screens/BillAsked.webp) | `BillAsked` | BIL-1, BIL-3 |
 | [Refused by Finance](screens/BillRefused.webp) | `BillRefused` | BIL-2 |
@@ -204,5 +205,5 @@ Approved December 28, 2026 (D-085). One component, used in a new ticket, a new c
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Contract: a site added](screens/Contract298Added.webp) | `Contract298Added` | CON-4 |
-| [Import: done](screens/ImportDone.webp) | `ImportDone` | CON-9 |
+| [Contract: a site added](screens/Contract298Added.webp) (replaced by `AddedOk`, [M5](m5-screens.md)) | `Contract298Added` | CON-4 |
+| [Import: done](screens/ImportDone.webp) (replaced by `ImpDone`, [M5](m5-screens.md)) | `ImportDone` | CON-9 |
