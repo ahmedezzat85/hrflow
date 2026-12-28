@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Bills redesign: the status row is five queues (Needs attention, Overdue, To pay, Paid, All) plus a Status menu

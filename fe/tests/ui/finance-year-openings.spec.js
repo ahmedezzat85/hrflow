@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // BI-1c (D-043): yearly opening balances modal, month view and warnings in the yearly summary, cash flow adjustments (mock mode).

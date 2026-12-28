@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // F2 (D-023). Real totals, revenue and persistence are covered by be/tests/test_finance_invoice_vat.py.

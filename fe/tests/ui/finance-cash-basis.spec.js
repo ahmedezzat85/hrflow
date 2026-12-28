@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // F6 (D-026). The real classification of reversals, withdrawals, payroll and statutory rows is covered by

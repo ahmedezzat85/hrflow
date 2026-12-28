@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { submitAndApprove } from './helpers/payroll.js';
 
 // Restyle v3 conformance test suite (S0.5 skeleton)

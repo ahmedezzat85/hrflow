@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 async function openAdmin(page) {
   await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });

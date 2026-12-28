@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test.describe('Salary payment docs results table', () => {
   test('batch results use the shared columns with a separate Details column', async ({ page }) => {

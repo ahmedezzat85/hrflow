@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // SIGN-6e: what waits on each HRFlow home card (docs/platform/m2-story-plans.md; round-0 Main and HomeDown mocks).
 // The server counts (be/tests/test_home_waiting.py checks who gets which count); here GET /api/home/waiting answers

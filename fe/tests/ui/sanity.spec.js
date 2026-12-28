@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test.describe('HRFlow Frontend Sanity Checks', () => {
   test('Loads admin mock app and shows core navigation', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // D-065: Taxable / Non-taxable on EGP vendor bills. Mock vendors: 1 defaults to Taxable, 2 to Non-taxable, 3 has none.

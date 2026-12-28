@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Themed dropdown (dropdown.js): the Users filters and the Add Employee modal selects are enhanced,
 // the real <select> stays in sync, and the popup and Active pill follow the theme.

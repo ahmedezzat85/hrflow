@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Finance UI restyle, direction A (D-021), Slice 6: every restyled Bills text/background pair is at least 4.5:1 in light and dark.

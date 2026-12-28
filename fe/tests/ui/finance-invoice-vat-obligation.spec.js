@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // D-060. The real sync (amounts, quarter end, void, confirmed rows) is covered by be/tests/test_vat_statutory_sync.py;

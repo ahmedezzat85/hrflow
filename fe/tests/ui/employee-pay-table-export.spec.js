@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openPay } from './helpers/pay-analytics.js';
 
 const rowsOf = (page) => page.locator('#payMonthlyTable tbody tr');

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Login page (Brand Panel): blue brand panel + form on desktop; on tablet and phone the blue becomes the page and
 // the form sits in one card with the white logo top-centre. The Google button is our own link to the backend sign-in route.

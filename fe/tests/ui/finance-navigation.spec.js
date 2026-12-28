@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage, openAdminModule } from './helpers/admin-nav.js';
 
 test.describe('Story 1.1 — Finance Information Architecture', () => {

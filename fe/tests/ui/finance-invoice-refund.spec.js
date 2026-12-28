@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // INV-REFUND-1: reversing a customer receipt as of the date the money went back, from the invoice drawer.

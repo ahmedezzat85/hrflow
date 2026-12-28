@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Guards against dialog fields falling back to browser defaults (Arial/monospace font, no padding),
 // which happened when a dialog used .form-group instead of the shared .form-field markup.

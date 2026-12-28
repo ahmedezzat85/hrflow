@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // H2: Salary and Raises is a read-only overview (docs/hr/01-compensation-entry-points-plan.md).
 

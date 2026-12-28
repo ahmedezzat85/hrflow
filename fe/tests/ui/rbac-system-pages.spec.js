@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { confirmDialog } from './helpers/confirm.js';
 
 test.describe('RBAC Slice 7b: Roles and Users Management Pages', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // FUX-416 / FUX-421: the compensation plan is edited from the employee profile (H1/H2);

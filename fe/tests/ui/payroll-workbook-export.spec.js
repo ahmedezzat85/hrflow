@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // The Excel workbook export dialog on the payroll runs list (D-072). The file itself is covered by backend tests.

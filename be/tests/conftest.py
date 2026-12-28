@@ -417,6 +417,13 @@ def _keep_one_config():
 
 
 @pytest.fixture(autouse=True)
+def _own_files_folder(tmp_path_factory, monkeypatch):
+    """Each test stores files in its own folder. Tests that run at the same time create records with the same ids, so in
+    the default folder (be/storage) they would overwrite and delete each other's files."""
+    monkeypatch.setenv("HRFLOW_FILES_ROOT", str(tmp_path_factory.mktemp("files")))
+
+
+@pytest.fixture(autouse=True)
 def _clean_payroll_preview_cache():
     """Payroll previews live in a module-level cache, and a new preview inherits the adjustments of a recent preview of the
     same period. Tests share one process, so each test starts and ends with an empty cache."""

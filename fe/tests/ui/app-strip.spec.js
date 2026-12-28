@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // SIGN-6d: Contracts and Support Desk on HRFlow's strip, the logo as the way back to Home, and side-menu links in the
 // employee portal (the owner's interim choice). The sessions are what GET /api/auth/me sends (be/tests/

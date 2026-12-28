@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Archived employees: archive / unarchive from the table, an Archived tab, no salary-document button for an archived row,

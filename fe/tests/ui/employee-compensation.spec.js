@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // H1: the Compensation card on the employee profile (docs/hr/01-compensation-entry-points-plan.md).
 

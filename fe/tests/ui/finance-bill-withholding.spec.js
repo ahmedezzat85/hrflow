@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Withholding tax on a vendor bill (D-024 amendment): a typed amount, off by default; one payment of

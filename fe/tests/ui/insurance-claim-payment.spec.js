@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Insurance claim payment (D-053, proposed). Mock mode (?mock=admin) keeps the claims in memory (session.js) and answers pay and

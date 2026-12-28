@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // D-036 / S3: pay is not part of the employee dialog. A new employee goes straight to the Pay plan,
 // and editing an employee never sends pay.

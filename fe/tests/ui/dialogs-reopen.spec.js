@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Regression: a dialog must open again after it was closed, in the same page load.
 // ModalController.close leaves an inline display:none, so every opener has to go through openModal

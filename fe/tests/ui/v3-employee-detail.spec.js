@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Restyle v3 fixes, slice 2: employee detail header, KPI strip and bank card states (HR-EmployeeDetail mock).
 async function openProfile(page) {

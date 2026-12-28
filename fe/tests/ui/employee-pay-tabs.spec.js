@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 async function openEmployee(page, mock) {
   await page.goto(`/?mock=${mock}`, { waitUntil: 'domcontentloaded' });

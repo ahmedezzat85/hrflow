@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 const F = { startDate: '2025-11-01', endDate: '2026-10-23', groupBy: 'month', currency: 'USD' };
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // SIGN-1a: Contracts and Support Desk permissions on the Access page. The plain page for app-only people that 1a
 // added is now the home page (SIGN-6c); its tests are in home.spec.js.

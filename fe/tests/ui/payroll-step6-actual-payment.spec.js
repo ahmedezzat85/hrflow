@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Step 6 (statutory): the payment button takes the amount actually paid, which may be more or less than the recorded figure.

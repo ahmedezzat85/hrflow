@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test.describe('Frontend Consistency — Phase D Verification (Accessibility & Attention Queue Routes)', () => {
   test('AC 1: Admin topbar buttons have valid aria-labels and clean notification bell', async ({ page }) => {

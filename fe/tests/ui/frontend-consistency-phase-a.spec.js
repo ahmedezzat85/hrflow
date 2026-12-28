@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { checkCssVars } from '../../scripts/check-css-vars.js';
 
 test.describe('Frontend Consistency — Phase A Verification', () => {

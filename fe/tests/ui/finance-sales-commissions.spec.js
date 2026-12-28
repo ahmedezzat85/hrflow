@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Sales commissions. Accrual on a fully paid invoice, voiding on a receipt reversal, permissions and the

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Finance sub-pages hang off a parent page and a tab; drive them directly so the
 // off-canvas phone sidebar does not get in the way of the test.

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Finance Review Round 2, slice F1 (D-022). Mock mode reproduces the visible rules; real authorization,
