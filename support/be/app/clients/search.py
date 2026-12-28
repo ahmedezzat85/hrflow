@@ -43,6 +43,7 @@ class FoundClient:
 class Found:
     total: int  # with a text: all that match, also those beyond the limit
     clients: list[FoundClient]
+    exact: bool = False  # one of them has exactly the typed name or number
 
 
 def _by_name(name: str, words: list[str]) -> Select:
@@ -91,7 +92,7 @@ def find_clients(db: Session, person_id: str, typed: str = "", include_archived:
             return Found(0, [])
         rows = hits.subquery()
         best = select(rows.c.client_id, func.min(rows.c.rank).label("rank")).group_by(rows.c.client_id).subquery()
-        query = (query.join(best, best.c.client_id == Client.id).outerjoin(RecentClient, recent)
+        query = (query.add_columns(best.c.rank).join(best, best.c.client_id == Client.id).outerjoin(RecentClient, recent)
                  .order_by(best.c.rank, RecentClient.opened_at.desc().nulls_last(), Client.name_clean, Client.id)
                  .limit(MOST_FOUND))
     else:
@@ -100,7 +101,8 @@ def find_clients(db: Session, person_id: str, typed: str = "", include_archived:
         query = query.where(Client.archived_at.is_(None))
     found = db.execute(query).all()
     return Found(found[0].total if typed and found else len(found),
-                 [FoundClient(r.id, r.name, r.name_ar, r.city, r.phone, r.main_contact, r.archived) for r in found])
+                 [FoundClient(r.id, r.name, r.name_ar, r.city, r.phone, r.main_contact, r.archived) for r in found],
+                 bool(typed and found and found[0].rank == SAME))
 
 
 def mark_opened(db: Session, person_id: str, client_id: str) -> bool:

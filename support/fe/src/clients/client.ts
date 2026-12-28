@@ -3,8 +3,8 @@ import type { components } from "@/api/schema";
 import { t } from "@/i18n";
 
 export type ClientRow = components["schemas"]["ClientRow"];
-/** What "Add as new" hands over. */
-export interface NewClient { name: string; phone: string | null }
+/** What a screen needs to know of a chosen client. */
+export type Chosen = Pick<ClientRow, "id" | "name" | "archived">;
 export type ClientPage = components["schemas"]["ClientPage"];
 
 // Words that say what a place is, not which one it is.
@@ -23,6 +23,11 @@ export function clientInitials(name: string): string {
 export function isPhone(typed: string): boolean {
   const plain = typed.normalize("NFKC");
   return /^[\p{Nd}\s+()./\p{Pd}\p{Cf}]*$/u.test(plain) && (plain.match(/\p{Nd}/gu)?.length ?? 0) >= 3;
+}
+
+/** Enough letters to be the name of a new client, or to look for similar ones. */
+export function isName(typed: string): boolean {
+  return (typed.match(/\p{L}/gu)?.length ?? 0) >= 2;
 }
 
 /** The name in parts, with the typed text marked where the name holds it as typed. */

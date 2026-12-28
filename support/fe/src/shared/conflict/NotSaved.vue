@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // The red "Not saved" banner of a form. It takes the focus: the button that was pressed is off while saving, and the
-// banner may be above what is in view.
+// banner may be above what is in view. With `stay` the focus stays: for what is saved by itself while the person
+// types elsewhere.
 import { onMounted, ref } from "vue";
 
 import AppIcon from "../AppIcon.vue";
 
-defineProps<{ title: string; text: string }>();
+const props = defineProps<{ title: string; text: string; stay?: boolean }>();
 
 const banner = ref<HTMLElement | null>(null);
-onMounted(() => banner.value?.focus());
+onMounted(() => props.stay || banner.value?.focus());
 </script>
 
 <template>

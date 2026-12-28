@@ -35,6 +35,14 @@ const archivedText = computed(() => {
   return c.archived_by ? t("client.archivedBy", { name: c.archived_by, date }) : t("client.archivedOn", { date });
 });
 
+// A new client has no city or phone yet.
+const addedText = computed(() => {
+  const c = client.value;
+  if (!c || c.city || c.phone) return "";
+  const date = longDate(c.added_at);
+  return c.added_by ? t("client.addedBy", { name: c.added_by, date }) : t("client.addedOn", { date });
+});
+
 // The question on its way. Another client, "Try again" or leaving the page drops it.
 let asked: AbortController | null = null;
 onBeforeUnmount(() => {
@@ -124,7 +132,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
         <template v-if="i > 0">
           ·
         </template><bdi>{{ part }}</bdi>
-      </template>
+      </template>{{ addedText }}
     </p>
     <p
       v-if="client.archived_at"

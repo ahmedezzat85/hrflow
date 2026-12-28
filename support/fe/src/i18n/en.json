@@ -139,7 +139,24 @@
     "add": "Add “{text}” as new",
     "addText": "Only the name is needed",
     "addPhone": "Add a client with {text}",
-    "addPhoneText": "Type the name next"
+    "addPhoneText": "Type the name next",
+    "adding": "Adding the client…",
+    "notAdded": "Not added.",
+    "cannotAdd": "You cannot add clients. Ask your manager to add it.",
+    "similar": "Similar: {name}",
+    "similarCity": "Similar: {name}, {city}",
+    "samePlace": "Is it the same place?",
+    "samePlaceArchived": "Archived. Is it the same place?",
+    "openThis": "Open this client",
+    "changeUnsaved": "The phone or contact name is not saved.",
+    "changeAnyway": "Change without saving",
+    "isArchived": "{name} is archived. Restore it on its page first.",
+    "wasAdded": "Added",
+    "carryOn": "Saved. You can carry on.",
+    "contactName": "Contact name",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "archivedMeanwhile": "Someone archived this client meanwhile. Restore it on its page first."
   },
   "clients": {
     "title": "Clients",
@@ -154,7 +171,14 @@
     "emptyTitle": "No clients yet",
     "emptyText": "Clients show here when they are added.",
     "today": "Today {time}",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "new": "New client",
+    "newText": "Only the name is needed",
+    "newName": "Name",
+    "newHint": "Name in English or Arabic",
+    "oneOfThese": "Is it one of these?",
+    "add": "Add client",
+    "notAdded": "Not added"
   },
   "client": {
     "title": "Client",
@@ -204,7 +228,9 @@
     "restore": "Restore client",
     "changedMeanwhile": "Someone else changed this client meanwhile. The page now shows what they saved. Check it, then try again.",
     "notFoundTitle": "Client not found",
-    "notFoundText": "The address may be wrong. Search for the client by name or phone."
+    "notFoundText": "The address may be wrong. Search for the client by name or phone.",
+    "addedBy": "Added on {date} by {name}",
+    "addedOn": "Added on {date}"
   },
   "products": {
     "heading": "Supported products",

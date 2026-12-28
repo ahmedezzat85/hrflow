@@ -19,7 +19,7 @@ const contact = (name: string, extra = {}) => ({ id: `contact-${name}`, name, jo
 const pageOf = (client: ReturnType<typeof row>, extra = {}) => ({
   id: client.id, name: client.name, name_ar: client.name_ar, city: client.city, phone: client.phone, legal_name: null,
   tax_number: null, address: "3 Example Road", note: "Open from 9 to 5.", archived_at: null as string | null,
-  archived_by: null as string | null, sites: [site(1, "Main site")], contacts: [contact("Dr. Main Example", { is_main: true })],
+  archived_by: null as string | null, added_at: "2027-01-04T08:12:00Z", added_by: "Omar Example", version: 1, sites: [site(1, "Main site")], contacts: [contact("Dr. Main Example", { is_main: true })],
   ...extra,
 });
 const TWO_SITES = { sites: [site(1, "Clinic wing"), site(2, "East wing")],
@@ -59,7 +59,7 @@ async function answer(page: Page, options: { added?: unknown[]; permissions?: st
     const { text } = route.request().postDataJSON() as { text: string };
     seen.searches.push(text);
     const clients = FOUND[text.toLowerCase()] ?? [];
-    return json(route, { total: clients.length, clients });
+    return json(route, { total: clients.length, clients, exact: false });
   });
   await page.clock.setFixedTime("2027-01-05T10:00:00Z");
   return seen;
@@ -76,7 +76,8 @@ async function hold(page: Page, id: string, body: (n: number) => unknown): Promi
 }
 
 const field = (page: Page) => page.getByTestId("client-search");
-const options = (page: Page) => page.getByRole("option");
+/** The clients found, without "Add as new" (adding-client.spec.ts). */
+const options = (page: Page) => page.locator("[role='option']:not([data-testid='client-add'])");
 const results = (page: Page) => page.getByTestId("client-results");
 const picked = async (page: Page) => JSON.parse((await page.getByTestId("picked").textContent()) ?? "") as unknown;
 const highlighted = (page: Page) => page.locator("[role='option'][aria-selected='true']");
@@ -195,7 +196,6 @@ test.describe("the answers of the search box", () => {
     await expect(results(page)).toContainText("No client found");
     await field(page).fill("0100 000 0099");
     await expect(results(page)).toContainText("No client has this number");
-    await expect(page.getByTestId("client-add")).toHaveCount(0);
     let fail = true;
     await page.route("**/api/clients/search", (route) =>
       fail ? json(route, { detail: "x" }, 500) : json(route, { total: 53, clients: [CEDAR, OLIVE] }));
@@ -226,7 +226,7 @@ test.describe("choosing a client in a form", () => {
     await field(page).fill("example");
     await expect(options(page).first()).toContainText("Olive Example Clinic");
     await page.keyboard.press("Enter");
-    await expect.poll(() => picked(page)).toEqual({ client: OLIVE.id, site: "site-1", added: null });
+    await expect.poll(() => picked(page)).toEqual({ client: OLIVE.id, site: "site-1" });
     await expect(page.getByText("Which site?")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Change" })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -235,10 +235,10 @@ test.describe("choosing a client in a form", () => {
     await expect(options(page).first()).toContainText("Cedar");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("group", { name: "Which site?" }).getByRole("radio")).toHaveCount(2);
-    expect(await picked(page)).toEqual({ client: CEDAR.id, site: null, added: null });
+    expect(await picked(page)).toEqual({ client: CEDAR.id, site: null });
     await page.keyboard.press("Tab");
     await page.keyboard.press("ArrowDown");
-    await expect.poll(() => picked(page)).toEqual({ client: CEDAR.id, site: "site-2", added: null });
+    await expect.poll(() => picked(page)).toEqual({ client: CEDAR.id, site: "site-2" });
   });
 
   test("late answers about sites: Change, then the same client again, and an answer after Change", async ({ page }) => {
@@ -257,9 +257,9 @@ test.describe("choosing a client in a form", () => {
     await expect.poll(() => held.length).toBe(2);
     await held[0]!();
     await page.waitForTimeout(300);
-    expect(await picked(page)).toEqual({ client: OLIVE.id, site: null, added: null });
+    expect(await picked(page)).toEqual({ client: OLIVE.id, site: null });
     await held[1]!();
-    await expect.poll(() => picked(page)).toEqual({ client: OLIVE.id, site: "site-2", added: null });
+    await expect.poll(() => picked(page)).toEqual({ client: OLIVE.id, site: "site-2" });
 
     await page.getByRole("button", { name: "Change" }).click();
     await chooseOlive();
@@ -267,37 +267,7 @@ test.describe("choosing a client in a form", () => {
     await page.getByRole("button", { name: "Change" }).click();
     await held[2]!();
     await page.waitForTimeout(300);
-    expect(await picked(page)).toEqual({ client: null, site: null, added: null });
-  });
-
-  test("a number that finds nobody: the box asks for the name and keeps the number", async ({ page }) => {
-    await answer(page);
-    await page.goto("/ui-test/picker");
-    await field(page).fill("0100 000 0001");
-    await expect(options(page)).toHaveCount(1); // found by phone: nothing to add
-    await field(page).fill("0100 000 0099");
-    await expect(highlighted(page)).toContainText("Add a client with 0100 000 0099");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("combobox", { name: "Name of the new client" })).toHaveValue("");
-    await expect(page.getByTestId("kept-phone")).toHaveText("Phone of the new client: 0100 000 0099");
-    await field(page).fill("New Example Clinic");
-    await expect(highlighted(page)).toContainText("Add “New Example Clinic” as new");
-    await page.keyboard.press("Enter");
-    expect(await picked(page)).toMatchObject({ client: null, added: { name: "New Example Clinic", phone: "0100 000 0099" } });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("kept-phone")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("kept-phone")).toHaveCount(0);
-  });
-
-  test("with clients found, Add as new is the last row", async ({ page }) => {
-    await answer(page);
-    await page.goto("/ui-test/picker");
-    await field(page).fill("example");
-    await expect(options(page)).toHaveCount(3);
-    await expect(highlighted(page)).toContainText("Olive");
-    await page.keyboard.press("ArrowUp");
-    await expect(highlighted(page)).toContainText("Add “example” as new");
+    expect(await picked(page)).toEqual({ client: null, site: null });
   });
 });
 
@@ -438,12 +408,8 @@ test.describe("readable", () => {
         await expect(options(page)).toHaveCount(3);
         await check("Find a client");
         await page.goto("/ui-test/picker");
-        await field(page).fill("0100 000 0099");
-        await expect(options(page)).toHaveCount(1);
-        await page.keyboard.press("Enter");
         await field(page).fill("cedar");
-        await expect(options(page)).toHaveCount(2);
-        await check("add as new");
+        await expect(options(page)).toHaveCount(1);
         await options(page).first().click();
         await expect(page.getByRole("radio")).toHaveCount(2);
         await check("which site");

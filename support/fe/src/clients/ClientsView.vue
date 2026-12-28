@@ -6,15 +6,19 @@ import { RouterLink, useRouter } from "vue-router";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/i18n";
+import { useSession } from "@/shared/session";
 import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { shortDate, type ClientRow } from "./client";
+import { shortDate, type Chosen } from "./client";
 import ClientInitials from "./ClientInitials.vue";
 import ClientSearchBox from "./ClientSearchBox.vue";
+import NewClient from "./NewClient.vue";
 
 const router = useRouter();
+const session = useSession();
+const mayAdd = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const text = ref("");
 const state = ref<"loading" | "ready" | "error">("loading");
 const added = ref<components["schemas"]["AddedClient"][]>([]);
@@ -31,7 +35,7 @@ async function load(): Promise<void> {
   }
 }
 
-function choose(client: ClientRow): void {
+function choose(client: Pick<Chosen, "id">): void {
   void router.push({ name: "contracts-client", params: { id: client.id } });
 }
 
@@ -40,6 +44,12 @@ onMounted(load);
 
 <template>
   <div class="mx-auto max-w-6xl">
+    <div
+      v-if="mayAdd"
+      class="float-right ml-3"
+    >
+      <NewClient @open="choose" />
+    </div>
     <h2 class="text-lg font-bold text-ink-strong">
       {{ t("clients.title") }}
     </h2>
@@ -50,6 +60,8 @@ onMounted(load);
       v-model="text"
       :recent="false"
       class="max-w-2xl"
+      can-add
+      @added="choose"
       @choose="choose"
     />
     <div
