@@ -19,7 +19,8 @@ from platform_kit import context
 from app.clients import api as clients
 from app.clients import changing, guard
 from app.clients.models import Client, ClientProduct, ClientSite
-from app.contracts import changes, events, numbering
+from app.contracts import changes, ending, events, line_guard, numbering, starting
+from app.contracts import cover as rules
 from app.contracts.models import (Agreement, AgreementLine, AgreementNumber, CoverageDecision, Entitlement, Event,
                                   ManagerRequest, SlaPolicy, SlaTarget)
 from app.db import Base
@@ -35,6 +36,15 @@ TODAY = dt.datetime.now(numbering.CAIRO).date()
 YEAR = dt.timedelta(days=365)
 DAY = dt.timedelta(days=1)
 WHY = "Made-up reason"
+
+
+@pytest.fixture(autouse=True)
+def pinned_today(monkeypatch):
+    """TODAY is fixed when the tests are loaded, so it stays the day at Cairo sites also when midnight passes during a
+    run. Sites of other time zones keep their own day."""
+    for module, name in ((rules, "today_in"), (ending, "today_in"), (starting, "today_in"), (line_guard, "_today")):
+        real = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda zone, real=real: TODAY if zone == numbering.CAIRO.key else real(zone))
 
 
 def _new(db, row):  # noqa: F811
