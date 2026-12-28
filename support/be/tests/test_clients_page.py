@@ -52,7 +52,7 @@ def test_the_page_holds_the_details_sites_and_contacts(db, reader):  # noqa: F81
     assert {k: v for k, v in page.items() if k not in ("sites", "contacts")} == {
         "id": client.id, "name": "Example Hospital", "name_ar": "مستشفى المثال", "legal_name": "Example LLC",
         "tax_number": "100-200", "address": "1 Example Road", "city": "Tanta", "phone": "+20 100 000 0001",
-        "note": "Made-up note", "archived_at": None, "archived_by": None}
+        "note": "Made-up note", "archived_at": None, "archived_by": None, "version": 1}
     assert [(s["name"], s["city"], s["time_zone"]) for s in page["sites"]] == [
         ("East", "Giza", "Africa/Cairo"), ("West", None, "Asia/Riyadh")]
     assert [(c["name"], c["is_main"], c["site"]) for c in page["contacts"]] == [
@@ -124,7 +124,7 @@ def test_an_unknown_client_is_not_found(reader):  # noqa: F811
 
 
 def test_logs_hold_ids_only(db, app, reader, monkeypatch):  # noqa: F811
-    client = _client(db, "Secretive Example", phone="0100 000 0077", note="Secretive note", tax_number="777-888",
+    client = _client(db, "Secretive Example", phone="0100 000 0077", note="Secretive note", tax_number="TAXQ-777",
                      contacts=[dict(name="Secretive Person", email="secretive@example.test")])
     stream = io.StringIO()
     configure_logging("support", "DEBUG", stream)
@@ -138,5 +138,5 @@ def test_logs_hold_ids_only(db, app, reader, monkeypatch):  # noqa: F811
         configure_logging("support")
     logged = stream.getvalue()
     assert client.id in logged and [json.loads(line) for line in logged.splitlines()]
-    for private in ("ecretive", "000 0077", "1000000077", "777"):
+    for private in ("ecretive", "000 0077", "1000000077", "TAXQ"):
         assert private not in logged, private

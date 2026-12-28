@@ -27,7 +27,7 @@ const off = computed(() => props.disabled || session.savesBlocked);
     :data-saves-off="session.savesBlocked ? 'true' : undefined"
     :class="[
       'rounded-lg px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50',
-      primary ? 'bg-accent text-on-accent hover:enabled:opacity-90' : 'border border-border bg-surface text-ink-strong hover:enabled:bg-bg-subtle',
+      primary ? 'bg-accent text-on-accent hover:enabled:underline' : 'border border-border bg-surface text-ink-strong hover:enabled:bg-bg-subtle',
     ]"
     @click="$emit('click', $event)"
   >

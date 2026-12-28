@@ -1,9 +1,11 @@
 """The browser API of the clients module. Both apps use it. Reading needs `contracts.client.read`; what only serves adding
-a client needs `contracts.client.write`."""
+a client, and every change, needs `contracts.client.write`."""
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from app.clients import reading, search, similar
+from app.clients import changing, reading, search, similar
+from app.clients.models import Client
+from app.service.api import ChangedByOther, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
 
 READ = require_permission("contracts.client.read")
@@ -95,3 +97,63 @@ def read_client(client_id: str, request: Request, _who: SignedIn = Depends(READ)
     if page is None:
         raise HTTPException(status_code=404, detail="not found")
     return page
+
+
+class SeenVersion(BaseModel):
+    version: int = Field(ge=1, lt=2**31)  # as read
+
+
+class ClientDetails(SeenVersion):
+    """Every detail of the client, not only the changed ones. Only the name is required."""
+
+    name: str = Field(max_length=255)
+    name_ar: str = Field("", max_length=255)
+    legal_name: str = Field("", max_length=255)
+    tax_number: str = Field("", max_length=50)
+    address: str = Field("", max_length=500)
+    city: str = Field("", max_length=100)
+    phone: str = Field("", max_length=50)
+    note: str = Field("", max_length=2000)
+
+    @field_validator("*")
+    @classmethod
+    def _storable(cls, value):
+        if isinstance(value, str) and "\0" in value:
+            raise ValueError("this character cannot be stored")
+        return value
+
+
+CHANGED = {409: {"model": ChangedByOther}}
+
+
+def _change(request: Request, client_id: str, change):
+    """Makes the change and answers with the client as it is now; 409 when someone else saved it first."""
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in client_id:
+                raise changing.UnknownClient
+            change(db)
+            db.commit()
+        except changing.UnknownClient:
+            raise HTTPException(status_code=404, detail="not found")
+        except changing.NoName:
+            raise HTTPException(status_code=422, detail="name is needed")
+        except changing.ChangedMeanwhile:
+            return changed_by_other(db, Client, client_id)
+        return reading.client_page(db, client_id)
+
+
+@router.put("/{client_id}", response_model=reading.ClientPage, responses=CHANGED)
+def save_client(client_id: str, new: ClientDetails, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _change(request, client_id, lambda db: changing.save_details(db, client_id, **new.model_dump()))
+
+
+@router.post("/{client_id}/archive", response_model=reading.ClientPage, responses=CHANGED)
+def archive_client(client_id: str, seen: SeenVersion, request: Request, _who: SignedIn = Depends(WRITE)):
+    """Hides the client from the search. Nothing is deleted."""
+    return _change(request, client_id, lambda db: changing.set_archived(db, client_id, seen.version, True))
+
+
+@router.post("/{client_id}/restore", response_model=reading.ClientPage, responses=CHANGED)
+def restore_client(client_id: str, seen: SeenVersion, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _change(request, client_id, lambda db: changing.set_archived(db, client_id, seen.version, False))
