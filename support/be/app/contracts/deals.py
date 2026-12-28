@@ -197,7 +197,7 @@ def _fill(agreement: Agreement, terms: Terms, total: Decimal | None) -> None:
     agreement.updated_at = dt.datetime.now(dt.timezone.utc)
 
 
-def _event(db: Session, kind: str, agreement: Agreement, note: str | None = None,
+def record_event(db: Session, kind: str, agreement: Agreement, note: str | None = None,
            cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None) -> None:
     """The facts of the contract as they are now, names included, for its history. `cover`: the rows this step made or
     cancelled. `added`: see `_set_lines`."""
@@ -259,7 +259,7 @@ def create(db: Session, agreement_id: str, client_id: str, terms: Terms, *, agre
     if agreed:
         _agree(db, agreement, added)  # one event: two of one save would have no order in the history
     else:
-        _event(db, "deal_saved", agreement, added=added)
+        record_event(db, "deal_saved", agreement, added=added)
     return agreement
 
 
@@ -283,7 +283,7 @@ def change(db: Session, agreement_id: str, version: int, terms: Terms, *, may_ad
     total, amounts = _priced(terms)
     _fill(agreement, terms, total)
     added = _set_lines(db, agreement, terms, amounts, may_add_products)
-    _event(db, "deal_saved", agreement, added=added)
+    record_event(db, "deal_saved", agreement, added=added)
     return agreement
 
 
@@ -293,7 +293,7 @@ def follow_up(db: Session, agreement_id: str, version: int, owner_id: str, follo
     _check_owner(db, owner_id, before=agreement.owner_id)
     agreement.owner_id, agreement.follow_up_on = owner_id, follow_up_on
     db.flush()
-    _event(db, "deal_saved", agreement)
+    record_event(db, "deal_saved", agreement)
     return agreement
 
 
@@ -337,9 +337,9 @@ def covered_for(db: Session, client_id: str, start: dt.date, end: dt.date) -> li
                               key=lambda r: r.start_date)]
 
 
-def _guard_of(line: clients.CoverLine, end: dt.date) -> tuple[str, dt.date | None]:
+def guard_of(line: clients.CoverLine, end: dt.date | None) -> tuple[str, dt.date | None]:
     """Where the database counts a cover row for overlap: on a joined site, at the canonical site from the join on."""
-    if line.joined_from is None or end < line.joined_from:
+    if line.joined_from is None or (end is not None and end < line.joined_from):
         return line.site_id, None
     return line.counts_at, line.joined_from
 
@@ -368,14 +368,14 @@ def _agree(db: Session, agreement: Agreement, added: dict[tuple[str, str], dict]
     agreement.updated_at = dt.datetime.now(dt.timezone.utc)
     cover = []
     for line, place, start, end in periods:
-        guard_site_id, guard_from = _guard_of(joined[place.id], end)
+        guard_site_id, guard_from = guard_of(joined[place.id], end)
         cover.append(Entitlement(client_product_id=place.id, site_id=place.site_id, product_id=place.product_id,
                                  guard_site_id=guard_site_id, guard_from=guard_from, kind="annual",
                                  agreement_line_id=line.id, start_date=start, end_date=end, status="waiting",
                                  created_by=context.current_actor().person_id))
     db.add_all(cover)
     db.flush()
-    _event(db, "agreed", agreement, cover=cover, added=added)
+    record_event(db, "agreed", agreement, cover=cover, added=added)
 
 
 def agree(db: Session, agreement_id: str, version: int) -> Agreement:
@@ -425,7 +425,7 @@ def back_to_proposed(db: Session, agreement_id: str, version: int, owner_id: str
         request.answered_by, request.answer_reason = context.current_actor().person_id, "back to proposed"
     agreement.status = "proposed"
     db.flush()
-    _event(db, "back_to_proposed", agreement, cover=cover)
+    record_event(db, "back_to_proposed", agreement, cover=cover)
     return agreement
 
 
@@ -437,7 +437,7 @@ def lose(db: Session, agreement_id: str, version: int, reason: str) -> Agreement
     agreement.status, agreement.closed_reason = "lost", why
     agreement.closed_at = dt.datetime.now(dt.timezone.utc)
     agreement.closed_by = context.current_actor().person_id
-    _event(db, "lost", agreement, note=why)  # before its lines are set aside, so the history names them
+    record_event(db, "lost", agreement, note=why)  # before its lines are set aside, so the history names them
     for line in _live_lines(db, agreement_id):
         line.state = "void"
     db.flush()

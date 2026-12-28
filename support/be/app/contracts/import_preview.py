@@ -77,6 +77,13 @@ def payload_hash(found: PreviewRow) -> str:
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
 
 
+def seen_token(found: Preview) -> str:
+    """Stands for what the person was shown: the import is refused when checking again gives something else."""
+    data = [[f.row.number, f.status, f.client_id, f.agreement_id, f.site_id, payload_hash(f)] for f in found.rows]
+    data.append([[c.key, c.chosen] for c in found.choices])
+    return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
+
+
 def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, can_release: bool) -> Preview:
     matched = [PreviewRow(row) for row in rows]
     ids, asked = _match_clients(db, rows, choices)
@@ -91,6 +98,7 @@ def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, 
 
     check_together(rows, who)
     _check_receipts(db, matched)
+    _check_release(matched)
     _check_free(db, matched)
     _check_saved_cover(db, matched)
     _check_saved_contracts(db, matched)
@@ -209,7 +217,7 @@ def _today(time_zone: ZoneInfo) -> dt.date:
     return dt.datetime.now(time_zone).date()
 
 
-def _ref(row: ImportRow) -> str:
+def reference_key(row: ImportRow) -> str:
     return clean_name(row.contract_reference)[:100]
 
 
@@ -222,12 +230,19 @@ def _check_receipts(db: Session, matched: list[PreviewRow]) -> None:
     receipts = {(r.site_id, r.product_id, r.ref_clean, r.start_date): r for r in saved}
     for found in matched:
         for site in found.site_family:
-            receipt = receipts.get((site, found.product_id, _ref(found.row), found.row.start_date))
+            receipt = receipts.get((site, found.product_id, reference_key(found.row), found.row.start_date))
             if receipt:
                 same = receipt.payload_hash == payload_hash(found)
                 found.status = "already_here" if same else "changed"
                 if not same:
                     found.notes.append("This row was imported before with other details. It will not be changed")
+
+
+def _check_release(matched: list[PreviewRow]) -> None:
+    for found in matched:
+        row = found.row
+        if found.status == "ready" and row.release_early and row.end_date and row.end_date < found.today:
+            row.wrong("release_early", "Ended before today, so it cannot be released")
 
 
 def _check_free(db: Session, matched: list[PreviewRow]) -> None:
@@ -327,6 +342,10 @@ def _check_saved_contracts(db: Session, matched: list[PreviewRow]) -> None:
         elif same:
             contract = same[0]
             found.agreement_id = contract.id
+            if contract.status == "proposed":
+                row.wrong("contract_reference", f"Contract {contract.number} is a proposed deal again. Agree it first")
+            if contract.end_scheduled_on:
+                row.wrong("contract_reference", f"Contract {contract.number} is being ended early")
             if row.currency and row.currency != contract.currency:
                 row.wrong("currency", f"Contract {contract.number} is in {contract.currency}")
             if contract.billed_to_id != found.payer_id:

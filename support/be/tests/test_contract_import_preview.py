@@ -23,9 +23,9 @@ from tests.test_clients_search import _client, _signed_in, app, db, hrflow, owne
 from tests.test_contract_import_rows import workbook
 
 OFFICER = dict(public_id="5f0c1d2e-0000-4000-8000-00000000c901", name="Officer Example",
-               permissions=["contracts.agreement.write"])
+               permissions=["contracts.agreement.write", "contracts.client.write"])
 MANAGER = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c902", name="Manager Example",
-               permissions=["contracts.agreement.write", "contracts.cover.release"])
+               permissions=["contracts.agreement.write", "contracts.client.write", "contracts.cover.release"])
 READER = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c903", permissions=["contracts.agreement.read"])
 
 
@@ -237,7 +237,8 @@ def test_a_row_imported_before_is_already_here_or_changed(db, officer, pacs):  #
 def test_a_reference_of_a_saved_contract_joins_it_when_currency_and_payer_agree(db, officer, pacs):  # noqa: F811
     client = _client(db, "Example Hospital")
     db.add(Agreement(number="AGR-2027-0001", client_id=client.id, billed_to_id=client.id, external_ref="C-1",
-                     currency="EGP", created_by="u-1001"))
+                     currency="EGP", created_by="u-1001", status="agreed", total=1000,
+                     start_date=dt.date(2027, 1, 1), end_date=dt.date(2027, 12, 31)))
     db.commit()
     assert _preview(officer, _row())["rows"][0]["notes"] == ["Joins contract AGR-2027-0001"]
     answer = _preview(officer, _row(currency="USD", billed_to="Zeta Trading"))

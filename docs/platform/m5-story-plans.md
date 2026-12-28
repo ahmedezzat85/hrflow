@@ -135,7 +135,16 @@ Defaults until the owner says otherwise:
 
 - **Installation date in the import** (the "conflicting installation date" default above): a free first year row is compared only with the installation date of the product line in use at that site, which is also where a manager settles it after joining sites. A different date is an error: correct the file or the client's page. Dates on removed or joined lines are not compared, though their cover still counts as history. With no date saved there, the row's start date is taken as the installation date (CON-9b saves it).
 - **Cancelled cover in the import:** it counts as earlier cover only if it had started before it was cancelled. Whoever cancels cover as "ended early" or "replaced" stores the time (`ended_early_at`). Without it, a row asking for a free first year is stopped until the record is corrected.
-- **Upload size:** the web server in front of Support limits `/api/contracts/import/preview` to 8 MiB. Today only the test stack does (`deploy/test/frontdoor/nginx.conf`); **production must carry the same limit** when Support is added to it.
+- **Upload size:** the web server in front of Support limits `/api/contracts/import/preview` and `/api/contracts/import` to 8 MiB. Today only the test stack does (`deploy/test/frontdoor/nginx.conf`); **production must carry the same limit** when Support is added to it.
+
+**Decided while building CON-9b** (defaults until the owner says otherwise)
+
+- A saved product line whose way of buying is "not set" takes the distributor the file names. Anything already set is never changed.
+- A row paid after its period ended keeps its contract line and receipt, and gets no cover.
+- An officer's "expired, in grace" row waits for a manager as a whole: the old period and the grace.
+- A row cannot join a contract that is a proposed deal again or is being ended early.
+- Without every amount, or with an invoice in HRFlow, an imported contract has no total yet.
+- An import that adds a client, site or product, or fills in a saved product line, also needs `contracts.client.write`, as the screens do. Without it nothing is saved (403).
 
 For the tests of CON-12: a joined subscription product that is missing on the destination is a transfer, not a new sale, so no cloud cover is created for it. When both lines cover today and one ends today, the move can be tried again only from the next day in the destination's time zone; test this with a chain of two moves.
 
