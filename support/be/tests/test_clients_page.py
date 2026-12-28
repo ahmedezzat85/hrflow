@@ -49,12 +49,13 @@ def test_the_page_holds_the_details_sites_and_contacts(db, reader):  # noqa: F81
                 ClientContact(client_id=client.id, name="Left Example", archived_at=NOW)])
     db.commit()
     page = _get(reader, client.id)
-    assert {k: v for k, v in page.items() if k not in ("sites", "contacts", "added_at")} == {
+    assert {k: v for k, v in page.items() if k not in ("sites", "contacts", "products", "added_at")} == {
         "id": client.id, "name": "Example Hospital", "name_ar": "مستشفى المثال", "legal_name": "Example LLC",
         "tax_number": "100-200", "address": "1 Example Road", "city": "Tanta", "phone": "+20 100 000 0001",
         "note": "Made-up note", "archived_at": None, "archived_by": None, "added_by": None, "version": 1}
     assert [(s["name"], s["city"], s["time_zone"]) for s in page["sites"]] == [
         ("East", "Giza", "Africa/Cairo"), ("West", None, "Asia/Riyadh")]
+    assert page["products"] == []
     assert [(c["name"], c["is_main"], c["site"]) for c in page["contacts"]] == [
         ("Zed Example", True, None), ("Aya Example", False, "East"), ("Basel Example", False, "Closed")]
 

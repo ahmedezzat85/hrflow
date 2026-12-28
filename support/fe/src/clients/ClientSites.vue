@@ -21,6 +21,13 @@ const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said] }>(
 const ROW_BUTTON = "btn btn-outline btn-row";
 
 const severalSites = computed(() => props.client.sites.length > 1);
+const linesAt = (siteId: string) => props.client.products.filter((line) => line.site_id === siteId).length;
+const counted = (count: number) => (count === 1 ? t("client.oneProduct") : t("client.manyProducts", { count: String(count) }));
+const archiveBody = computed(() => {
+  const count = asked.value ? linesAt(asked.value.id) : 0;
+  if (count === 0) return t("client.archiveSiteBody");
+  return count === 1 ? t("client.archiveSiteOne") : t("client.archiveSiteMany", { count: String(count) });
+});
 const form = ref<InstanceType<typeof SiteForm> | null>(null);
 
 const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
@@ -73,13 +80,14 @@ defineExpose({ add: () => form.value?.open() });
       <li
         v-for="site in client.sites"
         :key="site.id"
-        :class="['grid gap-x-4 gap-y-2 border-t border-fv-line py-3', mayChange ? 'md:grid-cols-[2fr_1fr_2fr_auto]' : 'md:grid-cols-3']"
+        :class="['grid gap-x-4 gap-y-2 border-t border-fv-line py-3', mayChange ? 'md:grid-cols-[2fr_1fr_1fr_2fr_auto]' : 'md:grid-cols-4']"
       >
         <span class="min-w-0 break-words">
           <bdi class="block font-semibold text-ink-strong">{{ site.name }}</bdi>
           <span class="block text-sm text-ink-muted">{{ [site.city, site.address].filter(Boolean).join(" · ") }}</span>
         </span>
         <span><span class="text-sm text-ink-muted">{{ t("client.timeZone") }}:</span> {{ zoneName(site.time_zone) }}</span>
+        <span><span class="text-sm text-ink-muted">{{ t("client.uses") }}:</span> {{ counted(linesAt(site.id)) }}</span>
         <span
           class="min-w-0 whitespace-pre-line break-words"
         ><template v-if="site.note"><span class="text-sm text-ink-muted">{{ t("client.note") }}:</span> {{ site.note }}</template></span>
@@ -118,7 +126,7 @@ defineExpose({ add: () => form.value?.open() });
     ref="question"
     :name="asked?.name ?? ''"
     :text="client.name"
-    :body="t('client.archiveSiteBody')"
+    :body="archiveBody"
     :button="t('client.archiveSite')"
     :busy="busy"
     :problem="problem"

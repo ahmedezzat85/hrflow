@@ -19,7 +19,7 @@ const contact = (name: string, extra = {}) => ({ id: `contact-${name}`, name, jo
 const pageOf = (client: ReturnType<typeof row>, extra = {}) => ({
   id: client.id, name: client.name, name_ar: client.name_ar, city: client.city, phone: client.phone, legal_name: null,
   tax_number: null, address: "3 Example Road", note: "Open from 9 to 5.", archived_at: null as string | null,
-  archived_by: null as string | null, added_at: "2027-01-04T08:12:00Z", added_by: "Omar Example", version: 1, sites: [site(1, "Main site")], contacts: [contact("Dr. Main Example", { is_main: true })],
+  archived_by: null as string | null, added_at: "2027-01-04T08:12:00Z", added_by: "Omar Example", version: 1, sites: [site(1, "Main site")], contacts: [contact("Dr. Main Example", { is_main: true })], products: [],
   ...extra,
 });
 const TWO_SITES = { sites: [site(1, "Clinic wing"), site(2, "East wing")],
@@ -310,7 +310,7 @@ test.describe("the client page", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Client");
       await expect(page).toHaveTitle(`Client · ${app === "contracts" ? "Contracts" : "Support Desk"}`);
       const sections = page.getByTestId("client-page").locator("section");
-      await expect(sections).toHaveCount(3);
+      await expect(sections).toHaveCount(5); // products of each of the two sites, sites, contacts, details
       shown.push((await sections.allInnerTexts()).join("\n"));
     }
     expect(shown[0]).toBe(shown[1]);

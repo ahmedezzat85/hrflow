@@ -68,7 +68,7 @@ def _at_once(app_engine, *asks) -> list[int]:
 
     @event.listens_for(app_engine, "before_cursor_execute")
     def wait(conn, cursor, statement, parameters, context, executemany):
-        if "FOR UPDATE" in statement and "clients.client " in statement and not getattr(met, "done", False):
+        if "FOR NO KEY UPDATE" in statement and "clients.client " in statement and not getattr(met, "done", False):
             met.done = True
             ready.wait()
 

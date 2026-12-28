@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from platform_kit.names import clean_name
 
-from app.clients.models import ClientSite
+from app.clients.models import ClientProduct, ClientSite
 from app.clients.records import Refused, added_before, lock, read
 
 REGIONS = ("Africa/", "America/", "Antarctica/", "Asia/", "Atlantic/", "Australia/", "Europe/", "Indian/", "Pacific/")
@@ -54,11 +54,15 @@ def save_site(db: Session, client_id: str, site_id: str, version: int, **typed: 
 
 
 def archive_site(db: Session, client_id: str, site_id: str, version: int) -> None:
-    """Old records and contacts keep it. A client always has one active site: tickets and product lines are for a site."""
+    """Old records and contacts keep it; its product lines are archived with it. A client always has one active site:
+    tickets and product lines are for a site."""
     lock(db, client_id)
     site = read(db, ClientSite, client_id, site_id, version)
     if db.scalar(select(ClientSite.id).where(ClientSite.client_id == client_id, ClientSite.id != site_id,
                                              ClientSite.archived_at.is_(None)).limit(1)) is None:
         raise Refused("last site")
     site.archived_at = dt.datetime.now(dt.timezone.utc)
+    for line in db.scalars(select(ClientProduct).where(ClientProduct.site_id == site_id,
+                                                       ClientProduct.archived_at.is_(None))):
+        line.archived_at = site.archived_at
     db.flush()

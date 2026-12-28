@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// "Archive X?" for the client, a site or a contact.
+// "Archive X?" for the client, a site, a contact or a product line.
 import { ref } from "vue";
 
 import { t } from "@/i18n";
@@ -7,7 +7,7 @@ import AppDialog from "@/shared/AppDialog.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
-defineProps<{ name: string; text: string; body: string; button: string; busy: boolean; problem: string }>();
+defineProps<{ title?: string; name: string; text: string; body: string; button: string; busy: boolean; problem: string }>();
 defineEmits<{ archive: [] }>();
 
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
@@ -18,7 +18,7 @@ defineExpose({ open: () => dialog.value?.open(), close: () => dialog.value?.clos
   <AppDialog
     ref="dialog"
     icon="warning"
-    :title="t('client.archiveTitle', { name })"
+    :title="title ?? t('client.archiveTitle', { name })"
     :text="text"
   >
     <NotSaved
