@@ -198,7 +198,7 @@ def _fill(agreement: Agreement, terms: Terms, total: Decimal | None) -> None:
 
 
 def record_event(db: Session, kind: str, agreement: Agreement, note: str | None = None,
-           cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None) -> None:
+                 cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None) -> None:
     """The facts of the contract as they are now, names included, for its history. `cover`: the rows this step made or
     cancelled. `added`: see `_set_lines`."""
     held = {row.agreement_line_id: row.id for row in cover or ()}
