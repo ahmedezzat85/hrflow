@@ -59,7 +59,7 @@ test.describe("each suggested role sees the right menu", () => {
   for (const role of Object.keys(ROLES) as RoleName[]) {
     test(role, async ({ page }) => {
       await open(page, "/contracts/", sessionFor(role));
-      await expect(page.getByTestId("person-name")).toHaveText("Mona Example");
+      await expect(page.getByTestId("account-button")).toHaveAccessibleName(/Mona Example/);
       expect(await stripApps(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-app")))).toEqual(
         EXPECTED[role].strip,
       );
@@ -187,7 +187,7 @@ test.describe("common states", () => {
     await expect(page.locator("[data-state='loading']")).toBeVisible();
     await expect(page.getByRole("status")).toHaveText("Loading");
     release();
-    await expect(page.getByTestId("person-name")).toBeVisible();
+    await expect(page.getByTestId("account-button")).toBeVisible();
     await expect(page.locator("[data-state='loading']")).toHaveCount(0);
   });
 
@@ -202,7 +202,7 @@ test.describe("common states", () => {
     await page.goto("/desk/");
     await expect(page.getByRole("alert")).toContainText("The page did not load");
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByTestId("person-name")).toBeVisible();
+    await expect(page.getByTestId("account-button")).toBeVisible();
   });
 
   test("no session: goes to sign-in and back to the same page", async ({ page }) => {
@@ -221,7 +221,7 @@ test.describe("common states", () => {
 test.describe("keyboard", () => {
   test("skip link, account menu with Escape and focus return", async ({ page }) => {
     await open(page, "/contracts/", sessionFor("manager"));
-    await page.getByTestId("person-name").waitFor();
+    await page.getByTestId("account-button").waitFor();
     await page.keyboard.press("Tab");
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).toBeFocused();
@@ -305,7 +305,7 @@ test.describe("the design's screen sizes", () => {
       await expect(page.getByRole("navigation", { name: "Apps" })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Contracts menu" })).toBeVisible();
       await expect(page.getByTestId("burger")).toBeHidden();
-      await expect(page.getByTestId("person-name")).toBeVisible();
+      await expect(page.getByTestId("account-button")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
     });
   }
@@ -316,7 +316,6 @@ test.describe("the design's screen sizes", () => {
     const burger = page.getByTestId("burger");
     await expect(burger).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Apps" })).toBeHidden();
-    await expect(page.getByTestId("person-name")).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     await burger.focus();
@@ -422,7 +421,7 @@ test.describe("sign-out", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     expect(ends).toEqual({ here: 0, everywhere: 0 });
-    await expect(page.getByTestId("person-name")).toBeVisible();
+    await expect(page.getByTestId("account-button")).toBeVisible();
   });
 
   test("Sign out everywhere: the signed-out-everywhere card", async ({ page }) => {
@@ -498,6 +497,16 @@ test("served with the same headers as pages.py, and the page runs under its CSP"
   await answerSession(page, sessionFor("manager", { hrflow_areas: ["hr"] }));
   const response = await page.goto("/contracts/");
   expect(response?.headers()["content-security-policy"]).toBe(PAGE_HEADERS["Content-Security-Policy"]);
-  await expect(page.getByTestId("person-name")).toBeVisible();
+  await expect(page.getByTestId("account-button")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("pages use the whole width, as HRFlow's do", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await open(page, "/contracts/clients", sessionFor("officer"));
+  const search = (await page.getByTestId("client-search").boundingBox())!;
+  const add = (await page.getByTestId("new-client").boundingBox())!;
+  const main = (await page.locator("main").boundingBox())!;
+  expect(search.x - main.x).toBe(28);
+  expect(main.x + main.width - (add.x + add.width)).toBe(28);
 });

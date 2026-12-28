@@ -17,7 +17,9 @@ import ClientInitials from "./ClientInitials.vue";
 
 const props = withDefaults(
   // `label`: what the field is for, when it is not a client. `skip`: a client left out of "Opened last".
-  defineProps<{ recent?: boolean; focus?: boolean; labelHidden?: boolean; canAdd?: boolean; label?: string; skip?: string }>(),
+  // `compact`: as high as a button, for a page's toolbar.
+  defineProps<{ recent?: boolean; focus?: boolean; labelHidden?: boolean; canAdd?: boolean; label?: string; skip?: string;
+    compact?: boolean }>(),
   { recent: true, label: undefined, skip: undefined },
 );
 const emit = defineEmits<{ choose: [client: Chosen]; added: [client: ClientPage] }>();
@@ -207,7 +209,7 @@ onBeforeUnmount(() => {
         spellcheck="false"
         maxlength="255"
         :placeholder="t('clientSearch.hint')"
-        class="field md:min-h-10 pl-10"
+        :class="['field pl-10', compact ? 'md:min-h-8 md:py-1 md:text-md' : 'md:min-h-10']"
         data-testid="client-search"
         @keydown="onKey"
       >

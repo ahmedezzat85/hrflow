@@ -15,7 +15,7 @@ defineProps<{
   <section
     :role="role"
     :class="[
-      'mx-auto flex max-w-3xl flex-col items-center gap-3 card px-6 py-12 text-center',
+      'flex flex-col items-center gap-3 card px-6 py-12 text-center',
       tone === 'danger' ? 'border-danger' : '',
     ]"
   >
