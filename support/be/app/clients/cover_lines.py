@@ -3,7 +3,7 @@ its time zone and every line that holds the same product there, also at sites jo
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import Date, cast, null, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.clients.models import ClientProduct, ClientSite, ProductSetting
@@ -20,6 +20,7 @@ class CoverLine:
     family: tuple[str, ...]  # every line, archived too, of this product at `counts_at` and at sites joined into it
     installed_on: dt.date | None
     in_subscription: bool  # support is included in the subscription, so there is no free first year
+    joined_from: dt.date | None = None  # the day of the last join into `counts_at`; None: its site was not joined
 
 
 def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
@@ -31,11 +32,14 @@ def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
                        .where(ClientProduct.id.in_(set(line_ids)))).all()
 
     # Follow "joined into" forward to the site that counts today.
-    start = select(ClientSite.id.label("site"), ClientSite.id.label("at"), ClientSite.merged_into_id.label("next")
+    start = select(ClientSite.id.label("site"), ClientSite.id.label("at"), ClientSite.merged_into_id.label("next"),
+                   ClientSite.merged_from.label("hop"), cast(null(), Date).label("since")
                    ).where(ClientSite.id.in_({row.site_id for row in lines})).cte(recursive=True)
-    start = start.union_all(select(start.c.site, ClientSite.id, ClientSite.merged_into_id)
-                            .join(start, ClientSite.id == start.c.next))
-    counts_at = dict(db.execute(select(start.c.site, start.c.at).where(start.c.next.is_(None))).all())
+    start = start.union_all(select(start.c.site, ClientSite.id, ClientSite.merged_into_id, ClientSite.merged_from,
+                                   start.c.hop).join(start, ClientSite.id == start.c.next))
+    ends = db.execute(select(start.c.site, start.c.at, start.c.since).where(start.c.next.is_(None))).all()
+    counts_at = {row.site: row.at for row in ends}
+    joined_from = {row.site: row.since for row in ends}
 
     # And back: every site joined into one of those, directly or through another.
     joined = select(ClientSite.id.label("at"), ClientSite.id.label("site")).where(
@@ -57,4 +61,5 @@ def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
     return {row.id: CoverLine(row.id, row.client_id, row.site_id, counts_at[row.site_id], row.product_id,
                               zones[counts_at[row.site_id]],
                               tuple(sorted(families[counts_at[row.site_id], row.product_id])),
-                              row.installed_on, bool(row.included_in_subscription)) for row in lines}
+                              row.installed_on, bool(row.included_in_subscription), joined_from[row.site_id])
+            for row in lines}

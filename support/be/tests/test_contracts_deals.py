@@ -7,9 +7,10 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
-from app.clients.models import ClientProduct
+from app.clients.models import ClientProduct, ClientSite
 from app.contracts import changes, deals
-from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, ManagerRequest
+from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow,
+                                  ManagerRequest)
 from app.service import audit
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401  (fixture: OTHER is in the staff copy)
@@ -82,6 +83,24 @@ def _cover_rows(db, deal) -> list[Entitlement]:  # noqa: F811
 def _events(db, deal) -> list[str]:  # noqa: F811
     db.rollback()
     return list(db.scalars(select(Event.kind).where(Event.agreement_id == deal["id"]).order_by(Event.at, Event.id)))
+
+
+def _join(db, site_id, into_id, on):  # noqa: F811
+    """What moving a duplicate client does to a site it joins into another (CON-12)."""
+    db.rollback()
+    site = db.get(ClientSite, site_id)
+    site.merged_into_id, site.merged_from = into_id, on
+    site.archived_at = dt.datetime.now(dt.timezone.utc)
+    for line in db.scalars(select(ClientProduct).where(ClientProduct.site_id == site_id)):
+        line.archived_at = site.archived_at
+    db.commit()
+
+
+def _second_site(db, client, name="Made-up wing") -> str:  # noqa: F811
+    site = ClientSite(id=_id(), client_id=client.id, name=name)
+    db.add(site)
+    db.commit()
+    return site.id
 
 
 # ---- Saving a deal ---------------------------------------------------------------------------------------------------
@@ -354,3 +373,105 @@ def test_the_rules_hold_without_the_browser(db, client, staff):  # noqa: F811
                                                                Decimal("5"), None, None, ()))
     assert agreement.total == Decimal("5.00")
     db.rollback()
+
+
+# ---- History, joined sites, imported contracts and who saved last ----------------------------------------------------
+
+def test_history_keeps_the_names_and_ids_as_they_were(db, officer, client, products):  # noqa: F811
+    product = products("Name Then")
+    deal = _ok(_new(officer, client, product, agreed=True))
+    held, = _cover_rows(db, deal)
+    detail = db.scalar(select(Event.detail).where(Event.agreement_id == deal["id"]))
+    assert (detail["client_name"], detail["billed_to_name"]) == ("Example Hospital", "Example Hospital")
+    line, = detail["lines"]
+    assert line == {"line_id": deal["lines"][0]["id"], "entitlement_id": held.id, "site_id": client.main_site,
+                    "site_name": "Main site", "product_id": product, "product_name": "Name Then", "amount": "1000.00"}
+
+
+@pytest.mark.parametrize("amounts", [["0", "100"], ["50", "50"]])
+def test_a_retry_with_the_line_twice_is_not_a_repeat(officer, client, products, amounts):
+    product, agreement_id = products(), _id()
+    body = {"id": agreement_id, "client_id": client.id} | _terms(client, product, total="100")
+    _ok(officer.post("/api/agreements", json=body))
+    body["lines"] = [_lines_typed(client, product, amount=a)[0] for a in amounts]
+    assert _why(officer.post("/api/agreements", json=body)) == "product twice"
+
+
+def test_a_line_of_a_joined_site_is_checked_against_the_place_it_joined(db, officer, client, products):  # noqa: F811
+    product, main, wing = products(), client.main_site, _second_site(db, client)
+    old = _ok(_new(officer, client, lines=[{"site_id": wing, "product_id": product}]))
+    _ok(_new(officer, client, product, agreed=True, end_date="2027-03-31"))
+    _join(db, wing, main, dt.date(2027, 6, 1))
+    old = _ok(officer.get(f"/api/agreements/{old['id']}"))
+    r = _step(officer, old, "agree")  # both periods are before the join, where the database does not compare them
+    assert _why(r) == "already covered" and r.json()["clashes"][0]["site_id"] == main
+    changed = _ok(_put(officer, old, client, lines=[{"site_id": wing, "product_id": product}],
+                       start_date="2027-04-01"))
+    assert changed["lines"][0]["id"] == old["lines"][0]["id"], "the line and its history stay where they were"
+    _ok(_step(officer, changed, "agree"))
+    held = _cover_rows(db, changed)[0]
+    assert (held.site_id, held.guard_site_id, held.guard_from) == (wing, main, dt.date(2027, 6, 1))
+    r = _new(officer, client, product, agreed=True, start_date="2027-05-01")
+    assert [c["site_id"] for c in r.json()["clashes"]] == [wing], "also seen from the site it joined"
+
+
+def test_cover_that_ends_before_the_join_stays_at_its_own_site(db, officer, client, products):  # noqa: F811
+    product, wing = products(), _second_site(db, client)
+    deal = _ok(_new(officer, client, lines=[{"site_id": wing, "product_id": product}], end_date="2027-03-31"))
+    _join(db, wing, client.main_site, dt.date(2027, 6, 1))
+    _ok(_step(officer, _ok(officer.get(f"/api/agreements/{deal['id']}")), "agree"))
+    held, = _cover_rows(db, deal)
+    assert (held.guard_site_id, held.guard_from) == (wing, None)
+
+
+def test_two_lines_of_what_became_one_site_cannot_be_agreed(db, officer, client, products):  # noqa: F811
+    product, wing = products(), _second_site(db, client)
+    lines = [{"site_id": site, "product_id": product} for site in (wing, client.main_site)]
+    deal = _ok(_new(officer, client, lines=lines))
+    _join(db, wing, client.main_site, dt.date(2027, 6, 1))
+    assert _why(_step(officer, _ok(officer.get(f"/api/agreements/{deal['id']}")), "agree")) == "product twice"
+
+
+def test_reopening_a_contract_without_an_owner_asks_for_one(officer, client, products):
+    deal = _ok(_new(officer, client, products(), agreed=True, owner_id=None, follow_up_on=None))
+    for body in ({}, {"owner_id": OWNER}, {"follow_up_on": "2027-02-01"}):
+        assert _why(_step(officer, deal, "back-to-proposed", **body)) == "owner and follow-up are needed"
+    back = _ok(_step(officer, deal, "back-to-proposed", owner_id=OWNER, follow_up_on="2027-02-01"))
+    assert (back["status"], back["owner_id"], back["follow_up_on"]) == ("proposed", OWNER, "2027-02-01")
+
+
+@pytest.mark.parametrize("settlement, paid", [("hrflow_unmatched", None), ("outside", Decimal("10"))])
+def test_an_invoiced_or_part_paid_import_cannot_be_reopened(db, officer, client, products, settlement,  # noqa: F811
+                                                           paid):
+    deal = _ok(_new(officer, client, products(), agreed=True))
+    held, = _cover_rows(db, deal)
+    batch = ImportBatch(file_sha256="0" * 64, imported_by=OWNER, rows_total=1, rows_created=0, rows_skipped=0,
+                        rows_waiting=1)
+    db.add(batch)
+    db.flush()
+    db.add(ImportRow(batch_id=batch.id, row_number=1, situation="made_up", result="waiting",
+                     client_product_id=held.client_product_id, site_id=held.site_id, product_id=held.product_id,
+                     agreement_line_id=held.agreement_line_id, entitlement_id=held.id, source_client="Made up",
+                     source_site="Made up", payload_hash="0" * 64, external_ref="MADE-UP-1", currency="EGP",
+                     amount=Decimal("100"), amount_paid=paid, settlement=settlement))
+    db.commit()
+    assert _why(_step(officer, deal, "back-to-proposed")) == "already invoiced or paid"
+
+
+def test_the_one_who_saved_last_is_named_also_for_a_line(officer, app, hrflow, client, products):  # noqa: F811
+    a, b = products("A"), products("B")
+    deal = _ok(_new(officer, client, a))
+    other = _signed_in(app, hrflow, dict(OTHER, permissions=[READ, WRITE]))
+    _ok(_put(other, deal, client, b))  # only the lines differ
+    r = _put(officer, deal, client, a)
+    assert r.status_code == 409 and r.json()["saved_by"] == "Other Example"
+
+
+def test_after_two_joins_the_last_day_of_joining_counts(db, officer, client, products):  # noqa: F811
+    product, wing, middle = products(), _second_site(db, client), _second_site(db, client, "Made-up annex")
+    deal = _ok(_new(officer, client, lines=[{"site_id": wing, "product_id": product}]))
+    _join(db, wing, middle, dt.date(2027, 3, 1))
+    _join(db, middle, client.main_site, dt.date(2027, 6, 1))
+    _ok(_step(officer, _ok(officer.get(f"/api/agreements/{deal['id']}")), "agree"))
+    held, = _cover_rows(db, deal)
+    assert (held.guard_site_id, held.guard_from) == (client.main_site, dt.date(2027, 6, 1))

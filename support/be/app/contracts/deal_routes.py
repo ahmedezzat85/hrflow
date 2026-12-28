@@ -12,12 +12,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
 from app.contracts import deals
-from app.contracts.models import Agreement
+from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
@@ -71,6 +72,13 @@ class DealChange(TermsTyped, SeenVersion):
 class FollowUp(SeenVersion):
     owner_id: str = Field(pattern=ID)
     follow_up_on: dt.date
+
+
+class Reopen(SeenVersion):
+    """Who follows the deal and when: needed only if the contract has none ("save as agreed")."""
+
+    owner_id: str | None = Field(None, pattern=ID)
+    follow_up_on: dt.date | None = None
 
 
 class Lost(SeenVersion):
@@ -130,6 +138,13 @@ def _deal(db: Session, agreement_id: str) -> Deal:
     return Deal(lines=lines, **{name: getattr(agreement, name) for name in Deal.model_fields if name != "lines"})
 
 
+def _changed(db: Session, agreement_id: str) -> JSONResponse:
+    """A change of a line or of cover leaves the contract's own audit trail as it was; its history has it."""
+    event = db.execute(select(Event.at, Event.actor_id).where(Event.agreement_id == agreement_id)
+                       .order_by(Event.at.desc()).limit(1)).first()
+    return changed_by_other(db, Agreement, agreement_id, also=event and (event.at, event.actor_id))
+
+
 def _save(request: Request, agreement_id: str, step):
     with request.app.state.sessions() as db:
         try:
@@ -150,7 +165,7 @@ def _save(request: Request, agreement_id: str, step):
             return changed_by_other(db, changed.model, changed.record_id)
         except (StaleDataError, deals.SavedOtherwise):
             db.rollback()
-            return changed_by_other(db, Agreement, agreement_id)
+            return _changed(db, agreement_id)
         return _deal(db, agreement_id)
 
 
@@ -187,8 +202,9 @@ def agree_deal(agreement_id: str, seen: SeenVersion, request: Request, _who: Sig
 
 
 @router.post("/{agreement_id}/back-to-proposed", response_model=Deal, responses=ANSWERS)
-def deal_back_to_proposed(agreement_id: str, seen: SeenVersion, request: Request, _who: SignedIn = Depends(WRITE)):
-    return _save(request, agreement_id, lambda db: deals.back_to_proposed(db, agreement_id, seen.version))
+def deal_back_to_proposed(agreement_id: str, seen: Reopen, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.back_to_proposed(
+        db, agreement_id, seen.version, seen.owner_id, seen.follow_up_on))
 
 
 @router.post("/{agreement_id}/lost", response_model=Deal, responses=ANSWERS)

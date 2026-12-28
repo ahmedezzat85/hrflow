@@ -52,11 +52,6 @@ def _family(db: Session, line_id: str, site_id: str, product_id: str) -> tuple[s
     return (line_id, *earlier)
 
 
-def lines_by_id(db: Session, line_ids: set[str]) -> dict[str, Line]:
-    """The product lines with these ids, archived ones too."""
-    return {line.id: line for line in lines_where(db, ClientProduct.id.in_(line_ids))}
-
-
 def site_time_zones(db: Session, site_ids: set[str]) -> dict[str, str]:
     return dict(db.execute(select(ClientSite.id, ClientSite.time_zone).where(ClientSite.id.in_(site_ids))).all())
 

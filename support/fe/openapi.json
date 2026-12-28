@@ -1749,6 +1749,46 @@
         "title": "ProductSettings",
         "type": "object"
       },
+      "Reopen": {
+        "description": "Who follows the deal and when: needed only if the contract has none (\"save as agreed\").",
+        "properties": {
+          "follow_up_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up On"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-Za-z-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "Reopen",
+        "type": "object"
+      },
       "SeenVersion": {
         "properties": {
           "version": {
@@ -2272,7 +2312,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeenVersion"
+                "$ref": "#/components/schemas/Reopen"
               }
             }
           },

@@ -1286,6 +1286,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * Reopen
+         * @description Who follows the deal and when: needed only if the contract has none ("save as agreed").
+         */
+        Reopen: {
+            /** Follow Up On */
+            follow_up_on?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Version */
+            version: number;
+        };
         /** SeenVersion */
         SeenVersion: {
             /** Version */
@@ -1571,7 +1583,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SeenVersion"];
+                "application/json": components["schemas"]["Reopen"];
             };
         };
         responses: {
