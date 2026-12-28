@@ -10,6 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from platform_kit.names import clean_name
 
 from app.clients.changing import ChangedMeanwhile, NoName, UnknownClient, read_active, save
+from app.clients.contacts import main_contact
 from app.clients.models import Client, ClientContact, ClientSite
 from app.service.models import AuditLog
 
@@ -66,8 +67,7 @@ def save_first_contact(db: Session, person_id: str, client_id: str, version: int
             db.add(contact)
         if contact.archived_at is not None or not contact.version:
             with db.no_autoflush:
-                contact.is_main = db.scalar(select(ClientContact.id).where(
-                    ClientContact.client_id == client_id, ClientContact.is_main, ClientContact.archived_at.is_(None))) is None
+                contact.is_main = main_contact(db, client_id) is None
         contact.name, contact.phone, contact.archived_at = name, number, None
     elif contact is not None and contact.archived_at is None:
         contact.archived_at = dt.datetime.now(dt.timezone.utc)
