@@ -2,6 +2,7 @@
 
 **Status:** Baseline approved by the owner, December 25, 2026. The Support service (M1) has a test stack only; no deployment or cloud work here has started. Progress: [implementation-status.md](implementation-status.md).
 **Last reviewed:** December 23, 2026
+**Mandatory phases and gates:** [deployment-phases.md](deployment-phases.md) (D-082). It proposes a BETA environment in the cloud instead of stage 2 below, the old laptop; the owner still has to confirm this.
 **Covers:** where the platform runs, how it is protected, backed up, watched and updated. What the apps do is in [architecture-plan.md](architecture-plan.md).
 
 ## 1. Three stages
@@ -207,7 +208,7 @@ What happens to a request to `support.domain.ai`:
 4. Order: back up, migrate, deploy, health check, smoke test, roll back on failure.
 5. GitHub signs in to Google Cloud with short-lived identity, no stored key.
 6. Third-party build steps are pinned to an exact version.
-7. The cloud setup is written as code (Terraform), so a lost environment can be rebuilt and changes are reviewed.
+7. The cloud setup is written as code (small scripts first; Terraform is optional), so a lost environment can be rebuilt and changes are reviewed.
 
 Staging uses made-up data. If a real copy is ever needed to investigate a fault, names, salaries, national ids, bank details and client contacts are masked **before** it leaves production.
 
@@ -248,9 +249,9 @@ Used twice: when Contracts goes live and when Support Desk goes live. Real data 
 | When | Do |
 |---|---|
 | Now | Section 5, items 1 and 2 |
-| Milestones M1 to M3 | Stage 1 |
-| Milestone M4 | Stage 2, with sign-in fix 1 |
-| Before M5 starts | Cost estimate for the cloud |
+| All development: M1 to M3, M5, M6, M8 to M10 (D-081) | Stage 1 |
+| Before M4 starts | Cost estimate for the cloud |
+| Milestone M4, after M10 is accepted | Stage 2, with sign-in fix 1 |
 | Before M7 starts | Choose region, domain and budget |
 | Milestone M7 | Staging, HRFlow's move, the go-live checklist, then real contracts |
 

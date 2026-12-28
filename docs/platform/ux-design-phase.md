@@ -57,7 +57,7 @@ Uses HRFlow's present look, because it extends existing pages.
 | Screen | Must answer |
 |---|---|
 | Draft invoice from Contracts | Where did this come from, and what must I complete? |
-| Clients needing review | What is missing? |
+| Match the payer (BIL-7) | Who pays, and are they already a customer? |
 | Refuse, reissue, daily check | What happens next, and who acts? |
 
 ### Round 3: Installed systems

@@ -816,6 +816,26 @@ The following items are established architectural baseline rules or future roadm
 - **Related References:** `docs/platform/architecture-plan.md` (section 5), `docs/platform/m2-story-plans.md` (SIGN-1a, SIGN-3c), `docs/platform/mocks/round-0/README.md`.
 
 ### D-080 — Clients and Distributors in the New Apps
-- **Status:** Accepted by the owner, December 27, 2026. Not implemented.
+- **Status:** Accepted by the owner, December 27, 2026. Not implemented. Points 1 and 2 are superseded by D-083; points 3 and 4 stay.
 - **Decision:** (1) Every HRFlow customer appears as a client, except group companies and those marked "distributor only". (2) A distributor is also an HRFlow customer, because it can be invoiced. (3) Cover and money columns stay off the client pages until their data exists (M5 and M6); no zeros are shown in their place. (4) Moving a duplicate client's records to the right client is a new story, CON-12, built in M5 before the real contracts are imported.
 - **Related References:** `docs/platform/m3-story-plans.md`, `docs/platform/implementation-plan.md` (CON-12).
+
+### D-081 — Development First, Deployment Last, with Checkpoints
+- **Status:** Accepted by the owner, December 27, 2026.
+- **Decision:** (1) All development milestones come first: M3, M5, M6, M8, M9, M10. The deployment milestones follow: M4 (laptop test), M7 (cloud and Contracts go-live), M11 (Support Desk go-live). Milestone numbers do not change. (2) Every development milestone has at least one checkpoint before its demo, where the owner tries finished work on the test stack with made-up data.
+- **Reason:** The owner wants to concentrate on development, and to verify it in small steps instead of once at the end.
+- **Consequence:** No real use of the new apps before M10 is accepted. HRFlow's own releases and backups are not part of this delay.
+- **Related References:** `docs/platform/implementation-plan.md` (sections 1 and 2a), `docs/platform/deployment-and-cloud-plan.md` (section 7), `AGENTS.md` (delivery rules).
+
+### D-082 — Two Deployment Phases With Mandatory Gates
+- **Status:** Phases chosen by the owner, December 27, 2026. Not implemented.
+- **Decision:** (1) Phase 1 makes HRFlow's releases, backups, settings and tests safe on the current setup, beside the development milestones. Phase 2 is the live cloud and comes after M10, as D-081 says. (2) Each phase has a gate that only the owner marks as passed, and no live data enters the cloud before gate 2. (3) The environments are a local test copy on demand, BETA and PROD. BETA is created in the cloud with the same setup as PROD. (4) PostgreSQL becomes the only database; SQLite is retired in phase 1. (5) One registry in the repository names every setting. TEST keeps its values in a local `.env`; the secrets of BETA and PROD go to Google Secret Manager (owner, December 28, 2026).
+- **Open:** whether BETA replaces the laptop in M4 (proposed); cloud provider, layout, region and budget (CLOUD-1).
+- **Related References:** `docs/platform/deployment-phases.md`, `docs/platform/implementation-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.
+
+### D-083 — Clients and Payers Are Separate, and Cover Belongs to Each Product
+- **Status:** Accepted by the owner, December 28, 2026. Not implemented. Replaces points 1 and 2 of D-080.
+- **Decision:** (1) A client (who we serve) belongs to the Support service; a customer (who we invoice) belongs to HRFlow Finance. Neither list is copied to the other. (2) Finance matches a payer to a customer once, at its first billing request. (3) Hospitals, clinics and distributors are one client list. (4) Cover belongs to each product at a site, not to the client. Its reason is annual support, on-demand work, free first year, cloud subscription, free by our decision, or grace. (5) "Bought through" is recorded on each product a client uses. (6) Contracts opens on clients with a contract or deal, Support Desk on tickets, and other clients are found by search. A new client needs only a name.
+- **Reason:** Customers in Finance often have no contract, many supported clients are never billed, and one client can have a cloud product beside one under annual support or without cover. One shared list made every app heavier.
+- **Consequence:** M3 no longer copies customers from HRFlow, and Finance no longer reviews new clients. Fast adding can create duplicates, which are hinted at while typing and corrected with CON-12. A manager must enter when a cloud subscription ends.
+- **Related References:** `docs/platform/architecture-plan.md` ("Clients, products and payers", "Why a product is covered"), `docs/platform/m3-story-plans.md`, `docs/platform/implementation-plan.md`.

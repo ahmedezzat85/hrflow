@@ -13,6 +13,10 @@ by one with every message. After the commit the message is sent at once in the b
 administrator does not wait; if that fails, the worker retries. The message is only a signal: Support asks HRFlow
 for the truth at its next renewal, so a late, repeated or lost message does no harm.
 
+A sign-in at the same moment: `note` locks the person's row before it looks for a live grant, and the code exchange
+(sign_in.use_code) locks the same row before it reads the person and makes the grant. So either the exchange sees the
+change, or the change sees the new grant and sends its message.
+
 With PLATFORM_LINK_ENABLED off, `note` does nothing: nothing is written and platform_kit is not imported.
 """
 import logging
@@ -47,7 +51,8 @@ def note(db, user_id: int | None) -> None:
 
 
 def note_many(db, user_ids) -> None:
-    """`note` for many people at once (a role's holders): one query finds those with a live grant."""
+    """`note` for many people at once (a role's holders): locks their rows, always in the same order, then one query
+    finds those with a live grant."""
     if not Config.PLATFORM_LINK_ENABLED:
         return
     noted = db.info.setdefault(_NOTED, {})
@@ -57,6 +62,7 @@ def note_many(db, user_ids) -> None:
     from models_db import UserDB
     from platform_link.models import AppGrant
 
+    db.execute(select(UserDB.id).where(UserDB.id.in_(wanted)).order_by(UserDB.id).with_for_update(key_share=True)).all()
     live = _live_grant_filter(SERVICE).where(AppGrant.user_id.in_(wanted))
     rows = db.execute(select(UserDB.id, UserDB.public_id, UserDB.access_version).where(UserDB.id.in_(live))).all()
     for user_id, public_id, version in rows:

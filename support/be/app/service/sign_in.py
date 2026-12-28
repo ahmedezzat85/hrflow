@@ -28,6 +28,11 @@ and marks the others "must renew", so their next request asks HRFlow first. A ma
 while HRFlow cannot answer. The message is only a signal; the truth comes from the renewal, so a late, repeated or
 lost message does no harm.
 
+A new session (the callback) takes the lock that `access.changed` holds while it is applied, and compares its token
+with the last change applied: a token older than that change is marked "must renew" at once, so access removed while
+the person was signing in is not missed. Signing in again ends the session this browser had, a sign-in that fails
+after the exchange ends its grant at HRFlow, and sessions over for long are deleted.
+
 Last action: a request is a real action unless the screen sends `X-Background-Refresh: 1`. Its time is saved at most
 once a minute and sent with each renewal, for HRFlow's idle limit.
 """
@@ -53,16 +58,18 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
+from platform_kit.messages import lock_record_version
 from platform_kit.person_auth import PersonAuthError, PersonVerifier, http_key_source, known_areas
 from platform_kit.service_auth import ServiceSigner
 
 from app.service import audit
 from app.service.internal import service_caller
-from app.service.models import AppSession
+from app.service.models import AppSession, RecordVersion
 
 log = logging.getLogger("support.sign_in")
 
@@ -78,6 +85,8 @@ RENEW_PATH = "/internal/v1/sign-in/renew"
 END_PATH = "/internal/v1/sign-in/end"
 RENEW_BEFORE = dt.timedelta(minutes=5)  # renew when the token has less than this left
 ACTION_EVERY = dt.timedelta(minutes=1)  # the last action is saved at most this often
+KEEP_OVER = dt.timedelta(days=30)  # a session that ended, or whose token ran out, this long ago is deleted
+CLEAN_UP_AT_ONCE = 50  # at most this many per sign-in
 BACKGROUND_HEADER = "X-Background-Refresh"  # "1" on requests that are not a person's action
 
 # Routes that need no permission. Keep these lists short; everything else needs require_permission/require_app.
@@ -247,7 +256,7 @@ class HRFlowSignIn:
                         "link is on there", r.status_code, extra={"event": "sign_in_setup_problem"})
         raise SignInFailed("unavailable", f"HTTP {r.status_code}")
 
-    def end(self, credential: str, person_id: str, everywhere: bool = False) -> None:
+    def end(self, credential: str, person_id: str | None, everywhere: bool = False) -> None:
         """Tells HRFlow this session ended: HRFlow ends its grant, or with `everywhere` every session of the person.
         Raises SignInFailed: "refused" when HRFlow no longer knows the grant, "unavailable" when it did not answer."""
         import httpx
@@ -650,6 +659,43 @@ def start(request: Request, next: str | None = None):
     return _no_store(response)
 
 
+def _drop_grant(sign_in: SignIn, credential: str, person_id: str | None) -> None:
+    """Ends a grant at HRFlow that no session here uses. If HRFlow does not answer, the grant stays there until its
+    HRFlow session ends; nobody holds its credential."""
+    try:
+        sign_in.hrflow.end(credential, person_id)
+    except SignInFailed as failed:
+        log.warning("HRFlow not told that a grant is unused: %s", failed.reason, extra={"event": "grant_not_ended"})
+
+
+def _tidy_after_sign_in(request: Request, sign_in: SignIn, old: str | None, now: dt.datetime) -> None:
+    """Ends the session this browser had before, here and at HRFlow, and deletes sessions over for long. The person is
+    signed in by now, so a failure is only logged."""
+    try:
+        replaced = _end_here(request, old, REPLACED_REASON) if old else None
+        if replaced is not None and replaced[0] is not None:
+            _drop_grant(sign_in, *replaced)
+        _delete_old_sessions(request.app.state.sessions, now)
+    except SQLAlchemyError as failed:
+        log.warning("clean-up after a sign-in failed: %s", type(failed).__name__, extra={"event": "clean_up_failed"})
+
+
+def _delete_old_sessions(sessions, now: dt.datetime) -> None:
+    before = now - KEEP_OVER
+    token = context.set_actor(context.Actor(kind="system", service=SERVICE))
+    try:
+        with sessions() as s:
+            rows = s.scalars(select(AppSession).where(or_(AppSession.ended_at < before,
+                                                          AppSession.token_expires_at < before))
+                             .order_by(AppSession.id).limit(CLEAN_UP_AT_ONCE).with_for_update(skip_locked=True)).all()
+            with audit.reason(s, "old session deleted"):
+                for row in rows:
+                    s.delete(row)
+            s.commit()
+    finally:
+        context.reset_actor(token)
+
+
 @router.get("/callback", include_in_schema=False)
 def callback(request: Request, state: str | None = None, code: str | None = None, error: str | None = None):
     """Checks that this browser started the sign-in and that `state` is unchanged, exchanges the code, checks the
@@ -680,21 +726,31 @@ def callback(request: Request, state: str | None = None, code: str | None = None
     try:
         person = sign_in.verifier.verify(answer["access_token"])
     except PersonAuthError as refused:
+        _drop_grant(sign_in, answer["refresh_token"], None)
         return _refuse(400, "sign-in refused", refused.reason)
     if not person.permissions:
+        _drop_grant(sign_in, answer["refresh_token"], person.public_id)
         return _refuse(403, "no access", "no app permission")
 
     raw = secrets.token_urlsafe(32)
     now = sign_in.clock()
     context.set_actor(context.Actor(kind="person", person_id=person.public_id))
-    with request.app.state.sessions() as s:
-        row = AppSession(id=str(uuid.uuid4()), session_hash=session_hash(raw),
-                         renewal_credential=sign_in.crypto.seal_credential(answer["refresh_token"]),
-                         last_action_at=now, created_at=now)
-        apply_person(row, person)
-        s.add(row)
-        s.commit()
+    try:
+        with request.app.state.sessions() as s:
+            applied = lock_record_version(s, RecordVersion, "hrflow", "access", person.public_id).version
+            row = AppSession(id=str(uuid.uuid4()), session_hash=session_hash(raw),
+                             renewal_credential=sign_in.crypto.seal_credential(answer["refresh_token"]),
+                             last_action_at=now, created_at=now)
+            apply_person(row, person)
+            if applied > person.access_version:
+                row.must_renew_version = applied  # access changed while the person was signing in
+            s.add(row)
+            s.commit()
+    except Exception:
+        _drop_grant(sign_in, answer["refresh_token"], person.public_id)
+        raise
     log.info("signed in", extra={"event": "sign_in"})
+    _tidy_after_sign_in(request, sign_in, request.cookies.get(SESSION_COOKIE), now)
 
     response = RedirectResponse(started["next"], status_code=302)
     _clear_cookie(response, SIGN_IN_COOKIE)
@@ -734,6 +790,7 @@ class SignedOut(BaseModel):
 # The audit reason of each sign-out: the person is the actor and the ended session the row. This browser's session
 # ends with its reason before HRFlow is asked, so "sign out everywhere" is recorded also when HRFlow does not answer.
 SIGN_OUT_REASON = "sign out"
+REPLACED_REASON = "signed in again in this browser"
 EVERYWHERE_REASON = "sign out everywhere"
 EVERYWHERE_OTHERS_REASON = "sign out everywhere: another session of the person"
 

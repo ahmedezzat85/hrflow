@@ -188,6 +188,23 @@ class RecordVersionColumns:
         return {"schema": schema} if schema else {}
 
 
+def lock_record_version(session, versions_model, producer: str, kind: str, record_id: str):
+    """The version row of one record, made when missing (version 0) and locked until the caller's transaction ends.
+    `receive` holds it while it applies a message, so work that must not miss a message about the record takes the
+    same lock and reads the version last applied."""
+    from sqlalchemy import select
+    from sqlalchemy.exc import IntegrityError
+
+    key = dict(producer=producer, kind=kind, record_id=record_id)
+    try:
+        with session.begin_nested():
+            session.add(versions_model(**key, version=0))
+    except IntegrityError:
+        pass  # someone created it first; it is locked below either way
+    stmt = select(versions_model).filter_by(**key).with_for_update().execution_options(populate_existing=True)
+    return session.execute(stmt).scalar_one()
+
+
 def receive(session, inbox_model, versions_model, envelope: Envelope, handler) -> str:
     """Applies a message at most once, in the caller's transaction, and returns what happened.
 
@@ -196,7 +213,6 @@ def receive(session, inbox_model, versions_model, envelope: Envelope, handler) -
     - Otherwise `handler(session, envelope)` runs and the record's version moves forward: `applied`.
     The caller commits. Two copies arriving at the same moment are serialised by the database.
     """
-    from sqlalchemy import select
     from sqlalchemy.exc import IntegrityError
 
     envelope.validate()
@@ -212,14 +228,8 @@ def receive(session, inbox_model, versions_model, envelope: Envelope, handler) -
         return DUPLICATE
     inbox_row = session.get(inbox_model, envelope.id)
 
-    key = dict(producer=envelope.producer, kind=record_kind(envelope.type), record_id=envelope.record_id)
-    try:
-        with session.begin_nested():
-            session.add(versions_model(**key, version=0))
-    except IntegrityError:
-        pass  # someone created it first; it is locked below either way
-    stmt = select(versions_model).filter_by(**key).with_for_update().execution_options(populate_existing=True)
-    current = session.execute(stmt).scalar_one()
+    current = lock_record_version(session, versions_model, envelope.producer, record_kind(envelope.type),
+                                  envelope.record_id)
     if envelope.record_version <= current.version:
         inbox_row.outcome = STALE
         session.flush()

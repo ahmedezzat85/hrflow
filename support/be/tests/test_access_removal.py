@@ -1,5 +1,6 @@
 """SIGN-4a: HRFlow's access.changed message ends or marks a person's sessions in Support. The message is only a
 signal; the truth comes from the renewal. HRFlow is the fake of test_sign_in.py; made-up people and keys only."""
+import datetime as dt
 import threading
 import time
 import uuid
@@ -236,6 +237,118 @@ def test_a_renewal_running_at_the_same_moment_does_not_clear_a_newer_mark(app, h
     hrflow.access_version = v + 2
     assert browser.get("/api/session").status_code == 200
     assert len(hrflow.renewals) == 2 and _row(app, mona).must_renew_version is None
+
+
+# ---- access changed while the person signs in -----------------------------------------------------------------------
+
+def _after_the_exchange(sign_in, do) -> None:  # noqa: F811
+    """Runs `do` when HRFlow has answered the exchange and no session exists here yet."""
+    exchange = sign_in.hrflow.exchange
+
+    def answered(*args, **kwargs):
+        answer = exchange(*args, **kwargs)
+        do()
+        return answer
+
+    sign_in.hrflow.exchange = answered
+
+
+def test_a_person_removed_while_signing_in_gets_no_working_session(app, hrflow, sign_in, v, mona):  # noqa: F811
+    _after_the_exchange(sign_in, lambda: _send(app, _message(mona, v + 1, active=False)))
+    browser = _signed_in(app, hrflow, mona)
+    hrflow.renew_answer = "ended"  # as HRFlow answers for an archived person
+    assert browser.get("/api/session").status_code == 401
+    assert _row(app, mona).ended_at is not None
+
+
+def test_permissions_changed_while_signing_in_apply_at_the_first_request(app, hrflow, sign_in, v, mona):  # noqa: F811
+    _after_the_exchange(sign_in, lambda: _send(app, _message(mona, v + 1, active=True)))
+    browser = _signed_in(app, hrflow, mona)
+    hrflow.access_version, hrflow.renew_permissions = v + 1, ["desk.ticket.read"]
+    assert browser.get("/api/session").json()["permissions"] == ["desk.ticket.read"]
+    assert _row(app, mona).must_renew_version is None
+
+
+def test_a_change_older_than_the_token_does_not_mark_a_new_session(app, hrflow, v, mona):  # noqa: F811
+    _send(app, _message(mona, v, active=True))
+    _signed_in(app, hrflow, mona)
+    assert _row(app, mona).must_renew_version is None
+
+
+def test_a_message_that_arrives_while_the_session_is_saved_waits_and_then_ends_it(  # noqa: F811
+        app, hrflow, v, mona, monkeypatch):
+    lock, outcome = si.lock_record_version, {}
+
+    def lock_while_the_message_arrives(*args):
+        row = lock(*args)
+        outcome["sender"] = threading.Thread(
+            target=lambda: outcome.update(reply=_send(app, _message(mona, v + 1, active=False)).json()))
+        outcome["sender"].start()
+        deadline = time.monotonic() + 10
+        blocked = text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                       "AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query ILIKE '%record_version%'")
+        while not outcome.get("waited") and time.monotonic() < deadline:
+            with app.state.sessions() as s:
+                outcome["waited"] = bool(s.execute(blocked).scalar())
+            time.sleep(0.05)
+        return row
+
+    monkeypatch.setattr(si, "lock_record_version", lock_while_the_message_arrives)
+    browser = _signed_in(app, hrflow, mona)
+    outcome["sender"].join(10)
+    assert outcome["waited"] is True and outcome["reply"]["outcome"] == "applied"
+    assert _row(app, mona).ended_at is not None
+    assert browser.get("/api/session").status_code == 401
+
+
+# ---- what a sign-in leaves behind ------------------------------------------------------------------------------------
+
+def test_signing_in_again_ends_only_this_browser_s_old_session(app, hrflow, v, mona):  # noqa: F811
+    other = _signed_in(app, hrflow, mona)
+    browser = _signed_in(app, hrflow, mona)
+    _, done = _sign_in(browser, hrflow, person=mona)
+    assert done.status_code == 302
+    assert [row.ended_at is not None for row in _sessions(app, mona)] == [False, True, False]
+    assert len(hrflow.grants) == 2 and len(hrflow.ends) == 1
+    assert browser.get("/api/session").status_code == other.get("/api/session").status_code == 200
+
+
+def test_signing_in_again_works_when_hrflow_cannot_end_the_old_grant(app, hrflow, v, mona):  # noqa: F811
+    browser = _signed_in(app, hrflow, mona)
+    hrflow.end_answer = "unavailable"
+    _, done = _sign_in(browser, hrflow, person=mona)
+    assert done.status_code == 302 and browser.get("/api/session").status_code == 200
+
+
+def test_a_sign_in_that_fails_after_the_exchange_leaves_no_grant(app, hrflow, v, mona, monkeypatch):  # noqa: F811
+    hrflow.audience = "someone-else"
+    _, refused = _sign_in(_browser(app), hrflow, person=mona)
+    assert refused.status_code == 400 and hrflow.grants == {}
+    hrflow.audience = "support"
+    _, refused = _sign_in(_browser(app), hrflow, person=dict(mona, permissions=[]))
+    assert refused.status_code == 403 and hrflow.grants == {}
+
+    def broken(*args):
+        raise RuntimeError("made-up database failure")
+
+    monkeypatch.setattr(si, "lock_record_version", broken)
+    with pytest.raises(RuntimeError):
+        _sign_in(_browser(app), hrflow, person=mona)
+    assert hrflow.grants == {} and _sessions(app, mona) == []
+
+
+def test_sessions_over_for_30_days_are_deleted_at_a_later_sign_in(app, hrflow, v, mona, karim):  # noqa: F811
+    long_ago = dt.datetime.now(dt.timezone.utc) - si.KEEP_OVER
+    day = dt.timedelta(days=1)
+    kept = []
+    for values, stays in ((dict(ended_at=long_ago - day), False), (dict(token_expires_at=long_ago - day), False),
+                          (dict(ended_at=long_ago + day), True), (dict(token_expires_at=long_ago + day), True)):
+        _signed_in(app, hrflow, mona)
+        _change(app, mona, **values)
+        if stays:
+            kept.append(_row(app, mona).id)
+    _signed_in(app, hrflow, karim)
+    assert [row.id for row in _sessions(app, mona)] == kept
 
 
 def test_the_handler_is_registered_for_access_changed_v1():

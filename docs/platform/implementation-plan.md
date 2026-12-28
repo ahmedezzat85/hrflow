@@ -1,6 +1,6 @@
 # Implementation plan: Contracts and Support Desk
 
-**Status:** Order and stages approved by the owner, December 25, 2026. Corrected after the final review. Updated December 27, 2026 with the accepted design (D-078): three new stories (CLI-5, CON-11, SYS-6). M1 is written and merged, and waits for the owner's acceptance. Progress: [implementation-status.md](implementation-status.md).
+**Status:** Order and stages approved by the owner, December 25, 2026. Corrected after the final review. Updated December 27, 2026 with the accepted design (D-078): three new stories (CLI-5, CON-11, SYS-6). Reordered December 27, 2026: all development first, deployment last, with checkpoints inside each milestone (D-081). Changed December 28, 2026: clients and payers are separate, and cover belongs to each product (D-083); new stories CLI-6, CON-13, BIL-7 and BIL-8. Progress: [implementation-status.md](implementation-status.md).
 **Based on:** [architecture-plan.md](architecture-plan.md) (rules), [deployment-and-cloud-plan.md](deployment-and-cloud-plan.md) (where it runs), [ux-design-phase.md](ux-design-phase.md) (screens).
 
 ## 1. The path
@@ -8,15 +8,17 @@
 ```mermaid
 flowchart LR
   P[Planning: you approve this plan] --> D[Design phase: you approve the screens]
-  D --> B[Build base: M1 to M4]
+  D --> B[Build base: M1 to M3]
   B --> C[Contracts: M5, M6]
-  C --> G1[Cloud and Contracts go-live: M7]
-  G1 --> S[Support Desk: M8 to M10]
-  S --> G2[Support Desk go-live: M11]
-  G2 --> U[UI enhancements: M12]
+  C --> S[Support Desk: M8 to M10]
+  S --> F{You accept the whole system on the test stack}
+  F --> L[Deployment: M4 laptop test, M7 cloud and Contracts go-live, M11 Support Desk go-live]
+  L --> U[UI enhancements: M12]
 ```
 
 **No screen is built before its design is approved.** M0 runs beside the design phase. Coding starts with M1, after a separate go-ahead from you. **The work flows of all five design rounds must be agreed before M5,** because ticket rules shape the contract tables.
+
+**Development comes first, deployment last (D-081).** The order is M3, M5, M6, M8, M9, M10, then M4, M7, M11. The numbers stay as they were, because other documents and pull requests use them. Until M10 is accepted, the new apps run only on the test stack with made-up data, and the link stays off in production. HRFlow's own releases and backups do not wait for this.
 
 | # | Milestone | You can then | Stories | Needs |
 |---|---|---|---|---|
@@ -24,36 +26,65 @@ flowchart LR
 | D | UI/UX design | Click through every screen before it exists | see design plan | This plan approved |
 | M1 | Service skeleton | See an empty Support service pass its checks and exchange messages with HRFlow | 7 | M0, your go-ahead to code |
 | M2 | Sign-in and permissions | Sign in once and open both (empty) apps | 6 | M1, design round 0 |
-| M3 | Clients and sites | Manage client sites, with clients coming from Finance | 6 | M2, design round 1 |
-| M4 | Laptop test | Use it from your phone, outside the office | 4 | M3 |
-| M5 | Contracts | Enter contracts, see what is covered, renew | 12 | M3, design round 1, all work flows agreed |
-| M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 6 | M5, design round 2 |
-| M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M6 |
+| M3 | Clients and sites | Add and find clients in seconds, with their sites and the products they use | 7 | M2, design round 1 |
+| M5 | Contracts | Enter contracts, see what is covered, renew | 13 | M3, design round 1, all work flows agreed |
+| M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 8 | M5, design round 2 |
 | M8 | Installed systems | See what runs at each site, and which version | 6 | M5, design round 3 |
 | M9 | Tickets | Log and work every request, with cover checked | 8 | M8, design round 4 |
 | M10 | Deadlines and paid work | Track SLAs, sessions and incidents; charge for on-demand work | 7 | M9, M6 |
-| M11 | Support Desk go-live | Run support from the system every day | 4 | M7, M10 |
+| M4 | Laptop test | Use it from your phone, outside the office | 4 | M10 |
+| M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M10 |
+| M11 | Support Desk go-live | Run support from the system every day | 4 | M7 |
 | M12 | UI enhancements | Read every screen easily, and choose between three dark themes | 7 | M11 |
 
-M8 to M10 can be built while M7 is prepared, because M7 is mostly infrastructure work.
+No deployment work (M4, M7, M11) starts before you accept M10.
 
 ## 2. How we work
 
 - **One story, one pull request.** Large stories (L) are split before they start.
 - **The accepted screens** for each story are listed in [mocks](mocks/README.md), one page per design round. A screen marked there as not drawn or missing is designed before its story is built.
 - **Sizes:** S = a few files; M = one feature with its tests; L = several parts, to be split. They compare stories; they are not dates.
-- **Your review points:** the plan, each design round, and a demo at the end of each milestone, using made-up data. Work that depends on a milestone starts after you accept its demo (see "Needs" above); other work may continue. At most one design round and one milestone wait for you at a time.
+- **Your review points:** the plan, each design round, the checkpoints in section 2a, and a demo at the end of each milestone, using made-up data. Work that depends on a milestone starts after you accept its demo (see "Needs" above); other work may continue. At most one design round and one milestone wait for you at a time.
 - **Changes after approval** are fine. They are written into the story first, and into the design if the screen changes.
 - **A story is done when:** its acceptance points pass as automated tests; permissions are checked on the backend; the screen matches the approved design in light and dark; checks are green; documents are updated.
 - **Progress** is kept in [implementation-status.md](implementation-status.md), updated in batches from M3 on (`AGENTS.md`, "Delivery rules for milestones"). Merged does not mean accepted.
-- **Outside reviews** look at working software: sign-in after M2, money after M6, production readiness at M7.
+- **Outside reviews** look at working software: sign-in after M2, money after M6, production readiness at M7. The first two are not deployment work and stay where they are.
 - **Pull requests that touch sign-in, money or permissions** follow the High-Risk steps in `AGENTS.md`.
+
+### 2a. Checkpoints
+
+A checkpoint is a short look at finished work in the middle of a milestone, so that you never have to check everything at once. You try it yourself on the test stack, in about 20 minutes.
+
+| Checkpoint | After these stories | You check |
+|---|---|---|
+| 3.1 | CLI-1, CLI-2, CLI-3a, CLI-3c | You find a client by name or phone, add a new one with only its name, see a similar one first, and add a site and a contact |
+| 3.2 | MSG-3b, MSG-3c, CLI-4, CLI-6 | You mark which products we support, and give one client a cloud product through a distributor and another product bought directly |
+| **M3 demo** | CLI-5, MSG-3d | Distributors, repair of a damaged copy, and the full M3 demo |
+| 5.1 | CON-1, CON-2, CON-10 | You record a deal with prices per product and site, and attach the signed file |
+| 5.2 | CON-3, CON-4, CON-5, CON-11, CON-13 | The system says correctly what is covered today and why, for one client with a cloud product, a product under annual support and one without cover, and for your own real-life examples with made-up names |
+| **M5 demo** | CON-6 to CON-9, CON-12 | Renewals, dashboard, import and moving a duplicate client |
+| 6.1 | BIL-1, BIL-2, BIL-7 | A contract reaches Finance, the accountant matches the payer once, and a draft invoice appears; the accountant completes or refuses it |
+| **M6 demo** | BIL-3 to BIL-6, BIL-8 | A contract goes from deal to paid invoice, with instalments, a reissue and the daily check |
+| 8.1 | SYS-1, SYS-2, SYS-3 | You see what is installed at a site, and its version history |
+| **M8 demo** | SYS-4, SYS-5, SYS-6 | Connection details, import, the version report and follow-ups |
+| 9.1 | TKT-1, TKT-2, TKT-3 | A support engineer opens a ticket in under a minute for your three examples (annual support, not covered, cloud through a distributor), sees whether each is covered, and finds it in the queue |
+| 9.2 | TKT-4, TKT-5, TKT-6 | A ticket is worked from start to end, with messages and files |
+| **M9 demo** | TKT-7, TKT-8 | Notices, tickets inside Contracts, and one full support day with made-up tickets |
+| 10.1 | SLA-1, SLA-2, OPS-1 | Deadlines, pauses and session time are right for your own examples |
+| **M10 demo** | OPS-2, OPS-3, PAY-1, PAY-2 | Paid work and incidents, then the whole path: client, contract, invoice, cover, ticket, close. Development is complete |
+
+- **The coordinator prepares it:** the test stack running the current `main`, made-up data already in it, and a page of at most ten steps with what you should see at each.
+- **You answer** "good", or a list of what is wrong. The answer is written in [implementation-status.md](implementation-status.md).
+- **Building does not stop** while a checkpoint waits for you, except for stories that build on what it shows. At most one checkpoint waits at a time: if the next one is ready first, building stops until you have looked.
+- **Problems are fixed** before the milestone's demo. A changed wish is written into its story first.
+- **Each demo also repeats the main path of the earlier milestones,** so that something that worked before cannot break unseen.
+- **The detailed plan of a milestone may move a story** to another checkpoint, but keeps at least one before the demo.
 
 ### Where the code lives
 
 ```text
 support/be/            the Support service
-  app/clients/         module: customers, products, sites, contacts
+  app/clients/         module: clients, sites, contacts, products they use
   app/contracts/       module: agreements, cover, billing requests
   app/desk/            module: tickets, systems, sessions
   app/service/         sign-in session, messages, audit
@@ -82,7 +113,7 @@ deploy/                Compose files for test, laptop and cloud
 
 **PREP-3 Make production safe (S, owner).** As the owner, I want the open risks closed before anything new is deployed.
 
-The owner moved this story from before M1 to the deployment phase (December 25, 2026). Until it is done, new work does not touch the running system.
+The owner moved this story from before M1 to the deployment phase (December 25, 2026), which now comes after M10 (D-081). Single points may be done earlier. Until it is done, new work does not touch the running system.
 
 - GitHub requires approval for all external contributors, or the repository is private.
 - The GitHub runner on the production PC is stopped, and started only for a release. The cloud move (M7) removes it.
@@ -164,31 +195,37 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 
 ### M3 Clients and sites
 
-Split into small stories, with details and the owner's decisions (D-080), in [m3-story-plans.md](m3-story-plans.md).
+Split into small stories, with details and the owner's decisions (D-080, D-083), in [m3-story-plans.md](m3-story-plans.md).
 
-**MSG-3 Staff, client, product and holiday copies (M).** As a contracts officer, I want clients from Finance to appear without typing them again.
+**MSG-3 Staff, product and holiday copies (M).** As a contracts officer, I want HRFlow's products and staff to appear without typing them again.
 - A change in HRFlow appears within a minute. "Send everything" fills an empty copy and repairs a damaged one.
-- Only name, email and active state are copied for staff.
+- Only name, email and active state are copied for staff. Finance's customers are not copied (D-083).
 
-**CLI-1 Client page (M).** As a contracts officer, I want one page for a client with its sites and contacts.
-- Search finds clients by name, including Arabic names. Finance details are shown read-only.
+**CLI-1 Find a client (M).** As a support agent, I want one search box and one page per client.
+- It finds clients by name, Arabic name or phone, with the ones I opened last first.
+- Contracts lists only clients with a contract or deal (from CON-1); others are found by search.
 
 **CLI-2 Sites and contacts (M).** As a contracts officer, I want to add and edit a client's sites and contacts.
 - A site has a time zone (Cairo by default). Two people editing the same site get a warning.
 - Archiving keeps the history.
 
-**CLI-3 New client (M).** As a contracts officer, I want to add a client without waiting for Finance.
-- Similar names and tax numbers are shown first. Finance sees the client as "needs review" in HRFlow.
-- No invoice can be sent for it before that review.
+**CLI-3 New client (M).** As a support agent, I want to add a client with only its name and go on.
+- Similar names are shown while I type, and never stop me.
+- It can be used at once, also while HRFlow is down. Finance is not involved until there is something to invoice.
 
 **CLI-4 Supported products (S).** As a contracts officer, I want to mark which products we support.
-- Products come from HRFlow. I set "we support this" and "invoice its support as".
+- Products come from HRFlow. I set "we support this", "support is included in the subscription" and "invoice its support as".
 
-**CLI-5 Distributors (S).** As a contracts officer, I want to know who sold our product to each client, so that the right party is billed.
-- A list of distributors with their contacts, clients and unpaid amount. A client records "bought through" (a distributor or direct) and an optional installation date.
-- Contracts and charges are "billed to" the distributor unless I change it.
+**CLI-5 Distributors (S).** As a contracts officer, I want to see each distributor with its contacts and clients.
+- A company is a distributor when a product was bought through it, or when I add it as one. Its unpaid amount arrives with BIL-3.
 
-### M4 Laptop test
+**CLI-6 Products a client uses (M).** As a contracts officer, I want one line per product of a client, so that each has its own distributor and cover.
+- Each line has "bought through" (a distributor, direct, or not set) and an optional installation date. One client can have different distributors for different products.
+- The site is asked only when the client has several.
+
+### M4 Laptop test (deployment, after M10)
+
+**Proposed (D-082), for the owner to confirm:** do these tests on the cloud BETA environment, not on a laptop. M4, M7 and M11 are phase 2 of [deployment-phases.md](deployment-phases.md) and also need its gate 1, which covers the rest of PREP-3.
 
 **LAP-1 Laptop installation (M).** As the owner, I want the system on the old laptop with written steps.
 - A fresh laptop reaches a working system using only the document. It holds made-up data and its own secrets.
@@ -208,13 +245,16 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 **CON-1 Record a deal (M).** As a contracts officer, I want to record a proposed contract, so that nothing is agreed only by email.
 - It holds client, sites, products, amounts, owner, follow-up date and signed file.
 - Its status moves only along the allowed steps. "Lost" needs a reason.
+- The Clients page now opens on clients with a contract or a proposed deal. A new contract can start from any client found by search, or a new one.
+- A product added to a contract is added to the client's products too, if it was missing. "Billed to" is filled from "bought through" and can be changed.
 
 **CON-2 Price lines (M).** As a contracts officer, I want a price per product and site, or one total for all.
 - A total is split into lines that add up exactly.
 
 **CON-3 Cover (L).** As a support agent, I want to know if a product at a site is covered today.
 - Cover comes from entitlements, with start and end dates included.
-- The database refuses overlapping annual cover for the same product and site.
+- Cover belongs to the product at the site, not to the client. The client's page shows it on each product line, with the reason and end date; nobody types it there.
+- The database refuses overlapping standing cover for the same product and site.
 - Every answer is stored with its reason.
 
 **CON-4 Several contracts and mid-year additions (M).** As a contracts officer, I want separate contracts for different products at one site, and to add a site or product during the year.
@@ -235,7 +275,7 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 - Expiring soon, follow-ups due, unpaid but released, not invoiced.
 
 **CON-9 Import (M).** As a contracts officer, I want to load current contracts from a spreadsheet.
-- One row per site and product. A preview lists every error, and nothing is saved until I confirm.
+- One row per site and product. It also creates the clients, sites, products used and distributors that are missing, and shows similar names in the preview. A preview lists every error, and nothing is saved until I confirm.
 - Importing the same file twice creates nothing new.
 - Every row says how it was billed. **Importing never creates an invoice, payment or ledger entry.**
 
@@ -258,18 +298,26 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 
 **CON-12 Move a duplicate client (M).** As a support manager, I want to move everything from a duplicate client to the right one, so that its history stays in one place.
 - Sites, contacts and contracts move together, after a preview. The move needs a reason and is audited.
-- Nothing is deleted. The duplicate stays as archived, with a link to the right client. Finance archives it in HRFlow.
-- Invoices already made stay with the customer they were sent to.
+- Products used and tickets move too, once they exist (M3, M9). If both clients have the same product at one site, the preview shows the clash and the manager decides.
+- Nothing is deleted. The duplicate stays as archived, with a link to the right client.
+- Finance's customers and the invoices already made do not change.
 - It is ready before the real contracts are imported.
+
+**CON-13 Cover without a contract (M).** As a support manager, I want cloud subscribers and clients we support for free shown as covered, so that support helps them without asking for money.
+- The reason is "cloud subscription" or "free, by our decision". The second needs a written reason. Only a manager can set or end either.
+- No agreement and no billing request is made, and the client does not appear in the contract list.
+- An end date is optional. With one, it appears in Renewals 60 days before.
+- A product marked "support is included in the subscription" starts as "to confirm" on a client; a manager confirms it with its start date.
 
 ### M6 Billing through Finance
 
 **BIL-1 Request an invoice (L).** As a contracts officer, I want an agreed contract to reach Finance as a draft invoice.
 - One draft appears in HRFlow, even after a crash or a repeated request, and even if that invoice was voided.
 - It has the right lines, currency, period and catalogue items.
+- The request names the payer. If Finance has not matched that payer before, the request waits for BIL-7.
 
 **BIL-2 Finance completes the draft (M).** As an accountant, I want to check a draft from Contracts before sending it.
-- It is marked with its source and contract number. It cannot be sent with a `DRAFT-` number or an unreviewed client.
+- It is marked with its source and contract number. It cannot be sent with a `DRAFT-` number.
 - I can refuse it with a reason, which Contracts sees. Contracts can correct who is billed and send it again.
 - I can add a Stripe payment link to the invoice (optional). Without one, the client pays by bank transfer.
 
@@ -287,7 +335,17 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 **BIL-6 Daily check (M).** As an accountant, I want to know when the two systems disagree.
 - Differences appear in a list and stay until resolved. A test creates each kind of difference and finds it.
 
-### M7 Cloud and Contracts go-live
+**BIL-7 Match the payer (M).** As an accountant, I want to say once which customer a payer is, so that no customer is created twice.
+- A request for an unknown payer shows likely customers by tax number and name, in Arabic too. I choose one or create it from the details sent. HRFlow remembers the choice, and the draft appears.
+- Later requests for that payer need nothing from me. A wrong match can be corrected for future requests; invoices already made do not change.
+- Several payers may be the same customer. Only people who may edit customers can match.
+- HRFlow's own duplicate check ignores Arabic letters today, so two identical Arabic names never match. It is corrected here.
+
+**BIL-8 Choose a customer quickly (S).** As an accountant, I want to type part of a name in the invoice form instead of scrolling a long list.
+- Search by name, legal name or tax number, with recently invoiced customers first. Only the keyboard is needed.
+- It changes HRFlow only, so it can be built at any time.
+
+### M7 Cloud and Contracts go-live (deployment, after M4)
 
 **CLD-1 Cloud base (L).** As the owner, I want staging and production built from code, separate from each other.
 - An empty environment is created from the repository, with separate private storage for contracts and ticket files. The database and `/internal` cannot be reached from the internet.
@@ -319,6 +377,7 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 
 **SYS-2 Systems at a site (M).** As a support agent, I want to see what is installed at a site.
 - Product, environment, current version, cover and last check. A site can have several.
+- Each system belongs to a product the client uses (CLI-6). Recording a system for a new product adds that product to the client, not covered until someone says otherwise.
 
 **SYS-3 Version history (M).** As a support agent, I want each install, upgrade, rollback or correction recorded.
 - The current version is calculated, never typed. Past records can be added with their real date.
@@ -337,12 +396,14 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 ### M9 Tickets
 
 **TKT-1 Open a ticket (M).** As a support agent, I want to log a request in under a minute.
-- Client, site, product, type, priority, how it arrived, and when the client first contacted us.
-- Missing details are allowed and marked "to confirm".
+- It starts from the search box: choose a client, or add one with only its name. A single product or site is filled in.
+- Client, product, type, priority, how it arrived, when they first contacted us, and who did: a person at the client or at its distributor. The site is asked only when there are several.
+- Missing details are allowed and marked "to confirm". A ticket needs its client and product before it closes; under a cloud subscription it also needs "bought through".
 - "Came by" is phone, email, chat or internal; type is problem, request or planned work; priority is critical, high or normal.
 
 **TKT-2 Cover check (M).** As a support agent, I want to know at once whether I may start.
-- The result and its reason are shown. Changing the product checks again and keeps both answers.
+- The result and its reason are shown, such as "Covered: cloud subscription". It comes from the product's line, so nobody chooses a kind of customer.
+- The owner's three examples in the architecture plan are tests. Changing the product checks again and keeps both answers.
 
 **TKT-3 Queue (M).** As a support agent, I want my work in order of urgency.
 - Views: mine, unassigned, waiting, all open, done, with an overdue count. Search covers number, client and text.
@@ -384,17 +445,18 @@ Split into small stories, with details and the owner's decisions (D-080), in [m3
 - On screen a major incident is a "shared fault", with its own menu item. It starts from a ticket and can copy one message per client.
 
 **PAY-1 On-demand price (L).** As a support agent, I want to price uncovered work and start when it is allowed.
-- Price, client answer, billing request, payment, start. Extra hours need a new acceptance and get their own invoice.
+- I can offer paid hours for this ticket, or annual support. Offer, client answer, billing request, payment, start.
+- Annual support accepted on a ticket makes a contract and, once paid or released early, covers that ticket too. Extra hours need a new acceptance and get their own invoice.
 
 **PAY-2 Trusted clients, waivers and critical starts (M).** As a support manager, I want exceptions controlled and visible.
 - Trusted limits are per currency and hold when two jobs start together. Waivers need a reason.
 - Work started before payment appears in one list with an owner and a date.
 - After a reversed payment on started work, a manager chooses to continue or to pause, with a reason.
 
-### M11 Support Desk go-live
+### M11 Support Desk go-live (deployment, after M7)
 
 **LIVE-1 Checks first (M).** As the owner, I want everything proven before real tickets enter.
-- Tests 13 to 18 and the go-live checklist pass. The team has a one-page guide, and the paper procedure exists.
+- Tests 13 to 22 and the go-live checklist pass. The team has a one-page guide, and the paper procedure exists.
 
 **LIVE-2 Import (S).** As a support manager, I want current systems and open requests loaded.
 - The preview has no errors, and I confirm a sample against the source.
@@ -436,10 +498,12 @@ Email from the platform, upgrade planning, checklists, PDF site report, time rep
 
 | Risk | What we do |
 |---|---|
+| Fast adding creates duplicate clients | Similar names while typing; a manager moves the records with CON-12 |
 | Sign-in is the hardest part, and a mistake affects payroll | Built early (M2), standard library, own tests, security review before real data |
 | Staff do not log tickets because it is extra work | TKT-1 must take under a minute; tested in the design phase and the M11 trial |
 | SLA and billing rules turn out different in practice | You walk through real examples in the design phase, before any code |
-| The cloud move delays Contracts | M8 to M10 continue meanwhile. The current PC is the fallback for early use |
+| Nobody uses the apps for real until the end, so a wrong idea is found late | Checkpoints with your own examples; a support engineer joins from 9.1; both apps go live one after the other, not together |
+| Problems of the real environment appear late | GitHub starts the whole test stack from its containers and checks it when the Support service changes; M4 and M7 test the real environment before any real data |
 | Development harms production on the same PC | PREP-3, separate stack, resource limits |
 | You become the bottleneck, with designs and demos at once | At most one of each waits for you |
 
@@ -452,5 +516,5 @@ Email from the platform, upgrade planning, checklists, PDF site report, time rep
 | 3 | Start coding (M1) while design continues? | Yes. M1 was coded while design continued | Done |
 | 4 | Who is Support manager, and which support engineer will test? | Open. Default: you, plus one engineer | Design round 1 |
 | 5 | Real SLA targets | Open. First version in design round 4 | M10 |
-| 6 | Cloud cost | I prepare an estimate | Before M5 |
+| 6 | Cloud cost | An estimate is prepared | Before M4 |
 | 7 | Cloud region, domain and budget | Open | M7 |
