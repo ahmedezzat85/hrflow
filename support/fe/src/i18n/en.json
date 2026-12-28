@@ -148,6 +148,8 @@
     "samePlace": "Is it the same place?",
     "samePlaceArchived": "Archived. Is it the same place?",
     "openThis": "Open this client",
+    "changeUnsaved": "The phone or contact name is not saved.",
+    "changeAnyway": "Change without saving",
     "isArchived": "{name} is archived. Restore it on its page first.",
     "wasAdded": "Added",
     "carryOn": "Saved. You can carry on.",

@@ -2,18 +2,19 @@
 // The optional phone and contact name of a client that was just added in a form (D-085). They are saved by themselves, in
 // one call, when the focus leaves both fields or on Enter; the focus is never taken from what the person does next. The
 // form around it calls `finish` before it goes on: false means that something typed here is not saved.
-import { computed, nextTick, ref, useId } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
 import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
-import { keepMine, savedValuesBy } from "@/shared/conflict/keepMine";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SavedValue from "@/shared/conflict/SavedValue.vue";
+import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
-import { outcome, type SavedByOther } from "./change";
+import { outcome } from "./change";
 import type { ClientPage } from "./client";
+import { useSaving } from "./saving";
 
 const props = defineProps<{ client: ClientPage }>();
 const emit = defineEmits<{ changed: [client: ClientPage] }>();
@@ -28,90 +29,72 @@ type Form = Record<Field, string>;
 const id = useId();
 const contactId = crypto.randomUUID();
 const root = ref<HTMLElement | null>(null);
-const saved = ref(props.client); // as last read; the parent hands a new one back only later
-const form = ref<Form>(fieldsOf(props.client));
-const state = ref<"idle" | "saving" | "saved">("idle");
-const problem = ref("");
-const other = ref<SavedByOther | null>(null); // who saved first
-const valuesBy = ref<string | null>(null); // whose values those are, when that is certain
-const changed = ref<Field[]>([]); // the fields they changed
-const stored = computed(() => fieldsOf(saved.value));
+const wasSaved = ref(false);
+const session = useSession();
+const contactOf = (client: ClientPage) => client.contacts.find((c) => c.id === contactId);
+const path = (client: ClientPage) => ({ params: { path: { client_id: client.id } } });
+const { form, stored, busy, problem, other, valuesBy, changed, stopped, dirty, forget, save } = useSaving(props.client, {
+  fieldsOf: (client): Form => ({ phone: client.phone ?? "", contact_name: contactOf(client)?.name ?? "" }),
+  versionOf: (client) => client.version,
+  send: (typed, from) => outcome(api.PUT("/api/clients/{client_id}/first-contact", { ...path(from), body: {
+    phone: typed.phone.trim(), contact_name: typed.contact_name.trim(), version: from.version, contact_id: contactId,
+    contact_version: contactOf(from)?.version ?? 0 } })),
+  read: (from) => outcome(api.GET("/api/clients/{client_id}", path(from))),
+  changed: (client) => emit("changed", client),
+  stop: (client) => (client.archived_at ? t("clientSearch.archivedMeanwhile") : ""),
+  onlyChanges: true,
+});
+const status = computed(() => {
+  if (busy.value) return t("clientSearch.saving");
+  return wasSaved.value && !dirty.value && !problem.value && !other.value ? t("clientSearch.saved") : "";
+});
 
-function contactOf(client: ClientPage) {
-  return client.contacts.find((c) => c.id === contactId);
-}
-function fieldsOf(client: ClientPage): Form {
-  return { phone: client.phone ?? "", contact_name: contactOf(client)?.name ?? "" };
-}
-function trimmed(typed: Form): Form {
-  return { phone: typed.phone.trim(), contact_name: typed.contact_name.trim() };
-}
-const same = (a: Form, b: Form) => FIELDS.every(({ key }) => a[key] === b[key]);
-
-function take(client: ClientPage): void {
-  saved.value = client;
-  emit("changed", client);
-}
-
-function forget(): void {
-  problem.value = "";
-  other.value = null;
-  valuesBy.value = null;
-  changed.value = [];
-}
-
-async function send(asked: boolean): Promise<boolean> {
-  if (other.value && !asked) return false; // "Save again" is the person's decision
-  const typed = { ...form.value };
-  const mine = trimmed(typed);
-  if (same(mine, stored.value)) {
-    forget();
-    return true;
-  }
-  state.value = "saving";
-  const params = { path: { client_id: saved.value.id } };
-  const done = await outcome(api.PUT("/api/clients/{client_id}/first-contact", { params, body: {
-    ...mine, version: saved.value.version, contact_id: contactId, contact_version: contactOf(saved.value)?.version ?? 0 } }));
-  const now = "other" in done ? await outcome(api.GET("/api/clients/{client_id}", { params })) : done;
-  state.value = "idle";
-  forget();
-  if (!("client" in now)) {
-    problem.value = "problem" in now ? now.problem : t("client.failed");
-    return false;
-  }
-  // Refused, but it holds what was typed: the first try was saved and only its answer was lost.
-  if ("other" in done && !same(mine, fieldsOf(now.client))) {
-    const kept = keepMine(stored.value, fieldsOf(now.client), form.value);
-    form.value = kept.form;
-    valuesBy.value = savedValuesBy(done.other, saved.value.version, now.client.version);
-    take(now.client);
-    if (now.client.archived_at) problem.value = t("clientSearch.archivedMeanwhile");
-    else {
-      changed.value = kept.changed;
-      other.value = done.other;
-    }
-    return false;
-  }
-  if (same(form.value, typed)) form.value = fieldsOf(now.client); // otherwise the person has typed on
-  take(now.client);
-  state.value = "saved";
+/** Saves what is typed, and what is typed while that is on its way. False: something typed is not stored, or someone archived
+ *  the client. `again`: "Save again" was pressed for the conflict on the screen. */
+async function store(again = false): Promise<boolean> {
+  clearTimeout(later);
+  do {
+    const sends = dirty.value;
+    if (!(await save(again))) return false;
+    wasSaved.value ||= sends;
+  } while (dirty.value);
   return true;
 }
 
-// One after the other: each save needs the version that the one before it made.
-let last: Promise<boolean> = Promise.resolve(true);
-function save(asked: boolean): Promise<boolean> {
-  last = last.then(() => send(asked));
-  return last;
+// Leaving with a press of the pointer: the save waits until the press is over. Its messages move what is below, and the
+// pressed button would slip away from under the pointer before the click counts.
+let pressed = false;
+let waits = false;
+let later = 0;
+const down = () => (pressed = true);
+function up(): void {
+  pressed = false;
+  if (waits) later = window.setTimeout(() => void store()); // after the click, unless that saves by itself
+  waits = false;
 }
+onMounted(() => {
+  window.addEventListener("pointerdown", down, true);
+  for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, up, true);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("pointerdown", down, true);
+  for (const end of ["pointerup", "pointercancel"]) window.removeEventListener(end, up, true);
+});
 
 function left(event: FocusEvent): void {
-  if (!root.value?.contains(event.relatedTarget as Node | null)) void save(false);
+  if (root.value?.contains(event.relatedTarget as Node | null)) return;
+  if (pressed) waits = true;
+  else void store();
 }
+
+// What was typed while saving was off is saved when it is possible again.
+watch(() => session.savesBlocked, (blocked) => {
+  if (!blocked && dirty.value) void store();
+});
 
 /** The pressed button goes away with the message, so the focus goes to the first field. */
 async function answerMessage(saveAgain: boolean): Promise<void> {
-  if (saveAgain) await save(true);
+  if (saveAgain) await store(true);
   else {
     form.value = { ...stored.value };
     forget();
@@ -120,7 +103,8 @@ async function answerMessage(saveAgain: boolean): Promise<void> {
   if (document.activeElement === document.body) document.getElementById(`${id}-phone`)?.focus();
 }
 
-defineExpose({ finish: () => save(false) });
+const pending = computed(() => dirty.value || stopped.value || problem.value !== "" || other.value !== null);
+defineExpose({ finish: () => store(), pending });
 </script>
 
 <template>
@@ -153,8 +137,7 @@ defineExpose({ finish: () => save(false) });
           dir="auto"
           autocomplete="off"
           class="block w-full rounded-lg border border-field-outline bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent"
-          @input="state = 'idle'"
-          @keydown.enter.prevent="$event.isComposing || save(true)"
+          @keydown.enter.prevent="$event.isComposing || store()"
         >
         <SavedValue
           v-if="changed.includes(field.key)"
@@ -198,7 +181,7 @@ defineExpose({ finish: () => save(false) });
       role="status"
       class="mt-1 text-sm text-ink-muted"
     >
-      {{ state === "saving" ? t("clientSearch.saving") : state === "saved" ? t("clientSearch.saved") : "" }}
+      {{ status }}
     </p>
   </div>
 </template>

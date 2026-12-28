@@ -354,6 +354,129 @@ test.describe("adding in a form", () => {
     expect(state.only()).toMatchObject({ phone: NUMBER, contacts: [{ name: "Dr. Example" }] });
   });
 
+  test("two presses of Enter before a refused answer: the second is no answer to a conflict not seen yet", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    state.other({ phone: "+20 100 000 0055" });
+    const held = gate();
+    state.wait = held.wait;
+    await input(page, "phone").fill(NUMBER);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    held.open();
+    await expect(button(page, "Save again")).toBeVisible();
+    await page.keyboard.press("Enter"); // in the field: still no answer
+    await page.getByLabel("What is wrong?").click();
+    await expect(page.getByTestId("added-details")).toContainText("Omar Example saved: +20 100 000 0055");
+    expect(state.details).toHaveLength(1);
+    expect(state.only().phone).toBe("+20 100 000 0055");
+    await button(page, "Save again").dblclick();
+    await expect(page.getByTestId("not-saved")).toHaveCount(0);
+    await expect.poll(() => state.only().phone).toBe(NUMBER);
+    expect(state.details).toHaveLength(2);
+  });
+
+  test("the same field typed on while it is being saved: the last text is stored before the form goes on", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    const held = gate();
+    state.wait = held.wait;
+    await input(page, "contact_name").fill("Dr. One");
+    await button(page, "Next").click();
+    await expect.poll(() => state.details.length).toBe(1);
+    await input(page, "contact_name").fill("Dr. Two");
+    held.open();
+    await expect(page.getByTestId("next")).toHaveText("goes on");
+    await expect(input(page, "contact_name")).toHaveValue("Dr. Two");
+    expect(state.only().contacts.map((c) => c.name)).toEqual(["Dr. Two"]);
+    await expect(page.getByTestId("added-details")).toContainText("Saved");
+    await input(page, "contact_name").fill("Dr. Three");
+    await expect(page.getByTestId("added-details")).not.toContainText("Saved");
+  });
+
+  test("archived meanwhile with the same text stored: not saved, the form waits, and Change is possible", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    state.other({ phone: NUMBER, archived_at: "2027-01-05T10:00:00Z" });
+    await input(page, "phone").fill(NUMBER);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("not-saved")).toContainText("Someone archived this client meanwhile.");
+    await button(page, "Next").click();
+    await expect(page.getByTestId("next")).toHaveText("waits");
+    state.other({ archived_at: null }); // restored on its page
+    await button(page, "Try again").click();
+    await expect(page.getByTestId("not-saved")).toHaveCount(0);
+    await button(page, "Next").click();
+    await expect(page.getByTestId("next")).toHaveText("goes on");
+    state.other({ archived_at: "2027-01-05T10:00:00Z" });
+    await input(page, "phone").fill("0100 000 0077");
+    await button(page, "Change").click();
+    await button(page, "Change without saving").click();
+    await expect(box(page)).toBeFocused();
+    expect(await picked(page)).toEqual({ client: null, site: null });
+  });
+
+  test("an archived client is never chosen: a repeated Add, and one archived after it was found", async ({ page }) => {
+    const state = await answer(page);
+    await page.goto("/ui-test/picker");
+    state.lose = true;
+    await box(page).fill(NEW);
+    await expect(addRow(page)).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("not-added")).toBeVisible();
+    state.other({ archived_at: "2027-01-05T10:00:00Z" });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: "is archived" })).toBeVisible();
+    expect(await picked(page)).toEqual({ client: null, site: null });
+    state.clients.set(PALM.id, { ...saved(PALM.id, PALM.name), archived_at: "2027-01-05T10:00:00Z" });
+    await box(page).fill("Palm");
+    await expect(highlighted(page)).toContainText(PALM.name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: `${PALM.name} is archived` })).toBeVisible();
+    expect(await picked(page)).toEqual({ client: null, site: null });
+  });
+
+  test("Change saves what is typed first; when that fails, the text and the reason stay until the person decides", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    state.fail = 500;
+    await input(page, "phone").fill(NUMBER);
+    await button(page, "Change").click();
+    await expect(page.getByTestId("change-unsaved")).toContainText("is not saved");
+    await expect(page.getByTestId("not-saved")).toContainText("Check your connection");
+    await expect(input(page, "phone")).toHaveValue(NUMBER);
+    state.fail = 0;
+    await button(page, "Change").click();
+    await expect(box(page)).toBeFocused();
+    expect(state.only().phone).toBe(NUMBER);
+  });
+
+  test("while sign-in is unavailable nothing is sent, the text stays, and it is saved afterwards", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    let down = true;
+    await page.route("**/api/session", (r) => (down ? json(r, { detail: "sign-in unavailable" }, 503) : r.fallback()));
+    await page.route("**/first-contact", (r) => (down ? json(r, { detail: "sign-in unavailable" }, 503) : r.fallback()));
+    await input(page, "phone").fill(NUMBER);
+    await page.keyboard.press("Enter"); // this one finds out
+    await expect(page.getByTestId("not-saved")).toBeVisible();
+    await expect(button(page, "Try again").last()).toBeVisible();
+    let sent = 0;
+    page.on("request", (r) => (sent += Number(r.url().endsWith("/first-contact"))));
+    await input(page, "contact_name").fill("Dr. Example");
+    await page.keyboard.press("Enter");
+    await page.getByLabel("What is wrong?").click();
+    await button(page, "Next").click();
+    await expect(page.getByTestId("next")).toHaveText("waits");
+    expect(sent).toBe(0);
+    await expect(input(page, "contact_name")).toHaveValue("Dr. Example");
+    down = false;
+    await page.clock.runFor(31_000);
+    await expect.poll(() => state.only().contacts.map((c) => c.name)).toEqual(["Dr. Example"]);
+    expect(state.only().phone).toBe(NUMBER);
+    await expect(page.getByTestId("not-saved")).toHaveCount(0);
+  });
+
   test("an archived similar client is not chosen; an active one is", async ({ page }) => {
     await answer(page, { similar: [RIVAR, OLD] });
     await page.goto("/ui-test/picker");

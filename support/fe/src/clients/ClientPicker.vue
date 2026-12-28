@@ -2,7 +2,7 @@
 // Choosing a client in a form: the search box, then the chosen client with "Change" and, only when the client has
 // several sites, "Which site?". With one site it is chosen by itself. The new ticket and the new contract use it. A client
 // added here is chosen at once, with its optional phone and contact name; `finish` saves what is still typed there.
-import { nextTick, onBeforeUnmount, ref, useId } from "vue";
+import { nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
@@ -25,6 +25,8 @@ const details = ref<InstanceType<typeof AddedDetails> | null>(null);
 const archived = ref(""); // the name of a similar client that cannot be chosen
 const failed = ref(false);
 const change = ref<HTMLButtonElement | null>(null);
+const leaving = ref(false); // "Change" was pressed and what is typed is being saved
+const unsaved = ref(false); // that failed: "Change without saving" is offered
 const again = ref(false); // the box is back after "Change", so it takes the focus
 
 // The question on its way. A new choice, "Change" or leaving the form drops it, so a late answer never sets a site.
@@ -40,14 +42,20 @@ async function loadSites(wanted: Chosen): Promise<void> {
   forget();
   const mine = (asked = new AbortController());
   failed.value = false;
-  let found: ClientPage["sites"] | undefined;
+  let page: ClientPage | undefined;
   try {
-    found = (await api.GET("/api/clients/{client_id}", { params: { path: { client_id: wanted.id } },
-      signal: mine.signal })).data?.sites;
+    page = (await api.GET("/api/clients/{client_id}", { params: { path: { client_id: wanted.id } },
+      signal: mine.signal })).data;
   } catch {
     // Shown as failed below.
   }
   if (asked !== mine) return;
+  if (page?.archived_at) { // archived after the search found it
+    reset();
+    archived.value = page.name;
+    return;
+  }
+  const found = page?.sites;
   sites.value = found ?? null;
   failed.value = !found;
   if (found?.length === 1) site.value = found[0]?.id ?? null;
@@ -64,7 +72,8 @@ function choose(chosen: Chosen): void {
 }
 
 function take(page: ClientPage): void {
-  archived.value = "";
+  archived.value = page.archived_at ? page.name : ""; // a repeated "Add", and someone archived it in between
+  if (page.archived_at) return;
   added.value = page;
   client.value = { id: page.id, name: page.name, archived: false };
   sites.value = page.sites;
@@ -73,12 +82,35 @@ function take(page: ClientPage): void {
   void nextTick(() => change.value?.focus());
 }
 
-function clear(): void {
+/** The added client was saved or read again. Archived meanwhile: it stays here with what was typed, but not as active. */
+function renew(page: ClientPage): void {
+  added.value = page;
+  client.value = { id: page.id, name: page.name, archived: page.archived_at !== null };
+}
+
+function reset(): void {
   forget();
   added.value = null;
   client.value = null;
   site.value = null;
+  unsaved.value = false;
   again.value = true;
+}
+
+watch(() => details.value?.pending, (pending) => {
+  if (!pending) unsaved.value = false;
+});
+
+/** "Change" first saves what is typed for the added client. When that fails, the person decides. */
+async function leave(): Promise<void> {
+  if (leaving.value) return;
+  const from = client.value?.id;
+  leaving.value = true;
+  const done = (await details.value?.finish()) ?? true;
+  leaving.value = false;
+  if (client.value?.id !== from) return;
+  if (done) reset();
+  else unsaved.value = true;
 }
 
 /** False: a phone or contact name typed here is not saved, and the form should wait. */
@@ -122,7 +154,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
         ref="change"
         type="button"
         class="rounded-lg px-3 py-1.5 font-semibold text-accent-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
-        @click="clear"
+        @click="leave"
       >
         {{ t("clientSearch.change") }}
       </button>
@@ -133,8 +165,23 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       :key="added.id"
       class="mt-3"
       :client="added"
-      @changed="added = $event"
+      @changed="renew"
     />
+    <p
+      v-if="added && unsaved"
+      role="alert"
+      class="mt-3 text-sm text-text"
+      data-testid="change-unsaved"
+    >
+      {{ t("clientSearch.changeUnsaved") }}
+      <button
+        type="button"
+        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        @click="reset"
+      >
+        {{ t("clientSearch.changeAnyway") }}
+      </button>
+    </p>
     <p
       v-if="failed"
       role="alert"

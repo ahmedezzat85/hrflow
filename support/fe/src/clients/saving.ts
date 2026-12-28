@@ -24,6 +24,8 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
   changed: (client: ClientPage) => void;
   /** Why nothing can be saved any more, such as "archived"; empty when it can. Asked before `fieldsOf`. */
   stop: (client: ClientPage) => string;
+  /** For what is saved by itself: a save with nothing new to store asks nothing. */
+  onlyChanges?: boolean;
 }) {
   const base = shallowRef(first);
   const stored = computed(() => options.fieldsOf(base.value));
@@ -76,6 +78,10 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
 
   async function run(mine: number, answered: SavedByOther | null): Promise<boolean> {
     if (mine !== turn || (other.value && other.value !== answered)) return false;
+    if (options.onlyChanges && !dirty.value && !stopped.value) {
+      forget();
+      return true;
+    }
     if (session.savesBlocked) {
       problem.value = t("signIn.savesOff");
       return false;
