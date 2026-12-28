@@ -1,7 +1,7 @@
 # M5 story plans: contracts and cover
 
 **Status:** Written December 28, 2026. The owner accepted the five decisions in section 1 the same day (D-084). No M5 code is written. Coding starts after M3 is accepted and the owner gives the go-ahead.
-**Read first:** [architecture-plan.md](architecture-plan.md) (section 4 and "Clients, products and payers"), [implementation-plan.md](implementation-plan.md) (M5), [round 1 screens](mocks/round-1/README.md).
+**Read first:** [architecture-plan.md](architecture-plan.md) (section 4 and "Clients, products and payers"), [implementation-plan.md](implementation-plan.md) (M5), [M5 screens](mocks/round-1/m5-screens.md) (approved December 28, 2026, D-087).
 
 This page splits the 13 M5 stories into 19 small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
 
@@ -19,27 +19,27 @@ This page splits the 13 M5 stories into 19 small ones, one pull request each. Th
 
 ## 2. The small stories
 
-| Story | Size | Depends on | Design round 1 |
+| Story | Size | Depends on | Screens |
 |---|---|---|---|
 | CON-1a Base for M5 | M | M3 | No |
 | CON-1b Deals and their rules | M | 1a | No |
 | CON-2 Prices | S | 1a | No |
 | CON-3a Cover rules | M | 1a | No |
-| CON-1c Contract list and page | M | 1b, 3a | Drawn, differs |
-| CON-1d New contract, step by step | M | 1b, 2 | Drawn, differs |
-| CON-10 Contract documents | S | 1c | Drawn in part |
-| CON-3b Cover on the client's page | S | 3a | **Not drawn** |
-| CON-13 Cover without a contract | M | 3b | **Not drawn** |
-| CON-11 Free first year | S | 3b | Drawn, differs |
-| CON-5a Early release and grace | M | 1c | Drawn in part |
-| CON-5b End cover before its date | S | 1c | **Not drawn** |
-| CON-4 Add a site or product during the year | M | 1c, 2 | Drawn |
-| CON-6 Renewals | M | 1d, 3a | Drawn in part |
-| CON-7 SLA policies and support hours | M | 1c | Drawn in part |
-| CON-8 Contracts dashboard | M | 1c | Drawn, differs |
-| CON-9a Read and check the spreadsheet | M | 1a | Drawn, differs |
-| CON-9b Import | M | 9a, 1b, 3a | Drawn |
-| CON-12 Move a duplicate client | M | 1b, 3a | **Not drawn** |
+| CON-1c Contract list and page | M | 1b, 3a | Approved |
+| CON-1d New contract, step by step | M | 1b, 2 | Approved |
+| CON-10 Contract documents | S | 1c | Approved |
+| CON-3b Cover on the client's page | S | 3a | Approved |
+| CON-13 Cover without a contract | M | 3b | Approved |
+| CON-11 Free first year | S | 3b | Approved |
+| CON-5a Early release and grace | M | 1c | Approved |
+| CON-5b End cover before its date | S | 1c | Approved |
+| CON-4 Add a site or product during the year | M | 1c, 2 | Approved |
+| CON-6 Renewals | M | 1d, 3a | Approved |
+| CON-7 SLA policies and support hours | M | 1c | Approved |
+| CON-8 Contracts dashboard | M | 1c | Approved |
+| CON-9a Read and check the spreadsheet | M | 1a | Approved |
+| CON-9b Import | M | 9a, 1b, 3a | Approved |
+| CON-12 Move a duplicate client | M | 1b, 3a | Approved |
 
 **Order:** CON-1a goes first and alone. After it is merged, four stories need only `main` and no screens: CON-1b, CON-2, CON-3a and the reading part of CON-9a. The longest chain is four.
 
@@ -50,7 +50,7 @@ This page splits the 13 M5 stories into 19 small ones, one pull request each. Th
 | A: cover, import | CON-3a, CON-3b, CON-13, CON-11, CON-7, CON-9a, CON-9b, CON-12 |
 | B: contracts | CON-1b, CON-2, CON-1c, CON-1d, CON-10, CON-5a, CON-5b, CON-4, CON-6, CON-8 |
 
-A story whose screens are not approved is skipped, and the next one in the list starts.
+All M5 screens are approved.
 
 **Checkpoints for the owner** (rules in [implementation-plan.md](implementation-plan.md), section 2a):
 
@@ -74,9 +74,9 @@ A story whose screens are not approved is skipped, and the next one in the list 
 | Action | Permission |
 |---|---|
 | See contracts, prices, cover and signed files | `contracts.agreement.read` |
-| Record and change deals, add lines, renew, import, start a free first year | `contracts.agreement.write` |
+| Record and change deals, add lines, renew, mark "Not renewing", import, start a free first year | `contracts.agreement.write` |
 | Release early, give grace, end cover early, cloud and free cover, move a duplicate client | `contracts.cover.release` |
-| SLA policies and support hours | `contracts.sla.manage` |
+| SLA policies and support hours, and the choice of a policy on a contract | `contracts.sla.manage` |
 
 - **Every manager action** in that table needs a written reason, kept with the person's name (audit rule DECISION).
 - **No screen shows invoice or payment columns** before M6, and no zeros in their place (D-080).
@@ -181,6 +181,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 
 - **Delivers:** on each product line of the client's page: covered by, until, and why not. Both apps show it.
 - **Rules:** read from CON-3a, never typed. A link opens the contract, for people who may see it. In Support Desk the line shows no amounts.
+- **Layout (D-087):** grouped by site.
 - **Tests:** each reason and "to confirm"; cover that starts later ("from 1 January"); a client with 12 lines makes one query, not twelve.
 
 ### CON-13 Cover without a contract (M)
@@ -190,6 +191,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
   - A manager sets, changes or ends either. Free cover needs a reason. The end date is optional.
   - When a product marked "support is included in the subscription" is added to a client, a cover "to confirm" is created with it. **The answer is then "to confirm", so work can start.** A manager confirms with the subscription's start date, or refuses, and then it is not covered.
   - A short list "Waiting for confirmation" shows them to managers, oldest first. Past the next working day they stand out.
+  - "Where did you check it?" on confirming is optional (D-087).
   - No contract and no billing request is made, and the client stays out of the contract list.
 - **Tests:** a new cloud client from "to confirm" to covered and to refused; cloud cover beside an annual contract for another product; the same product cannot have both; an officer without the permission; ending it keeps the history.
 
@@ -206,6 +208,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Release:** for the whole contract, or only for the lines added later. Cover starts today, or on the start date if that is later. An officer who may not release sees "Ask for early release" with a reason; managers see the request on the dashboard.
 - **Grace:** from the day after the old cover ends, at most 30 days, also before it ends (decision 3). Once for each cover that ended. The renewal replaces it, and the grace days are inside the renewed year.
 - **Monthly list:** releases, grace and free cover, by month, with person and reason. Trusted clients and waivers join it in M10.
+- **Also (D-087):** only managers see the monthly list. Grace given after cover has ended still runs from the day after it ended, so those days count as covered.
 - **Tests:** the 30th and 31st day; grace twice; a renewal that becomes active during grace; a request answered twice; the permission through the API, not only the button.
 
 ### CON-5b End cover before its date (S)
@@ -228,7 +231,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **List:** cover that ends within 60 days or ended without a renewal, in the tabs yearly contracts, free first year, and cloud or free cover with an end date.
 - **Renew** opens the form of CON-1d filled from the old contract, starting the day after it ends. It makes a new contract and never changes the old one. Lines of one client that end close together can be put into one renewal, and an end date can be aligned (decision 4).
 - **Never twice:** the database allows one renewal of a line, not counting lost and cancelled ones.
-- **"Not renewing"** with a reason takes a line off the list. It is new: without it, clients that left two years ago stay on the list for ever, as the accepted screen shows.
+- **"Not renewing"** with a reason takes a line off the list. Officers may do it (D-087). It is new: without it, clients that left two years ago stay on the list for ever, as the accepted screen shows.
 - **Tests:** renewed late, the anniversary does not move; two people renewing at once; lines with different end dates in one renewal; a lost renewal can be made again; days 60 and 61.
 
 ### CON-7 SLA policies and support hours (M)
@@ -243,6 +246,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Delivers:** the start page of Contracts.
 - **Numbers in M5:** covered contracts, not covered yet, ending within 30 days. "Unpaid on sent invoices" arrives with BIL-3.
 - **Needs attention:** early release asked, cloud cover to confirm, follow-up due, ending soon without a renewal, released but not paid. "No invoice asked" and "Refused by Finance" arrive with M6.
+- **Officers also see "Released, not paid"** (D-087), so they know before a client calls.
 - **Each line** opens the right page with one click, and only lines the person can act on are shown.
 - **The count on HRFlow's home page** for Contracts is not part of this story: the way HRFlow asks Support is still an open question in the architecture plan. It needs its own story before M6.
 - **Tests:** every kind of line appears and disappears; the numbers equal the lists they open; an empty day; a person who can only read.
@@ -269,32 +273,16 @@ A story whose screens are not approved is skipped, and the next one in the list 
 ### CON-12 Move a duplicate client (M)
 
 - **Delivers:** a manager moves everything from a duplicate to the right client, after a preview.
+- **Layout (D-087):** a step-by-step window: right client, sites, check.
 - **What moves:** sites, contacts, products, contracts, cover, and every "billed to" and "bought through" that names the duplicate. Tickets join in M9.
 - **Two sites that are the same place:** both clients usually have a "Main site". For each site the manager chooses "keep as a separate site" or "it is the same as ...".
 - **The same product at the same site on both:** if their cover does not overlap, the lines are joined. If it does, the preview stops and names both; the manager ends one first (CON-5b).
 - **Nothing is deleted.** The duplicate is archived with "moved to", and a search for its name leads to the right client. A link to its old page opens the right one.
 - **Tests:** each kind of record; the overlap; a contract changed by someone else after the preview is refused; the duplicate is a distributor; numbers of records before and after are equal; it is one transaction.
 
-## 5. Screens still to draw
+## 5. Screens
 
-A story marked "Not drawn" waits for the owner's approval of its screens.
-
-| Screen | Story |
-|---|---|
-| A proposed deal: owner, follow-up date, "Save as a deal", "Agreed", "Lost" with a reason | CON-1c, CON-1d |
-| New contract: search box, currency, end date, "before tax", a product already covered, several distributors | CON-1d |
-| Contract list and page without invoice and payment | CON-1c |
-| Earlier versions of the signed file | CON-10 |
-| Cover on each product line of the client's page | CON-3b |
-| Cloud and free cover: set, confirm, refuse, end; "Waiting for confirmation" | CON-13 |
-| "Start the free year" on a product line | CON-11 |
-| "Ask for early release" from a contract; the monthly list of manager decisions | CON-5a |
-| "End early" for a contract or a line | CON-5b |
-| Renewals: "Not renewing"; several lines in one renewal; cloud and free cover | CON-6 |
-| Edit a policy; "not confirmed"; choose a policy on a contract; edit support hours | CON-7 |
-| Dashboard with the M5 numbers and lines | CON-8 |
-| Import: choose a similar client; rows without a contract; rows waiting for a manager | CON-9a |
-| Move a duplicate client: choose, preview, sites that are the same, a clash, done | CON-12 |
+All are drawn and approved: [M5 screens](mocks/round-1/m5-screens.md). Phone versions exist only for the contract list, contract page, client cover lines, answering an early release, "Waiting for confirmation" and the dashboard.
 
 ## 6. Do the stories cover what was approved?
 

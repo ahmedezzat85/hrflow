@@ -1,13 +1,13 @@
 # Contracts and Support Desk: design
 
-**Initial design accepted by the owner, December 27, 2026. Client search box added December 28, 2026 (D-085), and the client screens with it (D-086).** Design mock-ups only: nothing here is product code. All names, numbers and clients are invented.
+**Initial design accepted by the owner, December 27, 2026. Client search box added December 28, 2026 (D-085), the client screens with it (D-086), and the M5 screens for contracts and cover (D-087).** Design mock-ups only: nothing here is product code. All names, numbers and clients are invented.
 
 Open [prototype.html](prototype.html) in a browser (download it first; GitHub shows only its source). The bar above the dashed line is for review and is not part of the design: view as a person, try a scenario, jump to a screen, light or dark.
 
 | Round | Screens | State |
 |---|---|---|
 | [0: Foundations](round-0/README.md) | 19 | Accepted |
-| [1: Clients and Contracts](round-1/README.md) | 92 | Accepted |
+| [1: Clients and Contracts](round-1/README.md) | 295 | Accepted, with the [M5 screens](round-1/m5-screens.md) |
 | [2: Finance side, in HRFlow](round-2/README.md) | 7 | Accepted in part |
 | [3: Installed systems](round-3/README.md) | 49 | Accepted |
 | [4: Support Desk](round-4/README.md) | 87 | Accepted |
