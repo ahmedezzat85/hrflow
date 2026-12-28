@@ -6,7 +6,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import event as sql_event, func, select, text
 
 from app.clients.models import Client, ClientProduct, ClientSite
 from app.contracts import decisions, import_save
@@ -472,3 +472,44 @@ def test_adding_to_the_client_records_needs_the_right_to_edit_clients(db, app, h
 # Note for CON-13: an import records what is already sold, so it must not make "to confirm" cloud cover. Once
 # `product_lines.add_line` takes `sold`, `clients.import_save.add_product` passes sold=True, and a test here checks
 # that an imported subscription product gets only the cover its row says.
+
+
+@pytest.mark.parametrize("modules", [("starting", "import_save"), ("import_save",)],
+                         ids=["before the cover starts", "after the cover has started"])
+@pytest.mark.parametrize("row", [
+    dict(release_early="Yes", reason="Asked to start", start_date="2026-12-01", end_date="2026-12-28"),
+    dict(situation="Free, by our decision", start_date=None, end_date="2027-06-30", reference=None, amount=None,
+         currency=None, reason="Seen on the list"),
+], ids=["released on its last day", "free with no start date"])
+def test_midnight_passing_while_saving_saves_nothing(db, manager, pacs, monkeypatch, row, modules):  # noqa: F811
+    file = _file(_row(**row))
+    checked = _checked(manager, file)
+    assert checked["rows"][0]["status"] == "ready", checked
+    before = _number(db, *SAVED)
+    for module in modules:  # the preview under the lock still sees the 28th
+        monkeypatch.setattr(f"app.contracts.{module}.today_in", lambda _zone: dt.date(2026, 12, 29))
+    answer = _send(manager, file, checked["seen"])
+    assert answer.status_code == 409, answer.text
+    assert _number(db, *SAVED) == before
+
+
+@pytest.mark.parametrize("kind", ["released", "imported"])
+def test_midnight_passing_as_an_event_is_written_saves_nothing(db, manager, pacs, monkeypatch, kind):  # noqa: F811
+    file = _file(_row(release_early="Yes", reason="Asked to start", start_date="2026-12-01", end_date="2026-12-28"))
+    seen = _checked(manager, file)["seen"]
+    before = _number(db, *SAVED)
+    passed = []
+
+    def midnight(_mapper, _connection, written):
+        if written.kind == kind:
+            passed.append(kind)
+            for module in ("starting", "import_save"):
+                monkeypatch.setattr(f"app.contracts.{module}.today_in", lambda _zone: dt.date(2026, 12, 29))
+
+    sql_event.listen(Event, "before_insert", midnight)
+    try:
+        answer = _send(manager, file, seen)
+    finally:
+        sql_event.remove(Event, "before_insert", midnight)
+    assert passed and answer.status_code == 409, answer.text
+    assert _number(db, *SAVED) == before

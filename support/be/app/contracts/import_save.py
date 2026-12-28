@@ -31,7 +31,7 @@ from app.contracts.import_rows import CONTRACT, ImportRow
 from app.contracts.releasing import release_facts
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
                                   ManagerRequest, ManagerRequestTarget)
-from app.contracts.starting import cap_graces, start_cover
+from app.contracts.starting import Started, cap_graces, start_cover
 
 _ONE_AT_A_TIME = 0x494D504F5254  # the key of the database lock that imports share
 SKIPPED = ("already_here", "changed")
@@ -100,6 +100,11 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
     result = asdict(_save(db, batch_id, sha, found, can_edit_clients))
     # The request and its answer, kept as they were: what is saved may change afterwards.
     events.record(db, "imported", detail={"batch": batch_id, "request": asked, "result": result})
+    db.flush()
+    # The clock may pass midnight at a site while the rows are saved: what was checked for that day is then not true.
+    # Looked at only here, after the last write, those of the manager decisions included.
+    if any(today_in(str(f.time_zone)) != f.today for f in found.rows):
+        raise OutOfDate  # the caller commits nothing
     return result
 
 
@@ -288,7 +293,7 @@ def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[st
         if row.situation == "free_first_year":
             item.cover = add(item, row.situation, row.start_date, free_year_end(row.start_date), "active")
             continue
-        start = row.start_date or today_in(lines[item.line_id].time_zone)
+        start = row.start_date or item.found.today  # the day the person was shown
         cover_id = str(uuid.uuid4())
         with grant(item, "cloud_set" if row.situation == "cloud" else "free_given", cover_id, start, row.end_date):
             item.cover = add(item, row.situation, start, row.end_date,
@@ -297,13 +302,16 @@ def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[st
 
 
 def _start(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
-    """Paid outside HRFlow: covered from the day of payment. Released early by a manager: from today."""
-    paid: dict[tuple, set[str]] = defaultdict(set)
+    """Paid outside HRFlow: covered from the day of payment. Released early by a manager: from today. Exactly the
+    cover meant starts, from the day the person was shown, or nothing is saved."""
+    paid: dict[tuple, list[_Row]] = defaultdict(list)
     for item in rows:
         if item.row.situation == "paid_outside" and item.cover:
-            paid[(agreement_of[item.agreement_line_id], item.row.paid_date)].add(item.agreement_line_id)
-    for (agreement_id, day), line_ids in paid.items():
-        start_cover(db, agreement_id, start_kind="paid_outside", day=day, line_ids=line_ids)
+            paid[(agreement_of[item.agreement_line_id], item.row.paid_date)].append(item)
+    for (agreement_id, day), items in paid.items():
+        started = start_cover(db, agreement_id, start_kind="paid_outside", day=day,
+                              line_ids={item.agreement_line_id for item in items})
+        _check_started(started, items, day)
     for item in rows:
         if item.row.release_early and not item.waits:
             agreement_id = agreement_of[item.agreement_line_id]
@@ -311,8 +319,15 @@ def _start(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
             with events.decision(db, "released", item.row.reason, detail=detail, client_id=item.client_id,
                                  agreement_id=agreement_id, agreement_line_id=item.agreement_line_id,
                                  entitlement_id=item.cover.id):
-                start_cover(db, agreement_id, start_kind="release", line_ids={item.agreement_line_id})
+                started = start_cover(db, agreement_id, start_kind="release", line_ids={item.agreement_line_id})
+                _check_started(started, [item], item.found.today)
                 detail.update(release_facts(db, db.get(Agreement, agreement_id), [item.cover]))
+
+
+def _check_started(started: Started, items: list[_Row], day: dt.date) -> None:
+    if set(started.started) != {item.cover.id for item in items} or any(
+            item.cover.covered_from != max(item.row.start_date, day) for item in items):
+        raise OutOfDate
 
 
 def _ask_managers(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
