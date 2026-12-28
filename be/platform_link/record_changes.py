@@ -11,12 +11,7 @@ Nothing calls this module: it listens to every database session, because these r
   changes of the list follow each other. A deleted holiday is missing from the next list.
 - **Active** means `users.archived_at` is empty, the same test as for signing in. A deleted user or product is sent
   once more, as not active.
-- **Rolled back:** a change undone by a rollback, also to a savepoint, sends nothing. Only a savepoint that is released
-  hands its changes on; one that ends in any other way was undone.
-- **A message that cannot be written** stops the commit, and the session refuses to commit again until it is rolled
-  back. A second try would otherwise save the change without its message.
-- **Leaving `with session.begin():` with a savepoint still open** is refused while the link is on: SQLAlchemy then gives
-  no moment to write the messages. HRFlow has no such code. `session.commit()` with an open savepoint works.
+- **Rollbacks, savepoints and messages that cannot be written:** save_notes.py.
 - **Not seen:** bulk statements and direct SQL. tests/test_record_changes.py refuses new ones on these tables.
 
 access_changed.py is separate: it tells Support to check a person's access again and has its own version. Archiving a
@@ -28,12 +23,11 @@ from sqlalchemy import event, inspect, select, update
 from sqlalchemy.orm import Session
 
 from config import Config
+from platform_link import save_notes
 
 SCHEMA_VERSION = 1
 HOLIDAYS = "holidays"
-_NOTED = "msg_3b_noted"
-_FAILED = "msg_3b_failed"
-_RELEASING = "msg_3b_releasing"
+_KIND = "record"
 
 
 def _same(value):
@@ -103,8 +97,7 @@ def _raise_versions(session: Session, _flush_context, _instances) -> None:
 
 def _note(session: Session, table: str, record_id: str, last_state: tuple | None = None) -> None:
     """`last_state` is (version, content) of a record that is being deleted, which cannot be read at the commit."""
-    transaction = session.get_nested_transaction() or session.get_transaction()
-    session.info.setdefault(_NOTED, []).append((transaction, table, record_id, last_state))
+    save_notes.note(session, _KIND, (table, record_id), last_state)
 
 
 def _read(session: Session, model, table: str, public_id: str, lock: bool = False) -> tuple[int, dict] | None:
@@ -127,39 +120,13 @@ def _holiday_list(session: Session) -> tuple[int, dict]:
             {"holidays": [dict(zip(SENT[HOLIDAYS], row)) for row in rows]})
 
 
-@event.listens_for(Session, "before_commit")
-def _write_messages(session: Session) -> None:
-    if session.info.get(_FAILED):
-        raise RuntimeError("A message of this transaction could not be written: roll back before the next commit.")
-    if not Config.PLATFORM_LINK_ENABLED:
-        return
-    savepoint = session.get_nested_transaction()
-    if savepoint is not None:  # not the end yet
-        # Called twice for one savepoint: a transaction around it is ending first, and would not call this again.
-        if session.info.get(_RELEASING) is savepoint:
-            session.info[_FAILED] = True
-            raise RuntimeError("A savepoint is still open: release it or roll it back before the block around it ends.")
-        session.info[_RELEASING] = savepoint
-        return
-    try:
-        _send_noted(session)
-    except BaseException:
-        session.info[_FAILED] = True
-        raise
-
-
-def _send_noted(session: Session) -> None:
-    session.flush()
-    noted = {(table, record_id): last_state
-             for _transaction, table, record_id, last_state in session.info.pop(_NOTED, ())}
-    if not noted:
-        return
+def _write_messages(session: Session, notes: dict) -> None:
     from finance.models import ProductDB
     from models_db import UserDB
     from platform_link.link import send
 
     models = {"finance_products": ProductDB, "users": UserDB}
-    for (table, record_id), last_state in noted.items():
+    for (table, record_id), last_state in notes.items():
         state = last_state or (_holiday_list(session) if table == HOLIDAYS
                                else _read(session, models[table], table, record_id))
         if state is not None:
@@ -167,29 +134,4 @@ def _send_noted(session: Session) -> None:
                  record_version=state[0], payload=state[1])
 
 
-@event.listens_for(Session, "after_commit")
-def _keep_released(session: Session) -> None:
-    """A released savepoint hands what it noted to the transaction around it."""
-    released = session.get_nested_transaction()
-    if released is not None and session.info.get(_NOTED):
-        session.info[_NOTED] = [(released.parent, *note[1:]) if note[0] is released else note
-                                for note in session.info[_NOTED]]
-
-
-@event.listens_for(Session, "after_transaction_end")
-def _forget_undone(session: Session, ended) -> None:
-    """What still belongs to a transaction when it ends was undone: rolled back, or closed without a release."""
-    if session.info.get(_RELEASING) is ended:
-        del session.info[_RELEASING]
-    if ended.parent is None:
-        session.info.pop(_NOTED, None)
-        session.info.pop(_FAILED, None)
-        return
-
-    def inside(transaction) -> bool:
-        while transaction is not None and transaction is not ended:
-            transaction = transaction.parent
-        return transaction is not None
-
-    if session.info.get(_NOTED):
-        session.info[_NOTED] = [note for note in session.info[_NOTED] if not inside(note[0])]
+save_notes.register(_KIND, _write_messages)
