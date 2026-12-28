@@ -47,15 +47,17 @@ def clean_tax_number(value: str | None) -> str | None:
     return "".join(kept) or None
 
 
-def _tells_apart(value: str | None, shortest: int) -> bool:
-    digits = _digits(value)
-    return len(digits) >= shortest and len(set(digits)) > 1  # "000000" stands for "no number"
+def _tells_apart(digits: str, shortest: int) -> bool:
+    digits = digits.lstrip("0")
+    return len(digits) >= shortest and len(set(digits)) > 1  # "000000" and "111111" stand for "no number"
 
 
 def phone_to_compare(value: str | None) -> str | None:
-    """The cleaned number when it can tell clients apart, for finding the same number at another client."""
-    return clean_phone(value) if _tells_apart(value, SHORTEST_PHONE) else None
+    """The cleaned number when it can tell clients apart, for finding the same number at another client. The country code
+    and the first 0 do not count, however they are written: "01", "00201" and "+20 000 000" are no numbers."""
+    cleaned = clean_phone(value) or ""
+    return cleaned if _tells_apart(cleaned.removeprefix(EGYPT), SHORTEST_PHONE) else None
 
 
 def tax_number_to_compare(value: str | None) -> str | None:
-    return clean_tax_number(value) if _tells_apart(value, SHORTEST_TAX_NUMBER) else None
+    return clean_tax_number(value) if _tells_apart(_digits(value), SHORTEST_TAX_NUMBER) else None

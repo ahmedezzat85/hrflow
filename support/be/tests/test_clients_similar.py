@@ -41,7 +41,7 @@ def _similar(browser, name="", **kw) -> list[str]:
 
 @pytest.mark.parametrize("saved, typed", [
     ("Al Nour Clinic", "Al Noor Clinic"), ("Al Nour Clinic", "al-noor"), ("Al Nour Clinic", "Alnour Clinics"),
-    ("Al Nour Clinic", "Nour"), ("Example Radiology Center", "exampel radiolgy center"), ("Sunrise Hospital", "Sun Rise"),
+    ("Al Nour Clinic", "Nour"), ("Makka", "Mekka"), ("مستشفى النور", "نوور"), ("Healthcare Center", "Health Care Center"), ("Example Radiology Center", "exampel radiolgy center"), ("Sunrise Hospital", "Sun Rise"),
     ("Al Noor Specialized Hospital", "Al Noor"), ("Al Noor Clinic", "Al Noor Clinic Tanta"), ("Medical Center", "MEDICAL CENTRE"),
     ("مستشفى النور", "مستشفي النور"), ("مستشفى النور", "نور"), ("نور", "مستشفى النور"), ("مستشفى النور", "مستشفى النوور"),
     ("مركز المثال للأشعة", "مركز المثل للاشعه"), ("المثال", "المثل"), ("عيادة الأمل", "عِيَادَة الامـــل"), ("مركز المثال ٥", "مركز المثال 5"),
@@ -60,6 +60,47 @@ def test_other_spellings_of_a_name_are_similar(db, writer, saved, typed):
 def test_a_common_word_or_another_number_makes_no_similar_client(db, writer, saved, typed):
     _client(db, saved)
     assert _similar(writer, typed) == []
+
+
+@pytest.mark.parametrize("saved", [
+    ["Hospital", "Eye Hospital", "New Hospital", "Dental Hospital", "General Hospital", "Private Hospital", "Cedar Hospital"],
+    ["مستشفى", "مستشفى خاص", "مستشفى عام", "مستشفى دولي", "مستشفى عيون", "مستشفى أسنان", "مستشفى الأرز"]])
+def test_a_name_of_only_common_words_is_similar_only_to_all_of_it(db, writer, saved):
+    for name in saved:
+        _client(db, name)
+    for typed in saved:
+        assert _similar(writer, typed) == [typed]
+    assert _similar(writer, f"{saved[0]} {saved[1]} {saved[2]}") == []
+    assert _similar(writer, saved[1].split()[1 if saved[0] == "مستشفى" else 0]) == []
+
+
+def _changed(word: str, letter: str) -> set[str]:
+    """The word with one letter replaced, added, left out, or two neighbours swapped, at every place."""
+    places = range(len(word))
+    return ({word[:i] + letter + word[i + 1:] for i in places} | {word[:i] + letter + word[i:] for i in range(len(word) + 1)}
+            | {word[:i] + word[i + 1:] for i in places}
+            | {word[:i] + word[i + 1] + word[i] + word[i + 2:] for i in places if i + 1 < len(word)})
+
+
+@pytest.mark.parametrize("word, letter, saved", [
+    ("nor", "x", "Nor Hospital"), ("nour", "x", "Al-Nour Specialized Hospital"), ("makka", "e", "Makka Hospital"),
+    ("harbor", "x", "Harbor"), ("sheikha", "x", "The Sheikha Radiology Center"), ("mansoura", "x", "Mansoura Eye Hospital"),
+    ("alexandretta", "x", "Alexandretta Clinic"), ("نور", "و", "مستشفى النور"), ("شفاء", "ي", "دار الشفاء للأشعة"),
+    ("منصورة", "س", "مستشفى المنصورة الدولي"), ("إسكندرية", "ن", "الإسكندرية")])
+def test_the_database_step_loses_no_close_word(db, writer, word, letter, saved):
+    """Every word with one change that the comparison calls close must also come through the first step."""
+    _client(db, saved)
+    word = clean_name(word)
+    close = [w for w in sorted(_changed(word, letter)) if similar.compare(similar.telling(w), similar.telling(word))]
+    assert len(close) > len(word)
+    for typed in close:
+        assert _similar(writer, typed) == [saved], typed
+
+
+def test_two_other_letters_in_a_long_word_are_found(db, writer):
+    _client(db, "Mansoura Eye Hospital")
+    for typed in ("mxnsouxa", "xansxura", "mansxurx"):
+        assert _similar(writer, typed) == ["Mansoura Eye Hospital"], typed
 
 
 def test_every_typed_name_is_compared_with_every_saved_one(db, writer):
@@ -98,13 +139,18 @@ def test_the_same_tax_number_is_found_in_any_writing(db, writer):
 
 
 def test_a_stand_in_for_a_number_is_no_number(db, writer):
-    _client(db, "Example", phone="01", tax_number="N/A")
-    _client(db, "Example Two", phone="00000000000", tax_number="000-000-000")
-    for body in ({"phone": "01"}, {"phone": "٠١"}, {"phone": "00000000000"}, {"tax_number": "n/a"},
-                 {"tax_number": "000000000"}, {"phone": "-", "tax_number": "-"}):
-        assert _similar(writer, **body) == [], body
-    assert (phone_to_compare("19001"), phone_to_compare("01"), phone_to_compare(None)) == ("19001", None, None)
-    assert (tax_number_to_compare("12-345"), tax_number_to_compare("1234")) == ("12345", None)
+    phones = ["01", "00000000000", "+20", "11111111111"]
+    for n, (phone, tax) in enumerate(zip(phones, ("N/A", "000-000-000", "0", "00001"), strict=True)):
+        _client(db, f"Own {n}", phone=phone, tax_number=tax)
+        _client(db, f"Contact {n}", contacts=[dict(name="Main Person", phone=phone)])
+    typed = [p for phone in ("1", "00000000000", "1111111111", "12", "") for p in (
+        phone, f"0{phone}", f"20{phone}", f"+20 {phone}", f"0020{phone}", f"00200{phone}", f"+20 (0) {phone}")]
+    for phone in [*typed, "٠١", "٠٠٢٠١", "-"]:
+        assert phone_to_compare(phone) is None and _similar(writer, phone=phone) == [], phone
+    for tax in ("n/a", "000000000", "00001", "0", "1234", "٠٠٠٠٠٠", "-"):
+        assert tax_number_to_compare(tax) is None and _similar(writer, tax_number=tax) == [], tax
+    assert (phone_to_compare("19001"), phone_to_compare("+20 100 000 0001")) == ("19001", "201000000001")
+    assert tax_number_to_compare("12-345") == "12345" and phone_to_compare(None) is None
 
 
 # ---- Order and limit -------------------------------------------------------------------------------------------------
@@ -187,8 +233,7 @@ def test_the_typed_text_is_in_no_log_and_no_error(db, app, writer, monkeypatch):
 def test_the_limits_do_not_stay_on_a_connection_used_again(db, migrated):
     _client(db, "Example Clinic")
     engine = make_engine(migrated.app_url, pool_size=1, max_overflow=0)
-    limits = text("SELECT pg_backend_pid(), show_limit(), current_setting('pg_trgm.word_similarity_threshold'), "
-                  "current_setting('enable_seqscan')")
+    limits = text("SELECT pg_backend_pid(), show_limit(), current_setting('enable_seqscan')")
     try:
         with engine.connect() as c:
             before = c.execute(limits).one()
@@ -199,8 +244,8 @@ def test_the_limits_do_not_stay_on_a_connection_used_again(db, migrated):
             assert c.execute(limits).one() == before
     finally:
         engine.dispose()
-    assert (round(inside[1], 2), float(inside[2])) == (similar.CANDIDATE_NAME, similar.CANDIDATE_WORD)
-    assert (inside[3], before[3]) == ("off", "on") and before[1] != inside[1]
+    assert (round(inside[1], 2), inside[2]) == (similar.CANDIDATE_NAME, "off")
+    assert (round(before[1], 2), before[2]) == (0.3, "on")
 
 
 def test_the_database_reads_arabic_letters(db, pg):
@@ -239,7 +284,7 @@ def crowd(owner, names):  # noqa: F811
         client_id, phone, legal = str(uuid.uuid4()), f"+20 100 {n:07}", f"{name} LLC"
         clients.append(dict(id=client_id, name=name, name_ar=name_ar, legal_name=legal, phone=phone, name_clean=clean_name(name),
                             name_ar_clean=clean_name(name_ar), legal_name_clean=clean_name(legal), phone_clean=clean_phone(phone),
-                            tax_number_clean=f"{n:09}"))
+                            tax_number_clean=f"{100_000_000 + n}"))
         for kind in (1, 2):
             phone = f"+20 1{kind}0 {n:07}"
             contacts.append(dict(id=str(uuid.uuid4()), client_id=client_id, name=f"Person {n}", phone=phone,
@@ -257,7 +302,7 @@ def test_common_words_do_not_flood_the_list_and_the_answer_is_quick(crowd, names
     asked = [(dict(name=n), []) for kind, kind_ar in KINDS for n in (kind, kind_ar.format(""), f"Al Xyqwj {kind}",
                                                                      kind_ar.format("الظغذث"))]
     asked += [(dict(name=names[7][0]), [names[7][0]]), (dict(name=names[8][1]), [names[8][0]]),
-              (dict(name="x", phone="0120 000 0042", tax_number="000000043"), [names[42][0], names[43][0]]),
+              (dict(name="x", phone="0120 000 0042", tax_number="100000043"), [names[42][0], names[43][0]]),
               (dict(name=long, name_ar=long[::-1], legal_name=long.upper()), [])]
     for body, wanted in asked:
         tries = []
@@ -275,7 +320,7 @@ def test_common_words_do_not_flood_the_list_and_the_answer_is_quick(crowd, names
 
 
 def test_the_indexes_are_used(crowd, names, db):  # noqa: F811
-    numbers = similar._same_number("201200000042", "000000043")
+    numbers = similar._same_number("201200000042", "100000043")
 
     def plan(query) -> str:
         sql = query.compile(db.connection(), compile_kwargs={"literal_binds": True})
