@@ -77,12 +77,14 @@ onMounted(() => {
   for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, up, true);
 });
 onBeforeUnmount(() => {
+  clearTimeout(later); // discarded: a save that waits is dropped too
   window.removeEventListener("pointerdown", down, true);
   for (const end of ["pointerup", "pointercancel"]) window.removeEventListener(end, up, true);
 });
 
 function left(event: FocusEvent): void {
-  if (root.value?.contains(event.relatedTarget as Node | null)) return;
+  const to = event.relatedTarget as Element | null;
+  if (root.value?.contains(to) || to?.closest("[data-discards]")) return; // on the way to "Change without saving"
   if (pressed) waits = true;
   else void store();
 }

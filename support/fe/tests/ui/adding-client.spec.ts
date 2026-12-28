@@ -451,6 +451,34 @@ test.describe("adding in a form", () => {
     expect(state.only().phone).toBe(NUMBER);
   });
 
+  for (const way of ["click", "keyboard", "no focus on buttons"]) {
+    test(`Change without saving, straight from the field, saves nothing: ${way}`, async ({ page }) => {
+      const state = await answer(page);
+      await addInForm(page);
+      state.fail = 500;
+      await input(page, "phone").fill(NUMBER);
+      await button(page, "Change").click();
+      const discard = button(page, "Change without saving");
+      await expect(discard).toBeVisible();
+      state.fail = 0; // the server is back
+      const before = state.details.length;
+      await input(page, "phone").fill("0100 000 0077");
+      if (way === "keyboard") {
+        while (!(await discard.evaluate((b) => b === document.activeElement))) await page.keyboard.press("Tab");
+        await page.keyboard.press("Enter");
+      } else {
+        // Safari: a pressed button takes no focus, so the field does not know where the focus goes.
+        if (way !== "click") await discard.evaluate((b) => b.removeAttribute("data-discards"));
+        await discard.click();
+      }
+      await expect(box(page)).toBeFocused();
+      await page.waitForTimeout(300);
+      expect(state.details).toHaveLength(before);
+      expect(state.only().phone).toBeNull();
+      expect(await picked(page)).toEqual({ client: null, site: null });
+    });
+  }
+
   test("while sign-in is unavailable nothing is sent, the text stays, and it is saved afterwards", async ({ page }) => {
     const state = await answer(page);
     await addInForm(page);

@@ -176,6 +176,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       {{ t("clientSearch.changeUnsaved") }}
       <button
         type="button"
+        data-discards
         class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
         @click="reset"
       >
