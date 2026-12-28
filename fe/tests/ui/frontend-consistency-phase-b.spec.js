@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test.describe('Frontend Consistency — Phase B Verification (Payroll Settings)', () => {
   test.beforeEach(async ({ page }) => {

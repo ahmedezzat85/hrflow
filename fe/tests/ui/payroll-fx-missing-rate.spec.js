@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // FX-1: no silent 50.0000. A missing USD-EGP rate shows the backend message, says a rate is needed,

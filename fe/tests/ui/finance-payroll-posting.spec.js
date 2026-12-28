@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // F5 (D-025). Real ledger rows, balances and refusals are covered by be/tests/test_finance_payroll_posting.py.
 test.describe('Payroll paid moves net pay at once (F5)', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // R1 Messages: no session-expired toast, a quiet login notice, "Not set up" vs "Could not load",

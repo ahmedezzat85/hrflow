@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // SIGN-4b: sign-out in HRFlow's account menu and on the Access page, against stubbed /api routes (made-up people).
 // With the platform link off, /api/auth/me does not offer "Sign out everywhere" and nothing changes.

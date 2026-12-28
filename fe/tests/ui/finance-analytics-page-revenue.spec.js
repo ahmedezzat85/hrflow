@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Mock data: 2025 has Egypt receipts only; 2026 has both companies and one uncounted 750 USD deposit in March.

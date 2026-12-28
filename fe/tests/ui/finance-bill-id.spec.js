@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // DOC-ID-1 slice 2: the company's Bill ID (BILL-YYYY-nnnn) is suggested for a new bill, follows the bill-date year,

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Egypt income (D-070) on mock data, "today" fixed at 5 October 2026 so Q3 2026 is the latest finished quarter.

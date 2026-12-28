@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Money-moving requests carry an Idempotency-Key (audit 2026-11, M-4). A repeat of the same request within 30 seconds
 // (double submit, retry) reuses the key so the server posts once; a different request gets its own key.

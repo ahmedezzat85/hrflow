@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // D-054: a wrong transfer is voided with one action; both balances come back and the transfer disappears from the list (mock mode).

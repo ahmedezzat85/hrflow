@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // D-067: the yearly accountant sheet is downloaded from the Reports screen (mock mode; the file content is backend-tested).

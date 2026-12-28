@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { submitAndApprove, confirmPayment, selectUsdInternalAccount } from './helpers/payroll.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 import fs from 'fs';

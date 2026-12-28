@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 test.describe('FUX-409: Payment Method Naming, Settings Integrity, and Bank Fee Auto-Fill', () => {

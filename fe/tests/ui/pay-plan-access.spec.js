@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // D-038: the Pay plan opens for finance.payroll.prepare OR hr.salary.write.
 // Entry points: Edit plan on the employee profile (needs the Compensation card, hr.salary.read) and openCompPlanModal.

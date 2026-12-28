@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 test.describe('X2: Books, visibility, checkpoints and the view switcher (D-028)', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // D-036 / S2: legal name, phone, address and ID behind hr.employee_personal.*; the display name is what
 // lists show. Mock mode serves the personal endpoint from window._mockPersonalStore.

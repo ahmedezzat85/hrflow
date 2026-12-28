@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Official holidays: HR manages them, everyone sees them, and the leave preview skips them.
 async function openAdmin(page) {

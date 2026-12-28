@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Opens every modal overlay in turn at phone width and checks nothing inside it
 // runs past the right edge of the screen or below a scrollable body.

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // ModalController moves focus into a dialog 45 ms after it opens. It must do that for a user who has not
 // touched the dialog yet, and must NOT move focus away from a field the user (or autofill, or a test) already

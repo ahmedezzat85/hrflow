@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Finance restyle v2 (D-027, doc 21 section 3.2 and 4.5): every text/background pair on the restyled
@@ -114,6 +114,13 @@ const SCAN = (rootSelector) => {
   return { checked, low };
 };
 
+// Measured during a colour transition, a button shows a mix of its old and new colours. A fixed wait is not enough on a
+// busy machine: the transition may only just have started. Endless animations (spinners) do not count.
+async function coloursSettled(page) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'
+    || a.effect.getComputedTiming().endTime === Infinity));
+}
+
 async function boot(page, theme) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?mock=admin', { waitUntil: 'domcontentloaded' });
@@ -130,6 +137,7 @@ for (const theme of ['light', 'dark']) {
       if (js) await page.evaluate(js);
       await page.locator(ready).first().waitFor({ timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(250);
+      await coloursSettled(page);
       const r = await page.evaluate(SCAN, `#${pageId}`);
       if (r.error) { failures.push(`${name}: ${r.error}`); continue; }
       expect(r.checked, name).toBeGreaterThan(10);
@@ -147,6 +155,7 @@ for (const theme of ['light', 'dark']) {
       await page.evaluate(js);
       await page.locator(ready).first().waitFor({ timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(500);
+      await coloursSettled(page);
       const r = await page.evaluate(SCAN, ready);
       if (r.error) { failures.push(`${name}: ${r.error}`); continue; }
       if (r.low.length) failures.push(`${name}: ${r.low.slice(0, 6).join(' | ')}`);

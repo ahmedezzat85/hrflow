@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 const pdf = (name = 'receipt.pdf') => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 proof') });

@@ -1,5 +1,5 @@
 // Category limits are per calendar year: the "this year" claim figures ignore other years.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test('claim figures count only the current calendar year', async ({ page }) => {
   await page.goto('/?mock=admin');

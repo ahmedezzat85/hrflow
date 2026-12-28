@@ -1,8 +1,6 @@
-import { expect } from '@playwright/test';
+import { expect } from './test.js';
 
-// Chart.js comes from a CDN. On machines without CDN access, point PW_CHARTJS_PATH at a local chart.umd.js.
 export async function openPay(page, mock, { empId = 1, scenario = '' } = {}) {
-  if (process.env.PW_CHARTJS_PATH) await page.route('**/chart.umd.min.js', (route) => route.fulfill({ path: process.env.PW_CHARTJS_PATH }));
   await page.clock.setFixedTime(new Date('2026-10-23T10:00:00'));
   await page.goto(`/?mock=${mock}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });

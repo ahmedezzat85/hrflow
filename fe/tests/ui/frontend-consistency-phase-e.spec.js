@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 test.describe('Frontend Consistency — Phase E Verification (Debt Reduction & Layout Integrity)', () => {

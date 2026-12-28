@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Rail clicks land on a page: remembered page for the module, else its default (D-015).
 const activePage = (page) => page.locator('#adminSidebar .nav-panel .nav-item.active').first().getAttribute('data-page');

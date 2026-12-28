@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Top bar, account menu and theme control (docs/ui-design/topbar-account-menu-implementation-plan.md)
 const PORTALS = [

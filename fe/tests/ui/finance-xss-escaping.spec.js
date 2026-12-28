@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Stored XSS (audit 2026-11, H-5): names people type (customers, bank accounts) are shown as text, never run as markup.

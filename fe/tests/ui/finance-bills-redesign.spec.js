@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Bills redesign (docs/finance-module/bills-page-redesign-plan.md): shared header with a book switch, summary cards,

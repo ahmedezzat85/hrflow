@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect } from './test.js';
 import { confirmDialog } from './confirm.js';
 
 /**

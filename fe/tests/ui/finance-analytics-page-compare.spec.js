@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // "Today" is fixed at 15 May 2026, so 2026, H1 2026 and Q2 2026 are unfinished.

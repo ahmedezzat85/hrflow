@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 const ADMIN_PAGES = [
   'a-dashboard', 'a-employees', 'a-employee-detail', 'a-requests', 'a-salary', 'a-invoices', 'a-vacations', 'a-insurance', 'a-dochub',

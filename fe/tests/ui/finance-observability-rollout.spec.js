@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test.describe('Story 8.3: Performance, Observability, and Rollout Controls', () => {
   test.beforeEach(async ({ page }) => {

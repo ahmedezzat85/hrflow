@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 test.describe('On leave today derives from approved vacation dates', () => {
   test.beforeEach(async ({ page }) => {

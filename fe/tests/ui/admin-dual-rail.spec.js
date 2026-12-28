@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage, openAdminModule } from './helpers/admin-nav.js';
 
 test.describe('Admin Dual-Rail Navigation Shell (Slice 1)', () => {

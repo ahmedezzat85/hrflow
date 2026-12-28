@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // The bill form's legal entities and its default come from /api/finance/company-defaults (audit 2026-11, M-9),

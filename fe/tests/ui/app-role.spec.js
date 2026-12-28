@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // SIGN-1b: a second, optional role for Contracts and Support Desk next to the HRFlow role (D-077),
 // on the existing Access pages (mock mode, made-up people).

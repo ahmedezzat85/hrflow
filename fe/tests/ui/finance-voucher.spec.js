@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // DOC-ID-1 slice 3 (D-063): a voucher number (YYNNNN) is taken when a bill is approved, shown next to the bill ID and

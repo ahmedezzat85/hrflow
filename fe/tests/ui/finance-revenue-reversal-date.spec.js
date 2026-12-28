@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // A revenue receipt reversal carries its own date: the dialog asks for it, bounded by the receipt date and today.

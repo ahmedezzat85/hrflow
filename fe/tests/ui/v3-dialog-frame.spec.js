@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // Restyle v3 fixes, slice 1: HR/System dialogs follow the mocks (Dlg-*) for markers, add-ons and structure.
 const DIALOGS = [

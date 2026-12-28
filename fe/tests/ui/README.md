@@ -43,5 +43,5 @@ When introducing UI features or fixes:
 
 - **Port 8080 may already be taken.** `playwright.config.js` sets `reuseExistingServer: true`, so Playwright silently uses whatever is listening there. A leftover `python -m http.server 8080` serving `fe/dist` is single-threaded and stale: run `npm run build` first, and expect page-load timeouts with many workers. Prefer a free port per checkout: `PW_PORT=8081 npx playwright test`.
 - **Workers.** The default is 2 locally. Running the full suite with 6 workers against a single-threaded server turned about 40 tests into `page.goto` timeouts that pass again at 2 workers.
-- **Chart.js is loaded from a CDN.** Without CDN access, point `PW_CHARTJS_PATH` at a local `chart.umd.js`; the Pay analytics specs route the CDN URL to it.
+- **No test needs the internet.** `helpers/test.js` answers the requests for Google Fonts, Font Awesome and Chart.js from the same versions in `node_modules`. Import `test` and `expect` from there, not from `@playwright/test`. When `index.html` gets another version, change the dev dependency and the address in the helper too.
 - **Parity size checks can differ by platform.** `restyle-v3-parity` size tolerances were set on Linux CI; on Windows a few widths and heights land outside them. Treat CI as the reference.

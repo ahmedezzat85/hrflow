@@ -19,7 +19,11 @@
     "check:finance-api-bundle": "node scripts/check-finance-api-bundle.js"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource-variable/sora": "6.0.1",
+    "@fortawesome/fontawesome-free": "6.5.1",
     "@playwright/test": "^1.63.0",
+    "chart.js": "4.4.1",
     "vite": "6.4.6",
     "vite-plugin-singlefile": "2.3.3"
   }

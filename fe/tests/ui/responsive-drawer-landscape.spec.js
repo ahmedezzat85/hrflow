@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 const SIZES = [[375, 812, 'phone'], [768, 1024, 'tablet'], [812, 375, 'phone landscape'], [1024, 768, 'tablet landscape']];
 

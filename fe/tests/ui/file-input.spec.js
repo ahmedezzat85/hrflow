@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // The one upload control (public/js/file-input.js): drop zone that becomes a file card.
 async function openAdmin(page) {

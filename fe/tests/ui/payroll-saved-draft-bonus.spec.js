@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // A bonus on a run that is already saved as a draft goes to the run on the server (mock mode mirrors the endpoints),

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers/test.js';
 
 // SIGN-6c: the home page and its app cards (docs/platform/m2-story-plans.md, round-0 Main mock). The sessions are what
 // GET /api/auth/me sends for each person (be/tests/test_home_apps.py checks that side); the page only follows
