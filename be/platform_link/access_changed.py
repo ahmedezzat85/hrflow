@@ -9,9 +9,11 @@ grant get a message.
 
 At the commit, one `access.changed` v1 message per person is added to the outbox in the same transaction: the
 person's public id and whether they are active, nothing else. Its record version is `users.access_version`, raised
-by one with every message. After the commit the message is sent at once in the background (`send_now`), so the
-administrator does not wait; if that fails, the worker retries. The message is only a signal: Support asks HRFlow
-for the truth at its next renewal, so a late, repeated or lost message does no harm.
+by one with every message. Rollbacks, savepoints and a message that cannot be written: save_notes.py.
+
+After the commit the message is sent at once in the background (`send_now`), so the administrator does not wait; if
+that fails, the worker retries. The message is only a signal: Support asks HRFlow for the truth at its next renewal,
+so a late, repeated or lost message does no harm.
 
 A sign-in at the same moment: `note` locks the person's row before it looks for a live grant, and the code exchange
 (sign_in.use_code) locks the same row before it reads the person and makes the grant. So either the exchange sees the
@@ -24,14 +26,15 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from sqlalchemy import event, select, update
+from sqlalchemy import select, update
 
 from config import Config
+from platform_link import save_notes
 
 log = logging.getLogger("hrflow.platform_link.access")
 
 MESSAGE_TYPE, SCHEMA_VERSION, SERVICE = "access.changed", 1, "support"
-_NOTED, _SENT, _LISTENING = "sign_4a_noted", "sign_4a_sent", "sign_4a_listening"
+_KIND = "access"
 
 
 def _live_grant_filter(service: str):
@@ -55,7 +58,7 @@ def note_many(db, user_ids) -> None:
     finds those with a live grant."""
     if not Config.PLATFORM_LINK_ENABLED:
         return
-    noted = db.info.setdefault(_NOTED, {})
+    noted = save_notes.noted(db, _KIND)
     wanted = {u for u in user_ids if u is not None and u not in noted}
     if not wanted:
         return
@@ -66,23 +69,15 @@ def note_many(db, user_ids) -> None:
     live = _live_grant_filter(SERVICE).where(AppGrant.user_id.in_(wanted))
     rows = db.execute(select(UserDB.id, UserDB.public_id, UserDB.access_version).where(UserDB.id.in_(live))).all()
     for user_id, public_id, version in rows:
-        noted[user_id] = (public_id, version or 0)  # kept in case the user is deleted
-    if rows and not db.info.get(_LISTENING):
-        db.info[_LISTENING] = True
-        event.listen(db, "before_commit", _write_messages)
-        event.listen(db, "after_commit", _after_commit)
-        event.listen(db, "after_rollback", _forget)
+        save_notes.note(db, _KIND, user_id, (public_id, version or 0))  # kept in case the user is deleted
 
 
-def _write_messages(db) -> None:
-    noted = db.info.pop(_NOTED, None)
-    if not noted:
-        return
+def _write_messages(db, noted: dict) -> list[str]:
+    """Returns the ids of the messages, for the delivery right after the commit."""
     from models_db import UserDB
     from platform_link.link import send
 
-    db.flush()
-    sent = db.info.setdefault(_SENT, [])
+    sent = []
     for user_id, (public_id, version_before) in noted.items():
         raised = db.execute(update(UserDB).where(UserDB.id == user_id)
                             .values(access_version=UserDB.access_version + 1)
@@ -100,12 +95,10 @@ def _write_messages(db) -> None:
         sent.append(row.id)
     db.flush()
     log.info("access change noted for %d person(s)", len(noted), extra={"event": "access_changed"})
+    return sent
 
 
-def _after_commit(db) -> None:
-    ids = db.info.pop(_SENT, None)
-    if not ids:
-        return
+def _after_save(ids: list[str]) -> None:
     try:
         deliver(ids)
     except Exception as exc:  # the change is committed; the messages stay pending for the worker
@@ -113,9 +106,7 @@ def _after_commit(db) -> None:
                     extra={"event": "access_send_now"})
 
 
-def _forget(db) -> None:
-    db.info.pop(_NOTED, None)
-    db.info.pop(_SENT, None)
+save_notes.register(_KIND, _write_messages, _after_save)
 
 
 # ---- delivery right after the commit ----------------------------------------------------------------------------
