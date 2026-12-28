@@ -32,7 +32,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 <template>
   <button
     type="button"
-    class="flex shrink-0 items-center gap-2 rounded-lg border border-field-outline px-3 py-1.5 font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+    class="btn btn-outline shrink-0"
     aria-haspopup="dialog"
     aria-keyshortcuts="C"
     data-testid="find-client"
@@ -42,7 +42,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
     <span class="max-md:sr-only">{{ t("clientSearch.label") }}</span>
     <kbd
       aria-hidden="true"
-      class="rounded border border-border px-1.5 font-body text-xs text-ink-muted max-md:hidden"
+      class="rounded border border-fv-line px-1.5 font-body text-xs text-ink-muted max-md:hidden"
     >C</kbd>
   </button>
   <AppDialog
@@ -61,7 +61,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
     <template #buttons>
       <button
         type="button"
-        class="rounded-lg px-4 py-2 font-semibold text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+        class="btn btn-quiet"
         @click="dialog?.close()"
       >
         {{ t("clientSearch.close") }}

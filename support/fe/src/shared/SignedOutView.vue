@@ -6,6 +6,7 @@ import { computed } from "vue";
 import { t } from "@/i18n";
 
 import { signInAddress, type SignedOut } from "./session";
+import AppLogo from "./AppLogo.vue";
 
 const props = defineProps<{ kind: SignedOut; hrflowUrl: string | null }>();
 
@@ -30,8 +31,8 @@ const primary = computed(() => signInAddress());
       class="flex w-1/2 flex-col justify-center bg-brand bg-[image:var(--brand-gradient)] px-14 text-fv-on-brand max-md:hidden"
       aria-hidden="true"
     >
-      <span class="grid size-12 place-items-center rounded-xl bg-fv-hero-tile text-sm font-bold">HF</span>
-      <p class="mt-5 text-2xl font-bold">
+      <span class="grid size-12 place-items-center rounded-xl bg-fv-hero-tile"><AppLogo class="size-7" /></span>
+      <p class="mt-5 font-head text-2xl font-bold">
         HRFlow
       </p>
       <p class="mt-5">
@@ -45,9 +46,9 @@ const primary = computed(() => signInAddress());
       <section
         role="status"
         :data-signed-out="kind"
-        class="w-[22rem] max-w-full rounded-xl border border-border bg-surface px-5 py-6 text-center shadow-sm"
+        class="w-[22rem] max-w-full card px-5 py-6 text-center"
       >
-        <h1 class="text-lg font-semibold text-ink-strong">
+        <h1 class="text-lg">
           {{ copy.title }}
         </h1>
         <p class="mt-3 text-text">
@@ -56,17 +57,17 @@ const primary = computed(() => signInAddress());
         <div class="mt-4 flex justify-center gap-2">
           <a
             :href="primary"
-            class="rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            class="btn btn-fill"
           >{{ copy.action }}</a>
           <a
             v-if="kind === 'apps' && hrflowUrl"
             :href="hrflowUrl"
-            class="rounded-lg border border-border px-4 py-2 font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+            class="btn btn-outline"
           >{{ t("signOut.goHome") }}</a>
         </div>
         <p
           v-if="copy.note"
-          class="mt-3 text-sm text-text-muted"
+          class="mt-3 text-sm text-ink-muted"
         >
           {{ copy.note }}
         </p>

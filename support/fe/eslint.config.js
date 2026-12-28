@@ -1,12 +1,16 @@
-// Lint for support/fe. Two rules matter most for safety and design:
+// Lint for support/fe. Three rules matter most for safety and design:
 // - vue/no-v-html: ticket text is untrusted, so raw HTML is never inserted (architecture plan).
 // - local/no-colour-values: colours come only from fe/src/styles/tokens.css.
+// - local/no-own-sizes: text sizes, corners and fonts come only from look.config.js.
 import css from "@eslint/css";
 import pluginVue from "eslint-plugin-vue";
 import tseslint from "typescript-eslint";
 import vueParser from "vue-eslint-parser";
 
-import local from "./eslint/colours.js";
+import colours from "./eslint/colours.js";
+import look from "./eslint/look.js";
+
+const local = { ...colours, rules: { ...colours.rules, ...look } };
 
 export default [
   { ignores: ["dist/", "dist-ui-test/", "node_modules/", "src/api/schema.d.ts"] },
@@ -19,7 +23,12 @@ export default [
       parserOptions: { parser: tseslint.parser, extraFileExtensions: [".vue"], sourceType: "module" },
     },
     plugins: { local },
-    rules: { "local/no-colour-values": "error" },
+    rules: { "local/no-colour-values": "error", "local/no-own-sizes": "error" },
+  },
+  {
+    // The shared set itself.
+    files: ["look.config.js", "tailwind.config.js"],
+    rules: { "local/no-own-sizes": "off" },
   },
   {
     files: ["**/*.vue"],
@@ -31,15 +40,15 @@ export default [
     },
   },
   {
-    // The colour rules themselves name colour patterns, and their tests use made-up bad examples.
+    // The local rules themselves name what they refuse, and their tests use made-up bad examples.
     files: ["eslint/**", "tests/**"],
-    rules: { "local/no-colour-values": "off" },
+    rules: { "local/no-colour-values": "off", "local/no-own-sizes": "off" },
   },
   {
     files: ["**/*.css"],
     language: "css/css",
     plugins: { css, local },
     languageOptions: { tolerant: true },
-    rules: { "local/no-css-colour-values": "error" },
+    rules: { "local/no-css-colour-values": "error", "local/no-css-own-sizes": "error" },
   },
 ];

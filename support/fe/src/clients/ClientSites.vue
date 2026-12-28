@@ -18,7 +18,7 @@ type Site = ClientPage["sites"][number];
 const props = defineProps<{ client: ClientPage; mayChange: boolean }>();
 const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said] }>();
 
-const ROW_BUTTON = "rounded-lg border border-field-outline bg-surface px-3 py-1.5 text-sm font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const ROW_BUTTON = "btn btn-outline btn-row";
 
 const severalSites = computed(() => props.client.sites.length > 1);
 const form = ref<InstanceType<typeof SiteForm> | null>(null);
@@ -49,13 +49,13 @@ defineExpose({ add: () => form.value?.open() });
   />
   <section
     v-if="severalSites"
-    class="mt-5 rounded-xl border border-border bg-surface p-4"
+    class="mt-5 card p-4"
     aria-labelledby="client-sites"
   >
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <h3
         id="client-sites"
-        class="font-bold text-ink-strong"
+        class="card-title"
       >
         {{ t("client.sites") }}
       </h3>
@@ -73,7 +73,7 @@ defineExpose({ add: () => form.value?.open() });
       <li
         v-for="site in client.sites"
         :key="site.id"
-        :class="['grid gap-x-4 gap-y-2 border-t border-border py-3', mayChange ? 'md:grid-cols-[2fr_1fr_2fr_auto]' : 'md:grid-cols-3']"
+        :class="['grid gap-x-4 gap-y-2 border-t border-fv-line py-3', mayChange ? 'md:grid-cols-[2fr_1fr_2fr_auto]' : 'md:grid-cols-3']"
       >
         <span class="min-w-0 break-words">
           <bdi class="block font-semibold text-ink-strong">{{ site.name }}</bdi>

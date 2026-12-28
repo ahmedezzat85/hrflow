@@ -1,7 +1,124 @@
-/* Colours: only the tokens of HRFlow's fe/src/styles/tokens.css (see tailwind.config.js). No colour values here. */
+/* The look of Contracts and Support Desk: the same as HRFlow (LOOK-1, docs/platform/m3-story-plans.md).
+   - Colours: only the tokens of HRFlow's fe/src/styles/tokens.css. No colour values here.
+   - Text sizes, corners and fonts: only the names in look.config.js. Screens use those names, or the parts below. */
+@import "./fonts.css";
 @import "@tokens/tokens.css";
 @import "tailwindcss";
 @config "../../tailwind.config.js";
 
 /* HRFlow switches themes with data-theme="dark" on <html>; the tokens change with it. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Under the mouse, but not on a button that is switched off. */
+@custom-variant live-hover (&:is(a, :enabled):hover);
+
+@layer base {
+  body {
+    @apply bg-fv-canvas font-body text-base text-text;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-head font-bold tracking-title text-ink-strong;
+  }
+}
+
+@layer components {
+  /* Buttons: 32px high, as in HRFlow; 44px on a phone, for fingers. Always `btn` with one of the four kinds. */
+  .btn {
+    @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-transparent px-3.5 py-1 text-center text-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 max-md:min-h-11;
+  }
+
+  .btn-fill {
+    @apply bg-accent text-on-accent live-hover:bg-accent2;
+  }
+
+  .btn-outline {
+    @apply border-fv-outline bg-surface px-3 text-brand-ink live-hover:bg-brand-wash;
+  }
+
+  .btn-quiet {
+    @apply text-ink-body live-hover:bg-brand-wash;
+  }
+
+  .btn-link {
+    @apply text-accent-text live-hover:bg-brand-wash;
+  }
+
+  /* In a table or list row: 28px high. */
+  .btn-row {
+    @apply min-h-7 px-2.5 py-0.5 text-sm max-md:min-h-11;
+  }
+
+  .btn-icon {
+    @apply grid size-8 shrink-0 place-items-center rounded-lg text-ink-muted live-hover:bg-brand-wash focus-visible:outline-2 focus-visible:outline-accent max-md:size-11;
+  }
+
+  .link {
+    @apply font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent;
+  }
+
+  button.link {
+    @apply max-md:min-h-11;
+  }
+
+  /* Fields. 16px text on a phone, so that it does not zoom in when a field is tapped. */
+  .field {
+    @apply block min-h-9 w-full rounded-lg border border-field-outline bg-surface px-3 py-1.5 text-base text-ink-strong placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:text-lg;
+  }
+
+  .field-label {
+    @apply mb-1 block text-sm font-semibold text-ink-label;
+  }
+
+  .field-note {
+    @apply ml-1 text-xs font-normal text-ink-muted;
+  }
+
+  .card {
+    @apply rounded-xl border border-fv-line bg-surface shadow-card;
+  }
+
+  .card-title {
+    @apply text-lg;
+  }
+
+  /* The coloured square with an icon or initials. The colours come from the screen. */
+  .tile {
+    @apply grid size-8 shrink-0 place-items-center rounded-tile;
+  }
+
+  .tile-large {
+    @apply size-9 rounded-dialog-tile;
+  }
+
+  .pill {
+    @apply rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+
+  .table-head {
+    @apply px-3 py-3 text-left text-xs font-semibold text-ink-label;
+  }
+
+  /* Windows. */
+  .dialog {
+    @apply m-auto max-w-[calc(100vw-2rem)] overflow-hidden rounded-dialog border border-fv-line bg-surface p-0 text-left text-text shadow-dialog backdrop:bg-fv-scrim;
+  }
+
+  .dialog-head {
+    @apply flex items-start gap-3 border-b border-fv-line px-5 py-4;
+  }
+
+  .dialog-title {
+    @apply text-xl;
+  }
+
+  .dialog-body {
+    @apply px-5 py-4;
+  }
+
+  .dialog-foot {
+    @apply flex justify-end gap-2 border-t border-fv-line bg-fv-dialog-foot px-5 py-3;
+  }
+}

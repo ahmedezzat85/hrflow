@@ -20,6 +20,6 @@ const colour = computed(() => COLOURS[[...props.id].reduce((sum, c) => sum + c.c
 <template>
   <span
     aria-hidden="true"
-    :class="['grid size-9 shrink-0 place-items-center rounded-lg text-xs font-bold', colour]"
+    :class="['tile text-xs font-bold', colour]"
   >{{ clientInitials(name) }}</span>
 </template>

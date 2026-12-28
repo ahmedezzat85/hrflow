@@ -54,9 +54,9 @@ const settings = (product: Product) => [
   { key: "included", label: t("products.included"), on: product.included_in_subscription },
 ];
 
-const CELL = "block py-1 md:table-cell md:border-t md:border-border md:px-4 md:py-3 md:align-middle";
-const HEAD = "px-4 py-3 text-left align-bottom text-xs font-semibold text-text-muted";
-const CELL_LABEL = "block text-xs font-semibold text-text-muted md:hidden";
+const CELL = "block py-1 md:table-cell md:border-t md:border-fv-line md:px-3 md:py-2.5 md:align-middle md:first:pl-4 md:last:pr-4";
+const HEAD = "table-head first:pl-4 last:pr-4";
+const CELL_LABEL = "block text-xs font-semibold text-ink-muted md:hidden";
 
 onMounted(load);
 </script>
@@ -65,11 +65,11 @@ onMounted(load);
   <div class="mb-4">
     <h2
       id="products-heading"
-      class="text-lg font-bold text-ink-strong"
+      class="text-lg"
     >
       {{ t("products.heading") }}
     </h2>
-    <p class="text-text-muted">
+    <p class="text-sm text-ink-muted">
       {{ t("products.intro") }}
     </p>
   </div>
@@ -90,7 +90,7 @@ onMounted(load);
   />
   <div
     v-else
-    class="overflow-hidden rounded-xl border border-border bg-surface"
+    class="card overflow-hidden"
   >
     <table
       role="table"
@@ -103,7 +103,6 @@ onMounted(load);
       >
         <tr
           role="row"
-          class="md:bg-bg-subtle"
         >
           <th
             role="columnheader"
@@ -152,7 +151,7 @@ onMounted(load);
           :key="product.id"
           role="row"
           :data-product="product.id"
-          class="block border-t border-border p-4 first:border-t-0 md:table-row md:p-0"
+          class="block border-t border-fv-line p-4 first:border-t-0 md:table-row md:p-0"
         >
           <th
             role="rowheader"
@@ -162,7 +161,7 @@ onMounted(load);
             {{ nameOf(product) }}
             <span
               v-if="product.name.trim() && product.code.trim()"
-              class="block text-xs font-normal text-text-muted"
+              class="block text-xs font-normal text-ink-muted"
             >{{ product.code }}</span>
           </th>
           <td
@@ -178,7 +177,7 @@ onMounted(load);
             >{{ setting.label }}</span>
             <span
               :class="['inline-flex items-center gap-2 font-semibold',
-                       setting.on ? 'text-fv-area-green-ink' : 'text-text-muted']"
+                       setting.on ? 'text-fv-area-green-ink' : 'text-ink-muted']"
             >
               <span :class="['grid size-6 place-items-center rounded-full', setting.on && 'bg-fv-area-green-bg']">
                 <AppIcon :name="setting.on ? 'check' : 'info'" />
@@ -197,7 +196,7 @@ onMounted(load);
             >{{ t("products.invoiceAs") }}</span>
             <span
               v-if="!product.invoice_as"
-              class="text-text-muted"
+              class="text-ink-muted"
             >{{ t("products.itself") }}</span>
             <span
               v-else-if="product.invoice_as.archived"
@@ -223,6 +222,7 @@ onMounted(load);
             :class="[CELL, 'max-md:pt-3 md:text-right']"
           >
             <SaveButton
+              row
               :aria-label="t('products.changeLabel', { name: nameOf(product) })"
               @click="dialog?.open(product)"
             >

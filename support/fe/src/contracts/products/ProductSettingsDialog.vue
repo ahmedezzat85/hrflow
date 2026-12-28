@@ -139,36 +139,36 @@ defineExpose({ open });
     aria-labelledby="product-settings-title"
     aria-describedby="product-settings-name"
     data-testid="product-settings"
-    class="m-auto max-h-[calc(100dvh-2rem)] w-[36rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-border bg-surface p-0 text-text shadow-lg backdrop:bg-fv-scrim"
+    class="dialog max-h-[calc(100dvh-2rem)] w-[36rem] overflow-y-auto"
   >
     <form
       v-if="product"
       @submit.prevent="save"
     >
-      <div class="flex items-start gap-3 border-b border-border p-5">
+      <div class="dialog-head">
         <span
           aria-hidden="true"
-          class="grid size-10 shrink-0 place-items-center rounded-lg bg-fv-area-ochre-bg text-fv-area-ochre-ink"
+          class="tile tile-large bg-fv-area-ochre-bg text-fv-area-ochre-ink"
         >
           <AppIcon name="box" />
         </span>
         <div class="min-w-0 grow">
           <h2
             id="product-settings-title"
-            class="text-lg font-semibold text-ink-strong"
+            class="dialog-title"
           >
             {{ t("products.dialogTitle") }}
           </h2>
           <p
             id="product-settings-name"
-            class="text-sm text-text-muted wrap-anywhere"
+            class="text-sm text-ink-muted wrap-anywhere"
           >
             {{ nameOf(product) }}
           </p>
         </div>
         <button
           type="button"
-          class="grid size-8 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+          class="btn-icon"
           :aria-label="t('products.close')"
           @click="close"
         >
@@ -178,7 +178,7 @@ defineExpose({ open });
 
       <fieldset
         :disabled="busy"
-        class="flex min-w-0 flex-col gap-5 p-5"
+        class="dialog-body flex min-w-0 flex-col gap-4"
       >
         <ChangedByOther
           v-if="saver"
@@ -207,7 +207,7 @@ defineExpose({ open });
               <span
                 :id="`${check.key}-hint`"
                 aria-hidden="true"
-                class="block text-sm text-text-muted"
+                class="block text-sm text-ink-muted"
               >{{ check.hint }}</span>
             </span>
           </label>
@@ -223,16 +223,16 @@ defineExpose({ open });
         <div>
           <label
             for="invoice-as"
-            class="mb-1 block text-sm font-semibold text-ink-strong"
+            class="field-label"
           >
             {{ t("products.invoiceAs") }}
-            <span class="ml-1 text-xs font-normal text-text-muted">{{ t("products.optional") }}</span>
+            <span class="field-note">{{ t("products.optional") }}</span>
           </label>
           <select
             id="invoice-as"
             v-model="form.invoiceAs"
             aria-describedby="invoice-as-warning invoice-as-now"
-            class="w-full rounded-lg border border-field-outline bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent"
+            class="field"
           >
             <option value="">
               {{ t("products.itself") }}
@@ -268,10 +268,10 @@ defineExpose({ open });
         </div>
       </fieldset>
 
-      <div class="flex justify-end gap-2 border-t border-border px-5 py-4">
+      <div class="dialog-foot">
         <button
           type="button"
-          class="rounded-lg px-4 py-2 font-semibold text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+          class="btn btn-quiet"
           @click="close"
         >
           {{ saver ? t("conflict.discard") : t("products.cancel") }}

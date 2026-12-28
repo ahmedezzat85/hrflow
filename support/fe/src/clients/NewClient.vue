@@ -95,10 +95,10 @@ async function save(): Promise<void> {
       />
       <label
         :for="`${id}-name`"
-        class="mb-1 block text-sm font-semibold text-ink-label"
+        class="field-label"
       >
         {{ t("clients.newName") }}
-        <span class="ml-1 text-xs font-normal text-ink-muted">{{ t("client.required") }}</span>
+        <span class="field-note">{{ t("client.required") }}</span>
       </label>
       <input
         :id="`${id}-name`"
@@ -112,7 +112,7 @@ async function save(): Promise<void> {
         spellcheck="false"
         :readonly="busy"
         :placeholder="t('clients.newHint')"
-        class="block w-full rounded-lg border border-field-outline bg-surface px-3 py-2 text-text placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
+        class="field"
       >
     </form>
     <p
@@ -147,7 +147,7 @@ async function save(): Promise<void> {
     <template #buttons>
       <button
         type="button"
-        class="rounded-lg px-4 py-2 font-semibold text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+        class="btn btn-quiet"
         @click="dialog?.close()"
       >
         {{ t("client.cancel") }}

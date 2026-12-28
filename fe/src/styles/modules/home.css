@@ -4,7 +4,7 @@
   inset: 0;
   z-index: 40;
   overflow-y: auto;
-  background: var(--bg);
+  background: var(--fv-canvas);
   color: var(--text);
 }
 #home-screen[hidden] { display: none; }
@@ -23,13 +23,13 @@
   border-bottom: 1px solid var(--border);
 }
 .home-topbar__lead { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.home-topbar__title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
+.home-topbar__title { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink-strong); }
 .home-topbar__date { font-size: 13px; color: var(--text2); white-space: nowrap; }
 .home-topbar__who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .home-topbar__name { font-size: 13px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .home-main { max-width: 1000px; margin: 0 auto; padding: 40px 24px 56px; }
-.home-greeting { margin: 0 0 6px; font-size: 28px; font-weight: 700; color: var(--text); }
+.home-greeting { margin: 0 0 6px; font-size: 28px; font-weight: 700; color: var(--ink-strong); }
 .home-lead { margin: 0 0 22px; font-size: 14px; color: var(--text2); }
 
 .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

@@ -50,7 +50,7 @@ defineProps<{ name: keyof typeof PATHS }>();
     stroke-width="1.8"
     stroke-linecap="round"
     stroke-linejoin="round"
-    class="size-[1.15em] shrink-0"
+    class="size-4 shrink-0"
   >
     <path :d="PATHS[name]" />
   </svg>

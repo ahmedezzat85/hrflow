@@ -79,3 +79,42 @@ test("token classes and token variables pass", async () => {
   assert.deepEqual(await colourRules(vue('<div id="app" class="bg-surface text-accent border-border2 bg-[var(--accent-soft)]" />'), "src/x/F.vue"), []);
   assert.deepEqual(await colourRules(`.a { color: var(--text2); background: var(--surface); }\n`, "src/styles/y.css"), []);
 });
+
+for (const cls of ["text-[13px]", "sm:text-[1rem]", "text-3xl", "text-(length:--big)", "rounded-[6px]", "rounded-t-[6px]", "rounded-2xl", "hover:rounded-sm", "font-[Arial]", "font-mono", "[font-size:13px]", "[border-radius:6px]"]) {
+  test(`size class ${cls} fails the lint`, async () => {
+    assert.ok((await rules(vue(`<div class="p-2 ${cls}" />`), "src/x/K.vue")).includes("local/no-own-sizes"));
+    assert.ok((await rules(vue(`<div :class="['p-2', LOOK]" />`, `const LOOK = "${cls}";`), "src/x/L.vue")).includes("local/no-own-sizes"));
+  });
+}
+
+test("sizes in styles fail the lint", async () => {
+  assert.ok((await rules(vue('<div style="font-size: 13px" />'), "src/x/M.vue")).includes("local/no-own-sizes"));
+  assert.ok((await rules(vue(`<div :style="{ borderRadius: '6px' }" />`), "src/x/N.vue")).includes("local/no-own-sizes"));
+  for (const code of [".a { font-size: 13px; }", ".a { border-top-left-radius: 6px; }", ".a { font-family: Arial; }", ".a { @apply rounded-[6px]; }"]) {
+    assert.ok((await rules(`${code}\n`, "src/styles/own.css")).includes("local/no-css-own-sizes"), code);
+  }
+});
+
+test("sizes in style text and in script fail the lint", async () => {
+  for (const [template, script] of [
+    [`<div :style="'font-size: 9px; border-radius: 23px'" />`], [`<div :style="'font: 9px Arial'" />`], [`<div :style="{ font: '9px Arial' }" />`],
+    ['<div style="font: 9px Arial" />'], ["<div :style=\"`font-size: ${n}px`\" />", "const n = 9;"],
+    ["<p />", 'document.body.style.fontSize = "9px";'], ["<p />", 'document.body.style.borderRadius = "23px";'],
+    ["<p />", 'document.body.style.setProperty("font-size", "9px");'], ["<p />", 'document.body.style.cssText = "font-size: 9px";'],
+    ['<p :style="look" />', "const look = { font: '9px Arial' };"], ["<p />", "document.body.style.cssText = 'font: 9px Arial';"],
+  ]) {
+    assert.ok((await rules(vue(template, script), "src/x/P.vue")).includes("local/no-own-sizes"), `${template} ${script}`);
+  }
+});
+
+test("words that only look like a size pass", async () => {
+  const ok = vue('<div title="rounded-rectangle" data-testid="text-3xl" :aria-label="\'text-3xl\'">{{ KIND.font }}</div>', 'const KIND = { font: "classification", shape: "rounded-rectangle" };');
+  assert.deepEqual((await rules(ok, "src/x/Q.vue")).filter((r) => r.startsWith("local/")), []);
+});
+
+test("the shared sizes and ordinary words pass", async () => {
+  const own = async (code, file) => (await rules(code, file)).filter((r) => r.startsWith("local/"));
+  const ok = '<div class="text-sm md:text-2xl rounded rounded-lg rounded-t-xl max-sm:rounded-none font-head font-semibold text-ink-muted text-left" title="A text-book" />';
+  assert.deepEqual(await own(vue(ok), "src/x/O.vue"), []);
+  assert.deepEqual(await own(".a { @apply rounded-lg text-sm; }\n", "src/styles/shared.css"), []);
+});

@@ -3,6 +3,7 @@
 import { t } from "@/i18n";
 
 import AppIcon from "./AppIcon.vue";
+import AppLogo from "./AppLogo.vue";
 import type { AppId, StripEntry } from "./nav";
 
 defineProps<{ entries: StripEntry[]; current: AppId; homeHref: string }>();
@@ -11,13 +12,15 @@ defineProps<{ entries: StripEntry[]; current: AppId; homeHref: string }>();
 <template>
   <nav
     :aria-label="t('apps.label')"
-    class="flex w-20 shrink-0 flex-col items-center gap-1 border-r border-rail-border bg-rail-bg py-3"
+    class="flex w-17 shrink-0 flex-col items-center gap-1.5 border-r border-rail-border bg-rail-bg py-3.5"
   >
     <a
       :href="homeHref"
       :aria-label="t('apps.home')"
-      class="mb-2 grid size-11 place-items-center rounded-full bg-accent font-bold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >HF</a>
+      class="mb-2 grid size-10 place-items-center rounded-tile text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      <AppLogo class="size-6" />
+    </a>
     <a
       v-for="entry in entries"
       :key="entry.id"
@@ -26,13 +29,13 @@ defineProps<{ entries: StripEntry[]; current: AppId; homeHref: string }>();
       :aria-current="entry.id === current ? 'page' : undefined"
       :title="entry.external ? t('apps.opensHrflow') : undefined"
       :class="[
-        'flex w-[4.25rem] flex-col items-center gap-1 rounded-xl px-1 py-2 text-center text-xs font-semibold focus-visible:outline-2 focus-visible:outline-accent',
-        entry.id === current ? 'bg-rail-active-bg text-rail-active-color shadow-sm' : 'text-rail-idle hover:bg-surface',
+        'relative flex min-h-13.5 w-14 flex-col items-center justify-center gap-1 rounded-strip px-0.5 py-1.5 text-center text-strip font-semibold focus-visible:outline-2 focus-visible:outline-accent',
+        entry.id === current ? 'bg-rail-active-bg text-rail-active-color shadow-strip before:absolute before:inset-y-3 before:left-0 before:w-0.75 before:rounded-full before:bg-brand' : 'text-rail-idle hover:bg-surface',
       ]"
     >
       <AppIcon
         :name="entry.icon"
-        class="text-xl"
+        class="size-4.5"
       />
       <span>{{ t(entry.labelKey) }}</span>
     </a>

@@ -12,6 +12,8 @@ One Vue 3 project with two entry pages, `contracts.html` and `desk.html` (served
 ## Rules
 
 - **Colours only from `fe/src/styles/tokens.css`.** `tokens.config.js` reads the colour tokens from that file; Tailwind gets only those (`bg-surface`, `text-accent`, ...) and no default palette. A colour value anywhere else fails the lint.
+- **Text sizes, corners and fonts only from `look.config.js`,** so that Contracts and Support Desk look like HRFlow (LOOK-1). Screens use those names (`text-base`, `rounded-xl`, ...) or the shared parts of `src/styles/main.css`: `btn`, `field`, `card`, `tile`, `table-head`, `dialog`. A size of its own on a screen (`text-[13px]`) fails the lint. Every new screen's browser test calls `unlike(page)` from `tests/ui/look.ts`, in both themes, and expects `[]`.
+- **The fonts are files of the app** (`src/fonts/`), never loaded from another site. Their licences are in `public/assets/licences/`.
 - **No `v-html`** and no `<style>` blocks: the lint fails.
 - Screen text goes in `src/i18n/en.json`, not in components.
 - **Buttons that save something use `src/shared/signin/SaveButton.vue`.** While sign-in is unavailable it is switched off and says why; buttons that only copy or show stay on. The page under the "sign-in unavailable" banner is never replaced, so typed text stays (SIGN-3c).
@@ -25,7 +27,7 @@ One Vue 3 project with two entry pages, `contracts.html` and `desk.html` (served
 ```bash
 npm ci
 npm run dev              # pages on Vite; /api goes to the API on port 8000 (run it with SUPPORT_PUBLIC_ORIGIN=http://localhost:5173)
-npm run lint             # includes the colour and v-html rules
+npm run lint             # includes the colour, size and v-html rules
 npm run test:lint-rules  # proves those rules fail on bad examples
 npm run typecheck
 npm run build            # dist/, copied into the Support image (support/Dockerfile)
