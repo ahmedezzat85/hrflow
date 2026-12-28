@@ -25,7 +25,7 @@ def record(db: Session, kind: str, *, detail: dict | None = None, note: str | No
     """An event without a manager's decision. `ids`: client_id, agreement_id, agreement_line_id, entitlement_id."""
     if kind not in OTHER_KINDS:
         raise ValueError(f"not an event kind without a manager's reason: {kind}")
-    event = Event(kind=kind, actor_id=_person(), detail=detail or {}, note=note, **ids)
+    event = Event(kind=kind, actor_id=_person(), detail=audit.plain(detail or {}), note=note, **ids)
     db.add(event)
     db.flush()
     return event
@@ -34,7 +34,9 @@ def record(db: Session, kind: str, *, detail: dict | None = None, note: str | No
 @contextmanager
 def decision(db: Session, kind: str, reason: str, *, detail: dict | None = None, **ids: str | None):
     """A manager's decision: make the changes inside the block. They and the event are audited with the reason; an empty
-    reason, or no signed-in person, is refused before anything changes.
+    reason, or no signed-in person, is refused before anything changes. All of it or nothing: if the block or the save
+    fails, the block's changes are undone, also when the caller catches the error. Do not commit inside the block.
+    Dates and amounts in `detail` are kept as text.
 
         with events.decision(db, "released", reason, agreement_id=agreement.id):
             cover.released_early = True
@@ -42,6 +44,6 @@ def decision(db: Session, kind: str, reason: str, *, detail: dict | None = None,
     if kind not in MANAGER_KINDS:
         raise ValueError(f"not a manager's decision: {kind}")
     actor_id, why = _person(), (reason or "").strip()
-    with audit.reason(db, why):
+    with db.begin_nested(), audit.reason(db, why):
         yield
-        db.add(Event(kind=kind, actor_id=actor_id, manager_reason=why, detail=detail or {}, **ids))
+        db.add(Event(kind=kind, actor_id=actor_id, manager_reason=why, detail=audit.plain(detail or {}), **ids))

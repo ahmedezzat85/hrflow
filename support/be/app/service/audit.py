@@ -99,7 +99,7 @@ def missing_rules(base) -> list[str]:
     return sorted(problems)
 
 
-def _plain(value):
+def plain(value):
     if value is None or isinstance(value, (bool, int, str)):
         return value
     if isinstance(value, float):
@@ -111,11 +111,11 @@ def _plain(value):
     if isinstance(value, uuid.UUID):
         return str(value)
     if isinstance(value, enum.Enum):
-        return _plain(value.value)
+        return plain(value.value)
     if isinstance(value, dict):
-        return {str(k): _plain(v) for k, v in value.items()}
+        return {str(k): plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [_plain(v) for v in value]
+        return [plain(v) for v in value]
     return str(value)
 
 
@@ -141,13 +141,13 @@ def _changes(obj, action: str) -> tuple[dict, bool]:
                 continue
             old, changed = None, True
             if rule is Rule.DECISION and _not_a_decision(column, new):
-                changes[column.name] = {"old": None, "new": _plain(new)}
+                changes[column.name] = {"old": None, "new": plain(new)}
                 continue
         elif action == "delete":
             old = history.deleted[0] if history.deleted else (history.unchanged[0] if history.unchanged else None)
             new, changed = None, old is not None
             if changed and rule is Rule.DECISION and _not_a_decision(column, old):
-                changes[column.name] = {"old": _plain(old), "new": None}
+                changes[column.name] = {"old": plain(old), "new": None}
                 continue
         else:
             changed = history.has_changes()
@@ -160,7 +160,7 @@ def _changes(obj, action: str) -> tuple[dict, bool]:
         if not changed:
             continue
         if rule in (Rule.VALUE, Rule.DECISION):
-            changes[column.name] = {"old": _plain(old), "new": _plain(new)}
+            changes[column.name] = {"old": plain(old), "new": plain(new)}
             decided = decided or rule is Rule.DECISION
         else:  # TEXT, SECRET, FILE: only the fact
             changes[column.name] = {"changed": True}
@@ -253,7 +253,8 @@ def _after_flush(session: Session, _flush_context) -> None:
 
 class reason:
     """Gives the changes made inside the block a reason: `with audit.reason(session, "client is trusted"): ...`.
-    Required whenever a DECISION field changes."""
+    Required whenever a DECISION field changes. The changes are saved on leaving the block; if the block fails, nothing
+    more is saved here and the caller rolls back."""
 
     def __init__(self, session: Session, text: str):
         if not text or not text.strip():
@@ -265,12 +266,15 @@ class reason:
         self.session.info[AUDIT_REASON_KEY] = self.text
         return self
 
-    def __exit__(self, *exc):
-        self.session.flush()
-        if self.previous is None:
-            self.session.info.pop(AUDIT_REASON_KEY, None)
-        else:
-            self.session.info[AUDIT_REASON_KEY] = self.previous
+    def __exit__(self, failed, *_):
+        try:
+            if failed is None:
+                self.session.flush()
+        finally:
+            if self.previous is None:
+                self.session.info.pop(AUDIT_REASON_KEY, None)
+            else:
+                self.session.info[AUDIT_REASON_KEY] = self.previous
         return False
 
 

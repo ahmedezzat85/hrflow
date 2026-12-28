@@ -16,6 +16,7 @@ from app.contracts.models import Agreement, AgreementLine, Entitlement
 
 COVER_STAYS = "cover or contract stands"  # fixed texts the screens know
 LINE_HAS_COVER = "line has cover"
+OPEN_DEAL = ("proposed", "agreed")
 
 
 def _today(time_zone: str) -> dt.date:
@@ -29,28 +30,41 @@ def _covered(db: Session, where, today: dt.date) -> bool:
         where, Entitlement.status != "cancelled", or_(last_day.is_(None), last_day >= today)).limit(1)) is not None
 
 
-def _on_open_contract(db: Session, line_id: str, today: dt.date) -> bool:
+def _on_open_deal(db: Session, line_ids: tuple[str, ...]) -> bool:
+    """A live line of a deal or agreed contract, with or without cover. An active contract is judged by its cover."""
     return db.scalar(select(AgreementLine.id).join(Agreement, Agreement.id == AgreementLine.agreement_id).where(
-        AgreementLine.client_product_id == line_id, AgreementLine.state == "live",
-        or_(Agreement.status.in_(("proposed", "agreed")),
-            (Agreement.status == "active") & (func.coalesce(
-                AgreementLine.end_date, Agreement.end_date) >= today))).limit(1)) is not None
+        AgreementLine.client_product_id.in_(line_ids), AgreementLine.state == "live",
+        Agreement.status.in_(OPEN_DEAL)).limit(1)) is not None
+
+
+def _names_in_force(db: Session, client_id: str) -> bool:
+    """A deal or agreed contract naming the client or payer, or an active one whose cover still runs or is booked. The
+    cover decides, not the contract's own dates: lines end on their own days, at sites with their own today."""
+    named = or_(Agreement.client_id == client_id, Agreement.billed_to_id == client_id)
+    if db.scalar(select(Agreement.id).where(named, Agreement.status.in_(OPEN_DEAL)).limit(1)):
+        return True
+    cover = db.execute(
+        select(Entitlement.guard_site_id, func.least(Entitlement.end_date, Entitlement.capped_on))
+        .join(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
+        .join(Agreement, Agreement.id == AgreementLine.agreement_id)
+        .where(named, Agreement.status == "active", Entitlement.status != "cancelled")).all()
+    zones = clients.site_time_zones(db, {site_id for site_id, _ in cover})
+    return any(last_day is None or last_day >= _today(zones[site_id]) for site_id, last_day in cover)
 
 
 class LineGuard:
     def line_change(self, db: Session, line: clients.Line) -> str | None:
         """A new site or product for the line."""
-        if db.scalar(select(Entitlement.id).where(Entitlement.client_product_id == line.id).limit(1)):
+        if db.scalar(select(Entitlement.id).where(Entitlement.client_product_id.in_(line.family)).limit(1)):
             return LINE_HAS_COVER
         return self.lines_archive(db, [line])
 
     def lines_archive(self, db: Session, lines: list[clients.Line]) -> str | None:
         for line in lines:
-            today = _today(line.time_zone)
-            # Also cover of a merged site that now counts here (CON-12).
-            here = or_(Entitlement.client_product_id == line.id,
+            # Also cover of a joined site that now counts here (CON-12).
+            here = or_(Entitlement.client_product_id.in_(line.family),
                        (Entitlement.guard_site_id == line.site_id) & (Entitlement.product_id == line.product_id))
-            if _covered(db, here, today) or _on_open_contract(db, line.id, today):
+            if _covered(db, here, _today(line.time_zone)) or _on_open_deal(db, line.family):
                 return COVER_STAYS
         return None
 
@@ -61,12 +75,6 @@ class LineGuard:
 
     def client_archive(self, db: Session, client_id: str, lines: list[clients.Line]) -> str | None:
         """Also a contract that names the client as client or as payer."""
-        today = _today("Africa/Cairo")
-        named = select(Agreement.id).where(
-            or_(Agreement.client_id == client_id, Agreement.billed_to_id == client_id),
-            or_(Agreement.status.in_(("proposed", "agreed")),
-                (Agreement.status == "active") & (func.coalesce(
-                    Agreement.end_scheduled_on, Agreement.end_date) >= today)))
-        if db.scalar(named.limit(1)):
+        if _names_in_force(db, client_id):
             return COVER_STAYS
         return self.lines_archive(db, lines)

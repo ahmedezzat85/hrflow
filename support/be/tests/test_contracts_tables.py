@@ -4,18 +4,20 @@ import datetime as dt
 import threading
 import uuid
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import CheckConstraint, create_engine, select, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
 from app.clients import guard
 from app.clients.models import Client, ClientProduct, ClientSite
-from app.contracts import events, numbering
+from app.contracts import changes, events, numbering
 from app.contracts.models import (Agreement, AgreementLine, AgreementNumber, CoverageDecision, Entitlement, Event,
                                   ManagerRequest, SlaPolicy, SlaTarget)
 from app.db import Base
@@ -269,6 +271,59 @@ def test_events_are_written_for_a_person_only(db):  # noqa: F811
         events.record(db, "released")
 
 
+def _events(db, cover) -> int:  # noqa: F811
+    return len(db.scalars(select(Event.id).where(Event.entitlement_id == cover.id)).all())
+
+
+@pytest.mark.parametrize("failure", ["in the block, before a save", "in the block, after a save", "at the save"])
+def test_a_failed_decision_changes_nothing_even_when_the_error_is_caught(db, line, failure):  # noqa: F811
+    cover = _cover(db, line)
+    db.commit()
+    with pytest.raises((ValueError, IntegrityError)):
+        with events.decision(db, "released", WHY, entitlement_id=cover.id):
+            cover.released_early = True
+            if failure == "at the save":
+                cover.status = "active"  # without covered_from
+            else:
+                if failure == "in the block, after a save":
+                    db.flush()
+                raise ValueError("a made-up rule")
+    db.commit()
+    assert audit.AUDIT_REASON_KEY not in db.info
+    assert (cover.released_early, cover.status, _events(db, cover)) == (False, "waiting", 0)
+    assert not db.scalars(select(AuditLog).where(AuditLog.entity_id == cover.id, AuditLog.reason == WHY)).all()
+    with events.decision(db, "released", WHY, entitlement_id=cover.id):  # the session is still usable
+        cover.released_early = True
+    db.commit()
+    assert (cover.released_early, _events(db, cover)) == (True, 1)
+
+
+def test_dates_and_amounts_in_an_event_are_kept_as_text(db):  # noqa: F811
+    facts = {"end": TODAY, "lines": [{"amount": Decimal("1000.10")}]}
+    kept = {"end": TODAY.isoformat(), "lines": [{"amount": "1000.10"}]}
+    plain = events.record(db, "imported", detail=facts)
+    with events.decision(db, "hours_changed", WHY, detail=facts):
+        pass
+    db.commit()
+    for event in db.scalars(select(Event)).all():
+        if event.id == plain.id or event.kind == "hours_changed":
+            db.refresh(event)
+            assert event.detail == kept
+
+
+def test_a_change_of_a_line_alone_is_seen_by_who_saves_the_contract_later(db, line):  # noqa: F811
+    booked = _booked(db, line)
+    agreement = db.get(Agreement, booked.agreement_id)
+    db.commit()
+    seen = agreement.version
+    changes.touch_agreement(db, agreement.id, seen)
+    booked.amount = Decimal("5")
+    db.commit()
+    assert agreement.version == seen + 1
+    with pytest.raises(StaleDataError):
+        changes.touch_agreement(db, agreement.id, seen)
+
+
 # ---- Rights of the runtime login -------------------------------------------------------------------------------------
 
 ADD_ONLY = {"coverage_decision", "event", "import_batch", "import_row", "manager_request_target"}
@@ -376,6 +431,76 @@ def test_a_payer_of_an_open_contract_stays(db, editor, client, products):  # noq
     db.commit()
     answer = _archive_client(editor, payer, db)
     assert (answer.status_code, answer.json()["detail"]) == (422, "cover or contract stands")
+
+
+def _payer(db) -> Client:  # noqa: F811
+    payer = _new(db, Client(name=f"Made-up Payer {uuid.uuid4().hex[:6]}"))
+    _new(db, ClientSite(client_id=payer.id, name="Main site"))
+    return payer
+
+
+def _active(db, line, payer, header_end, cover_end, **kw) -> None:  # noqa: F811
+    """An active contract with one line; its cover ends on `cover_end`, whatever the contract's own dates say."""
+    agreement = _agreement(db, line, status="active", billed_to_id=payer.id, start_date=TODAY - YEAR,
+                           end_date=header_end, total=Decimal("100"), **kw)
+    booked = _booked(db, line, agreement, start_date=TODAY - YEAR, end_date=TODAY + YEAR, added_later=True)
+    _cover(db, line, "annual", start=TODAY - YEAR, end=cover_end, agreement_line_id=booked.id)
+
+
+def test_a_payer_stays_while_a_later_added_line_is_covered(db, editor, client, products):  # noqa: F811
+    line = _stored(db, _line_on_page(editor, client, products))
+    payer = _payer(db)
+    _active(db, line, payer, header_end=TODAY - 8 * DAY, cover_end=TODAY + 18 * DAY)
+    db.commit()
+    answer = _archive_client(editor, payer, db)
+    assert (answer.status_code, answer.json()["detail"]) == (422, "cover or contract stands")
+
+
+def test_cover_cut_off_yesterday_holds_nothing_whatever_the_lines_say(db, editor, client, products):  # noqa: F811
+    shown = _line_on_page(editor, client, products)
+    payer = _payer(db)
+    _active(db, _stored(db, shown), payer, header_end=TODAY + YEAR, cover_end=TODAY - DAY,
+            end_scheduled_on=TODAY - DAY, end_scheduled_by="u-1001", end_scheduled_at=dt.datetime.now(dt.timezone.utc))
+    db.commit()
+    assert _archive(editor, client, shown).status_code == 200
+    assert _archive_client(editor, payer, db).status_code == 200
+    assert _archive_client(editor, client, db).status_code == 200
+
+
+@pytest.mark.parametrize("zone,refused", [("Pacific/Pago_Pago", True), ("Pacific/Kiritimati", False)])
+def test_the_last_day_is_that_of_the_covered_site(db, editor, client, products, zone, refused):  # noqa: F811
+    """The two zones are never on the same date."""
+    line = _stored(db, _line_on_page(editor, client, products))
+    db.get(ClientSite, client.main_site).time_zone = zone
+    payer = _payer(db)
+    end = dt.datetime.now(ZoneInfo("Pacific/Pago_Pago")).date()
+    _active(db, line, payer, header_end=end, cover_end=end)
+    db.commit()
+    assert _archive_client(editor, payer, db).status_code == (422 if refused else 200)
+
+
+@pytest.mark.parametrize("hangs", ["deal", "past_cover"])
+def test_what_hangs_on_a_joined_site_holds_the_surviving_line(db, editor, client, products, hangs):  # noqa: F811
+    shown = _line_on_page(editor, client, products)
+    survivor = _stored(db, shown)
+    # Two joins one after the other: first -> second -> the main site.
+    sites = []
+    for name, into in (("Second", client.main_site), ("First", None)):
+        sites.append(_new(db, ClientSite(client_id=client.id, name=name, merged_from=TODAY,
+                                         merged_into_id=into or sites[0].id, archived_at=dt.datetime.now(dt.timezone.utc))))
+    earlier = _new(db, ClientProduct(client_id=client.id, site_id=sites[1].id, product_id=survivor.product_id,
+                                     archived_at=dt.datetime.now(dt.timezone.utc)))
+    if hangs == "deal":
+        _booked(db, earlier)
+    else:
+        _cover(db, earlier, start=TODAY - YEAR, end=TODAY - DAY)
+    db.commit()
+    body = {key: shown[key] for key in ("site_id", "bought", "installed_on", "version")}
+    changed = editor.put(f"/api/clients/{client.id}/products/{shown['id']}",
+                         json=body | {"product_id": products("Other Example"), "distributor_id": ""})
+    assert (changed.status_code, changed.json()["detail"]) == (
+        422, "cover or contract stands" if hangs == "deal" else "line has cover")
+    assert _archive(editor, client, shown).status_code == (422 if hangs == "deal" else 200)
 
 
 def test_without_a_guard_nothing_is_archived(db, client, line, monkeypatch):  # noqa: F811

@@ -1,7 +1,7 @@
 """Tables of the contracts module (CON-1a). All M5 stories use these; only migration 0009 changes them in M5.
 
-- **Two editors:** editable tables carry `version` (version_id_col). A change of a line, a cover or a request also bumps the
-  version of its contract.
+- **Two editors:** editable tables carry `version` (version_id_col). Whoever changes a line, a cover or a request of a
+  contract calls `changes.touch_agreement` first; nothing does it by itself.
 - **Nothing is deleted.** The runtime login cannot delete here, and cannot change the add-only tables (decisions, events,
   import receipts).
 - **Not modelled:** the overlap rule of `entitlement` (an exclusion constraint, in migration 0009).

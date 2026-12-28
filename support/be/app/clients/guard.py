@@ -29,6 +29,7 @@ class Line:
     site_id: str
     product_id: str
     time_zone: str  # of its site
+    family: tuple[str, ...]  # its id and the lines of the same product at sites joined into its site
 
 
 def set_guard(guard) -> None:
@@ -39,7 +40,20 @@ def set_guard(guard) -> None:
 def lines_where(db: Session, *where) -> list[Line]:
     found = db.execute(select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id, ClientSite.time_zone)
                        .join(ClientSite, ClientSite.id == ClientProduct.site_id).where(*where))
-    return [Line(*row) for row in found]
+    return [Line(*row, _family(db, row.id, row.site_id, row.product_id)) for row in found.all()]
+
+
+def _family(db: Session, line_id: str, site_id: str, product_id: str) -> tuple[str, ...]:
+    """A joined site keeps its lines and what hangs on them (CON-12); joins can follow one another."""
+    joined = select(ClientSite.id).where(ClientSite.merged_into_id == site_id).cte(recursive=True)
+    joined = joined.union_all(select(ClientSite.id).join(joined, ClientSite.merged_into_id == joined.c.id))
+    earlier = db.scalars(select(ClientProduct.id).where(ClientProduct.site_id.in_(select(joined.c.id)),
+                                                        ClientProduct.product_id == product_id))
+    return (line_id, *earlier)
+
+
+def site_time_zones(db: Session, site_ids: set[str]) -> dict[str, str]:
+    return dict(db.execute(select(ClientSite.id, ClientSite.time_zone).where(ClientSite.id.in_(site_ids))).all())
 
 
 def check(change: str, db: Session, *args) -> None:
