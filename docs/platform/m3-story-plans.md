@@ -209,7 +209,7 @@ The [round 1 screens](mocks/round-1/README.md) cover the lists, the client page 
 | MSG-3: "Send everything" fills an empty copy and repairs a damaged one | MSG-3d |
 | MSG-3: only name, email and active state for staff | MSG-3b |
 | CLI-1: search by name, including Arabic | CLI-1a, CLI-1b |
-| CLI-2: time zone, warning for two editors, archiving keeps history | CLI-1, CLI-2 |
+| CLI-2: time zone, warning for two editors, archiving keeps history | CLI-1b, CLI-2 |
 | CLI-3: similar names are hinted while typing; only a name is needed | CLI-3a, CLI-3c |
 | Changed by D-083: Finance matches the payer before the first invoice | Later: BIL-7 in M6 |
 | CLI-4: "we support this", "included in the subscription" and "invoice its support as" | CLI-4 |
