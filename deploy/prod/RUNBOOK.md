@@ -44,6 +44,27 @@ Rollback: set `HRFLOW_VERSION` to the previous tag and `$C up -d --no-build`. Th
 - `powershell deploy/prod/scripts/restore.ps1 -File <backup.enc>` - destructive; replaces DB and documents.
 - Restore drill verified on 2026-10-16 (data deleted, restored, health OK). Repeat after any change to the scripts.
 - Losing `BACKUP_PASSPHRASE` makes all backups unreadable.
+- Once the Support service is deployed, a restore has one more step: "After a restore: the copies in Support" below.
+
+### After a restore: the copies in Support
+**Only once the Support service is deployed.** Until then skip this section.
+
+Support keeps copies of HRFlow's products, staff and public holidays, each with HRFlow's version number. After a restore HRFlow counts from lower numbers, so Support would take new changes for old ones and ignore them. One command puts this right. `<support>` is the compose command of the Support service, like `$C` for HRFlow.
+
+1. Restore HRFlow with `restore.ps1` and check `http://localhost/api/health`. HRFlow and Support must both run.
+2. Do this at once, before people go on working: `<support> exec support python -m app.snapshot --after-restore`. Support forgets the versions it holds, reads everything from HRFlow again, and checks every Support sign-in with HRFlow at its next request. Some people may have to sign in again. Nothing is deleted.
+3. Read the output. It holds ids and counts only.
+
+| Output | Meaning and what to do |
+|---|---|
+| `products: 120 stored, 0 kept because Support holds a newer version` | Good. A few kept ones are normal: they changed while the command ran |
+| `... only in Support, please check` | Support has these records and HRFlow does not. After a restore they were usually added after the backup. Add them again in HRFlow when they are still needed; that makes a new record with a new id. The old copy stays in Support |
+| `... not stored, ask a developer` | These records are not up to date in Support. All others are |
+| `Stopped. ...` | The reason follows. What was stored stays. Solve it and start the same command again |
+
+The exit code is 0 when everything HRFlow sent was stored, else 1.
+
+To fill an empty copy or to repair a damaged one, without a restore, run the same command without `--after-restore`. Name `products`, `staff` or `holidays` to read only those. Use `--after-restore` only after a restore: it also makes every Support sign-in ask HRFlow again. After a restore of Support's own database, the ordinary command brings these copies up to date.
 
 ## Operations
 - Logs: `D:/services/hrflow-prod/data/logs/hrflow.log`, `$C logs -f app`.

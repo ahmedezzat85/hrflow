@@ -33,6 +33,8 @@ dc exec -T hrflow python -m platform_link.ping --wait 30 || fail "HRFlow could n
 echo "OK: HRFlow called the Support service and its message was delivered"
 dc exec -T support python -m app.ping --wait 30 || fail "the Support service could not reach or message HRFlow"
 echo "OK: the Support service called HRFlow and its message was delivered"
+dc exec -T support python -m app.snapshot || fail "the Support service could not read HRFlow's products, staff and holidays"
+echo "OK: the Support service holds HRFlow's products, staff and holidays"
 
 # SIGN-2a: the HTTPS front door. curl trusts only the throwaway certificate and resolves both names to 127.0.0.1.
 cert=$(mktemp); trap 'rm -f "$cert"' EXIT
