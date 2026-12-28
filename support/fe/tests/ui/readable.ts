@@ -103,8 +103,8 @@ export async function unreadable(page: Page): Promise<string[]> {
     if (measured === 0) problems.add("no text was found to measure");
 
     const NO_OUTLINE = ["radio", "checkbox", "hidden", "range", "file", "submit", "button"];
-    for (const field of Array.from(root.querySelectorAll<HTMLInputElement>("input, textarea, select"))) {
-      if (NO_OUTLINE.includes(field.type) || !shown(field)) continue;
+    for (const field of Array.from(root.querySelectorAll<HTMLInputElement>("input, textarea, select:not([aria-hidden]), button[role=combobox]"))) {
+      if ((NO_OUTLINE.includes(field.type) && field.role !== "combobox") || !shown(field)) continue;
       const style = getComputedStyle(field);
       const name = field.labels?.[0]?.textContent ?? field.name;
       checkText(field, name, style);

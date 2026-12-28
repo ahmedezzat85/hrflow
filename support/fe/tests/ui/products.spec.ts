@@ -58,7 +58,8 @@ const cell = (page: Page, id: string, setting: string) =>
   page.locator(`[data-product='${id}'] [data-setting='${setting}']`);
 const supports = (page: Page) => settingsWindow(page).getByRole("checkbox", { name: "We support this" });
 const included = (page: Page) => settingsWindow(page).getByRole("checkbox", { name: "Support is included" });
-const invoiceAs = (page: Page) => settingsWindow(page).getByRole("combobox", { name: "Invoice its support as" });
+// The hidden <select> behind the dropdown holds the value.
+const invoiceAs = (page: Page) => settingsWindow(page).locator('select[name="invoice_as"]');
 const notSaved = (page: Page) => page.getByTestId("not-saved");
 
 for (const theme of ["light", "dark"] as const) {
