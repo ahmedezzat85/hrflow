@@ -839,3 +839,9 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** Customers in Finance often have no contract, many supported clients are never billed, and one client can have a cloud product beside one under annual support or without cover. One shared list made every app heavier.
 - **Consequence:** M3 no longer copies customers from HRFlow, and Finance no longer reviews new clients. Fast adding can create duplicates, which are hinted at while typing and corrected with CON-12. A manager must enter when a cloud subscription ends.
 - **Related References:** `docs/platform/architecture-plan.md` ("Clients, products and payers", "Why a product is covered"), `docs/platform/m3-story-plans.md`, `docs/platform/implementation-plan.md`.
+
+### D-084 — Contract, Free Year and Grace Rules for M5
+- **Status:** Accepted by the owner, December 28, 2026. Not implemented.
+- **Decision:** (1) A contract is billed to the distributor by default; staff can change it to the client. (2) The free first year starts on the installation date and is given for each newly bought product, not once per client; staff start it, and a cloud product gets none. (3) A manager may give grace before cover ends. (4) A contract is one year by default, and staff may change the end date. (5) If payment comes after the start date, the agreed dates do not move and cover runs from the day of payment.
+- **Reason:** Cover belongs to each product (D-083), and end dates must stay stable so that renewals and aligned contracts are predictable.
+- **Related References:** `docs/platform/m5-story-plans.md` (section 1), `docs/platform/architecture-plan.md` (section 4).

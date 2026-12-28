@@ -251,14 +251,16 @@ The first draft put the deal, the cover and the invoice in one agreement record.
 Rules:
 
 - An agreement and the entitlements it was sold with become `active` when the agreed amount is fully paid, or when a manager releases it early with a reason. Instalment contracts always start by early release. After that, instalments do not switch cover on or off; an overdue one alerts a manager.
-- **A product is covered at a site when there is an active entitlement for that product and site, and today is inside its dates.** The database refuses two overlapping active entitlements for the same product and site when both are standing cover (annual, free first year, cloud subscription or free by our decision). Grace and on-demand work are not standing cover.
+- **A product is covered at a site when there is an active entitlement for that product and site, and today is inside its dates.** The database refuses two overlapping entitlements for the same product and site when neither is cancelled and both are standing cover (annual, free first year, cloud subscription or free by our decision). Grace and on-demand work are not standing cover.
 - **One site can have several contracts,** each with its own products, dates, price, included work and SLA. They renew separately.
 - **A contract for "everything at this site"** is entered by ticking all its products. Each becomes its own entitlement. A product installed later is not covered until someone adds it; the system reminds them when the installation is recorded.
 - **One product list, owned by HRFlow.** Its catalogue already classifies invoice lines, so the Support service receives a copy and adds two settings to each product: "we support this", and "invoice its support as" (another catalogue item if needed, otherwise the same one).
 - **Cover is for the product, not each installation.** Test and production copies of one product at a site share the same cover.
 - **A site or product added later** gets its own billing request and entitlement. It is covered once that request is paid or a manager releases it; the rest of the agreement is not affected.
+- **Paid after the start date:** the agreed dates do not move. Cover runs from the day of payment, or of early release, to the agreed end date (D-084).
+- **A contract is one year unless staff change its end date,** for example to align several contracts (D-084).
 - **Renewal** starts the day after the old entitlement ends, even if it is paid late, so the anniversary never moves.
-- **Grace** is a temporary entitlement of up to 30 days, created by a manager. The renewal replaces it, and the grace days are inside the renewed year, not extra.
+- **Grace** is a temporary entitlement of up to 30 days, created by a manager. It may be given before cover ends. The renewal replaces it, and the grace days are inside the renewed year, not extra.
 - If a payment is reversed, cover continues and a manager is alerted. The system never cuts off a client by itself.
 - **Bulk price:** if one amount covers several sites or products, the split per line is stored when the deal is agreed, so removing one or reporting on it needs no guessing. Rounding differences go to the last line.
 - Cancelling after payment ends cover on a chosen date. Finance records any refund. There is no credit note document for now (owner's decision); refunds are recorded in HRFlow as today.
@@ -284,12 +286,12 @@ A client can have a cloud product, a second product under annual support and a t
 
 ### Distributors and the free first year
 
-Most clients buy through a distributor; direct sales are rare. New clients get one year of free support.
+Most clients buy through a distributor; direct sales are rare. Newly bought products get one year of free support.
 
 - The hospital or clinic is the **client**. **Each product it uses** records who it was **bought through** (a distributor, "direct from us" or "not set") and, optionally, when it was installed. One client can buy one product through a distributor and another directly.
 - A contract or charge records who it is **billed to**. It is filled with the distributor of its products and can be changed to the client. If the products came through different distributors, staff choose. A distributor becomes a customer in HRFlow only when it is first billed.
 - **Free first year:** cover without a billing request. The client's page and the cover answer say "free first year until ...". It appears in Renewals 60 days before it ends, so a yearly contract can be offered.
-- Assumed until the owner confirms (section 9): the distributor pays by default, and the free year starts on the installation date.
+- The distributor pays by default. The free year starts on the installation date and is given for each newly bought product, not once per client. A cloud product gets none, because its support is included (D-084).
 
 ### Payments
 
@@ -585,9 +587,6 @@ Each go-live needs only the tests for what it switches on, plus all earlier ones
 
 | Question | Default | Needed by |
 |---|---|---|
-| Who pays by default? | The distributor | M5 |
-| When does the free year start? | On the installation date | M5 |
-| May grace be given before cover ends? | Yes, so it starts with no gap | M5 |
 | Instalments: one request per part (as above), or part payments on one invoice (simpler, proposed)? | One request per part | M6 |
 | After Finance refuses a request, "send again" needs a new request, because a repeated one returns the same answer | A new request linked to the refused one (proposed) | M6 |
 | Who fills in a new payer's billing details? | The accountant, when matching the payer to a customer | M6 |
