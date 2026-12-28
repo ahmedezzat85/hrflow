@@ -15,14 +15,13 @@ Nothing calls this module: it listens to every database session, because these r
   hands its changes on; one that ends in any other way was undone.
 - **A message that cannot be written** stops the commit, and the session refuses to commit again until it is rolled
   back. A second try would otherwise save the change without its message.
-- **Do not leave `with session.begin():` with a savepoint still open:** SQLAlchemy then gives no moment to write the
-  messages. HRFlow has no such code; if it happens, an error is logged.
+- **Leaving `with session.begin():` with a savepoint still open** is refused while the link is on: SQLAlchemy then gives
+  no moment to write the messages. HRFlow has no such code. `session.commit()` with an open savepoint works.
 - **Not seen:** bulk statements and direct SQL. tests/test_record_changes.py refuses new ones on these tables.
 
 access_changed.py is separate: it tells Support to check a person's access again and has its own version. Archiving a
 person sends both messages. With PLATFORM_LINK_ENABLED off nothing is written and platform_kit is not imported.
 """
-import logging
 from uuid import uuid4
 
 from sqlalchemy import event, inspect, select, update
@@ -34,8 +33,7 @@ SCHEMA_VERSION = 1
 HOLIDAYS = "holidays"
 _NOTED = "msg_3b_noted"
 _FAILED = "msg_3b_failed"
-
-logger = logging.getLogger(__name__)
+_RELEASING = "msg_3b_releasing"
 
 
 def _same(value):
@@ -133,7 +131,15 @@ def _holiday_list(session: Session) -> tuple[int, dict]:
 def _write_messages(session: Session) -> None:
     if session.info.get(_FAILED):
         raise RuntimeError("A message of this transaction could not be written: roll back before the next commit.")
-    if not Config.PLATFORM_LINK_ENABLED or session.in_nested_transaction():  # a savepoint is not the end
+    if not Config.PLATFORM_LINK_ENABLED:
+        return
+    savepoint = session.get_nested_transaction()
+    if savepoint is not None:  # not the end yet
+        # Called twice for one savepoint: a transaction around it is ending first, and would not call this again.
+        if session.info.get(_RELEASING) is savepoint:
+            session.info[_FAILED] = True
+            raise RuntimeError("A savepoint is still open: release it or roll it back before the block around it ends.")
+        session.info[_RELEASING] = savepoint
         return
     try:
         _send_noted(session)
@@ -164,19 +170,17 @@ def _send_noted(session: Session) -> None:
 @event.listens_for(Session, "after_commit")
 def _keep_released(session: Session) -> None:
     """A released savepoint hands what it noted to the transaction around it."""
-    notes = session.info.get(_NOTED)
-    if not notes:
-        return
     released = session.get_nested_transaction()
-    if released is None:
-        logger.error("%s record changes were saved without a message: a savepoint was open at the commit", len(notes))
-        return
-    session.info[_NOTED] = [(released.parent, *note[1:]) if note[0] is released else note for note in notes]
+    if released is not None and session.info.get(_NOTED):
+        session.info[_NOTED] = [(released.parent, *note[1:]) if note[0] is released else note
+                                for note in session.info[_NOTED]]
 
 
 @event.listens_for(Session, "after_transaction_end")
 def _forget_undone(session: Session, ended) -> None:
     """What still belongs to a transaction when it ends was undone: rolled back, or closed without a release."""
+    if session.info.get(_RELEASING) is ended:
+        del session.info[_RELEASING]
     if ended.parent is None:
         session.info.pop(_NOTED, None)
         session.info.pop(_FAILED, None)

@@ -300,15 +300,44 @@ def test_a_delete_in_a_savepoint_is_sent_only_when_it_happened(make, end, sent):
     assert [(v, p["active"]) for _k, v, p in _sent(make, public_id)] == [(1, True)] + [(2, False)] * sent
 
 
-def test_a_savepoint_left_open_in_a_begin_block_is_reported(make, caplog):
-    """SQLAlchemy gives no moment to write the message then. HRFlow has no such code; it must not go unnoticed."""
+@pytest.mark.parametrize("depth", [0, 1, 2, 3])
+@pytest.mark.parametrize("flushed", [True, False])
+def test_a_begin_block_that_ends_with_an_open_savepoint_saves_nothing(make, depth, flushed):
+    """SQLAlchemy gives no moment to write the message then, so the change is refused. Without one it is saved."""
     from finance.models import ProductDB
 
+    row_id, public_id = _saved(make, _product(name="Kept"))
+
+    def rename(db, name, levels):
+        with db.begin():
+            for _ in range(levels):
+                db.begin_nested()
+            db.get(ProductDB, row_id).name = name
+            if flushed:
+                db.flush()
+
+    with make() as db:
+        if depth:
+            with pytest.raises(RuntimeError, match="savepoint is still open"):
+                rename(db, "Lost", depth)
+        with make() as other:
+            assert other.get(ProductDB, row_id).name == "Kept"
+        assert [v for _k, v, _p in _sent(make, public_id)] == [1]
+        rename(db, "Renamed", 0)  # the same session works again
+    assert [(v, p["name"]) for _k, v, p in _sent(make, public_id)] == [(1, "Kept"), (2, "Renamed")]
+
+
+def test_an_open_savepoint_is_no_problem_while_the_link_is_off(make, monkeypatch):
+    from config import Config
+    from finance.models import ProductDB
+
+    monkeypatch.setattr(Config, "PLATFORM_LINK_ENABLED", False)
     row_id, _public_id = _saved(make, _product())
     with make() as db, db.begin():
         db.begin_nested()
         db.get(ProductDB, row_id).name = "Renamed"
-    assert "saved without a message" in caplog.text
+    with make() as db:
+        assert (db.get(ProductDB, row_id).name, db.get(ProductDB, row_id).record_version) == ("Renamed", 2)
 
 
 @pytest.mark.parametrize("fails_at", [1, 2])
