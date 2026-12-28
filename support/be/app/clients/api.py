@@ -12,11 +12,11 @@ from app.clients.record_routes import router as record_router
 from app.clients.records import RecordChanged
 from app.clients.records import lock as lock_client
 from app.clients.routes import router
-from app.clients.search import find_clients, mark_opened
+from app.clients.search import find_clients, ids_matching, mark_opened
 from app.clients.similar import find_similar, find_similar_names
 
 __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "NamedClient", "Place", "ProductRefused",
            "RecordChanged", "UnknownClient", "client_names", "clients_by_id", "clients_named", "cover_lines",
-           "find_clients", "find_similar", "find_similar_names", "line_clients", "line_for", "lines_at", "lock_client",
-           "mark_opened", "places", "product_router", "products_named", "record_router", "router", "set_guard",
-           "site_time_zones", "sites_of"]
+           "find_clients", "find_similar", "find_similar_names", "ids_matching", "line_clients", "line_for",
+           "lines_at", "lock_client", "mark_opened", "places", "product_router", "products_named", "record_router",
+           "router", "set_guard", "site_time_zones", "sites_of"]
