@@ -74,6 +74,10 @@ jobs:
             be/requirements.txt
             be/requirements-dev.txt
 
+      # Needs no packages, so it fails fast: every setting the code reads must be in config/settings.toml.
+      - name: Verify the settings registry
+        run: python ../tools/envreg.py verify
+
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip

@@ -1,0 +1,737 @@
+# Registry of every setting (environment variable) of HRFlow and Support: names and meaning, never a secret value.
+# Change it with:  python tools/envreg.py add NAME --about "..."      then see docs/project-context/settings-registry.md
+#
+# Fields of a setting:
+#   about         what it is for                     used_by       hrflow, web, support, database, deploy, backup, tests
+#   environments  where a person or script sets it   required      environments that cannot run without it
+#   secret        true for passwords and keys        generate      "random" or "fernet": the tool makes the value
+#   default       value when nothing else is given   values.<env>  different public value for one environment
+#   type          "text" (usual), "number", "switch" choices       the only allowed values
+#   notes.<env>   other explanation for one place    off           environments whose file shows it switched off (#)
+# A setting without environments is fixed inside a compose file, or is an old name that the code still accepts.
+
+[environments.local]
+about = "Your own development PC"
+file = ".env"
+template = ".env.example"
+header = '''
+HRFlow LOCAL DEVELOPMENT configuration. Make your own .env (repo root) with: python tools/envreg.py init local
+
+This single file configures the backend (be/) when run locally. The backend reads it only when ENVIRONMENT is not
+"production". Real environment variables always win. Production uses .env.prod.example instead (same names).
+The browser (fe/) has its own tiny config: copy fe/config-example.js to fe/config.js.
+Secret files (Google service account key) live in ./secrets/ and are never committed.'''
+
+[environments.test]
+about = "Test stack (deploy/test). Made-up data only; random values that are used nowhere else"
+file = "deploy/test/.env"
+
+[environments.prod]
+about = "Production"
+template = ".env.prod.example"
+header = '''
+HRFlow PRODUCTION configuration. Copy to D:/services/hrflow-prod/.env and fill in.
+
+This is the ONLY place production is configured. docker-compose.yml passes every variable below to the containers
+(no hidden values). NEVER commit the real file.
+
+Applying a change:   docker compose --env-file <this file> -f deploy/prod/docker-compose.yml up -d
+  (recreates only the containers whose values changed; no image rebuild needed)
+After changing code instead: add --build.
+
+Fixed by the container (NOT set here; see docker-compose.yml and "Where things live" in RUNBOOK.md).
+HRFLOW_FILES_ROOT is a path INSIDE the container; the host folder is ${HRFLOW_DATA_DIR}/documents:
+  STORAGE_ENGINE=sql, DB_TYPE=postgres, POSTGRES_HOST=postgres, HRFLOW_FILES_ROOT=/data/documents,
+  LOG_FILE_PATH=/data/logs/hrflow.log, GOOGLE_CREDENTIALS_FILE=/run/secrets/google-credentials.json,
+  INVOICE_TEMPLATE_PATH, BILL_UPLOADS_DIR / FINANCE_UPLOADS_DIR (legacy fallbacks).'''
+
+[groups]
+host = "Deployment (host)"
+app = "Application"
+sign_in = "Sessions and keys"
+google = "Google sign-in"
+database = "Database"
+files = "File storage"
+sheets = "Google service account and Sheets export"
+finance = "Finance"
+logging = "Logging"
+link = "Link to the Support service (docs/platform/)"
+support = "Support service (support/be/app/config.py)"
+backup = "Backups (deploy/prod/RUNBOOK.md)"
+test = "Test stack"
+other = "Other"
+
+# What "verify" compares the registry with. The MCP server (mcp_server/) has its own .env and is not covered.
+[scan]
+python = ["be/**/*.py", "support/be/app/**/*.py", "support/be/migrations/**/*.py", "deploy/test/fake-google/*.py", "deploy/test/hrflow-start/*.py"]
+exclude = ["be/tests", "be/migrations"]
+# These read a few old names in a loop, so the name is not written out where it is read.
+dynamic = ["be/file_layout.py", "be/finance/storage_paths.py"]
+
+# ${NAME} in a compose file; $${NAME} belongs to the container and is skipped.
+[[scan.patterns]]
+files = ["deploy/prod/docker-compose.yml", "deploy/test/compose.yml", "docker-compose.db.yml"]
+find = '(?<!\$)\$\{([A-Z][A-Z0-9_]*)'
+
+[[scan.patterns]]
+files = ["deploy/prod/scripts/*.ps1"]
+find = "\\$c\\['([A-Z][A-Z0-9_]*)'\\]"
+
+
+[settings.HRFLOW_DATA_DIR]
+group = "host"
+about = "Host folder with documents/, logs/ and secrets/ (Google service account key: secrets/google-credentials.json)."
+used_by = ["deploy", "backup"]
+environments = ["prod"]
+required = ["prod"]
+default = "D:/services/hrflow-prod/data"
+
+[settings.HRFLOW_VERSION]
+group = "host"
+about = "Image tag to run (git commit / version)."
+used_by = ["deploy"]
+environments = ["prod"]
+default = "latest"
+
+[settings.HRFLOW_HTTP_PORT]
+group = "host"
+about = "Public port of the web tier on this PC."
+used_by = ["deploy"]
+environments = ["prod"]
+default = "80"
+
+[settings.ENVIRONMENT]
+group = "app"
+about = "\"development\" or \"production\". Production enforces strict checks (no CORS \"*\", Secure cookies)."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+choices = ["development", "production"]
+values.local = "development"
+values.prod = "production"
+
+[settings.SECRET_KEY]
+group = "sign_in"
+about = "Signs the session JWT cookie. Changing it signs everyone out."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+required = ["local", "prod"]
+secret = true
+generate = "random"
+values.local = "replace-with-a-long-random-string"
+
+[settings.SESSION_ACCESS_MINUTES]
+group = "sign_in"
+about = "Session JWT lifetime in minutes; the server renews it from the Google refresh token."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "60"
+
+[settings.SESSION_MAX_AGE_DAYS]
+group = "sign_in"
+about = "Longest session in days, counted from sign-in."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "30"
+
+[settings.ANTHROPIC_API_KEY]
+group = "sign_in"
+about = "Optional. Anthropic API key used to translate English bill wording for the accountant sheet (D-068). Empty = built-in glossary only."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+secret = true
+
+[settings.SESSION_COOKIE_NAME]
+group = "sign_in"
+about = "Name of the session cookie."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+default = "hrflow_session"
+
+[settings.GOOGLE_OAUTH_CLIENT_ID]
+group = "google"
+about = "OAuth 2.0 Web Client ID (Google Cloud Console > APIs & Services > Credentials). Also used by fe/config.js."
+used_by = ["hrflow", "web"]
+environments = ["local", "prod"]
+required = ["prod"]
+values.local = "your-google-oauth-client-id.apps.googleusercontent.com"
+
+[settings.GOOGLE_OAUTH_CLIENT_SECRET]
+group = "google"
+about = "The client's secret (backend only). The client must be a Web application with redirect URI <backend>/api/auth/google/callback."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+required = ["prod"]
+secret = true
+notes.prod = "Backend-only secret of the same Web client. Required."
+
+[settings.TOKEN_ENCRYPTION_KEY]
+group = "google"
+about = '''
+Fernet key(s) encrypting stored refresh tokens. Blank in development derives one from SECRET_KEY.
+Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'''
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+required = ["prod"]
+secret = true
+generate = "fernet"
+notes.prod = '''
+Fernet key(s) encrypting stored Google refresh tokens (comma-separated; first encrypts). Required. Back it up with the other secrets.
+Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'''
+
+[settings.ALLOWED_WORKSPACE_DOMAIN]
+group = "google"
+about = "Restrict sign-in to one Google Workspace domain (e.g. voyance.health). Blank allows any Google account."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+required = ["prod"]
+values.prod = "voyance.health"
+
+[settings.ALLOWED_ORIGINS]
+group = "app"
+about = "Comma-separated frontend origins, e.g. http://localhost:5173,http://localhost:8080. \"*\" is rejected in production."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+required = ["prod"]
+values.local = "*"
+values.prod = "http://localhost"
+notes.prod = "CORS origins. Same-origin deployment needs only the public URL(s). \"*\" is rejected in production."
+
+[settings.STORAGE_ENGINE]
+group = "database"
+about = "HRFlow runs on SQL only; any other value is rejected at startup."
+used_by = ["hrflow"]
+environments = ["local"]
+choices = ["sql"]
+default = "sql"
+
+[settings.DB_TYPE]
+group = "database"
+about = "\"sqlite\" (local default) or \"postgres\""
+used_by = ["hrflow"]
+environments = ["local"]
+choices = ["sqlite", "postgres", "postgresql"]
+default = "sqlite"
+
+[settings.SQLITE_PATH]
+group = "database"
+about = "SQLite (DB_TYPE=sqlite). Relative paths resolve against be/."
+used_by = ["hrflow"]
+environments = ["local"]
+default = "./hrflow.db"
+
+[settings.POSTGRES_USER]
+group = "database"
+about = "PostgreSQL login of the app (local: only when DB_TYPE=postgres)."
+used_by = ["hrflow", "database"]
+environments = ["local", "prod"]
+required = ["prod"]
+values.local = "postgres"
+values.prod = "hrflow_app"
+
+[settings.POSTGRES_PASSWORD]
+group = "database"
+about = "Password of that login. Letters and digits only: it is placed in an address."
+used_by = ["hrflow", "database"]
+environments = ["local", "prod"]
+required = ["prod"]
+secret = true
+generate = "random"
+values.local = "your-postgres-password"
+
+[settings.POSTGRES_HOST]
+group = "database"
+about = "PostgreSQL server."
+used_by = ["hrflow"]
+environments = ["local"]
+default = "localhost"
+
+[settings.POSTGRES_PORT]
+group = "database"
+about = "PostgreSQL port."
+used_by = ["hrflow"]
+environments = ["local"]
+type = "number"
+default = "5432"
+
+[settings.POSTGRES_DB]
+group = "database"
+about = "PostgreSQL database name."
+used_by = ["hrflow", "database"]
+environments = ["local", "prod"]
+default = "hrflow"
+
+[settings.DATABASE_URL]
+group = "database"
+about = "Optional full URL; overrides the values above and must match DB_TYPE."
+used_by = ["hrflow"]
+environments = ["local"]
+secret = true
+off = ["local"]
+
+[settings.DB_POOL_SIZE]
+group = "database"
+about = "Database connections kept open."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "10"
+
+[settings.DB_MAX_OVERFLOW]
+group = "database"
+about = "Extra database connections allowed under load."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "20"
+
+[settings.DB_POOL_RECYCLE]
+group = "database"
+about = "Seconds before a database connection is replaced."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "1800"
+
+[settings.FILE_STORAGE_BACKEND]
+group = "files"
+about = '''
+Where HR documents and Document Hub files go:
+"local": the filesystem under HRFLOW_FILES_ROOT (no Google Drive needed)
+"drive": Google Drive (needs DRIVE_ROOT_FOLDER_ID and the service account below)
+Finance uploads (bills, cheques, statements, proofs) are always stored under HRFLOW_FILES_ROOT.'''
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+choices = ["local", "drive"]
+default = "local"
+notes.prod = "\"local\" (volume under HRFLOW_DATA_DIR/documents) or \"drive\" (Google Drive; needs DRIVE_ROOT_FOLDER_ID + service account key)."
+
+[settings.HRFLOW_FILES_ROOT]
+group = "files"
+about = '''
+Files root. Layout: employees/, Company Documents/, finance_bills/, finance_attachments/, _meta/.
+Defaults to be/storage. Prefer an absolute path; a relative one resolves against the working directory.'''
+used_by = ["hrflow"]
+environments = ["local"]
+off = ["local"]
+
+[settings.DRIVE_ROOT_FOLDER_ID]
+group = "files"
+about = "Google Drive root folder (only when FILE_STORAGE_BACKEND=drive): the folder shared with the service account as Editor."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+secret = true
+
+[settings.GOOGLE_CREDENTIALS_FILE]
+group = "sheets"
+about = "Service account key (secret). Defaults to ./secrets/google-credentials.json at the repo root."
+used_by = ["hrflow"]
+environments = ["local"]
+off = ["local"]
+
+[settings.SPREADSHEET_ID]
+group = "sheets"
+about = "Target Google Sheet for the export pipeline (ID from the sheet URL between /d/ and /edit)."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+secret = true
+
+[settings.SHEETS_CACHE_TTL_SECONDS]
+group = "sheets"
+about = "In-memory cache for Sheets reads, seconds (0 disables)."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "30"
+
+[settings.ENFORCE_MAKER_CHECKER]
+group = "finance"
+about = "Payroll maker-checker: when true a submitter cannot approve their own payroll run."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "switch"
+default = "true"
+
+[settings.INVOICE_TEMPLATE_PATH]
+group = "finance"
+about = ".docx invoice template (relative to be/ or absolute)."
+used_by = ["hrflow"]
+environments = ["local"]
+default = "../docs/templates/us_invoice_template.docx"
+
+[settings.INVOICE_TEMPLATE_VERSION]
+group = "finance"
+about = "Version label of the invoice template."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+default = "v1"
+
+[settings.LOG_LEVEL]
+group = "logging"
+about = "DEBUG | INFO | WARNING | ERROR | CRITICAL"
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+choices = ["debug", "info", "warning", "error", "critical"]
+default = "INFO"
+
+[settings.LOG_FILE_PATH]
+group = "logging"
+about = "Log file."
+used_by = ["hrflow"]
+environments = ["local"]
+default = "logs/hrflow.log"
+
+[settings.LOG_MAX_BYTES]
+group = "logging"
+about = "Size in bytes at which a new log file is started."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "5242880"
+
+[settings.LOG_BACKUP_COUNT]
+group = "logging"
+about = "Number of old log files kept."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "number"
+default = "5"
+
+[settings.PLATFORM_LINK_ENABLED]
+group = "link"
+about = "Off by default; HRFlow works exactly as before. See docs/platform/ before turning it on."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+type = "switch"
+default = "false"
+notes.prod = "Keep false until the Support service is deployed. Key files go in ${HRFLOW_DATA_DIR}/secrets (mounted at /run/secrets)."
+
+[settings.PLATFORM_TRUSTED_KEYS_FILE]
+group = "link"
+about = "File with the public keys of the services that may call HRFlow."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+values.prod = "/run/secrets/platform-trusted-keys.json"
+
+[settings.PLATFORM_SIGNING_KEY_FILE]
+group = "link"
+about = "File with HRFlow's private key for calls to other services."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+values.prod = "/run/secrets/platform-hrflow-signing.pem"
+
+[settings.PLATFORM_SIGNING_KEY_ID]
+group = "link"
+about = "Id of that key."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+
+[settings.PLATFORM_SUPPORT_URL]
+group = "link"
+about = "Address of Support for calls between the services."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+
+[settings.PLATFORM_PERSON_SIGNING_KEY_FILE]
+group = "link"
+about = "Person tokens (SIGN-2b): a separate private key file, required when the link is on."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+values.prod = "/run/secrets/platform-hrflow-person-signing.pem"
+
+[settings.PLATFORM_PERSON_SIGNING_KEY_ID]
+group = "link"
+about = "Id of the person key."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+
+[settings.PLATFORM_PERSON_PREVIOUS_KEYS_FILE]
+group = "link"
+about = "Earlier person keys, only while the key is being changed."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+
+[settings.PLATFORM_SUPPORT_RETURN_URLS]
+group = "link"
+about = '''
+Sign-in codes (SIGN-2c): the exact addresses HRFlow may return the browser to with a code, comma-separated.
+Empty: no company service can sign in through HRFlow.'''
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+values.local = "https://support.example.com/api/session/callback"
+notes.prod = '''
+Sign-in codes (SIGN-2c): the exact addresses HRFlow may return the browser to with a code, comma-separated,
+e.g. https://support.<company domain>/api/session/callback. Empty: no company service can sign in through HRFlow.'''
+
+[settings.PLATFORM_SUPPORT_PUBLIC_URL]
+group = "link"
+about = "Browser address of Support (https, no path), e.g. https://support.example.com. Used only while PLATFORM_LINK_ENABLED is on; otherwise app names are shown as text."
+used_by = ["hrflow"]
+environments = ["local", "prod"]
+off = ["local"]
+
+[settings.SUPPORT_ENV]
+group = "support"
+about = '''
+Which environment the Support service runs in. The SUPPORT_ settings are read by the separate Support
+container, not by HRFlow; the test stack (deploy/test/compose.yml) sets all of them.'''
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+default = "development"
+
+[settings.SUPPORT_DATABASE_URL]
+group = "support"
+about = "Database address with the runtime login, which cannot change the schema."
+used_by = ["support"]
+environments = ["local", "prod"]
+secret = true
+off = ["local", "prod"]
+
+[settings.SUPPORT_MIGRATION_DATABASE_URL]
+group = "support"
+about = "Database address with the owner login, used only by the migration step."
+used_by = ["support"]
+environments = ["local", "prod"]
+secret = true
+off = ["local", "prod"]
+
+[settings.SUPPORT_APP_ROLE]
+group = "support"
+about = "Name of the runtime login, so migrations can give it access to new tables."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+default = "support_app"
+
+[settings.SUPPORT_LOG_LEVEL]
+group = "support"
+about = "DEBUG | INFO | WARNING | ERROR | CRITICAL"
+used_by = ["support"]
+environments = ["local", "prod"]
+choices = ["debug", "info", "warning", "error", "critical"]
+off = ["local", "prod"]
+default = "INFO"
+
+[settings.SUPPORT_TRUSTED_KEYS_FILE]
+group = "support"
+about = "File with the public keys of the services that may call Support."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+
+[settings.SUPPORT_HRFLOW_INTERNAL_URL]
+group = "support"
+about = "Address of HRFlow for calls between the services."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+
+[settings.SUPPORT_SIGNING_KEY_FILE]
+group = "support"
+about = "File with Support's private key for calls to HRFlow."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+
+[settings.SUPPORT_SIGNING_KEY_ID]
+group = "support"
+about = "Id of that key."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+
+[settings.SUPPORT_FILES_ROOT]
+group = "support"
+about = "Folder for uploaded files, on its own volume."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+
+[settings.SUPPORT_HRFLOW_PUBLIC_URL]
+group = "support"
+about = "HRFlow's address as the browser sees it (SIGN-3a). Without the sign-in settings, sign-in answers 503."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+default = "https://hrflow.example.com"
+
+[settings.SUPPORT_SIGN_IN_RETURN_URL]
+group = "support"
+about = "This service's callback, exactly as in HRFlow's PLATFORM_SUPPORT_RETURN_URLS."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+default = "https://support.example.com/api/session/callback"
+
+[settings.SUPPORT_SESSION_KEY_FILE]
+group = "support"
+about = "File with at least 32 random bytes that encrypts the renewal credential and the sign-in cookie."
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+
+[settings.SUPPORT_PUBLIC_ORIGIN]
+group = "support"
+about = '''
+The address browsers use for this service, scheme://host[:port] with no path (SIGN-5a). Required: the service does
+not start without it, and changes under /api are accepted only with exactly this Origin.'''
+used_by = ["support"]
+environments = ["local", "prod"]
+off = ["local", "prod"]
+default = "https://support.example.com"
+
+[settings.HRFLOW_API_BASE_URL]
+group = "app"
+about = "Browser API base URL. Empty = same origin (nginx proxies /api). Set only if the API is on another host."
+used_by = ["web"]
+environments = ["prod"]
+
+[settings.POSTGRES_SUPERUSER_PASSWORD]
+group = "database"
+about = "Password of the PostgreSQL administrator, used when the database is first made. Letters and digits only."
+used_by = ["database"]
+environments = ["prod"]
+required = ["prod"]
+secret = true
+generate = "random"
+
+[settings.BACKUP_PASSPHRASE]
+group = "backup"
+about = "Long random passphrase that encrypts backups. Keep a copy in a password manager: without it backups cannot be restored."
+used_by = ["backup"]
+environments = ["prod"]
+required = ["prod"]
+secret = true
+generate = "random"
+
+[settings.BACKUP_LOCAL_DIR]
+group = "backup"
+about = "Folder for the encrypted backups."
+used_by = ["backup"]
+environments = ["prod"]
+required = ["prod"]
+default = "D:/services/hrflow-prod/backups"
+
+[settings.BACKUP_DRIVE_DIR]
+group = "backup"
+about = "Google Drive for Desktop synced folder (encrypted files only are written there)."
+used_by = ["backup"]
+environments = ["prod"]
+
+[settings.FILES_CLONE_DIR]
+group = "backup"
+about = "Google Drive for Desktop synced folder for the unencrypted additive files clone."
+used_by = ["backup"]
+environments = ["prod"]
+
+[settings.BACKUP_KEEP]
+group = "backup"
+about = "Number of newest backups kept in each location."
+used_by = ["backup"]
+environments = ["prod"]
+type = "number"
+default = "30"
+
+[settings.TEST_PG_SUPERUSER_PASSWORD]
+group = "test"
+about = "PostgreSQL administrator of the test stack."
+used_by = ["tests"]
+environments = ["test"]
+required = ["test"]
+secret = true
+generate = "random"
+
+[settings.TEST_HRFLOW_DB_PASSWORD]
+group = "test"
+about = "HRFlow's database login on the test stack."
+used_by = ["tests"]
+environments = ["test"]
+required = ["test"]
+secret = true
+generate = "random"
+
+[settings.TEST_SUPPORT_OWNER_PASSWORD]
+group = "test"
+about = "Support's owner login on the test stack, for migrations."
+used_by = ["tests"]
+environments = ["test"]
+required = ["test"]
+secret = true
+generate = "random"
+
+[settings.TEST_SUPPORT_APP_PASSWORD]
+group = "test"
+about = "Support's runtime login on the test stack."
+used_by = ["tests"]
+environments = ["test"]
+required = ["test"]
+secret = true
+generate = "random"
+
+[settings.TEST_HRFLOW_SECRET_KEY]
+group = "test"
+about = "SECRET_KEY of the test HRFlow."
+used_by = ["tests"]
+environments = ["test"]
+required = ["test"]
+secret = true
+generate = "random"
+
+[settings.TEST_HRFLOW_TOKEN_KEY]
+group = "test"
+about = "TOKEN_ENCRYPTION_KEY of the test HRFlow."
+used_by = ["tests"]
+environments = ["test"]
+required = ["test"]
+secret = true
+generate = "fernet"
+
+[settings.LOCAL_STORAGE_PATH]
+group = "files"
+about = "Old name of HRFLOW_FILES_ROOT. Still accepted, with a warning."
+used_by = ["hrflow"]
+
+[settings.BILL_UPLOADS_DIR]
+group = "files"
+about = "Old folder for bill files, read only as a fallback."
+used_by = ["hrflow"]
+
+[settings.FINANCE_UPLOADS_DIR]
+group = "files"
+about = "Old folder for finance attachments, read only as a fallback."
+used_by = ["hrflow"]
+
+[settings.FAKE_GOOGLE_CLIENT_ID]
+group = "test"
+about = "Client id of the fake Google."
+used_by = ["tests"]
+
+[settings.FAKE_GOOGLE_CLIENT_SECRET]
+group = "test"
+about = "Made-up client secret of the fake Google; public on purpose."
+used_by = ["tests"]
+
+[settings.FAKE_GOOGLE_PORT]
+group = "test"
+about = "Port of the fake Google inside its container."
+used_by = ["tests"]
+
+[settings.FAKE_GOOGLE_BROWSER_URL]
+group = "test"
+about = "Address of the fake Google for the browser."
+used_by = ["tests"]
+
+[settings.FAKE_GOOGLE_INTERNAL_URL]
+group = "test"
+about = "Address of the fake Google for HRFlow."
+used_by = ["tests"]
