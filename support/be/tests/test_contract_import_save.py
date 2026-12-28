@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import func, select, text
 
 from app.clients.models import Client, ClientProduct, ClientSite
-from app.contracts import import_save
+from app.contracts import decisions, import_save
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
                                   ManagerRequest, ManagerRequestTarget)
 from app.service.models import AuditLog
@@ -144,6 +144,8 @@ def test_a_manager_imports_every_situation(db, manager, pacs):  # noqa: F811
         line, = facts[kind]["lines"]
         assert (line["entitlement_id"], line["site_name"], line["product_name"]) == (named, "Main site", "RadView PACS")
         assert line["site_id"] and line["product_id"] and line["end_date"] == facts[kind]["end_date"]
+    listed = {d.decision: d for d in decisions.month_of(db, None).rows if d.client_name == "Grace Hospital"}
+    assert [(line.site_name, line.product_name) for line in listed["grace"].lines] == [("Main site", "RadView PACS")]
     for cover, why in ((source, "Renewal agreed"), (grace, "Renewal agreed"), (cloud, "Seen on the list")):
         assert db.scalars(select(AuditLog.reason).where(AuditLog.entity_id == cover.id,
                                                         AuditLog.action == "insert")).all() == [why]

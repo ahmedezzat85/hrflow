@@ -155,7 +155,7 @@ def _repeated(db: Session, given: dict[str, Entitlement], wanted: dict[str, int]
         return False
     details = db.scalars(select(Event.detail).where(
         Event.kind == "grace_given", Event.actor_id == person_id, Event.manager_reason == why))
-    # Only a grace given here names its covers; an imported one (CON-9b) does not and is never a second press.
+    # An imported grace (CON-9b) names its covers too: giving it again by the same person, date and reason changes nothing.
     return any({line["entitlement_id"] for line in detail.get("lines", ())} == set(wanted) for detail in details)
 
 
@@ -207,7 +207,7 @@ def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> No
             raise deals.Refused("already renewed")
         if not earliest <= until <= latest:
             raise deals.Refused("grace date not allowed")
-        guard_site_id, guard_from = deals._guard_of(line, until)
+        guard_site_id, guard_from = deals.guard_of(line, until)
         graces.append(Entitlement(
             client_product_id=source.client_product_id, site_id=source.site_id, product_id=source.product_id,
             guard_site_id=guard_site_id, guard_from=guard_from, kind="grace", grace_for_id=source.id,
