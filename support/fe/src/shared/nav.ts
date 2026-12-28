@@ -103,12 +103,20 @@ export const MENUS: Record<AppId, MenuItem[]> = {
     { name: "desk-faults", path: "faults", labelKey: "menu.faults", icon: "faults", rule: has("desk.ticket.read") },
     { name: "desk-decisions", path: "decisions", labelKey: "menu.decisions", icon: "decisions",
       rule: anyOf("contracts.unpaid.read", "contracts.cover.release") },
-    { name: "desk-clients", path: "clients", labelKey: "menu.clients", icon: "clients",
-      rule: has("contracts.client.read"), group: "directory" },
-    { name: "desk-distributors", path: "distributors", labelKey: "menu.distributors", icon: "distributors",
-      rule: has("contracts.client.read"), group: "directory" },
     { name: "desk-settings", path: "settings", labelKey: "menu.settings", icon: "settings",
       rule: has("desk.release.manage"), group: "setup" },
+  ],
+};
+
+/** Pages that are in no menu. `menu`: the menu item shown as open meanwhile. */
+export const PAGES: Record<AppId, (MenuItem & { menu?: string })[]> = {
+  contracts: [
+    { name: "contracts-client", path: "clients/:id", labelKey: "client.title", icon: "clients",
+      rule: has("contracts.client.read"), menu: "contracts-clients" },
+  ],
+  desk: [
+    { name: "desk-client", path: "clients/:id", labelKey: "client.title", icon: "clients",
+      rule: has("contracts.client.read") },
   ],
 };
 

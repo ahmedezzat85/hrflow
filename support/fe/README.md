@@ -1,6 +1,6 @@
 # Support pages (Contracts and Support Desk)
 
-One Vue 3 project with two entry pages, `contracts.html` and `desk.html` (served at `/contracts/...` and `/desk/...`). Each loads only its own screens; both share `src/shared/`. No screens exist yet: the shell and screens come in later stories.
+One Vue 3 project with two entry pages, `contracts.html` and `desk.html` (served at `/contracts/...` and `/desk/...`). Each loads only its own screens; both share `src/shared/`.
 
 | Part | Where |
 |---|---|
@@ -15,7 +15,9 @@ One Vue 3 project with two entry pages, `contracts.html` and `desk.html` (served
 - **No `v-html`** and no `<style>` blocks: the lint fails.
 - Screen text goes in `src/i18n/en.json`, not in components.
 - **Buttons that save something use `src/shared/signin/SaveButton.vue`.** While sign-in is unavailable it is switched off and says why; buttons that only copy or show stay on. The page under the "sign-in unavailable" banner is never replaced, so typed text stays (SIGN-3c).
-- **The test-only page** (`tests/ui/page/`, a form for the SIGN-3c browser tests) is built only with `SUPPORT_UI_TEST_PAGE=1`, into `dist-ui-test/`. That flag is not a setting of any environment; `check:build` fails if the normal build holds the page, and neither `pages.py` nor the front door serves it.
+- **Readable in both themes.** Every new screen's browser test calls `unreadable(page)` from `tests/ui/readable.ts` for each theme and expects `[]`: text contrast 4.5 or more, input outline 3 or more, no text under 12px except the left strip. Inputs use `border-field-outline`; text on or beside the accent colour uses `text-accent-text`; `--ink-faint` is never text.
+- **A client is chosen with `src/clients/ClientSearchBox.vue`** (or `ClientPicker.vue`, which also asks for the site). Typed text and client details never go into an address, a title or browser storage.
+- **The test-only pages** (`tests/ui/page/`, for the browser tests) is built only with `SUPPORT_UI_TEST_PAGE=1`, into `dist-ui-test/`. That flag is not a setting of any environment; `check:build` fails if the normal build holds the page, and neither `pages.py` nor the front door serves it.
 - Pinned versions: `package-lock.json`, installed with `npm ci`.
 
 ## Commands

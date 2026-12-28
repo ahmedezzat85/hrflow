@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/clients/added-last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clients Added Last
+         * @description The clients added last, newest first, without archived ones.
+         */
+        get: operations["clients_added_last_api_clients_added_last_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients/search": {
         parameters: {
             query?: never;
@@ -40,6 +60,26 @@ export interface paths {
          *     blocks nothing. A POST for the same reason as the search.
          */
         post: operations["similar_clients_api_clients_similar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Client
+         * @description One client with its sites and contacts, for the client page of both apps.
+         */
+        get: operations["read_client_api_clients__client_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -175,6 +215,53 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddedClient */
+        AddedClient: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Added By */
+            added_by: string | null;
+            /** City */
+            city: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string | null;
+        };
+        /** ClientPage */
+        ClientPage: {
+            /** Address */
+            address: string | null;
+            /** Archived At */
+            archived_at: string | null;
+            /** Archived By */
+            archived_by: string | null;
+            /** City */
+            city: string | null;
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][];
+            /** Id */
+            id: string;
+            /** Legal Name */
+            legal_name: string | null;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string | null;
+            /** Note */
+            note: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Sites */
+            sites: components["schemas"]["Site"][];
+            /** Tax Number */
+            tax_number: string | null;
+        };
         /** ClientRow */
         ClientRow: {
             /** Archived */
@@ -211,6 +298,23 @@ export interface components {
             clients: components["schemas"]["ClientRow"][];
             /** Total */
             total: number;
+        };
+        /** Contact */
+        Contact: {
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: string;
+            /** Is Main */
+            is_main: boolean;
+            /** Job Title */
+            job_title: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Site */
+            site: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -283,6 +387,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Site */
+        Site: {
+            /** Address */
+            address: string | null;
+            /** City */
+            city: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /** Time Zone */
+            time_zone: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -305,6 +424,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    clients_added_last_api_clients_added_last_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedClient"][];
+                };
+            };
+        };
+    };
     search_clients_api_clients_search_post: {
         parameters: {
             query?: never;
@@ -358,6 +497,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimilarAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_client_api_clients__client_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
                 };
             };
             /** @description Validation Error */

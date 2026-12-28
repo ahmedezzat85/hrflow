@@ -4,12 +4,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterView, useRoute } from "vue-router";
 
+import FindClient from "@/clients/FindClient.vue";
 import { t } from "@/i18n";
 
 import AccountMenu from "./AccountMenu.vue";
 import AppIcon from "./AppIcon.vue";
 import AppStrip from "./AppStrip.vue";
-import { APP_RULES, MENUS, appHome, menuFor, stripEntries, type AppId, type MenuItem } from "./nav";
+import { APP_RULES, MENUS, PAGES, appHome, menuFor, stripEntries, type AppId, type MenuItem } from "./nav";
 import { useSession } from "./session";
 import SideMenu from "./SideMenu.vue";
 import SignedOutScreen from "./signin/SignedOutScreen.vue";
@@ -54,7 +55,9 @@ const strip = computed(() =>
 );
 const items = computed(() => menuFor(props.app, perms.value));
 const mayOpenApp = computed(() => APP_RULES[props.app](perms.value));
-const page = computed<MenuItem | undefined>(() => MENUS[props.app].find((i) => i.name === route.name));
+const page = computed<MenuItem | undefined>(() =>
+  [...MENUS[props.app], ...PAGES[props.app]].find((i) => i.name === route.name),
+);
 const mayOpenPage = computed(() => !page.value || page.value.rule(perms.value));
 const pageTitle = computed(() => (page.value ? t(page.value.labelKey) : t("common.notFound")));
 const homeHref = computed(() => {
@@ -120,7 +123,7 @@ onBeforeUnmount(() => {
     <template v-if="session.status === 'ready' && session.person">
       <a
         href="#main"
-        class="sr-only z-50 rounded-lg bg-surface px-3 py-2 font-semibold text-accent focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+        class="sr-only z-50 rounded-lg bg-surface px-3 py-2 font-semibold text-accent-text focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
       >{{ t("menu.skip") }}</a>
       <div class="flex min-h-screen">
         <div
@@ -180,7 +183,7 @@ onBeforeUnmount(() => {
             </button>
             <span
               v-if="page"
-              class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent max-sm:hidden"
+              class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text max-sm:hidden"
             >
               <AppIcon :name="page.icon" />
             </span>
@@ -189,6 +192,7 @@ onBeforeUnmount(() => {
             </h1>
             <span class="text-sm text-text-muted max-sm:hidden">{{ appTitle }}</span>
             <span class="grow" />
+            <FindClient v-if="app === 'desk' && mayOpenApp && perms.has('contracts.client.read')" />
             <span
               class="max-w-48 truncate text-right font-semibold text-ink-strong max-md:hidden"
               data-testid="person-name"

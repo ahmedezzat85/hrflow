@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DIST = fileURLToPath(new URL("../dist", import.meta.url));
-const MARKS = ["ui-test", "uiTest", "tests/ui", "Test page", "FormPage"];
+const MARKS = ["ui-test", "uiTest", "tests/ui", "Test page", "FormPage", "PickerPage"];
 
 function files(dir) {
   return readdirSync(dir).flatMap((name) => {

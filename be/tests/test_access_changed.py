@@ -258,6 +258,131 @@ def test_a_change_rolled_back_writes_and_sends_nothing(on):
 
 # ---- delivery -----------------------------------------------------------------------------------------------------
 
+def _archive_in(db, uid):
+    """The change and its note, without a commit: as access_service does it."""
+    from models_db import UserDB
+    from platform_link import access_changed
+
+    access_changed.note(db, uid)
+    db.get(UserDB, uid).archived_at = datetime.utcnow()
+
+
+def _state(uid):
+    """(archived, access version, versions and active state of the messages), read by another session."""
+    from db import get_session_factory
+    from models_db import UserDB
+
+    with get_session_factory()() as db:
+        user = db.get(UserDB, uid)
+        return user.archived_at is not None, user.access_version, [
+            (m["version"], m["payload"]["active"]) for m in _of(uid)]
+
+
+@pytest.mark.parametrize("fails_at", [1, 2])
+def test_an_access_change_and_its_message_are_saved_together(on, monkeypatch, fails_at):
+    from db import get_session_factory
+    from platform_link import link as link_module
+
+    people = [_signed_in_to_support(on)[0] for _ in range(2)]
+    before, send, calls = [_state(uid) for uid in people], link_module.send, []
+
+    def broken(*args, **kw):
+        if kw["type"] == "access.changed":
+            calls.append(1)
+            if len(calls) == fails_at:
+                raise RuntimeError("made-up failure")
+        return send(*args, **kw)
+
+    monkeypatch.setattr(link_module, "send", broken)
+    with get_session_factory()() as db:
+        for uid in people:
+            _archive_in(db, uid)
+        with pytest.raises(RuntimeError, match="made-up failure"):
+            db.commit()
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="roll back"):
+                db.commit()
+        db.rollback()
+        assert [_state(uid) for uid in people] == before and on.sent == []
+        for uid in people:
+            _archive_in(db, uid)
+        db.commit()
+    for uid, (_, version, _) in zip(people, before):
+        assert _state(uid) == (True, version + 1, [(version + 1, False)])
+    assert [len(ids) for ids in on.sent] == [2]
+
+
+@pytest.mark.parametrize("end, saved", [
+    ("release", True), ("commit with it open", True), ("rollback", False), ("close", False),
+    ("release, then close the outer one", False)])
+def test_an_access_change_in_a_savepoint_is_sent_when_it_is_saved(on, end, saved):
+    from db import get_session_factory
+
+    uid = _signed_in_to_support(on)[0]
+    _, version, _ = _state(uid)
+    with get_session_factory()() as db:
+        outer = db.begin_nested()
+        inner = db.begin_nested()
+        _archive_in(db, uid)
+        db.flush()
+        if end.startswith("release"):
+            inner.commit()
+        elif end in ("rollback", "close"):
+            getattr(inner, end)()
+        if end.endswith("close the outer one"):
+            outer.close()
+        assert on.sent == []  # not before the transaction itself is saved
+        db.commit()
+        assert _state(uid) == ((True, version + 1, [(version + 1, False)]) if saved else (False, version, []))
+        assert len(on.sent) == saved
+        if not saved:  # the same session can still make the change
+            _archive_in(db, uid)
+            db.commit()
+            assert _state(uid) == (True, version + 1, [(version + 1, False)])
+
+
+@pytest.mark.parametrize("depth", [0, 1, 2])
+def test_an_access_change_in_a_begin_block(on, depth):
+    from db import get_session_factory
+
+    uid = _signed_in_to_support(on)[0]
+    before = _state(uid)
+
+    def archive(db, levels):
+        with db.begin():
+            for _ in range(levels):
+                db.begin_nested()
+            _archive_in(db, uid)
+
+    with get_session_factory()() as db:
+        if depth:
+            with pytest.raises(RuntimeError, match="savepoint is still open"):
+                archive(db, depth)
+        assert _state(uid) == before and on.sent == []
+        archive(db, 0)
+    assert _state(uid) == (True, before[1] + 1, [(before[1] + 1, False)]) and len(on.sent) == 1
+
+
+def test_a_kind_registered_during_a_save_leaves_the_save_as_it_is(on, monkeypatch):
+    from db import get_session_factory
+    from platform_link import access_changed, save_notes
+
+    uid = _signed_in_to_support(on)[0]
+    _, version, _ = _state(uid)
+    monkeypatch.setattr(save_notes, "_KINDS", dict(save_notes._KINDS))
+    write, after_save = save_notes._KINDS[access_changed._KIND]
+
+    def write_and_register(session, notes):
+        save_notes.register("example", lambda session, notes: None)
+        return write(session, notes)
+
+    save_notes.register(access_changed._KIND, write_and_register, after_save)
+    with get_session_factory()() as db:
+        _archive_in(db, uid)
+        db.commit()
+    assert _state(uid) == (True, version + 1, [(version + 1, False)])
+
+
 def test_a_crash_between_the_change_and_the_delivery_loses_nothing(on):
     """Nothing is sent right after the commit (the process stopped): the worker delivers the message later."""
     from db import get_session_factory
@@ -373,7 +498,7 @@ def test_changing_the_employee_role_notes_everyone_linked_to_an_employee(on, app
     from core.rbac_models import PermissionDB, RoleDB, RolePermissionDB
     from db import get_db_context
     from models_db import UserDB
-    from platform_link import access_changed
+    from platform_link import access_changed, save_notes
 
     emp = app_client.post("/api/employees", json={
         "name": "Linked Example", "email": "linked.example@hrflow.test", "legal_name": "Linked Example",
@@ -391,11 +516,11 @@ def test_changing_the_employee_role_notes_everyone_linked_to_an_employee(on, app
             RolePermissionDB.role_id == employee.id).all()]
         _without_commit(db, monkeypatch)
         _service(db).update_role(employee.id, None, None, keys, ACTOR["email"])  # the same keys: no change
-        assert uid not in db.info.get(access_changed._NOTED, {})
+        assert uid not in save_notes.noted(db, access_changed._KIND)
         assert "self.salary.read" in keys
         _service(db).update_role(employee.id, None, None, [k for k in keys if k != "self.salary.read"],
                                  ACTOR["email"])
-        noted = dict(db.info.get(access_changed._NOTED, {}))
+        noted = save_notes.noted(db, access_changed._KIND)
         db.rollback()
     assert uid in noted and unlinked not in noted
 

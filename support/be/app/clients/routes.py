@@ -3,7 +3,7 @@ a client needs `contracts.client.write`."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.clients import search, similar
+from app.clients import reading, search, similar
 from app.service.sign_in import SignedIn, require_permission
 
 READ = require_permission("contracts.client.read")
@@ -78,3 +78,20 @@ def client_opened(client_id: str, request: Request, who: SignedIn = Depends(READ
         if "\0" in client_id or not search.mark_opened(db, who.person_id, client_id):
             raise HTTPException(status_code=404, detail="not found")
         db.commit()
+
+
+@router.get("/added-last", response_model=list[reading.AddedClient])
+def clients_added_last(request: Request, _who: SignedIn = Depends(READ)):
+    """The clients added last, newest first, without archived ones."""
+    with request.app.state.sessions() as db:
+        return reading.added_last(db)
+
+
+@router.get("/{client_id}", response_model=reading.ClientPage)
+def read_client(client_id: str, request: Request, _who: SignedIn = Depends(READ)):
+    """One client with its sites and contacts, for the client page of both apps."""
+    with request.app.state.sessions() as db:
+        page = None if "\0" in client_id else reading.client_page(db, client_id)
+    if page is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return page

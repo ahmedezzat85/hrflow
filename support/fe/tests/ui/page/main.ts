@@ -13,6 +13,7 @@ import PlannedPage from "@/shared/PlannedPage.vue";
 import { startTheme } from "@/shared/theme";
 
 import FormPage from "./FormPage.vue";
+import PickerPage from "./PickerPage.vue";
 
 startTheme();
 const router = createRouter({
@@ -20,6 +21,7 @@ const router = createRouter({
   routes: [
     ...MENUS.desk.map((item) => ({ path: `/${item.path}`, name: item.name, component: PlannedPage })),
     { path: "/form", name: "ui-test-form", component: FormPage },
+    { path: "/picker", name: "ui-test-picker", component: PickerPage },
   ],
 });
 createApp(AppShell, { app: "desk" }).use(createPinia()).use(router).mount("#app");

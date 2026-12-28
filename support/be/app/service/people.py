@@ -1,0 +1,17 @@
+"""Names of people for screens that say who did something. Other modules ask here, not in the staff table."""
+from collections.abc import Collection
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.service.models import StaffRef
+
+
+def names_of(db: Session, person_ids: Collection[str | None]) -> dict[str, str]:
+    """Names from our copy of HRFlow's staff. A person who is not in it is missing from the answer; the screen then
+    shows only the date."""
+    wanted = {p for p in person_ids if p}
+    if not wanted:
+        return {}
+    return {person_id: name for person_id, name in
+            db.execute(select(StaffRef.id, StaffRef.name).where(StaffRef.id.in_(wanted)))}
