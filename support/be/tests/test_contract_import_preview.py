@@ -123,6 +123,7 @@ def test_a_new_client_is_previewed_and_nothing_is_written(db, officer, pacs):  #
     assert _statuses(answer) == ["not_covered_yet", "ready"] and answer["choices"] == []
     assert answer["counts"] == {"not_covered_yet": 1, "ready": 1}
     assert answer["rows"][0]["amount"] == "1000.00" and answer["rows"][0]["start_date"] == "2027-01-01"
+    assert [row["situation_key"] for row in answer["rows"]] == ["not_invoiced", "paid_outside"]
     assert _counts(db) == before
 
 

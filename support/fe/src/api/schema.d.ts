@@ -3505,6 +3505,8 @@ export interface components {
             site: string | null;
             /** Situation */
             situation: string | null;
+            /** Situation Key */
+            situation_key: string | null;
             /** Start Date */
             start_date: string | null;
             /** Status */

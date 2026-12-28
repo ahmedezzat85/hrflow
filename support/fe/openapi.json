@@ -6010,6 +6010,17 @@
             ],
             "title": "Situation"
           },
+          "situation_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation Key"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -6033,6 +6044,7 @@
           "site",
           "product",
           "situation",
+          "situation_key",
           "reference",
           "start_date",
           "end_date",

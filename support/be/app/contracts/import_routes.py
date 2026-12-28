@@ -46,6 +46,7 @@ class Row(BaseModel):
     site: str | None
     product: str | None
     situation: str | None
+    situation_key: str | None  # the same, as a code the screen can test
     reference: str | None
     start_date: dt.date | None
     end_date: dt.date | None
@@ -125,7 +126,8 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
             raise HTTPException(status_code=409, detail="choices out of date")
     titles = {s.key: s.title for s in SITUATIONS}
     answer = [Row(number=f.row.number, client=f.row.client, site=f.row.site, product=f.row.product,
-                  situation=titles.get(f.row.situation), reference=f.row.reference, start_date=f.row.start_date,
+                  situation=titles.get(f.row.situation), situation_key=f.row.situation,
+                  reference=f.row.reference, start_date=f.row.start_date,
                   end_date=f.row.end_date, currency=f.row.currency,
                   amount=None if f.row.amount is None else str(f.row.amount), status=f.status,
                   problems=[Problem(column=p.column, message=p.message) for p in f.row.problems], notes=f.notes)
