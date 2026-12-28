@@ -1,12 +1,14 @@
 """Grace (CON-5a): a manager keeps a client covered for a while after cover ends. **All the grace rules are here.**
 
-- **Which cover:** a contract's yearly cover or the free first year, that has been active and was not ended early.
+- **Which cover:** a contract's yearly cover or the free first year, that has run (not one released ahead of its
+  start) and was not ended early.
 - **When it may be given:** from the last 30 days of the cover (the days shown as "ending soon") until the latest day
   grace could reach has passed.
 - **How long:** from the day after the cover ends, at most 30 days, the last day included; never ending before today.
-- **Once** for each cover that ended.
-- **A renewal replaces it:** none is given when a renewal covers from the very next day; a renewal that covers later
-  cuts the grace at the day before (also one that starts afterwards: app/contracts/starting.py).
+- **Once** for each cover that ended. One call: the covers of one contract, or a single free first year.
+- **A renewal replaces it:** grace can reach no further than the day before an active renewal covers, so none is given
+  when the renewal covers from the very next day or those days are past. A renewal that starts after the grace was
+  given cuts it the same way (app/contracts/starting.py).
 
 Each cover given grace is named with the version the person saw. The caller commits; a refusal leaves nothing behind.
 """
@@ -25,7 +27,6 @@ from app.contracts import changes, deals, events
 from app.contracts.cover import today_in
 from app.contracts.listing import ENDING_DAYS
 from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event
-from app.contracts.starting import cap_grace
 from app.service.people import names_of
 
 GRACE_DAYS = 30
@@ -67,30 +68,41 @@ class Candidate:
     given: Given | None
 
 
-def _latest(source: Entitlement) -> dt.date:
-    return source.end_date + dt.timedelta(days=GRACE_DAYS)
+def _latest(source: Entitlement, renewal: Entitlement | None) -> dt.date:
+    """The last day grace could count: a renewal takes over from the day it covers."""
+    latest = source.end_date + dt.timedelta(days=GRACE_DAYS)
+    return latest if renewal is None else min(latest, renewal.covered_from - dt.timedelta(days=1))
+
+
+def _earliest(source: Entitlement, today: dt.date) -> dt.date:
+    return max(source.end_date + dt.timedelta(days=1), today)
 
 
 def _in_time(source: Entitlement, today: dt.date) -> bool:
-    return (source.end_date - today).days <= ENDING_DAYS and today <= _latest(source)
+    return (source.end_date - today).days <= ENDING_DAYS and today <= source.end_date + dt.timedelta(days=GRACE_DAYS)
 
 
-def _can_have_grace(source: Entitlement) -> bool:
+def _can_have_grace(source: Entitlement, today: dt.date) -> bool:
     return (source.kind in GRACE_KINDS and source.status == "active" and source.end_date is not None
-            and source.ended_early_at is None)
+            and source.covered_from <= today and source.ended_early_at is None)
 
 
-def _renewal(db: Session, source: Entitlement, line: clients.CoverLine) -> Entitlement | None:
-    """Active cover that follows this one at the same place: the one that covers first."""
-    return db.scalar(select(Entitlement).where(
-        Entitlement.client_product_id.in_(line.family), Entitlement.kind.in_(STANDING_KINDS),
-        Entitlement.status == "active", Entitlement.id != source.id,
-        or_(Entitlement.end_date.is_(None), Entitlement.end_date > source.end_date))
-        .order_by(Entitlement.covered_from).limit(1))
-
-
-def _renewed_at_once(renewal: Entitlement | None, source: Entitlement) -> bool:
-    return renewal is not None and renewal.covered_from <= source.end_date + dt.timedelta(days=1)
+def _renewals(db: Session, sources: Sequence[Entitlement],
+              lines: dict[str, clients.CoverLine]) -> dict[str, Entitlement]:
+    """By cover id: the active cover that follows it at the same place, the one that covers first. One query for all."""
+    family = {member for source in sources for member in lines[source.client_product_id].family}
+    standing = db.scalars(select(Entitlement).where(
+        Entitlement.client_product_id.in_(family), Entitlement.kind.in_(STANDING_KINDS), Entitlement.status == "active")
+        .order_by(Entitlement.covered_from, Entitlement.id)).all()
+    found = {}
+    for source in sources:
+        members = set(lines[source.client_product_id].family)
+        for other in standing:
+            if (other.client_product_id in members and other.id != source.id
+                    and (other.end_date is None or other.end_date > source.end_date)):
+                found[source.id] = other
+                break
+    return found
 
 
 def _given(db: Session, source_ids) -> dict[str, Entitlement]:
@@ -111,25 +123,26 @@ def _agreements(db: Session, covers: Sequence[Entitlement]) -> dict[str, tuple[s
 def candidates(db: Session, client_id: str) -> list[Candidate]:
     """For the screens: the client's covers that may get grace today, and those of the same days that had it."""
     line_ids = clients.lines_in_use(db, client_id)
-    covers = [c for c in db.scalars(select(Entitlement).where(
+    covers = db.scalars(select(Entitlement).where(
         Entitlement.client_product_id.in_(line_ids), Entitlement.kind.in_(GRACE_KINDS),
-        Entitlement.status == "active")) if _can_have_grace(c)]
+        Entitlement.status == "active")).all()
     lines = clients.cover_lines(db, {c.client_product_id for c in covers})
-    covers = [c for c in covers if _in_time(c, today_in(lines[c.client_product_id].time_zone))]
+    today = {c.id: today_in(lines[c.client_product_id].time_zone) for c in covers}
+    covers = [c for c in covers if _can_have_grace(c, today[c.id]) and _in_time(c, today[c.id])]
     given = _given(db, [c.id for c in covers])
+    renewals = _renewals(db, covers, lines)
     covers = [c for c in covers
-              if c.id in given or not _renewed_at_once(_renewal(db, c, lines[c.client_product_id]), c)]
+              if c.id in given or _earliest(c, today[c.id]) <= _latest(c, renewals.get(c.id))]
     places = clients.places(db, [c.client_product_id for c in covers])
     agreements = _agreements(db, covers)
     names = names_of(db, [grace.created_by for grace in given.values()])
     found = []
     for cover in covers:
         place, grace = places[cover.client_product_id], given.get(cover.id)
-        today = today_in(lines[cover.client_product_id].time_zone)
         agreement_id, number = agreements.get(cover.agreement_line_id, (None, None))
         found.append(Candidate(
             cover.id, cover.version, agreement_id, number, place.site_name, place.product_name, cover.end_date,
-            max(cover.end_date + dt.timedelta(days=1), today), _latest(cover),
+            _earliest(cover, today[cover.id]), _latest(cover, renewals.get(cover.id)),
             None if grace is None else Given(min(grace.end_date, grace.capped_on or dt.date.max),
                                              names.get(grace.created_by), grace.created_at)))
     return sorted(found, key=lambda c: (c.ends_on, c.site_name, c.product_name, c.entitlement_id))
@@ -142,7 +155,8 @@ def _repeated(db: Session, given: dict[str, Entitlement], wanted: dict[str, int]
         return False
     details = db.scalars(select(Event.detail).where(
         Event.kind == "grace_given", Event.actor_id == person_id, Event.manager_reason == why))
-    return any({line["entitlement_id"] for line in detail["lines"]} == set(wanted) for detail in details)
+    # Only a grace given here names its covers; an imported one (CON-9b) does not and is never a second press.
+    return any({line["entitlement_id"] for line in detail.get("lines", ())} == set(wanted) for detail in details)
 
 
 def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> None:
@@ -171,35 +185,34 @@ def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> No
         if source.version != wanted[source.id]:
             raise ChangedCover(source.id)
     in_use = set(clients.lines_in_use(db, client_id))
-    if not all(_can_have_grace(source) and source.client_product_id in in_use for source in sources):
+    lines = clients.cover_lines(db, {source.client_product_id for source in sources})
+    today = {source.id: today_in(lines[source.client_product_id].time_zone) for source in sources}
+    if not all(source.client_product_id in in_use and _can_have_grace(source, today[source.id]) for source in sources):
         raise deals.Refused("no grace for this cover")
     if len({source.end_date for source in sources}) != 1:
         raise deals.Refused("different end dates")
     agreements = _agreements(db, sources)
     contracts = {agreements.get(source.agreement_line_id) for source in sources}
-    if len(contracts) != 1:
+    if len(contracts) != 1 or (contracts == {None} and len(sources) > 1):
         raise deals.Refused("not one contract")
 
-    lines = clients.cover_lines(db, {source.client_product_id for source in sources})
+    renewals = _renewals(db, sources, lines)
     graces = []
     for source in sources:
         line, start = lines[source.client_product_id], source.end_date + dt.timedelta(days=1)
-        today = today_in(line.time_zone)
-        if not _in_time(source, today):
+        if not _in_time(source, today[source.id]):
             raise deals.Refused("not the time for grace")
-        if not max(start, today) <= until <= _latest(source):
-            raise deals.Refused("grace date not allowed")
-        renewal = _renewal(db, source, line)
-        if _renewed_at_once(renewal, source):
+        earliest, latest = _earliest(source, today[source.id]), _latest(source, renewals.get(source.id))
+        if latest < earliest and source.id in renewals:
             raise deals.Refused("already renewed")
+        if not earliest <= until <= latest:
+            raise deals.Refused("grace date not allowed")
         guard_site_id, guard_from = deals._guard_of(line, until)
-        grace = Entitlement(client_product_id=source.client_product_id, site_id=source.site_id,
-                            product_id=source.product_id, guard_site_id=guard_site_id, guard_from=guard_from,
-                            kind="grace", grace_for_id=source.id, start_date=start, end_date=until,
-                            covered_from=start, status="active", created_by=context.current_actor().person_id)
-        if renewal is not None:
-            cap_grace([grace], line, renewal)
-        graces.append(grace)
+        graces.append(Entitlement(
+            client_product_id=source.client_product_id, site_id=source.site_id, product_id=source.product_id,
+            guard_site_id=guard_site_id, guard_from=guard_from, kind="grace", grace_for_id=source.id,
+            start_date=start, end_date=until, covered_from=start, status="active",
+            created_by=context.current_actor().person_id))
     _record(db, client_id, contracts.pop(), sources, graces, until, why)
 
 

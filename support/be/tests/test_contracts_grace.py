@@ -3,10 +3,11 @@ import datetime as dt
 import threading
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from platform_kit import context
 
+from app.clients import api as clients
 from app.contracts import decisions, grace, releasing, starting
 from app.contracts.models import Entitlement, Event
 from app.service import audit
@@ -125,6 +126,46 @@ def test_grace_is_given_once_and_a_second_press_saves_nothing_more(manager, db, 
     assert _why(_give(manager, offered, day(10), "Another reason")) == "grace already given"
 
 
+def _decided(db, like: Event, **changed):  # noqa: F811
+    """One more event, as another part of the system would write it."""
+    kept = {name: getattr(like, name) for name in ("actor_id", "kind", "client_id", "manager_reason", "detail")}
+    actor = context.set_actor(context.Actor(kind="person", person_id=like.actor_id))
+    try:
+        with audit.reason(db, "A made-up decision"):
+            db.add(Event(**kept | changed))
+            db.commit()
+    finally:
+        context.reset_actor(actor)
+
+
+def test_a_second_press_passes_over_an_imported_grace_with_the_same_reason(manager, db, covered):  # noqa: F811
+    deal = covered()
+    offered = _grace(manager, deal)["covers"]
+    _ok(_give(manager, offered, day(10)))
+    saved = db.scalar(select(Event).where(Event.kind == "grace_given"))
+    _decided(db, saved, detail={"start_date": "2020-01-01", "end_date": "2020-01-30"},
+             at=dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc))
+    _ok(_give(manager, offered, day(10)))
+    assert len(_given(db)) == 1
+
+
+def test_the_monthly_list_reads_the_events_of_imports_and_of_free_cover(manager, db, covered):  # noqa: F811
+    deal = covered()
+    [cover] = _covers(db, deal)
+    saved = db.scalar(select(Event).where(Event.kind == "released"))
+    name, site, product = (saved.detail["client_name"], saved.detail["lines"][0]["site_name"],
+                           saved.detail["lines"][0]["product_name"])
+    at = dt.datetime(2020, 2, 10, tzinfo=dt.timezone.utc)
+    _decided(db, saved, at=at, detail={}, agreement_id=saved.agreement_id, entitlement_id=cover.id)  # imported
+    _decided(db, saved, at=at - dt.timedelta(days=1), kind="free_given",  # free cover without a contract
+             detail={"site": "A site", "product": "A product", "start_date": "2020-02-01", "end_date": None})
+    imported, free = _ok(manager.get("/api/manager-decisions", params={"month": "2020-02"}))["rows"]
+    assert (imported["client_name"], imported["agreement_number"], imported["lines"]) == (
+        name, deal["number"], [{"site_name": site, "product_name": product, "end_date": str(END)}])
+    assert (free["client_name"], free["agreement_number"], free["lines"]) == (
+        name, None, [{"site_name": "A site", "product_name": "A product", "end_date": None}])
+
+
 def test_waiting_cover_and_an_older_version_get_no_grace(manager, db, contract, covered):  # noqa: F811
     waiting = contract("A", end=END)
     [cover] = _covers(db, waiting)
@@ -157,29 +198,91 @@ def test_a_renewal_replaces_the_grace_days_it_covers(manager, db, covered, renew
     assert [c["given"]["until"] for c in _grace(manager, deal)["covers"]] == [str(day(7))]
 
 
-def test_grace_given_before_a_later_renewal_is_already_cut(manager, db, covered, renew):  # noqa: F811
+def test_grace_reaches_no_further_than_the_day_before_a_later_renewal(manager, db, covered, renew):  # noqa: F811
     deal = covered()
     offered = _grace(manager, deal)["covers"]
-    renew(deal, day(8), day(365))
-    _ok(_give(manager, offered, day(30)))
-    assert [(g.end_date, g.capped_on) for g in _given(db)] == [(day(30), day(7))]
+    renew(deal, day(4), day(8))  # a short one
+    [now] = _grace(manager, deal)["covers"]
+    assert (now["earliest_until"], now["latest_until"]) == (str(day(1)), str(day(3)))
+    assert _why(_give(manager, offered, day(4))) == "grace date not allowed"
+    _ok(_give(manager, offered, day(3)))
+    assert [(g.end_date, g.capped_on) for g in _given(db)] == [(day(3), None)]
 
 
-def test_a_free_first_year_gets_grace_without_a_contract(manager, db, contract):  # noqa: F811
-    deal = contract("A", start=day(1), end=day(365))
-    [other] = _covers(db, deal)
+def test_no_grace_once_the_days_before_a_renewal_are_past(manager, db, covered, renew, site_date):  # noqa: F811
+    deal = covered()
+    offered = _grace(manager, deal)["covers"]
+    renew(deal, day(4), day(8))
+    site_date[0] = day(14)  # after that renewal too
+    assert [c for c in _grace(manager, deal)["covers"] if c["agreement_id"] == deal["id"]] == []
+    assert _why(_give(manager, offered, day(20))) == "already renewed"
+    assert _given(db) == []
+
+
+def test_cover_released_ahead_of_its_start_gets_no_grace_until_it_has_run(manager, db, covered,  # noqa: F811
+                                                                         site_date):
+    deal = covered(start=TODAY + dt.timedelta(days=3))
+    [cover] = _covers(db, deal)
+    seen = [{"entitlement_id": cover.id, "version": cover.version}]
+    assert _grace(manager, deal)["covers"] == []
+    assert _why(_give(manager, seen, day(5))) == "no grace for this cover"
+    site_date[0] = TODAY + dt.timedelta(days=3)
+    _ok(_give(manager, _grace(manager, deal)["covers"], day(5)))
+
+
+def _standing(db, like, kind, start, end) -> Entitlement:  # noqa: F811
+    """Active cover without a contract line, at the place of another cover."""
     same = ("client_product_id", "site_id", "product_id", "guard_site_id", "created_by")
-    actor = context.set_actor(context.Actor(kind="person", person_id=other.created_by))
+    cover = Entitlement(**{name: getattr(like, name) for name in same}, kind=kind, status="active", start_date=start,
+                        covered_from=start, end_date=end)
+    actor = context.set_actor(context.Actor(kind="person", person_id=like.created_by))
     try:
-        db.add(Entitlement(**{name: getattr(other, name) for name in same}, kind="free_first_year", status="active",
-                           start_date=TODAY - dt.timedelta(days=355), covered_from=TODAY - dt.timedelta(days=355),
-                           end_date=END))
+        db.add(cover)
         db.commit()
     finally:
         context.reset_actor(actor)
-    [year] = _grace(manager, deal)["covers"]
-    assert (year["agreement_id"], year["agreement_number"]) == (None, None)
-    _ok(_give(manager, [year], day(10)))  # the next contract starts the day after the free year: nothing renews it yet
+    return cover
+
+
+def test_open_ended_cloud_cover_cuts_grace(manager, db, covered):  # noqa: F811
+    deal = covered()
+    [ending] = _covers(db, deal)
+    cloud = _standing(db, ending, "cloud", day(8), None)
+    assert [c["latest_until"] for c in _grace(manager, deal)["covers"]] == [str(day(7))]
+    # And the other way round, grace saved first: what a start of open-ended cover does to it.
+    line = clients.cover_lines(db, [ending.client_product_id])[ending.client_product_id]
+    grace_row = Entitlement(client_product_id=ending.client_product_id, grace_for_id=ending.id, start_date=day(1),
+                            end_date=day(30))
+    starting.cap_grace([grace_row], line, cloud)
+    assert grace_row.capped_on == day(7)
+
+
+def test_the_number_of_queries_does_not_grow_with_the_number_of_covers(manager, app, db, covered):  # noqa: F811
+    def selects(deal) -> int:
+        seen = []
+
+        def note(_conn, _cursor, statement, *_args):
+            seen.append(statement.lstrip().startswith(("SELECT", "WITH")))
+
+        event.listen(app.state.engine, "before_cursor_execute", note)
+        try:
+            assert _grace(manager, deal)["covers"]
+        finally:
+            event.remove(app.state.engine, "before_cursor_execute", note)
+        return sum(seen)
+
+    one = selects(covered("A"))
+    assert selects(covered("B", "C", "D")) == one
+
+
+def test_a_free_first_year_gets_grace_alone_and_without_a_contract(manager, db, contract):  # noqa: F811
+    deal = contract("A", "B", start=day(1), end=day(365))  # waiting: only lends its product lines
+    for line in _covers(db, deal):
+        _standing(db, line, "free_first_year", TODAY - dt.timedelta(days=355), END)
+    years = _grace(manager, deal)["covers"]
+    assert [(y["agreement_id"], y["agreement_number"]) for y in years] == [(None, None)] * 2
+    assert _why(_give(manager, years, day(10))) == "not one contract"
+    _ok(_give(manager, years[:1], day(10)))  # the next contract starts the day after: nothing renews it yet
     assert db.scalar(select(Event.agreement_id).where(Event.kind == "grace_given")) is None
     assert len(_given(db)) == 1
 
@@ -232,13 +335,6 @@ def test_the_monthly_list_names_who_decided_what_and_why(officer, manager, db, c
 def test_a_month_is_a_month_of_the_cairo_calendar(manager, db, covered):  # noqa: F811
     covered()
     event = db.scalar(select(Event).where(Event.kind == "released"))
-    copy = {name: getattr(event, name) for name in ("actor_id", "kind", "client_id", "manager_reason", "detail")}
-    actor = context.set_actor(context.Actor(kind="person", person_id=event.actor_id))
-    try:
-        with audit.reason(db, "A made-up older decision"):
-            db.add(Event(**copy, at=dt.datetime(2020, 5, 31, 22, 30, tzinfo=dt.timezone.utc)))  # June in Cairo
-            db.commit()
-    finally:
-        context.reset_actor(actor)
+    _decided(db, event, at=dt.datetime(2020, 5, 31, 22, 30, tzinfo=dt.timezone.utc))  # June in Cairo
     assert [row.day for row in decisions.month_of(db, "2020-06").rows] == [dt.date(2020, 6, 1)]
     assert decisions.month_of(db, "2020-05").rows == []
