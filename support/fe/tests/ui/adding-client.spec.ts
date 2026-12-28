@@ -372,6 +372,24 @@ test.describe("adding in a form", () => {
     await expect.poll(() => state.only().contacts[0]).toMatchObject({ name: "Dr. Example Three", phone: "+20 100 000 0088" });
   });
 
+  test("several people changed the client and archived the contact: no value is given to one of them", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    await input(page, "phone").fill(NUMBER);
+    await input(page, "contact_name").fill("Dr. Example");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => state.only().contacts.length).toBe(1);
+    state.other({ phone: "+20 100 000 0055" });
+    state.other({ city: "Giza" }); // the refusal names only the last one
+    const now = state.only();
+    state.clients.set(now.id, { ...now, contacts: [] }); // archiving a contact does not change the client's version
+    await input(page, "phone").fill("0100 000 0077");
+    await page.keyboard.press("Enter");
+    const details = page.getByTestId("added-details");
+    await expect(details).toContainText("Now saved: +20 100 000 0055");
+    await expect(details).not.toContainText("Omar Example saved:");
+  });
+
   test("two presses of Enter before a refused answer: the second is no answer to a conflict not seen yet", async ({ page }) => {
     const state = await answer(page);
     await addInForm(page);

@@ -17,7 +17,8 @@ export type Typed = Record<string, string>;
 
 export interface SavingOptions<F extends Typed> {
   fieldsOf: (client: ClientPage) => F;
-  versionOf: (client: ClientPage) => number;
+  /** The version of each record the form saves to; 0 for one that is not there. */
+  versionsOf: (client: ClientPage) => number[];
   send: (form: F, from: ClientPage) => Promise<Outcome>;
   read: (from: ClientPage) => Promise<Outcome>;
   /** The client as it is now, for the page. */
@@ -127,7 +128,10 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
     tried = [];
     form.value = kept.form;
     changed.value = kept.changed;
-    valuesBy.value = savedValuesBy(done.other, options.versionOf(from), options.versionOf(now.client));
+    // Each record is compared by itself: in a sum, one that went away would hide saves of another.
+    const after = options.versionsOf(now.client);
+    const steps = options.versionsOf(from).map((version, at) => (after[at] ?? 0) - version).filter((step) => step !== 0);
+    valuesBy.value = steps.length === 1 ? savedValuesBy(done.other, 0, steps[0]!) : null;
     other.value = done.other;
     stopped.value = false;
     base.value = now.client;

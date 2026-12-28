@@ -27,7 +27,7 @@ const text = computed(() => (adding.value ? props.client.name : `${siteOf(props.
 
 const saving: SavingOptions<Typed> = {
   fieldsOf,
-  versionOf: (client) => siteOf(client)?.version ?? 0,
+  versionsOf: (client) => [siteOf(client)?.version ?? 0],
   send: (typed, from) => {
     const site = siteOf(from);
     const body = typed as ReturnType<typeof fieldsOf>;

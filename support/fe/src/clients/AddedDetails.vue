@@ -35,8 +35,7 @@ const contactOf = (client: ClientPage) => client.contacts.find((c) => c.id === c
 const path = (client: ClientPage) => ({ params: { path: { client_id: client.id } } });
 const { form, stored, busy, problem, other, valuesBy, changed, stopped, dirty, forget, save } = useSaving(props.client, {
   fieldsOf: (client): Form => ({ phone: client.phone ?? "", contact_name: contactOf(client)?.name ?? "" }),
-  // Both can be changed by someone else. One more means exactly one save.
-  versionOf: (client) => client.version + (contactOf(client)?.version ?? 0),
+  versionsOf: (client) => [client.version, contactOf(client)?.version ?? 0],
   send: (typed, from) => outcome(api.PUT("/api/clients/{client_id}/first-contact", { ...path(from), body: {
     phone: typed.phone.trim(), contact_name: typed.contact_name.trim(), version: from.version, contact_id: contactId,
     contact_version: contactOf(from)?.version ?? 0 } })),

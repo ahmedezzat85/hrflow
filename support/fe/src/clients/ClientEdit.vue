@@ -34,7 +34,7 @@ const form = ref<InstanceType<typeof EditForm> | null>(null);
 const path = (client: ClientPage) => ({ params: { path: { client_id: client.id } } });
 const saving: SavingOptions<Typed> = {
   fieldsOf: detailsOf,
-  versionOf: (client) => client.version,
+  versionsOf: (client) => [client.version],
   send: (typed, from) => outcome(api.PUT("/api/clients/{client_id}", {
     ...path(from), body: { ...(typed as ReturnType<typeof detailsOf>), version: from.version } })),
   read: (from) => outcome(api.GET("/api/clients/{client_id}", path(from))),

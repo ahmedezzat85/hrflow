@@ -24,7 +24,7 @@ const text = computed(() => (adding.value ? t("client.addContactText") : `${cont
 
 const saving: SavingOptions<Typed> = {
   fieldsOf,
-  versionOf: (client) => contactOf(client)?.version ?? 0,
+  versionsOf: (client) => [contactOf(client)?.version ?? 0],
   send: (typed, from) => {
     const contact = contactOf(from);
     const { main, ...body } = typed as ReturnType<typeof fieldsOf>;
