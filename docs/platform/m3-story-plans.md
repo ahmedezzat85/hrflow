@@ -62,6 +62,11 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **The same pages serve both apps.** Contracts opens them from its Directory group, Support Desk from its search box.
 - **Nothing is deleted.** Clients, sites and contacts are archived.
 - **No patient information.** Free-text fields say so under the field.
+- **Readable from the start,** on every screen of Contracts and Support Desk, in light and dark, so that M12 does not have to repair them:
+  - Normal text has a contrast of 4.5 or more against what is behind it. `--ink-faint` does not reach this (2.5 to 4.0), so it is never used for text; use `--ink-muted`.
+  - Input outlines have a contrast of 3 or more. Today's `--fv-input-border` has about 1.3 in light and 1.6 in dark, so CLI-1b adds one new token, `--field-outline`, to `tokens.css`: `#7f8db6` in light, `#6a7db8` in dark. Only the new apps use it for now; HRFlow's own screens change in M12.
+  - No text is smaller than 12px, except on the left strip.
+  - A browser test measures all three on each new screen, in both themes.
 
 ## 4. Stories
 
@@ -131,6 +136,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 
 - **Delivers:** one search box used everywhere a client is chosen, and one page per client with its details, sites and contacts.
 - **Search box:** uses CLI-1a and works from the keyboard alone.
+- **Readability base:** the token `--field-outline` and the browser test of section 3, which later stories reuse. HRFlow looks the same as before.
 - **Clients page in Contracts:** search, and the clients added last. **From CON-1c it opens on clients with a contract or a proposed deal**; all others are found by search. Support Desk has no Clients page in its menu.
 - **Left out until M5 and M6 (decision 3):** cover, contracts and "Open balance".
 - **Client page:** every field can be edited here. Tickets, contracts and cover are added by their own milestones; no empty boxes are shown for them. The site is shown only when the client has more than one.
