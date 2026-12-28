@@ -13,4 +13,4 @@ dependencies = ["SQLAlchemy>=2.0,<2.1", "PyJWT[crypto]==2.15.1", "jsonschema==4.
 packages = ["platform_kit"]
 
 [tool.setuptools.package-data]
-platform_kit = ["contracts/*.json"]
+platform_kit = ["contracts/*.json", "contracts/examples/*.json"]

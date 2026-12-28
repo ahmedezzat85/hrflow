@@ -4,6 +4,7 @@ SQLAlchemy ORM models for the Finance domain.
 Follows Phase 3 specifications and 00-architecture-blueprint.md conventions.
 Targeting both SQLite (dev) and PostgreSQL (staging/prod).
 """
+import uuid
 from datetime import datetime
 from sqlalchemy import (
     Column,
@@ -250,6 +251,9 @@ class ProductDB(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     created_by = Column(String(255), nullable=True)
+    # MSG-3a. The id other services know a product by (never `id`), and a number raised when a field they get changes.
+    public_id = Column(String(36), unique=True, index=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    record_version = Column(Integer, nullable=False, default=1, server_default=text("1"))
 
     default_receiving_account = relationship("FinanceBankAccountDB", foreign_keys=[default_receiving_account_id])
 

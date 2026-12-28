@@ -48,6 +48,12 @@ def known_contracts() -> list[str]:
     return sorted(f[:-5] for f in os.listdir(CONTRACTS_DIR) if f.endswith(".json") and f != "envelope.v1.json")
 
 
+def example(name: str) -> dict:
+    """The example message of a contract, for the tests of both services: a whole message with made-up data."""
+    with open(os.path.join(CONTRACTS_DIR, "examples", f"{name}.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 def _check(name: str, data: dict) -> None:
     errors = sorted(_validator(name).iter_errors(data), key=lambda e: list(e.path))
     if errors:

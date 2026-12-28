@@ -41,6 +41,7 @@ NOT_AUDITED = {
     "service.outbox": "delivery bookkeeping; the change that caused each message is audited itself",
     "service.inbox": "delivery bookkeeping; what a message changes is audited itself",
     "service.record_version": "delivery bookkeeping",
+    "clients.recent_client": "which clients a person opened last, for the search box; it changes no business record",
 }
 
 AUDIT_REASON_KEY = "audit_reason"

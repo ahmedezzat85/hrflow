@@ -16,7 +16,7 @@ FORBIDDEN = (
     (re.compile(r"\bstrftime\s*\(", re.I), "strftime() exists only in SQLite"),
     (re.compile(r"INSERT\s+OR\s+(IGNORE|REPLACE)", re.I), "INSERT OR IGNORE / REPLACE exists only in SQLite"),
     (re.compile(r"\bPRAGMA\b", re.I), "PRAGMA exists only in SQLite"),
-    (re.compile(r"\bAUTOINCREMENT\b", re.I), "AUTOINCREMENT exists only in SQLite"),
+    (re.compile(r"\bAUTOINCREMENT\b(?!=)", re.I), "AUTOINCREMENT exists only in SQLite"),  # not the argument of sa.Column
 )
 
 

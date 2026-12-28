@@ -1,0 +1,16 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "type": "product.changed",
+  "schema_version": 1,
+  "producer": "hrflow",
+  "occurred_at": "2027-01-05T09:30:00Z",
+  "record_id": "11111111-1111-4111-8111-111111111111",
+  "record_version": 3,
+  "correlation_id": "example-0001",
+  "payload": {
+    "name": "Example Viewer",
+    "code": "EX-VIEW",
+    "type": "license",
+    "active": true
+  }
+}

@@ -1,7 +1,9 @@
 """Tables shared by the whole service. Only the `service` module defines tables in the `service` schema."""
 import datetime as dt
+import uuid
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Identity, Index, Integer, String, Text, func, text
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Identity, Index, Integer, String, Text, func,
+                        text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -106,3 +108,35 @@ class AppSession(Base):
     must_renew_version: Mapped[int | None] = mapped_column(Integer, info={"audit": Rule.VALUE})
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
     ended_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), info={"audit": Rule.VALUE})
+
+
+class StaffRef(Base):
+    """A copy of one HRFlow staff member (MSG-3a), changed only by `staff.changed` messages. `id` is the person's public id,
+    the same value as `app_session.person_id`. `version` is HRFlow's version of the content held here."""
+
+    __tablename__ = "staff_ref"
+    __table_args__ = {"schema": "service"}
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, info={"audit": Rule.KEY})
+    name: Mapped[str] = mapped_column(String(255), nullable=False, info={"audit": Rule.TEXT})
+    # Not unique: when two people swap addresses in HRFlow, the messages arrive one after the other.
+    email: Mapped[str] = mapped_column(String(255), nullable=False, info={"audit": Rule.TEXT})
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, info={"audit": Rule.VALUE})
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, info={"audit": Rule.KEY})
+    received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
+
+
+class HolidayRef(Base):
+    """A copy of one public holiday (MSG-3a). HRFlow always sends the whole list, so every row carries the same version and a
+    `holidays.changed` message replaces them all. The last day is included."""
+
+    __tablename__ = "holiday_ref"
+    __table_args__ = (CheckConstraint("first_day <= last_day", name="days"), {"schema": "service"})
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()),
+                                    info={"audit": Rule.KEY})
+    name: Mapped[str] = mapped_column(String(255), nullable=False, info={"audit": Rule.VALUE})
+    first_day: Mapped[dt.date] = mapped_column(Date, nullable=False, info={"audit": Rule.VALUE})
+    last_day: Mapped[dt.date] = mapped_column(Date, nullable=False, info={"audit": Rule.VALUE})
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, info={"audit": Rule.KEY})
+    received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
