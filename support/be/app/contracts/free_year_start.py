@@ -30,6 +30,10 @@ class MayNotSaveDate(Exception):
 LAST_DATE = dt.date(2100, 12, 31)
 
 
+class DayChanged(Exception):
+    """Midnight passed at the site between checking the dates and saving: what was allowed may not be any more."""
+
+
 class Refused(Exception):
     """A rule is broken. `why` is a fixed text the screens know. `installed_on` and `free_until` go with a free year
     that is already over, for the screen to say the dates."""
@@ -88,7 +92,8 @@ def start(db: Session, cover_id: str, line_id: str, version: int, typed: dt.date
     if installed_on > LAST_DATE:
         raise Refused("installation date out of range", installed_on=installed_on)
     end = free_year_end(installed_on)
-    if end < today_in(line.time_zone):
+    today = today_in(line.time_zone)
+    if end < today:
         raise Refused("free year is over", installed_on=installed_on, free_until=end)
     if line.installed_on is None:
         if not may_save_date:
@@ -106,4 +111,6 @@ def start(db: Session, cover_id: str, line_id: str, version: int, typed: dt.date
     events.record(db, "free_year_started", client_id=line.client_id, entitlement_id=cover.id, detail={
         "site_id": place.site_id, "site": place.site_name, "product_id": place.product_id,
         "product": place.product_name, "start_date": installed_on, "end_date": end, "typed_installed_on": typed})
+    if today_in(line.time_zone) != today:  # everything is saved, nothing committed: asking again gives today's answer
+        raise DayChanged
     return cover

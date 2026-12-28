@@ -3,7 +3,7 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.clients.models import ClientProduct, ProductSetting
 from app.contracts import cover, free_year_start
@@ -209,3 +209,33 @@ def test_work_for_one_ticket_is_not_cover(db, officer, client, products):  # noq
                        covered_from=TODAY, created_by=OFFICER["public_id"]))
     db.commit()
     _ok(_start(officer, db, line))
+
+
+@pytest.mark.parametrize("model, moment", [(ClientProduct, "before_update"), (Event, "before_insert"),
+                                           (Event, "after_insert")])
+def test_midnight_at_the_site_while_saving_saves_nothing(db, officer, client, products, monkeypatch,  # noqa: F811
+                                                         model, moment):
+    days = [dt.date(2027, 1, 1)]  # the last day of this free year
+    monkeypatch.setattr(free_year_start, "today_in", lambda zone: days[-1])
+    line = _added(officer, client, products())
+    new, version, installed = _id(), _version(db, line), dt.date(2026, 1, 2)
+    history = _count(db, Event)
+
+    def midnight(*_):
+        days.append(dt.date(2027, 1, 2))
+
+    event.listen(model, moment, midnight)
+    try:
+        response = _start(officer, db, line, installed, new=new, version=version)
+    finally:
+        event.remove(model, moment, midnight)
+    assert response.status_code == 409 and response.json() == {"detail": "the day changed"} and len(days) > 1
+    assert _rows(db, line) == [] and _count(db, Event) == history
+    saved = db.get(ClientProduct, line)
+    assert (saved.version, saved.installed_on) == (version, None)
+    assert _why(_start(officer, db, line, installed, new=new)) == "free year is over"  # asked again
+
+    days.append(dt.date(2027, 1, 1))
+    first = _ok(_start(officer, db, line, installed, new=new))
+    days.append(dt.date(2027, 1, 2))
+    assert _ok(_start(officer, db, line, installed, new=new, version=version)) == first  # a repeat stays one

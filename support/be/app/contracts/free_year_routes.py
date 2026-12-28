@@ -1,5 +1,5 @@
 """The browser API for "Start the free year" (CON-11). A rule that is broken answers 422 with a fixed text the screens
-know; a product line changed since it was read answers 409."""
+know; a product line changed since it was read, or midnight passing at the site while saving, answers 409."""
 import datetime as dt
 import uuid
 from typing import Annotated
@@ -55,6 +55,8 @@ def start_free_year(new: NewFreeYear, request: Request, who: SignedIn = Depends(
             raise HTTPException(status_code=404, detail="not found")
         except free_year_start.MayNotSaveDate:
             raise HTTPException(status_code=403, detail="no access")
+        except free_year_start.DayChanged:
+            raise HTTPException(status_code=409, detail="the day changed")
         except free_year_start.Refused as refused:
             body = FreeYearRefused(detail=refused.why, installed_on=refused.installed_on,
                                    free_until=refused.free_until)
