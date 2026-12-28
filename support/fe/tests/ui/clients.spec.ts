@@ -65,6 +65,16 @@ async function answer(page: Page, options: { added?: unknown[]; permissions?: st
   return seen;
 }
 
+/** Holds back the answers for this client: each call of `held[n]` lets answer n go. A dropped question is no error. */
+async function hold(page: Page, id: string, body: (n: number) => unknown): Promise<(() => Promise<void>)[]> {
+  const held: (() => Promise<void>)[] = [];
+  await page.route(`**/api/clients/${id}`, (route) => {
+    const n = held.length + 1;
+    held.push(() => json(route, body(n)).catch(() => undefined));
+  });
+  return held;
+}
+
 const field = (page: Page) => page.getByTestId("client-search");
 const options = (page: Page) => page.getByRole("option");
 const results = (page: Page) => page.getByTestId("client-results");
@@ -231,6 +241,35 @@ test.describe("choosing a client in a form", () => {
     await expect.poll(() => picked(page)).toEqual({ client: CEDAR.id, site: "site-2", added: null });
   });
 
+  test("late answers about sites: Change, then the same client again, and an answer after Change", async ({ page }) => {
+    await answer(page);
+    const held = await hold(page, OLIVE.id, (n) => pageOf(OLIVE, { sites: [site(n, "Main site")] }));
+    await page.goto("/ui-test/picker");
+    const chooseOlive = async () => {
+      await field(page).fill("example");
+      await expect(options(page).first()).toContainText("Olive Example Clinic");
+      await page.keyboard.press("Enter");
+    };
+    await chooseOlive();
+    await expect.poll(() => held.length).toBe(1);
+    await page.getByRole("button", { name: "Change" }).click();
+    await chooseOlive();
+    await expect.poll(() => held.length).toBe(2);
+    await held[0]!();
+    await page.waitForTimeout(300);
+    expect(await picked(page)).toEqual({ client: OLIVE.id, site: null, added: null });
+    await held[1]!();
+    await expect.poll(() => picked(page)).toEqual({ client: OLIVE.id, site: "site-2", added: null });
+
+    await page.getByRole("button", { name: "Change" }).click();
+    await chooseOlive();
+    await expect.poll(() => held.length).toBe(3);
+    await page.getByRole("button", { name: "Change" }).click();
+    await held[2]!();
+    await page.waitForTimeout(300);
+    expect(await picked(page)).toEqual({ client: null, site: null, added: null });
+  });
+
   test("a number that finds nobody: the box asks for the name and keeps the number", async ({ page }) => {
     await answer(page);
     await page.goto("/ui-test/picker");
@@ -313,27 +352,38 @@ test.describe("the client page", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   });
 
-  test("from one client straight to another, and Back; a slow first answer does not replace the second", async ({ page }) => {
+  test("late answers: A, then B, then Back to A shows only what the newest question got", async ({ page }) => {
     const seen = await answer(page);
-    let release: () => void = () => undefined;
-    const slow = new Promise<void>((r) => (release = r));
-    await page.route(`**/api/clients/${OLIVE.id}`, async (route) => {
-      await slow;
-      await json(route, pageOf(OLIVE)).catch(() => undefined);
-    });
+    const held = await hold(page, OLIVE.id, (n) => pageOf(OLIVE, { note: `Answer ${n}` }));
     await page.goto(`/desk/clients/${OLIVE.id}`);
+    await expect.poll(() => held.length).toBe(1);
     await page.getByTestId("find-client").click();
     await expect(options(page)).toHaveCount(3);
     await page.keyboard.press("Enter");
-    const name = page.getByRole("heading", { level: 2 }).first();
-    await expect(name).toContainText("Cedar Example Hospital");
-    release();
-    await page.waitForTimeout(300);
-    await expect(name).toContainText("Cedar Example Hospital");
-    expect(seen.opened).toEqual([CEDAR.id]);
+    const client = page.getByTestId("client-page");
+    await expect(client).toContainText("Cedar Example Hospital");
     await page.goBack();
-    await expect(name).toContainText("Olive Example Clinic");
+    await expect.poll(() => held.length).toBe(2);
+    await held[0]!(); // the first answer for A, while the second question for A is on its way
+    await page.waitForTimeout(300);
+    await expect(client).toHaveCount(0);
+    expect(seen.opened).toEqual([CEDAR.id]);
+    await held[1]!();
+    await expect(client).toContainText("Answer 2");
     await expect.poll(() => seen.opened).toEqual([CEDAR.id, OLIVE.id]);
+  });
+
+  test("leaving the page before the answer: the client does not count as opened", async ({ page }) => {
+    const seen = await answer(page);
+    const held = await hold(page, OLIVE.id, () => pageOf(OLIVE));
+    await page.goto("/contracts/clients");
+    await page.getByRole("link", { name: "View Olive Example Clinic" }).click();
+    await expect.poll(() => held.length).toBe(1);
+    await page.goBack();
+    await expect(page.getByRole("row")).toHaveCount(4);
+    await held[0]!();
+    await page.waitForTimeout(300);
+    expect(seen.opened).toEqual([]);
   });
 
   test("the Clients item stays marked in the menu, and the trail goes back", async ({ page }) => {

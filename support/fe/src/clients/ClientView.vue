@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The page of one client, the same in both apps: sites (only with more than one), contacts and details.
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { api } from "@/api/client";
@@ -34,23 +34,29 @@ const archivedText = computed(() => {
   return c.archived_by ? t("client.archivedBy", { name: c.archived_by, date }) : t("client.archivedOn", { date });
 });
 
-let wanted = "";
+// The question on its way. Another client, "Try again" or leaving the page drops it.
+let asked: AbortController | null = null;
+onBeforeUnmount(() => {
+  asked?.abort();
+  asked = null;
+});
 
 async function load(id: string): Promise<void> {
-  wanted = id;
+  asked?.abort();
+  const mine = (asked = new AbortController());
   state.value = "loading";
   client.value = null;
   const params = { path: { client_id: id } };
   let data: ClientPage | undefined;
   let status = 0;
   try {
-    const answer = await api.GET("/api/clients/{client_id}", { params });
+    const answer = await api.GET("/api/clients/{client_id}", { params, signal: mine.signal });
     data = answer.data;
     status = answer.response.status;
   } catch {
     // No answer: shown as an error below.
   }
-  if (wanted !== id) return; // another client was opened meanwhile
+  if (asked !== mine) return;
   client.value = data ?? null;
   state.value = data ? "ready" : status === 404 ? "missing" : "error";
   // For "Opened last". Nothing on the page depends on it.
@@ -69,7 +75,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
   />
   <ErrorState
     v-else-if="state === 'error' || !client"
-    @retry="load(wanted)"
+    @retry="load(String(route.params.id))"
   />
   <div
     v-else

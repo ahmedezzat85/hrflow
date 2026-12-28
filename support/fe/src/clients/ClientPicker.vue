@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Choosing a client in a form: the search box, then the chosen client with "Change" and, only when the client has
 // several sites, "Which site?". With one site it is chosen by itself. The new ticket and the new contract use it.
-import { nextTick, ref, useId } from "vue";
+import { nextTick, onBeforeUnmount, ref, useId } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
@@ -21,16 +21,27 @@ const failed = ref(false);
 const change = ref<HTMLButtonElement | null>(null);
 const again = ref(false); // the box is back after "Change", so it takes the focus
 
+// The question on its way. A new choice, "Change" or leaving the form drops it, so a late answer never sets a site.
+let asked: AbortController | null = null;
+function forget(): void {
+  asked?.abort();
+  asked = null;
+}
+onBeforeUnmount(forget);
+
 // The client is passed in: right after choosing, the form has not handed the new value back yet.
 async function loadSites(wanted: ClientRow): Promise<void> {
+  forget();
+  const mine = (asked = new AbortController());
   failed.value = false;
   let found: ClientPage["sites"] | undefined;
   try {
-    found = (await api.GET("/api/clients/{client_id}", { params: { path: { client_id: wanted.id } } })).data?.sites;
+    found = (await api.GET("/api/clients/{client_id}", { params: { path: { client_id: wanted.id } },
+      signal: mine.signal })).data?.sites;
   } catch {
     // Shown as failed below.
   }
-  if (client.value?.id !== wanted.id) return; // another client was chosen meanwhile
+  if (asked !== mine) return;
   sites.value = found ?? null;
   failed.value = !found;
   if (found?.length === 1) site.value = found[0]?.id ?? null;
@@ -45,6 +56,7 @@ function choose(chosen: ClientRow): void {
 }
 
 function clear(): void {
+  forget();
   client.value = null;
   site.value = null;
   again.value = true;

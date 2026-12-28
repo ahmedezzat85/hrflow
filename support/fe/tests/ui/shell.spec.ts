@@ -32,27 +32,26 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import"],
-    desk: ["desk-new", "desk-home", "desk-faults", "desk-distributors"],
+    desk: ["desk-new", "desk-home", "desk-faults"],
   },
   manager: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import", "contracts-settings"],
-    desk: ["desk-new", "desk-home", "desk-faults", "desk-decisions", "desk-distributors",
-      "desk-settings"],
+    desk: ["desk-new", "desk-home", "desk-faults", "desk-decisions", "desk-settings"],
   },
   officer: {
     // desk.ticket.read alone opens Support Desk, the same rule as the backend's require_app.
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import"],
-    desk: ["desk-home", "desk-faults", "desk-distributors"],
+    desk: ["desk-home", "desk-faults"],
   },
   viewer: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-clients",
       "contracts-distributors"],
-    desk: ["desk-home", "desk-faults", "desk-distributors"],
+    desk: ["desk-home", "desk-faults"],
   },
 };
 
@@ -152,6 +151,10 @@ test.describe("common states", () => {
     await expect(state).toContainText("You do not have access to Support Desk");
     await expect(page.getByRole("navigation", { name: "Support Desk menu" })).toHaveCount(0);
     await expect(stripApps(page)).toHaveCount(1);
+    // This person may read clients, but not here: a client chosen in Support Desk would open another "no access".
+    await expect(page.getByTestId("find-client")).toHaveCount(0);
+    await page.keyboard.press("c");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(state.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/contracts/");
   });
 
