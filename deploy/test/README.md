@@ -36,6 +36,9 @@ milestone. It needs only Git and Docker Desktop, and can be copied and run from 
 - Each start uses an empty database; `-KeepData` keeps the last one. `-Fresh` downloads the code again.
 - Test passwords are made once in `test.env` in that folder. It never reads a `.env` of production or development. A
   new `TEST_*` setting in a branch is filled in by itself; a new host port must be added to `$Ports` in the script.
+- Your own test settings go in `settings.env` in that folder, one `NAME=value` per line (for example `LOG_LEVEL=DEBUG`).
+  `SUPPORT_*` names go to Support, all others to HRFlow. Settings that the stack sets itself win, and database
+  addresses and keys are refused, so the test copy cannot reach another database.
 - Python and Node packages are not copied from your PC, because Windows packages do not run in Linux containers.
   Docker keeps them and installs them again only when a package list changes. Downloads are kept too, for all
   branches: the script adds a cache to the Dockerfiles of its own copy. The production Dockerfiles are unchanged.

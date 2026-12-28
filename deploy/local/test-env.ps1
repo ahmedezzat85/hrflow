@@ -12,6 +12,8 @@
   Self-contained: needs only Git and Docker Desktop, and may be copied and run from any folder. It uses the stack in
   deploy/test/ of the chosen branch, under its own name (hrflow-verify), ports and images, so it does not disturb
   production or the stack started by deploy/test/up.sh. It never reads a .env file of production or of development.
+  Your own test settings, such as LOG_LEVEL=DEBUG, go in <Root>\settings.env, one NAME=value per line. SUPPORT_* names
+  go to the Support service and all others to HRFlow. Never put a production value there.
   Only pushed commits are used, or with -Source Local the commits of your own checkout; uncommitted edits never are.
 .EXAMPLE   .\deploy\local\test-env.ps1
 .EXAMPLE   .\deploy\local\test-env.ps1 start -Branch feat/my-feature
@@ -36,11 +38,13 @@ $Project = 'hrflow-verify'
 $Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
 $Src = Join-Path $Root 'src'
 $EnvFile = Join-Path $Root 'test.env'
+$SettingsFile = Join-Path $Root 'settings.env'
 $InfoFile = Join-Path $Root 'current.txt'
 $BuildLog = Join-Path $Root 'build.log'
 $Marker = Join-Path $Root '.hrflow-verify'
 $TestDir = Join-Path $Src 'deploy\test'
 $ComposeFile = Join-Path $TestDir 'compose.verify.yml'
+$SettingsCompose = Join-Path $TestDir 'compose.settings.yml'
 # Port in deploy/test/compose.yml -> port of this copy. Both stacks can then exist side by side.
 $Ports = [ordered]@{ '58080' = '28080'; '58081' = '28081'; '58082' = '28082'; '58443' = '28443' }
 $HrflowUrl = 'https://hrflow.demo.localhost:28443'
@@ -54,7 +58,9 @@ function Write-Text([string]$Path, [string]$Text) {
 
 function Invoke-Compose {
     # -p always names this project, so nothing here can address another stack.
-    & docker compose -p $Project -f $ComposeFile --env-file $EnvFile @args
+    $files = @('-f', $ComposeFile)
+    if (Test-Path $SettingsCompose) { $files += '-f', $SettingsCompose }
+    & docker compose -p $Project @files --env-file $EnvFile @args
 }
 
 function Assert-Tools {
@@ -108,7 +114,7 @@ function Get-Code {
         & git -C $Src config core.autocrlf false
         & git -C $Src config core.longpaths true
     }
-    & git -C $Src fetch -q --no-tags $from "+refs/heads/${Branch}:refs/verify/target"
+    & git -C $Src fetch -q --no-tags --depth 1 $from "+refs/heads/${Branch}:refs/verify/target"
     if ($LASTEXITCODE) { Stop-Script "Branch '$Branch' was not found in $from (or it could not be reached)." }
     & git -C $Src checkout -q --force --detach refs/verify/target
     if ($LASTEXITCODE) { Stop-Script 'git checkout failed.' }
@@ -153,8 +159,50 @@ function Set-Stack {
             Write-Host "Made a test value for $name"
         }
     }
+    Add-OwnSettings
     Assert-Isolated
     Add-DownloadCache
+}
+
+function Add-OwnSettings {
+    if (-not (Test-Path $SettingsFile)) {
+        Write-Text $SettingsFile "# Your own settings for the test copy, one NAME=value per line. Names: config/settings.toml.`n# Test values only, never one from production.`n"
+        return
+    }
+    $own = [ordered]@{ hrflow = @(); support = @() }
+    $values = [ordered]@{}
+    foreach ($line in [System.IO.File]::ReadAllLines($SettingsFile)) {
+        if ($line -match '^\s*(#|$)') { continue }
+        if ($line -notmatch '^\s*([A-Z][A-Z0-9_]*)=(.*)$') { Stop-Script "settings.env has a line that is not NAME=value." }
+        $name = $Matches[1]; $values[$name] = $Matches[2].Trim()
+        # These could connect the test copy to another database, or carry the key of another environment.
+        if ($name -match 'DATABASE_URL$|^(POSTGRES|SQLITE|BACKUP|TEST)_|^(DB_TYPE|SECRET_KEY|TOKEN_ENCRYPTION_KEY)$') {
+            Stop-Script "$name may not be set in settings.env: the test copy always uses its own database and keys."
+        }
+        $target = if ($name -like 'SUPPORT_*') { 'support' } else { 'hrflow' }
+        $own[$target] += $name
+    }
+    if (-not $values.Count) { return }
+
+    # Compose reads the values from these files, which stay outside the build folder so they never enter an image. The
+    # settings that the stack sets itself (addresses, database, fake Google) win over them.
+    $config = ((Invoke-Compose config --format json) -join "`n") | ConvertFrom-Json
+    if (-not $config) { Stop-Script 'The compose file of this branch is not valid.' }
+    $yaml = "services:`n"
+    foreach ($target in $own.Keys) {
+        if (-not $own[$target].Count) { continue }
+        $file = Join-Path $Root "settings.$target.env"
+        Write-Text $file (($own[$target] | ForEach-Object { "$_=$($values[$_])" }) -join "`n")
+        foreach ($service in $target, "$target-worker") {
+            if (-not $config.services.$service) { continue }
+            $yaml += "  ${service}:`n    env_file:`n      - path: '$($file.Replace('\', '/'))'`n        format: raw`n"
+        }
+        $fixed = $config.services.$target.environment.PSObject.Properties.Name
+        foreach ($name in $own[$target]) {
+            if ($fixed -contains $name) { Write-Warning "$name in settings.env is ignored: the test stack sets it." } else { Write-Host "Your setting: $name" }
+        }
+    }
+    Write-Text $SettingsCompose $yaml
 }
 
 function Assert-Isolated {
@@ -303,7 +351,7 @@ switch ($Command) {
         if ($LASTEXITCODE) { Stop-Script 'Could not remove the containers, so the folder was kept.' }
         foreach ($name in 'app', 'web', 'support') { & docker image rm "$Project-${name}:local" 2>&1 | Out-Null }
         Remove-Code
-        Remove-Item $EnvFile, $InfoFile, $BuildLog, $Marker -Force -ErrorAction SilentlyContinue
+        Remove-Item $EnvFile, $SettingsFile, "$Root\settings.hrflow.env", "$Root\settings.support.env", $InfoFile, $BuildLog, $Marker -Force -ErrorAction SilentlyContinue
         if (-not (Get-ChildItem $Root -Force | Select-Object -First 1)) { Remove-Item $Root -Force }
         Write-Host 'Removed.'
         $global:LASTEXITCODE = 0
