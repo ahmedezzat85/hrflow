@@ -1,6 +1,6 @@
 """Test-only start for HRFlow on the test stack (HRFLOW-TEST-STACK-ONLY). Never part of a production image.
 
-Does what the production entrypoint does (migrate, then one uvicorn worker), but first points HRFlow's Google
+Migrates and starts one uvicorn worker (production does these as two steps), but first points HRFlow's Google
 calls at the fake Google of deploy/test/fake-google. Production code has no setting for this: the addresses are
 replaced here, in this process only, by changing the module values HRFlow reads at call time.
 

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Applies database migrations, then starts the API. Alembic is the schema authority in production.
+# Starts the API. It never changes the database: migrations are a separate step (the "migrate" service in
+# docker-compose.yml), so the previous version can still start after a release changed the database.
+# docker-compose.yml sets the same command itself, because images up to v1.4.17 migrate in their own entrypoint.
 set -e
 cd /app
-echo "[entrypoint] Applying database migrations..."
-alembic upgrade head
 echo "[entrypoint] Starting HRFlow API..."
 # One worker on purpose. Payroll previews and the Idempotency-Key registry are held in process memory, so with two workers a
 # request can reach a worker that never saw the preview or the first request (lost bonuses, a retried transfer processed
