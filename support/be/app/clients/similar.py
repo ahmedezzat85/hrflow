@@ -17,10 +17,12 @@ The typed text is personal data: never log it, and never put it in an error or a
 """
 import re
 import unicodedata
+from collections import defaultdict
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from sqlalchemy import func, or_, select, union_all
+from sqlalchemy import Text, cast, column, func, or_, select, union, union_all
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
 from platform_kit.names import clean_name
@@ -30,6 +32,7 @@ from app.clients.search import BETWEEN_WORDS, NAMES, same_phone
 from app.clients.search_text import phone_to_compare, tax_number_to_compare
 
 MOST_SIMILAR = 5
+NAMES_AT_ONCE = 500
 CANDIDATE_NAME = 0.4  # pg_trgm, the whole names: "المثال" and "المثل" have 0.44
 CLOSE_WORD = 0.75
 MOST_WORDS = 6  # looked up one by one; the longest of all typed names
@@ -142,11 +145,15 @@ def _parts(word: str) -> list[str]:
     return patterns
 
 
-def candidates(names: list[str]):
-    """The condition for step 1. All of it can use the trigram index; the limit of `%` is set by `find_similar`."""
+def _word_patterns(names: list[str]) -> list[str]:
     words = {w for name in names for w in telling(name).words if len(w) > 1 and w not in COMMON}
     words = sorted(words, key=lambda w: (-len(w), w))[:MOST_WORDS]
-    patterns = dict.fromkeys(p for w in words for p in _parts(w))  # letters and digits only, see _NO_LETTER
+    return list(dict.fromkeys(p for w in words for p in _parts(w)))  # letters and digits only, see _NO_LETTER
+
+
+def candidates(names: list[str]):
+    """The condition for step 1. All of it can use the trigram index; the limit of `%` is set by `_configure`."""
+    patterns = _word_patterns(names)
     parts = []
     for column in NAMES:
         for name in names:
@@ -174,17 +181,61 @@ def find_similar(db: Session, name: str = "", name_ar: str = "", legal_name: str
     same_number = set(db.scalars(union_all(*numbers))) if numbers else set()
     wanted = [Client.id.in_(same_number)] if same_number else []
     if names:
-        # For this transaction only (the third argument), so nothing stays behind on a connection used again later.
-        # PostgreSQL does not know how slow these comparisons are and would read the whole table; the index is 3 to 30
-        # times faster with 5,000 clients.
-        db.execute(select(func.set_config("pg_trgm.similarity_threshold", str(CANDIDATE_NAME), True),
-                          func.set_config("enable_seqscan", "off", True)))
+        _configure(db)
         wanted.append(candidates(names))
     if not wanted:
         return []
+    rows = db.execute(select(Client.id, Client.name, Client.city, Client.archived_at, *NAMES).where(or_(*wanted)))
+    return _ranked(rows, names, same_number)
+
+
+def find_similar_names(db: Session, names: list[str]) -> dict[str, list[SimilarClient]]:
+    """``find_similar`` by name alone for many names, with a few questions to the database in all."""
+    cleaned = {name: clean_name(name.replace("\0", " ")) for name in names}
+    wanted = [n for n in dict.fromkeys(cleaned.values()) if n]
+    rows: dict[str, list] = defaultdict(list)
+    if wanted:
+        _configure(db)
+    for at in range(0, len(wanted), NAMES_AT_ONCE):
+        for row in db.execute(_candidates_of_each(wanted[at:at + NAMES_AT_ONCE])):
+            rows[row.typed].append(row)
+    ranked = {n: _ranked(rows[n], [n], set()) for n in wanted}
+    return {name: ranked.get(clean, []) for name, clean in cleaned.items()}
+
+
+def _candidates_of_each(names: list[str]):
+    """Step 1 for many names in one statement: the conditions of ``candidates``, each joined by itself so that every
+    one of them can use the trigram index."""
+
+    def asked(*columns: list[str]):
+        return func.unnest(*(cast(values, ARRAY(Text)) for values in columns)).table_valued(
+            *(column(name, Text) for name in ("name", "pattern")[:len(columns)])).render_derived(name="asked")
+
+    whole = asked(names)
+    pairs = [(n, p) for n in names for p in _word_patterns([n])]
+    part = asked([n for n, _ in pairs], [p for _, p in pairs])
+    found = union(*(
+        select(source.c.name.label("typed"), Client.id).select_from(source).join(Client, condition)
+        for c in NAMES for source, condition in (
+            (whole, c == whole.c.name), (whole, c.op("%", is_comparison=True)(whole.c.name)),
+            (part, c.regexp_match(part.c.pattern))))).subquery()
+    return select(found.c.typed, Client.id, Client.name, Client.city, Client.archived_at, *NAMES).join(
+        Client, Client.id == found.c.id)
+
+
+def _configure(db: Session) -> None:
+    # For this transaction only (the third argument), so nothing stays behind on a connection used again later.
+    # PostgreSQL does not know how slow these comparisons are and would read the whole table; the index is 3 to 30
+    # times faster with 5,000 clients.
+    db.execute(select(func.set_config("pg_trgm.similarity_threshold", str(CANDIDATE_NAME), True),
+                      func.set_config("enable_seqscan", "off", True)))
+
+
+def _ranked(rows, names: list[str], same_number: set[str]) -> list[SimilarClient]:
+    """Step 2: the candidates that really are similar, the closest first."""
     typed = [(n, telling(n)) for n in names]
     found = []
-    for row in db.execute(select(Client.id, Client.name, Client.city, Client.archived_at, *NAMES).where(or_(*wanted))):
+    for row in rows:
         best = None
         for saved in {row.name_clean, row.name_ar_clean, row.legal_name_clean} - {None}:
             saved_words = telling(saved)
