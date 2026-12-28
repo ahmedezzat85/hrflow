@@ -7,9 +7,10 @@ import { t } from "@/i18n";
 
 import { useSession } from "../session";
 
-const props = withDefaults(defineProps<{ primary?: boolean; link?: boolean; disabled?: boolean; type?: "button" | "submit" }>(), {
+const props = withDefaults(defineProps<{ primary?: boolean; link?: boolean; row?: boolean; disabled?: boolean; type?: "button" | "submit" }>(), {
   primary: false,
   link: false,
+  row: false,
   disabled: false,
   type: "button",
 });
@@ -26,10 +27,7 @@ const off = computed(() => props.disabled || session.savesBlocked);
     :title="session.savesBlocked ? t('signIn.savesOff') : undefined"
     :aria-describedby="session.savesBlocked ? 'sign-in-down' : undefined"
     :data-saves-off="session.savesBlocked ? 'true' : undefined"
-    :class="[
-      'rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50',
-      link ? 'text-accent-text underline' : primary ? 'px-4 py-2 bg-accent text-on-accent hover:enabled:underline' : 'px-4 py-2 border border-border bg-surface text-ink-strong hover:enabled:bg-bg-subtle',
-    ]"
+    :class="link ? 'link disabled:cursor-not-allowed disabled:opacity-60' : ['btn', primary ? 'btn-fill' : 'btn-outline', { 'btn-row': row }]"
     @click="$emit('click', $event)"
   >
     <slot />

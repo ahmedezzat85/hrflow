@@ -15,7 +15,7 @@ import ClientEdit from "./ClientEdit.vue";
 const props = defineProps<{ client: ClientPage }>();
 const emit = defineEmits<{ changed: [client: ClientPage]; addSite: [] }>();
 
-const BUTTON = "rounded-lg border border-field-outline bg-surface px-4 py-2 font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const BUTTON = "btn btn-outline";
 
 const edit = ref<InstanceType<typeof ClientEdit> | null>(null);
 const archive = ref<InstanceType<typeof ArchiveQuestion> | null>(null);

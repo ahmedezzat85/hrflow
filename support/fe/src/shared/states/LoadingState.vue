@@ -7,7 +7,7 @@ withDefaults(defineProps<{ rows?: number }>(), { rows: 6 });
 
 <template>
   <section
-    class="mx-auto max-w-5xl overflow-hidden rounded-xl border border-border bg-surface"
+    class="mx-auto max-w-5xl card overflow-hidden"
     aria-busy="true"
     data-state="loading"
   >
@@ -21,7 +21,7 @@ withDefaults(defineProps<{ rows?: number }>(), { rows: 6 });
       v-for="row in rows"
       :key="row"
       aria-hidden="true"
-      class="flex items-center gap-5 border-b border-border px-4 py-4 last:border-b-0"
+      class="flex items-center gap-5 border-b border-fv-line px-4 py-4 last:border-b-0"
     >
       <span class="size-8 shrink-0 animate-pulse rounded-lg bg-bg-subtle" />
       <span class="h-2.5 w-1/5 animate-pulse rounded-full bg-bg-subtle" />

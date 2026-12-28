@@ -1,0 +1,7 @@
+The heart with a pulse line (the HRFlow logo)
+
+"heart-pulse" from Font Awesome Free 6.5.1, by Fonticons, Inc.
+Source: https://fontawesome.com/icons/heart-pulse
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Changes: the drawing is unchanged; its size and colour are set by the page.

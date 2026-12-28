@@ -15,22 +15,25 @@ defineProps<{
   <section
     :role="role"
     :class="[
-      'mx-auto flex max-w-3xl flex-col items-center gap-3 rounded-xl border bg-surface px-6 py-12 text-center',
-      tone === 'danger' ? 'border-danger' : 'border-border',
+      'mx-auto flex max-w-3xl flex-col items-center gap-3 card px-6 py-12 text-center',
+      tone === 'danger' ? 'border-danger' : '',
     ]"
   >
     <span
       :class="[
-        'grid size-14 place-items-center rounded-xl text-2xl',
+        'tile size-12',
         tone === 'danger' ? 'bg-fv-area-orange-bg text-fv-area-orange-ink' : 'bg-fv-area-blue-bg text-fv-area-blue-ink',
       ]"
     >
-      <AppIcon :name="icon" />
+      <AppIcon
+        :name="icon"
+        class="size-6"
+      />
     </span>
-    <h2 class="text-lg font-semibold text-ink-strong">
+    <h2 class="text-lg">
       {{ title }}
     </h2>
-    <p class="max-w-md text-text-muted">
+    <p class="max-w-md text-ink-muted">
       {{ text }}
     </p>
     <div class="mt-1 flex gap-2">

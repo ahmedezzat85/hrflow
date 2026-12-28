@@ -31,7 +31,7 @@ defineExpose({ open: () => dialog.value?.open(), close: () => dialog.value?.clos
     <template #buttons>
       <button
         type="button"
-        class="rounded-lg px-4 py-2 font-semibold text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+        class="btn btn-quiet"
         @click="dialog?.close()"
       >
         {{ t("client.cancel") }}

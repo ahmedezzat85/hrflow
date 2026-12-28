@@ -46,24 +46,24 @@ defineExpose({ open, close });
     ref="dialog"
     :aria-labelledby="`${id}-title`"
     :aria-describedby="`${id}-text`"
-    class="m-auto w-[40rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface p-0 text-left text-text shadow-lg backdrop:bg-fv-scrim max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+    class="dialog w-[40rem] max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
     @close="onClose"
   >
     <div
       v-if="shown"
       class="flex max-h-[calc(100dvh-4rem)] flex-col max-sm:h-full max-sm:max-h-none"
     >
-      <div class="flex items-start gap-3 border-b border-border p-5">
+      <div class="dialog-head">
         <span
           aria-hidden="true"
-          :class="['grid size-10 shrink-0 place-items-center rounded-lg', COLOURS[icon]]"
+          :class="['tile tile-large', COLOURS[icon]]"
         >
           <AppIcon :name="icon" />
         </span>
         <div class="min-w-0 grow">
           <h2
             :id="`${id}-title`"
-            class="text-lg font-semibold text-ink-strong"
+            class="dialog-title"
           >
             {{ title }}
           </h2>
@@ -76,17 +76,17 @@ defineExpose({ open, close });
         </div>
         <button
           type="button"
-          class="grid size-8 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+          class="btn-icon"
           :aria-label="t('clientSearch.close')"
           @click="close"
         >
           <AppIcon name="close" />
         </button>
       </div>
-      <div class="min-h-0 grow overflow-y-auto p-5">
+      <div class="dialog-body min-h-0 grow overflow-y-auto">
         <slot />
       </div>
-      <div class="flex justify-end gap-2 border-t border-border px-5 py-4">
+      <div class="dialog-foot">
         <slot name="buttons" />
       </div>
     </div>

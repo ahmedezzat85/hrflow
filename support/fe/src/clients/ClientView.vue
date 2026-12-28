@@ -145,7 +145,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
     >
       <RouterLink
         :to="{ name: 'contracts-clients' }"
-        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        class="link"
       >
         {{ t("clients.title") }}
       </RouterLink>
@@ -157,7 +157,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
       @changed="said = null; show($event)"
       @add-site="sites?.add()"
     />
-    <h2 class="break-words text-xl font-bold text-ink-strong">
+    <h2 class="break-words text-xl">
       <bdi>{{ client.name }}</bdi>
       <bdi
         v-if="client.name_ar"
@@ -180,7 +180,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
     </p>
     <p
       v-if="client.archived_at"
-      class="mt-4 flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
+      class="mt-4 flex items-center gap-3 card p-4"
       data-testid="client-archived"
     >
       <AppIcon name="info" />{{ archivedText }}
@@ -217,12 +217,12 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
     <div
       v-if="outdated"
       role="alert"
-      class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4"
+      class="mt-4 flex flex-wrap items-center gap-3 card p-4"
     >
       {{ t("client.outdated") }}
       <button
         type="button"
-        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        class="link"
         @click="readAgain(client.id)"
       >
         {{ t("states.retry") }}
@@ -245,12 +245,12 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
     />
 
     <section
-      class="mt-5 rounded-xl border border-border bg-surface p-4"
+      class="mt-5 card p-4"
       aria-labelledby="client-details"
     >
       <h3
         id="client-details"
-        class="mb-2 font-bold text-ink-strong"
+        class="card-title mb-2"
       >
         {{ t("client.details") }}
       </h3>

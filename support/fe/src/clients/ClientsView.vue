@@ -50,7 +50,7 @@ onMounted(load);
     >
       <NewClient @open="choose" />
     </div>
-    <h2 class="text-lg font-bold text-ink-strong">
+    <h2 class="text-lg">
       {{ t("clients.title") }}
     </h2>
     <p class="mb-5 text-sm text-ink-muted">
@@ -80,28 +80,28 @@ onMounted(load);
       />
       <section
         v-else
-        class="rounded-xl border border-border bg-surface p-4"
+        class="card overflow-hidden"
         aria-labelledby="added-last"
       >
         <h3
           id="added-last"
-          class="mb-3 font-bold text-ink-strong"
+          class="card-title px-4 pb-1 pt-3.5"
         >
           {{ t("clients.addedLast") }}
         </h3>
         <table class="w-full text-left text-text">
-          <thead class="text-sm text-ink-label max-sm:sr-only">
-            <tr class="border-b border-border">
-              <th class="px-2 py-2 font-semibold">
+          <thead class="max-sm:sr-only">
+            <tr class="border-b border-fv-line">
+              <th class="table-head first:pl-4">
                 {{ t("clients.client") }}
               </th>
-              <th class="px-2 py-2 font-semibold">
+              <th class="table-head first:pl-4">
                 {{ t("clients.city") }}
               </th>
-              <th class="px-2 py-2 font-semibold">
+              <th class="table-head first:pl-4">
                 {{ t("clients.added") }}
               </th>
-              <th class="px-2 py-2">
+              <th class="table-head">
                 <span class="sr-only">{{ t("clients.actions") }}</span>
               </th>
             </tr>
@@ -110,9 +110,9 @@ onMounted(load);
             <tr
               v-for="client in added"
               :key="client.id"
-              class="border-b border-border last:border-b-0 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:py-2"
+              class="border-b border-fv-line last:border-b-0 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:py-2"
             >
-              <td class="min-w-0 px-2 py-2.5 max-sm:py-1">
+              <td class="min-w-0 px-3 py-2.5 first:pl-4 max-sm:py-1">
                 <span class="flex items-center gap-3">
                   <ClientInitials
                     :id="client.id"
@@ -127,19 +127,19 @@ onMounted(load);
                   </span>
                 </span>
               </td>
-              <td class="px-2 py-2.5 max-sm:col-start-1 max-sm:row-start-2 max-sm:py-0 max-sm:text-sm">
+              <td class="px-3 py-2.5 max-sm:col-start-1 max-sm:pl-4 max-sm:row-start-2 max-sm:py-0 max-sm:text-sm">
                 {{ client.city }}
               </td>
-              <td class="px-2 py-2.5 max-sm:col-start-1 max-sm:row-start-3 max-sm:py-0 max-sm:text-sm">
+              <td class="px-3 py-2.5 max-sm:col-start-1 max-sm:pl-4 max-sm:row-start-3 max-sm:py-0 max-sm:text-sm">
                 {{ shortDate(client.added_at) }}<template v-if="client.added_by">
                   · {{ client.added_by }}
                 </template>
               </td>
-              <td class="px-2 py-2.5 text-right max-sm:col-start-2 max-sm:row-start-1">
+              <td class="px-3 py-2.5 pr-4 text-right max-sm:col-start-2 max-sm:row-start-1">
                 <RouterLink
                   :to="{ name: 'contracts-client', params: { id: client.id } }"
                   :aria-label="t('clients.viewLabel', { name: client.name })"
-                  class="inline-block rounded-lg border border-field-outline px-3 py-1.5 font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+                  class="btn btn-outline btn-row"
                 >
                   {{ t("clients.view") }}
                 </RouterLink>

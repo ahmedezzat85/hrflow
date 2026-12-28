@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
   <div>
     <label
       :for="id"
-      :class="labelHidden && !phone ? 'sr-only' : 'mb-1.5 block text-sm font-semibold text-ink-label'"
+      :class="labelHidden && !phone ? 'sr-only' : 'field-label'"
     >{{ label }}</label>
     <div class="relative">
       <AppIcon
@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
         spellcheck="false"
         maxlength="255"
         :placeholder="t('clientSearch.hint')"
-        class="w-full rounded-lg border border-field-outline bg-surface py-2.5 pl-10 pr-3 text-ink-strong placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
+        class="field md:min-h-10 pl-10"
         data-testid="client-search"
         @keydown="onKey"
       >
@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
       {{ t("clientSearch.keptPhone") }} <bdi>{{ phone }}</bdi>
     </p>
     <div
-      :class="['mt-1.5 overflow-hidden rounded-lg', open ? 'border border-border bg-surface' : '']"
+      :class="['mt-1.5 overflow-hidden rounded-lg', open ? 'border border-fv-line bg-surface' : '']"
       data-testid="client-results"
       :data-search="state"
     >
@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
         <button
           v-if="state === 'failed'"
           type="button"
-          class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+          class="link"
           @click="ask"
         >
           {{ t("states.retry") }}
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
                 :is="part.hit ? 'mark' : 'span'"
                 v-for="(part, i) in matchParts(client.name, typed)"
                 :key="i"
-                :class="part.hit ? 'rounded-sm bg-warning-soft text-inherit' : ''"
+                :class="part.hit ? 'rounded bg-warning-soft text-inherit' : ''"
               >{{ part.text }}</component></bdi>
               <bdi
                 v-if="client.name_ar"
@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
           <kbd
             v-if="n === active"
             aria-hidden="true"
-            class="shrink-0 rounded border border-border bg-surface px-1.5 font-body text-xs text-ink-muted max-sm:hidden"
+            class="shrink-0 rounded border border-fv-line bg-surface px-1.5 font-body text-xs text-ink-muted max-sm:hidden"
           >{{ t("clientSearch.enter") }}</kbd>
         </li>
         <li
@@ -303,7 +303,7 @@ onBeforeUnmount(() => {
           @mousemove="active = clients.length + n"
           @click="chooseRow(clients.length + n)"
         >
-          <span class="grid size-9 shrink-0 place-items-center text-fv-area-orange-ink"><AppIcon name="warning" /></span>
+          <span class="tile text-fv-area-orange-ink"><AppIcon name="warning" /></span>
           <span class="min-w-0 grow">
             <bdi class="block break-words font-semibold text-ink-strong">{{ client.city
               ? t("clientSearch.similarCity", { name: client.name, city: client.city })
@@ -333,7 +333,7 @@ onBeforeUnmount(() => {
         >
           <span
             aria-hidden="true"
-            class="grid size-9 shrink-0 place-items-center rounded-lg bg-fv-area-blue-bg text-fv-area-blue-ink"
+            class="tile bg-fv-area-blue-bg text-fv-area-blue-ink"
           ><AppIcon name="plus" /></span>
           <span class="min-w-0 grow">
             <span class="block truncate font-semibold text-ink-strong">{{
@@ -347,13 +347,13 @@ onBeforeUnmount(() => {
           <kbd
             v-if="active === addAt"
             aria-hidden="true"
-            class="shrink-0 rounded border border-border bg-surface px-1.5 font-body text-xs text-ink-muted max-sm:hidden"
+            class="shrink-0 rounded border border-fv-line bg-surface px-1.5 font-body text-xs text-ink-muted max-sm:hidden"
           >{{ t("clientSearch.enter") }}</kbd>
         </li>
       </ul>
       <p
         v-if="addRow && !mayAdd"
-        class="border-t border-border px-3 py-2 text-sm text-ink-muted"
+        class="border-t border-fv-line px-3 py-2 text-sm text-ink-muted"
         data-testid="cannot-add"
       >
         {{ t("clientSearch.cannotAdd") }}

@@ -17,7 +17,10 @@ const session = useSession();
     data-sign-in="unavailable"
     class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-warning-border bg-warning-bg px-4 py-3"
   >
-    <span class="text-xl text-warning-text"><AppIcon name="warning" /></span>
+    <span class="text-warning-text"><AppIcon
+      name="warning"
+      class="size-5"
+    /></span>
     <div class="min-w-0 flex-1">
       <p class="font-semibold text-ink-strong">
         {{ t("signIn.downTitle") }}
@@ -28,7 +31,7 @@ const session = useSession();
     </div>
     <button
       type="button"
-      class="rounded-lg border border-border bg-surface px-4 py-2 font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+      class="btn btn-outline"
       :disabled="session.checking"
       @click="session.check()"
     >
@@ -41,7 +44,7 @@ const session = useSession();
     data-sign-in="back"
     class="mb-4 flex items-center gap-3 rounded-xl border border-success bg-success-soft px-4 py-3"
   >
-    <span class="grid size-9 place-items-center rounded-full bg-surface text-success"><AppIcon name="check" /></span>
+    <span class="tile bg-surface text-success"><AppIcon name="check" /></span>
     <div class="min-w-0 flex-1">
       <p class="font-semibold text-success">
         {{ t("signIn.backTitle") }}

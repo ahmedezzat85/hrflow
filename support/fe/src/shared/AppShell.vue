@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="min-h-screen bg-bg text-text"
+    class="min-h-screen bg-fv-canvas text-text"
     @keydown="onKey"
   >
     <template v-if="session.status === 'ready' && session.person">
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
           <button
             v-if="drawerOpen"
             type="button"
-            class="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-surface text-text md:hidden"
+            class="btn-icon absolute right-2 top-2 bg-surface md:hidden"
             :aria-label="t('menu.closeLabel')"
             @click="closeDrawer()"
           >
@@ -168,11 +168,11 @@ onBeforeUnmount(() => {
           class="flex min-w-0 flex-1 flex-col"
           :inert="drawerOpen || undefined"
         >
-          <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-surface px-4 py-3 md:px-6">
+          <header class="sticky top-0 z-20 flex items-center min-h-13 gap-2.5 border-b border-fv-line bg-surface px-4 py-1 md:px-5">
             <button
               ref="burger"
               type="button"
-              class="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-semibold md:hidden"
+              class="btn btn-outline md:hidden"
               :aria-label="t('menu.openLabel')"
               :aria-expanded="drawerOpen ? 'true' : 'false'"
               aria-controls="app-menu"
@@ -183,18 +183,18 @@ onBeforeUnmount(() => {
             </button>
             <span
               v-if="page"
-              class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text max-sm:hidden"
+              class="tile bg-brand-tint text-accent-text max-sm:hidden"
             >
               <AppIcon :name="page.icon" />
             </span>
-            <h1 class="min-w-0 truncate text-lg font-bold text-ink-strong">
+            <h1 class="min-w-0 truncate text-lg">
               {{ pageTitle }}
             </h1>
-            <span class="text-sm text-text-muted max-sm:hidden">{{ appTitle }}</span>
+            <span class="text-sm text-ink-muted max-sm:hidden">{{ appTitle }}</span>
             <span class="grow" />
             <FindClient v-if="app === 'desk' && mayOpenApp && perms.has('contracts.client.read')" />
             <span
-              class="max-w-48 truncate text-right font-semibold text-ink-strong max-md:hidden"
+              class="max-w-48 truncate text-right text-sm font-semibold text-ink-strong max-md:hidden"
               data-testid="person-name"
             >{{ session.person.name }}</span>
             <AccountMenu :name="session.person.name" />
@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
           <main
             id="main"
             tabindex="-1"
-            class="flex-1 p-4 outline-none md:p-6"
+            class="flex-1 p-4 outline-none md:px-7"
           >
             <SignInBanner />
             <NoAccessState

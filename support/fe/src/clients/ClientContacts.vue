@@ -19,7 +19,7 @@ type Contact = ClientPage["contacts"][number];
 const props = defineProps<{ client: ClientPage; mayChange: boolean }>();
 const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said] }>();
 
-const ROW_BUTTON = "rounded-lg border border-field-outline bg-surface px-3 py-1.5 text-sm font-semibold text-ink-strong hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const ROW_BUTTON = "btn btn-outline btn-row";
 
 const severalSites = computed(() => props.client.sites.length > 1);
 const columns = computed(() => (severalSites.value
@@ -70,13 +70,13 @@ defineExpose({ makeMain });
     :text="notice"
   />
   <section
-    class="mt-5 rounded-xl border border-border bg-surface p-4"
+    class="mt-5 card p-4"
     aria-labelledby="client-contacts"
   >
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <h3
         id="client-contacts"
-        class="font-bold text-ink-strong"
+        class="card-title"
       >
         {{ t("client.contacts") }}
       </h3>
@@ -106,7 +106,7 @@ defineExpose({ makeMain });
       <li
         v-for="contact in client.contacts"
         :key="contact.id"
-        :class="['grid gap-x-4 gap-y-2 border-t border-border py-3', columns]"
+        :class="['grid gap-x-4 gap-y-2 border-t border-fv-line py-3', columns]"
       >
         <span class="min-w-0 break-words">
           <bdi class="font-semibold text-ink-strong">{{ contact.name }}</bdi>

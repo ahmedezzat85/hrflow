@@ -19,7 +19,7 @@ defineEmits<{ retry: [] }>();
   >
     <button
       type="button"
-      class="rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="btn btn-fill"
       @click="$emit('retry')"
     >
       {{ t("states.retry") }}

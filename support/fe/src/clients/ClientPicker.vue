@@ -134,7 +134,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
     </p>
   </div>
   <div v-else>
-    <div class="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
+    <div class="flex flex-wrap items-center gap-3 rounded-lg border border-fv-line p-3">
       <ClientInitials
         :id="client.id"
         :name="client.name"
@@ -153,7 +153,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       <button
         ref="change"
         type="button"
-        class="rounded-lg px-3 py-1.5 font-semibold text-accent-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+        class="btn btn-link"
         @click="leave"
       >
         {{ t("clientSearch.change") }}
@@ -177,7 +177,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       <button
         type="button"
         data-discards
-        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        class="link"
         @click="reset"
       >
         {{ t("clientSearch.changeAnyway") }}
@@ -191,7 +191,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       {{ t("clientSearch.sitesFailed") }}
       <button
         type="button"
-        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        class="link"
         @click="loadSites(client)"
       >
         {{ t("states.retry") }}

@@ -26,7 +26,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ saved: [saved: Saved] }>();
 
-const CONTROL = "block w-full rounded-lg border border-field-outline bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent";
+const CONTROL = "field";
 
 const id = useId();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
@@ -120,10 +120,10 @@ defineExpose({ open });
           <template v-else>
             <label
               :for="`${id}-${field.key}`"
-              class="mb-1 block text-sm font-semibold text-ink-label"
+              class="field-label"
             >
               {{ field.label }}
-              <span class="ml-1 text-xs font-normal text-ink-muted">{{ t(field.required ? "client.required" : "client.optional") }}</span>
+              <span class="field-note">{{ t(field.required ? "client.required" : "client.optional") }}</span>
             </label>
             <select
               v-if="field.kind === 'select'"
@@ -178,7 +178,7 @@ defineExpose({ open });
     <template #buttons>
       <button
         type="button"
-        class="rounded-lg px-4 py-2 font-semibold text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+        class="btn btn-quiet"
         @click="dialog?.close()"
       >
         {{ other ? t("conflict.discard") : t("client.cancel") }}

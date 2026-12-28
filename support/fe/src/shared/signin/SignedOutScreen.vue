@@ -7,6 +7,7 @@ import { useRoute, useRouter } from "vue-router";
 import { t } from "@/i18n";
 
 import { signInAddress } from "../session";
+import AppLogo from "../AppLogo.vue";
 
 defineProps<{ page: string }>();
 
@@ -20,19 +21,19 @@ const href = computed(() => signInAddress(base + route.fullPath.split("#")[0]));
 
 <template>
   <div
-    class="flex min-h-screen bg-bg"
+    class="flex min-h-screen"
     data-state="signed-out"
   >
     <aside class="hidden w-1/2 flex-col justify-center gap-4 bg-brand px-16 text-fv-on-brand bg-(image:--brand-gradient) md:flex">
-      <span class="grid size-12 place-items-center rounded-xl bg-fv-hero-tile font-bold">{{ t("signIn.brandShort") }}</span>
-      <p class="text-3xl font-bold">
+      <span class="grid size-12 place-items-center rounded-xl bg-fv-hero-tile"><AppLogo class="size-7" /></span>
+      <p class="font-head text-2xl font-bold">
         {{ t("signIn.brandName") }}
       </p>
       <p>{{ t("signIn.brandLine") }}</p>
     </aside>
     <main class="flex flex-1 items-center justify-center p-6">
-      <section class="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-surface px-6 py-5 text-center">
-        <h1 class="text-lg font-bold text-ink-strong">
+      <section class="flex max-w-sm flex-col items-center gap-3 card px-6 py-5 text-center">
+        <h1 class="text-lg">
           {{ t("signIn.signedOutTitle") }}
         </h1>
         <p class="text-text">
@@ -40,9 +41,9 @@ const href = computed(() => signInAddress(base + route.fullPath.split("#")[0]));
         </p>
         <a
           :href="href"
-          class="rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="btn btn-fill"
         >{{ t("signIn.signInButton") }}</a>
-        <p class="text-sm text-text-muted">
+        <p class="text-sm text-ink-muted">
           {{ t("signIn.onceForAll") }}
         </p>
       </section>

@@ -123,10 +123,10 @@ defineExpose({ finish: () => store(), pending });
       >
         <label
           :for="`${id}-${field.key}`"
-          class="mb-1 block text-sm font-semibold text-ink-label"
+          class="field-label"
         >
           {{ t(field.label) }}
-          <span class="ml-1 text-xs font-normal text-ink-muted">{{ t("client.optional") }}</span>
+          <span class="field-note">{{ t("client.optional") }}</span>
         </label>
         <input
           :id="`${id}-${field.key}`"
@@ -138,7 +138,7 @@ defineExpose({ finish: () => store(), pending });
           :aria-describedby="changed.includes(field.key) ? `${id}-${field.key}-saved` : undefined"
           dir="auto"
           autocomplete="off"
-          class="block w-full rounded-lg border border-field-outline bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent"
+          class="field"
           @keydown.enter.prevent="$event.isComposing || store()"
         >
         <SavedValue
@@ -170,7 +170,7 @@ defineExpose({ finish: () => store(), pending });
       <button
         v-if="other"
         type="button"
-        class="rounded-lg px-4 py-2 font-semibold text-text hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+        class="btn btn-quiet"
         @click="answerMessage(false)"
       >
         {{ t("conflict.discard") }}
