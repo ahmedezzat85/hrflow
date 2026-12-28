@@ -30,6 +30,12 @@ class ProductsService:
             created_at=p.created_at,
         )
 
+    @staticmethod
+    def _refuse_blank(data: dict) -> None:
+        for field, label in (("name", "Product name"), ("code", "Product code")):
+            if data.get(field) is not None and not data[field].strip():
+                raise HTTPException(status_code=422, detail=f"{label} is required.")
+
     def _validate(self, data: dict) -> None:
         if data.get("product_type") is not None and data["product_type"] not in PRODUCT_TYPES:
             raise HTTPException(status_code=400, detail=f"Invalid product_type. Must be one of: {', '.join(PRODUCT_TYPES)}")
@@ -56,6 +62,7 @@ class ProductsService:
 
     def create_product(self, payload: ProductCreate, created_by: Optional[str] = None) -> ProductResponse:
         data = payload.model_dump()
+        self._refuse_blank(data)
         self._validate(data)
         if self.repo.get_by_code(data["code"]):
             raise HTTPException(status_code=400, detail=f"Product code '{data['code'].strip().upper()}' already exists")
@@ -66,6 +73,7 @@ class ProductsService:
         if not current:
             raise HTTPException(status_code=404, detail=f"Product {product_id} not found")
         data = payload.model_dump(exclude_unset=True)
+        self._refuse_blank(data)
         eff_acc = data.get("default_receiving_account_id", current.default_receiving_account_id)
         eff_cur = data.get("default_currency") or current.default_currency
         self._validate({"product_type": data.get("product_type"), "default_currency": eff_cur, "default_receiving_account_id": eff_acc})
