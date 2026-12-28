@@ -475,3 +475,22 @@ def test_cancelled_cover_is_judged_the_same_before_and_after_its_start(  # noqa:
     for day in ("2026-12-28", "2026-12-31"):
         today(day)
         assert _messages(_preview(officer, _first_year(start_date="2026-12-01"))) == expected, day
+
+
+def test_a_stale_new_client_is_refused_once_the_name_is_saved(db, officer, pacs):  # noqa: F811
+    _client(db, "Example Hospital")
+    rows = [_row(client="Example Hosp.")]
+    key = _preview(officer, *rows)["choices"][0]["key"]
+    assert _preview(officer, *rows, choices={key: "new"})["choices"][0]["chosen"] == "new"
+    _client(db, "Example Hosp.")  # saved between the two checks: it is now the one exact match
+    assert _post(officer, *rows, choices={key: "new"}).status_code == 409
+    assert _preview(officer, *rows)["choices"] == []
+
+
+def test_a_free_first_year_shows_its_own_end_and_refuses_another(db, officer, pacs):  # noqa: F811
+    free = dict(situation="Free first year", contract_reference=None, currency=None, amount=None, start_date="2028-03-14")
+    answer = _preview(officer, _row(**free, end_date=None), _row(site="Two", **free | {"end_date": "2029-03-13"}),
+                      _row(site="Three", **free | {"end_date": "2030-01-01"}))
+    assert [row["end_date"] for row in answer["rows"]] == ["2029-03-13"] * 3
+    assert _statuses(answer)[2] == "error" and "error" not in _statuses(answer)[:2]
+    assert _messages(answer, 2) == ["A free first year ends on 13/03/2029. Leave it empty or type that day"]

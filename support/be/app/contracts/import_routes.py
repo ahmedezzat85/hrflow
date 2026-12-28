@@ -13,11 +13,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.contracts.free_year import free_year_end
 from app.contracts.import_file import MAX_BYTES, ImportFileError, read_sheet
 from app.clients import api as clients
 from app.contracts import import_save
 from app.contracts.import_preview import UnknownChoice, preview, seen_token
-from app.contracts.import_rows import check_rows
+from app.contracts.import_rows import ImportRow, check_rows
 from app.contracts.import_template import SITUATIONS, build_template
 from app.contracts.money import CURRENCIES
 from app.service.sign_in import SignedIn, require_permission
@@ -95,6 +96,13 @@ class ImportAnswer(BaseModel):
     without_contract: int
 
 
+def _end(row: ImportRow) -> dt.date | None:
+    """The end to show: a free first year has its own, whether or not the file gives it."""
+    if row.situation == "free_first_year" and row.start_date:
+        return free_year_end(row.start_date)
+    return row.end_date
+
+
 @router.get("/template", response_class=Response, responses={200: {"content": {XLSX: {}}}})
 def template(_who: SignedIn = Depends(WRITE)):
     return Response(build_template(CURRENCIES), media_type=XLSX,
@@ -128,7 +136,7 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
     answer = [Row(number=f.row.number, client=f.row.client, site=f.row.site, product=f.row.product,
                   situation=titles.get(f.row.situation), situation_key=f.row.situation,
                   reference=f.row.reference, start_date=f.row.start_date,
-                  end_date=f.row.end_date, currency=f.row.currency,
+                  end_date=_end(f.row), currency=f.row.currency,
                   amount=None if f.row.amount is None else str(f.row.amount), status=f.status,
                   problems=[Problem(column=p.column, message=p.message) for p in f.row.problems], notes=f.notes)
               for f in found.rows]

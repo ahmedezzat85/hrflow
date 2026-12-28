@@ -40,6 +40,7 @@ const bad = () => [
   row(7, { status: "error", start_date: null, end_date: null, problems: [
     { column: "Product", message: "Unknown product. Products come from HRFlow" },
     { column: "Start date", message: "Not a date. Type it as 2026-07-01 or 01/07/2026" }] }),
+  row(8, { status: "error", start_date: null, problems: [{ column: "Start date", message: "Start date is missing" }] }),
 ];
 
 /** Answers the session and the preview, one reply for each check; the bodies sent are kept. */
@@ -84,6 +85,7 @@ for (const theme of THEMES) {
     await expect(line(page, 4)).toContainText("skipped");
     await expect(line(page, 5)).toContainText("It will not be changed");
     await expect(page.getByTestId("managers-note")).toContainText("1 row is cloud or free cover");
+    await expect(page.getByTestId("managers-note")).toContainText("no further approval is needed. Its dates still apply.");
     await expect(page.getByText("2 rows are new, 1 is already here, 1 was changed since it was imported.")).toBeVisible();
     await expect(page.getByText("Mansoura · already in HRFlow")).toBeVisible();
     await expect(page.getByText("from rows 2 and 3")).toBeVisible();
@@ -102,10 +104,11 @@ for (const theme of THEMES) {
     await useTheme(page, theme);
     await open(page, [{ body: answer(bad()) }]);
     await pick(page);
-    await expect(page.getByTestId("errors-banner")).toContainText("2 rows have errors, so nothing can be imported");
-    await expect(page.locator("tbody tr")).toHaveCount(2);
+    await expect(page.getByTestId("errors-banner")).toContainText("3 rows have errors, so nothing can be imported");
+    await expect(page.locator("tbody tr")).toHaveCount(3);
     await expect(line(page, 3)).toContainText("site is empty");
-    await expect(line(page, 7)).toContainText("start date is empty");
+    await expect(line(page, 7)).not.toContainText("start date is empty"); // unreadable, not empty
+    await expect(line(page, 8)).toContainText("start date is empty");
     await expect(line(page, 7).getByText("Unknown product", { exact: true })).toBeVisible();
     await expect(line(page, 7)).toContainText("Products come from HRFlow");
     await expect(line(page, 7)).toContainText("Start date · Type it as 2026-07-01 or 01/07/2026");
@@ -139,4 +142,70 @@ test("a file that cannot be read says why, and a choice out of date is asked aga
   await expect(page.getByRole("alert")).toContainText("your choices were reset");
   expect(sent[3]?.choices).toEqual({});
   await expect(page.getByRole("radio", { name: /^Use/ })).toBeChecked();
+});
+
+/** Holds each answer of the preview until it is let go; counts the checks sent. */
+async function held(page: Page) {
+  const state = { sent: 0, answers: [] as ((status: number, body: unknown) => Promise<void>)[] };
+  await page.route("**/api/session", (route) => route.fulfill({ json: sessionFor("manager") }));
+  await page.route("**/api/contracts/import/preview", (route) => {
+    state.sent += 1;
+    // A request the page has given up can no longer be answered.
+    state.answers.push((status, body) => route.fulfill({ status, json: body }).catch(() => {}));
+  });
+  await page.goto("/contracts/import");
+  await page.getByTestId("account-button").waitFor();
+  return state;
+}
+
+const leave = (page: Page) => page.getByRole("link", { name: "Dashboard" }).click();
+
+test("while a choice is checked, the earlier result is not shown; a stale choice is reset", async ({ page }) => {
+  const state = await held(page);
+  await pick(page);
+  await expect.poll(() => state.sent).toBe(1);
+  await state.answers[0]!(200, answer(good(), "c1"));
+  await expect(line(page, 2)).toBeVisible();
+  await page.getByRole("radio", { name: /^New client/ }).check();
+  await expect.poll(() => state.sent).toBe(2);
+  await expect(page.getByText("Checking your file")).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+  await expect(page.getByText("rows are new")).toHaveCount(0);
+  await state.answers[1]!(409, { detail: "choices out of date" });
+  await expect.poll(() => state.sent).toBe(3);
+  await state.answers[2]!(200, answer(good()));
+  await expect(page.getByRole("alert")).toContainText("your choices were reset");
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(line(page, 2)).toBeVisible();
+});
+
+test("leaving the page while a choice is checked sends nothing more", async ({ page }) => {
+  const state = await held(page);
+  await pick(page);
+  await expect.poll(() => state.sent).toBe(1);
+  await state.answers[0]!(200, answer(good(), "c1"));
+  await page.getByRole("radio", { name: /^New client/ }).check();
+  await expect.poll(() => state.sent).toBe(2);
+  const given = page.waitForEvent("requestfailed");
+  await leave(page);
+  await given;
+  await state.answers[1]!(409, { detail: "choices out of date" });
+  await page.waitForTimeout(300);
+  expect(state.sent).toBe(2);
+});
+
+test("leaving the page while the file is read sends nothing", async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = FileReader.prototype.readAsDataURL;
+    FileReader.prototype.readAsDataURL = function (blob: Blob) {
+      window.addEventListener("read-now", () => read.call(this, blob), { once: true });
+    };
+  });
+  const state = await held(page);
+  await pick(page);
+  await leave(page);
+  await expect(page.getByTestId("import-file")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("read-now")));
+  await page.waitForTimeout(300);
+  expect(state.sent).toBe(0);
 });

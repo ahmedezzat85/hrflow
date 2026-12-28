@@ -12,12 +12,14 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const day = (iso: string) => DAY.format(new Date(iso));
 
-/** "1 Jul 2026 to 30 Jun 2027", "from 3 Mar 2026", "until 30 Jun 2027", or what is missing. */
+/** "1 Jul 2026 to 30 Jun 2027", "from 3 Mar 2026", "until 30 Jun 2027", or that the start date is missing. */
 export function dates(row: Row): string {
+  // The server says when a needed start date is empty; one that cannot be read, or is not needed, is not "empty".
+  if (row.problems.some((p) => p.message === "Start date is missing")) return t("import.startEmpty");
   if (row.start_date && row.end_date) return t("import.range", { start: day(row.start_date), end: day(row.end_date) });
   if (row.start_date) return t("import.from", { start: day(row.start_date) });
   if (row.end_date) return t("import.until", { end: day(row.end_date) });
-  return row.status === "error" ? t("import.startEmpty") : "";
+  return "";
 }
 
 const NO_PRICE = ["cloud", "free", "free_first_year"];

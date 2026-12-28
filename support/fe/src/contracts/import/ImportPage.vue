@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Import (CON-9a): choose a spreadsheet and see what each row would do. Nothing is saved; saving is CON-9b.
 // The file stays in this page's memory only, to be checked again when a client is chosen.
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
@@ -25,13 +25,28 @@ const noAccess = ref(false);
 const message = ref("");
 let content = "";
 let choices: Record<string, string> = {};
+// Each file and each choice is a new run. What an older run still has on its way is dropped.
+let run = 0;
+let request: AbortController | null = null;
+
+function newRun(): number {
+  request?.abort();
+  return ++run;
+}
+
+onBeforeUnmount(() => {
+  newRun();
+  content = "";
+});
 
 /** Checks the file with the choices made so far. Choices that no longer fit are dropped and the file checked again. */
-async function check(): Promise<void> {
+async function check(mine: number): Promise<void> {
   busy.value = true;
+  request = new AbortController();
   try {
     const { data, error, response } = await api.POST("/api/contracts/import/preview",
-      { body: { file: content, choices } });
+      { body: { file: content, choices }, signal: request.signal });
+    if (mine !== run) return;
     if (data) {
       found.value = data;
       return;
@@ -39,7 +54,7 @@ async function check(): Promise<void> {
     if (response.status === 409 && Object.keys(choices).length) {
       choices = {};
       message.value = t("import.outOfDate");
-      return await check();
+      return await check(mine);
     }
     found.value = null;
     if (response.status === 403) noAccess.value = true;
@@ -50,10 +65,11 @@ async function check(): Promise<void> {
       message.value = typeof detail === "string" ? detail : t("import.failed");
     }
   } catch {
+    if (mine !== run) return;
     found.value = null;
     message.value = t("import.failed");
   } finally {
-    busy.value = false;
+    if (mine === run) busy.value = false;
   }
 }
 
@@ -62,29 +78,36 @@ async function picked(event: Event): Promise<void> {
   const file = field.files?.[0];
   field.value = ""; // the same file, corrected, can be chosen again
   if (!file) return;
+  const mine = newRun();
   found.value = null;
   message.value = "";
+  busy.value = false;
+  content = "";
   choices = {};
   if (file.size > MAX_FILE_BYTES) {
     message.value = t("import.tooLarge");
     return;
   }
   busy.value = true;
+  let read: string;
   try {
-    content = await base64Of(file);
+    read = await base64Of(file);
   } catch {
+    if (mine !== run) return;
     message.value = t("import.failed");
     busy.value = false;
     return;
   }
+  if (mine !== run) return;
+  content = read;
   fileName.value = file.name;
-  await check();
+  await check(mine);
 }
 
 async function choose(key: string, value: string): Promise<void> {
   message.value = "";
   choices = { ...choices, [key]: value };
-  await check();
+  await check(newRun());
 }
 
 const count = (status: string) => found.value?.counts[status] ?? 0;
@@ -153,6 +176,7 @@ const summary = computed(() => {
       type="file"
       accept=".xlsx"
       class="hidden"
+      data-hv-file-trigger
       data-testid="import-file"
       @change="picked"
     >
@@ -166,16 +190,8 @@ const summary = computed(() => {
     </p>
 
     <template v-if="found">
-      <p
-        v-if="busy"
-        role="status"
-        class="mb-3 text-sm text-ink-muted"
-      >
-        {{ t("import.checking") }}
-      </p>
-
       <div
-        v-if="errors"
+        v-if="errors && !busy"
         data-testid="errors-banner"
         class="mb-4 flex items-start gap-3 rounded-xl bg-fv-area-ochre-bg p-4 text-fv-area-ochre-ink"
       >
@@ -195,31 +211,42 @@ const summary = computed(() => {
         @choose="choose"
       />
 
-      <div
-        v-if="!errors && (count('waits_for_manager') || standing)"
-        data-testid="managers-note"
-        class="mb-4 flex items-start gap-3 px-4"
-      >
-        <AppIcon name="info" />
-        <div>
-          <p class="text-lg font-semibold text-ink-strong">
-            {{ count("waits_for_manager") ? plural(count("waits_for_manager"), "waits") : plural(standing, "manager") }}
-          </p>
-          <p>
-            {{ count("waits_for_manager") ? t("import.waitsText")
-              : t(standing === 1 ? "import.managerTextOne" : "import.managerText") }}
-          </p>
+      <template v-if="busy">
+        <p
+          role="status"
+          class="mb-3 text-sm text-ink-muted"
+        >
+          {{ t("import.checking") }}
+        </p>
+        <LoadingState />
+      </template>
+      <template v-else>
+        <div
+          v-if="!errors && (count('waits_for_manager') || standing)"
+          data-testid="managers-note"
+          class="mb-4 flex items-start gap-3 px-4"
+        >
+          <AppIcon name="info" />
+          <div>
+            <p class="text-lg font-semibold text-ink-strong">
+              {{ count("waits_for_manager") ? plural(count("waits_for_manager"), "waits") : plural(standing, "manager") }}
+            </p>
+            <p>
+              {{ count("waits_for_manager") ? t("import.waitsText")
+                : t(standing === 1 ? "import.managerTextOne" : "import.managerText") }}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <CheckTable :rows="shown" />
+        <CheckTable :rows="shown" />
 
-      <p
-        v-if="!errors"
-        class="mt-3 text-xs text-ink-muted"
-      >
-        {{ summary }}
-      </p>
+        <p
+          v-if="!errors"
+          class="mt-3 text-xs text-ink-muted"
+        >
+          {{ summary }}
+        </p>
+      </template>
     </template>
 
     <LoadingState v-else-if="busy" />

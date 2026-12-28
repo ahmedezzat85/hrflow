@@ -155,6 +155,8 @@ def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, st
             if chosen != NEW and chosen not in {c.id for c in options}:
                 raise UnknownChoice("a choice is not one of the offered clients")
         exactly_one = len(options) == 1 and options[0] in same
+        if exactly_one and choices.get(key) == NEW:  # the name was saved after the choice was offered
+            raise UnknownChoice("a new client was chosen for a name that is now saved")
         if options and not exactly_one:
             asked.append(Choice(key, name, [r.number for r in used[key]], options, chosen))
         ids[key] = None if chosen in (NEW, None) else chosen
