@@ -136,7 +136,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
   />
   <div
     v-else
-    class="mx-auto max-w-6xl text-text"
+    class="text-text"
     data-testid="client-page"
   >
     <nav

@@ -122,7 +122,9 @@ for (const theme of THEMES) {
       await table(main);
       await arabic(main.getByText(ARABIC));
       await card(main.locator("section"));
-      expect(await font(main.locator("h2"))).toBe("Sora 16px 700");
+      // The top bar names the page; no second title repeats it. The search is as high as the button beside it.
+      await expect(main.locator("h2")).toHaveCount(0);
+      expect((await box(page.getByTestId("client-search"))).height).toBe(32);
       expect(await style(page.getByTestId("client-search"), "border-radius")).toBe("8px");
       const initials = main.locator("tbody .tile");
       expect(await style(initials, "border-radius", "width", "height")).toBe("9px | 32px | 32px");

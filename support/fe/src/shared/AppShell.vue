@@ -193,10 +193,6 @@ onBeforeUnmount(() => {
             <span class="text-sm text-ink-muted max-sm:hidden">{{ appTitle }}</span>
             <span class="grow" />
             <FindClient v-if="app === 'desk' && mayOpenApp && perms.has('contracts.client.read')" />
-            <span
-              class="max-w-48 truncate text-right text-sm font-semibold text-ink-strong max-md:hidden"
-              data-testid="person-name"
-            >{{ session.person.name }}</span>
             <AccountMenu :name="session.person.name" />
           </header>
           <main

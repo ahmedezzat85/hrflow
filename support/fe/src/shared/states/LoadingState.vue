@@ -7,7 +7,7 @@ withDefaults(defineProps<{ rows?: number }>(), { rows: 6 });
 
 <template>
   <section
-    class="mx-auto max-w-5xl card overflow-hidden"
+    class="card overflow-hidden"
     aria-busy="true"
     data-state="loading"
   >

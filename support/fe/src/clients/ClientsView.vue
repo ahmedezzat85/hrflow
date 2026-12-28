@@ -43,30 +43,27 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
-    <div
-      v-if="mayAdd"
-      class="float-right ml-3"
-    >
-      <NewClient @open="choose" />
+  <div>
+    <!-- A toolbar over the table, as on HRFlow's pages: the top bar already names the page. -->
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <ClientSearchBox
+        v-model="text"
+        :recent="false"
+        class="w-full max-w-md"
+        label-hidden
+        compact
+        can-add
+        @added="choose"
+        @choose="choose"
+      />
+      <NewClient
+        v-if="mayAdd"
+        @open="choose"
+      />
     </div>
-    <h2 class="text-lg">
-      {{ t("clients.title") }}
-    </h2>
-    <p class="mb-5 text-sm text-ink-muted">
-      {{ t("clients.text") }}
-    </p>
-    <ClientSearchBox
-      v-model="text"
-      :recent="false"
-      class="max-w-2xl"
-      can-add
-      @added="choose"
-      @choose="choose"
-    />
     <div
       v-if="!typing"
-      class="mt-5"
+      class="mt-3.5"
     >
       <LoadingState v-if="state === 'loading'" />
       <ErrorState

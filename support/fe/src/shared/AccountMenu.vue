@@ -88,17 +88,18 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
     @keydown="onKey"
     @focusout="onFocusOut"
   >
+    <!-- Looks as HRFlow's account menu: the round initials, then a narrow panel. -->
     <button
       ref="button"
       type="button"
-      class="grid size-8 place-items-center rounded-full border border-fv-outline bg-brand-tint text-xs font-semibold text-brand-ink max-md:size-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="grid size-8 place-items-center rounded-full border border-transparent hover:border-fv-line hover:bg-bg-subtle aria-expanded:border-fv-line aria-expanded:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-md:size-11"
       :aria-label="t('account.label', { name })"
       :aria-expanded="open ? 'true' : 'false'"
       aria-controls="account-menu"
       data-testid="account-button"
       @click="toggle"
     >
-      {{ short }}
+      <span class="grid size-[1.875rem] place-items-center rounded-full border border-fv-outline bg-brand-tint text-xs font-semibold text-brand-ink">{{ short }}</span>
     </button>
     <div
       v-show="open"
@@ -106,24 +107,31 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
       ref="panel"
       role="region"
       :aria-label="t('account.label', { name })"
-      class="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] card overflow-hidden shadow-menu"
+      class="absolute right-0 top-10 z-50 w-66 max-w-[calc(100vw-1.5rem)] card p-2 shadow-menu max-md:top-12"
     >
-      <div class="flex items-center gap-3 border-b border-fv-line p-4">
+      <div class="flex items-center gap-3 p-2">
         <span
           aria-hidden="true"
-          class="tile tile-large bg-brand-tint text-xs font-semibold text-brand-ink"
+          class="grid size-10 shrink-0 place-items-center rounded-full border border-fv-outline bg-brand-tint text-sm font-semibold text-brand-ink"
         >{{ short }}</span>
-        <p class="min-w-0 truncate font-semibold text-ink-strong">
+        <p
+          class="min-w-0 truncate text-md font-semibold text-text"
+          data-testid="person-name"
+        >
           {{ name }}
         </p>
       </div>
-      <div
-        role="group"
-        :aria-label="t('account.appearance')"
-        class="flex items-center justify-between gap-2 border-b border-fv-line px-4 py-3"
-      >
-        <span class="text-text">{{ t("account.appearance") }}</span>
-        <span class="flex rounded-lg bg-bg-subtle p-0.5">
+      <div class="my-1.5 h-px bg-fv-line" />
+      <div class="flex items-center justify-between gap-2.5 px-2 py-1.5">
+        <span
+          id="appearance-label"
+          class="text-sm text-ink-muted"
+        >{{ t("account.appearance") }}</span>
+        <span
+          role="group"
+          aria-labelledby="appearance-label"
+          class="inline-flex gap-0.5 rounded-full border border-fv-line bg-bg-subtle p-0.5"
+        >
           <button
             v-for="choice in (['light', 'dark'] as const)"
             :key="choice"
@@ -131,8 +139,8 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
             :aria-pressed="theme === choice ? 'true' : 'false'"
             :data-theme-choice="choice"
             :class="[
-              'flex items-center gap-1.5 rounded-md px-3 py-1 text-sm max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-accent',
-              theme === choice ? 'bg-surface font-semibold text-ink-strong shadow-card' : 'text-ink-muted',
+              'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              theme === choice ? 'bg-accent-soft text-accent-text' : 'text-ink-muted',
             ]"
             @click="choose(choice)"
           >
@@ -141,48 +149,37 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
           </button>
         </span>
       </div>
-      <div class="py-1">
-        <button
-          type="button"
-          data-sign-out="here"
-          class="flex w-full items-start gap-3 px-4 py-2.5 text-left text-text hover:bg-brand-wash focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
-          :disabled="session.signingOut"
-          @click="signOut"
-        >
-          <AppIcon
-            name="signOut"
-            class="mt-0.5"
-          />
-          <span class="flex flex-col">
-            <span class="font-semibold text-ink-strong">{{ t("account.signOut") }}</span>
-            <span class="text-sm text-ink-muted">{{ t("account.signOutHint") }}</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          data-sign-out="everywhere"
-          aria-haspopup="dialog"
-          class="flex w-full items-start gap-3 px-4 py-2.5 text-left text-text hover:bg-brand-wash focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
-          :disabled="session.signingOut"
-          @click="askEverywhere"
-        >
-          <AppIcon
-            name="devices"
-            class="mt-0.5"
-          />
-          <span class="flex flex-col">
-            <span class="font-semibold text-ink-strong">{{ t("account.signOutAll") }}</span>
-            <span class="text-sm text-ink-muted">{{ t("account.signOutAllHint") }}</span>
-          </span>
-        </button>
-        <p
-          v-if="session.signOutFailed && !asking"
-          role="alert"
-          class="px-4 pb-2 text-sm text-danger"
-        >
-          {{ t("account.signOutFailed") }}
-        </p>
-      </div>
+      <div class="my-1.5 h-px bg-fv-line" />
+      <button
+        type="button"
+        data-sign-out="here"
+        class="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-md font-medium text-danger live-hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+        :title="t('account.signOutHint')"
+        :disabled="session.signingOut"
+        @click="signOut"
+      >
+        <AppIcon name="signOut" />
+        {{ t("account.signOut") }}
+      </button>
+      <button
+        type="button"
+        data-sign-out="everywhere"
+        aria-haspopup="dialog"
+        class="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-md font-medium text-danger live-hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+        :title="t('account.signOutAllHint')"
+        :disabled="session.signingOut"
+        @click="askEverywhere"
+      >
+        <AppIcon name="devices" />
+        {{ t("account.signOutAll") }}
+      </button>
+      <p
+        v-if="session.signOutFailed && !asking"
+        role="alert"
+        class="px-2.5 pb-2 text-sm text-danger"
+      >
+        {{ t("account.signOutFailed") }}
+      </p>
     </div>
     <SignOutAllDialog
       ref="confirmAll"
