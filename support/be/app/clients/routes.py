@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.clients import adding, changing, reading, search, similar
 from app.clients.models import Client
-from app.clients.records import RecordChanged
+from app.clients.records import RecordChanged, Refused
 from app.service.api import ChangedByOther, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
 
@@ -150,6 +150,8 @@ def _change(request: Request, client_id: str, change):
             return changed_by_other(db, Client, client_id)
         except RecordChanged as changed:
             return changed_by_other(db, changed.model, changed.record_id)
+        except Refused as refused:
+            raise HTTPException(status_code=422, detail=refused.why)
         return reading.client_page(db, client_id)
 
 

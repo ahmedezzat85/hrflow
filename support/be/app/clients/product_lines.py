@@ -12,6 +12,7 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.clients import guard
 from app.clients.models import (DIRECT, NOT_SET, THROUGH_DISTRIBUTOR, Client, ClientProduct, ClientSite, ProductRef,
                                 ProductSetting)
 from app.clients.records import Refused, added_before, lock, read
@@ -77,6 +78,8 @@ def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) 
     line = read(db, ClientProduct, client_id, line_id, version)
     fields = _fields(**typed)
     _check(db, client_id, line, fields)
+    if (fields["site_id"], fields["product_id"]) != (line.site_id, line.product_id):
+        guard.check("line_change", db, guard.lines_where(db, ClientProduct.id == line.id)[0])
     for field, value in fields.items():
         setattr(line, field, value)
     db.flush()
@@ -84,5 +87,7 @@ def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) 
 
 def archive_line(db: Session, client_id: str, line_id: str, version: int) -> None:
     lock(db, client_id)
-    read(db, ClientProduct, client_id, line_id, version).archived_at = dt.datetime.now(dt.timezone.utc)
+    line = read(db, ClientProduct, client_id, line_id, version)
+    guard.check("lines_archive", db, guard.lines_where(db, ClientProduct.id == line.id))
+    line.archived_at = dt.datetime.now(dt.timezone.utc)
     db.flush()

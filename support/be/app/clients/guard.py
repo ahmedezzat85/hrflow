@@ -1,0 +1,65 @@
+"""What may stop a change of a product line, a site or a client. Contracts and cover hang on them, and the clients module
+may not call that module, so app/main.py hands the check in (set_guard).
+
+A guard has `line_change(db, line)`, `lines_archive(db, lines)`, `site_archive(db, site_id, time_zone, lines)` and
+`client_archive(db, client_id, lines)`; each answers a fixed text the screens know, or None. Without a guard every such
+change fails: cover must never be moved because something was not connected.
+"""
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.clients.models import ClientProduct, ClientSite
+
+_guard = None
+
+
+class Refused(Exception):
+    """The change breaks a rule. `why` is a fixed text without anything typed; the screens know it."""
+
+    def __init__(self, why: str):
+        super().__init__(why)
+        self.why = why
+
+
+@dataclass(frozen=True)
+class Line:
+    id: str
+    site_id: str
+    product_id: str
+    time_zone: str  # of its site
+    family: tuple[str, ...]  # its id and the lines of the same product at sites joined into its site
+
+
+def set_guard(guard) -> None:
+    global _guard
+    _guard = guard
+
+
+def lines_where(db: Session, *where) -> list[Line]:
+    found = db.execute(select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id, ClientSite.time_zone)
+                       .join(ClientSite, ClientSite.id == ClientProduct.site_id).where(*where))
+    return [Line(*row, _family(db, row.id, row.site_id, row.product_id)) for row in found.all()]
+
+
+def _family(db: Session, line_id: str, site_id: str, product_id: str) -> tuple[str, ...]:
+    """A joined site keeps its lines and what hangs on them (CON-12); joins can follow one another."""
+    joined = select(ClientSite.id).where(ClientSite.merged_into_id == site_id).cte(recursive=True)
+    joined = joined.union_all(select(ClientSite.id).join(joined, ClientSite.merged_into_id == joined.c.id))
+    earlier = db.scalars(select(ClientProduct.id).where(ClientProduct.site_id.in_(select(joined.c.id)),
+                                                        ClientProduct.product_id == product_id))
+    return (line_id, *earlier)
+
+
+def site_time_zones(db: Session, site_ids: set[str]) -> dict[str, str]:
+    return dict(db.execute(select(ClientSite.id, ClientSite.time_zone).where(ClientSite.id.in_(site_ids))).all())
+
+
+def check(change: str, db: Session, *args) -> None:
+    """Call before the change, with the client's row locked."""
+    if _guard is None:
+        raise RuntimeError("no guard is connected (app.clients.api.set_guard)")
+    why = getattr(_guard, change)(db, *args)
+    if why:
+        raise Refused(why)

@@ -312,7 +312,9 @@
     "productTwice": "This product is already at this site.",
     "distributorNeeded": "Choose the distributor.",
     "ownDistributor": "A client cannot buy through itself.",
-    "distributorNotChoice": "This distributor cannot be chosen."
+    "distributorNotChoice": "This distributor cannot be chosen.",
+    "coverStands": "Cover or a contract hangs on this, so it cannot be archived or moved.",
+    "lineHasCover": "This line has cover, so its site and product cannot change."
   },
   "products": {
     "heading": "Supported products",

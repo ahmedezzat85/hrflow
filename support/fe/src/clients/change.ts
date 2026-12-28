@@ -44,7 +44,7 @@ export async function track(asked: Promise<Answer>, signal?: AbortSignal): Promi
   }
 }
 
-// Why a site, contact or product line was refused (Refused in be/app/clients/records.py).
+// Why a client, site, contact or product line was refused (Refused in be/app/clients/guard.py).
 const REASONS: Record<string, () => string> = {
   "phone is needed": () => t("client.phoneNeeded"),
   "unknown time zone": () => t("client.timeZoneUnknown"),
@@ -56,6 +56,8 @@ const REASONS: Record<string, () => string> = {
   "distributor is needed": () => t("client.distributorNeeded"),
   "own distributor": () => t("client.ownDistributor"),
   "distributor cannot be chosen": () => t("client.distributorNotChoice"),
+  "cover or contract stands": () => t("client.coverStands"),
+  "line has cover": () => t("client.lineHasCover"),
 };
 
 /** `nameNeeded`: what to say when the name is empty. */
