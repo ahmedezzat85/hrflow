@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/test.js';
 
-// SIGN-6c: the home page and its app cards (docs/platform/m2-story-plans.md, round-0 Main mock). The sessions are what
+// SIGN-6c and SIGN-6f: the home page and its app cards (round-0/home.md, D-088). The sessions are what
 // GET /api/auth/me sends for each person (be/tests/test_home_apps.py checks that side); the page only follows
 // landing, apps and hrflow_areas. Made-up people and addresses; nothing leaves the test browser.
 
@@ -63,7 +63,6 @@ for (const [role, permissions] of Object.entries(ROLES)) {
     const otherApiCalls = await loadWithSession(page, appOnly({ roles: [role], permissions, apps: [CONTRACTS, DESK] }));
     await expect(page.locator('#home-screen')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#homeGreeting')).toHaveText(/^Good (morning|afternoon|evening), Sam$/);
-    await expect(page.locator('#homeLead')).toHaveText('Choose an app.');
     await expect(cardTitles(page)).toHaveText(['Contracts', 'Support Desk']);
     await expect(page.locator('#homeCards a[data-app="contracts"]')).toHaveAttribute('href', `${SUPPORT}/contracts/`);
     await expect(page.locator('#homeCards a[data-app="desk"]')).toHaveAttribute('href', `${SUPPORT}/desk/`);
@@ -100,13 +99,13 @@ test('With the link off an app-only person gets the home page with no cards', as
   const otherApiCalls = await loadWithSession(page, appOnly());
   await expect(page.locator('#home-screen')).toBeVisible({ timeout: 10000 });
   await expect(page.locator('#homeCards .home-card')).toHaveCount(0);
-  await expect(page.locator('#homeLead')).toBeHidden();
   await expect(page.locator('#homeEmpty')).toBeVisible();
-  await expect(page.locator('#homeEmpty h3')).toHaveText('Nothing to open yet');
+  await expect(page.locator('#homeEmpty h2')).toHaveText('No apps yet');
   expect(otherApiCalls).toEqual([]);
   expect(errors).toEqual([]);
 
-  await page.click('#homeEmptySignOut');
+  await page.click('#homeAccountBtn');
+  await page.click('#homeSignOutBtn');
   await expect(page.locator('#home-screen')).toBeHidden();
   await expect(page.locator('#login-screen')).toBeVisible();
 });

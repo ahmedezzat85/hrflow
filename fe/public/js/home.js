@@ -7,24 +7,28 @@
  * SIGN-6e: each HRFlow card (Finance, Payroll, HR, System) also shows what waits for this person, "Nothing is waiting
  * for you", or "Cannot be checked" with Try again (GET /api/home/waiting, counted on the server). Each time Home opens
  * it asks again. Contracts and Support Desk show no count yet.
+ * SIGN-6f (round-0/home.md, D-088): each app is one card with a round icon, and the whole card is one link. A
+ * waiting line is text, not a link of its own.
  */
 const HomePage = (() => {
+  // The line icons of HRFlow's left strip; Contracts and Support Desk use the prototype's document and headset.
   const CARDS = {
-    contracts: { title: 'Contracts', sub: 'Client sites, support contracts, renewals', icon: 'fa-file-lines' },
-    desk: { title: 'Support Desk', sub: 'Tickets and shared faults', icon: 'fa-headset' },
-    finance: { title: 'Finance', sub: 'Invoices, bills and accounts', icon: 'fa-building-columns', href: '#/finance' },
-    payroll: { title: 'Payroll', sub: 'Monthly salaries', icon: 'fa-money-bill-wave', href: '#/payroll' },
-    hr: { title: 'HR', sub: 'Employees, leave and documents', icon: 'fa-user-group', href: '#/hr' },
-    system: { title: 'System', sub: 'Users and access', icon: 'fa-shield-halved', href: '#/system' },
+    contracts: { title: 'Contracts', sub: 'Client sites, support contracts, renewals', icon: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6' },
+    desk: { title: 'Support Desk', sub: 'Tickets and shared faults', icon: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z' },
+    finance: { title: 'Finance', sub: 'Invoices, bills and accounts', icon: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18', href: '#/finance' },
+    payroll: { title: 'Payroll', sub: 'Monthly salaries', icon: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 10v4M18 10v4', href: '#/payroll' },
+    hr: { title: 'HR', sub: 'Employees, leave and documents', icon: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', href: '#/hr' },
+    system: { title: 'System', sub: 'Users and access', icon: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z', href: '#/system' },
   };
+  const NO_APPS_ICON = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z';
   const ORDER = ['contracts', 'desk', 'finance', 'payroll', 'hr', 'system'];
   const AREAS = ['finance', 'payroll', 'hr', 'system'];
-  // What a count means and where it opens. tone: the colour of the line (warning for money, info for people).
+  // What a count means.
   const WAITING = {
-    bills_to_approve: { one: 'bill to approve', many: 'bills to approve', href: '#/finance/bills/bills', tone: 'warning' },
-    payment_details_to_verify: { one: 'vendor payment detail to verify', many: 'vendor payment details to verify', href: '#/finance/bills/vendors', tone: 'warning' },
-    payroll_runs_to_approve: { one: 'payroll run to approve', many: 'payroll runs to approve', href: '#/payroll/payroll-runs', tone: 'warning' },
-    requests_to_approve: { one: 'request to approve', many: 'requests to approve', href: '#/hr/requests', tone: 'info' },
+    bills_to_approve: { one: 'bill to approve', many: 'bills to approve' },
+    payment_details_to_verify: { one: 'vendor payment detail to verify', many: 'vendor payment details to verify' },
+    payroll_runs_to_approve: { one: 'payroll run to approve', many: 'payroll runs to approve' },
+    requests_to_approve: { one: 'request to approve', many: 'requests to approve' },
   };
   // null while asking; else { none: true } (403: nothing waits for this person), { failed: true } (no usable answer),
   // or { cards } with the server's { area: { state: 'ok' | 'failed', items: [{ id, count }] } }.
@@ -61,68 +65,71 @@ const HomePage = (() => {
     return out.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   }
 
+  function el(tag, className, textValue) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (textValue !== undefined) node.textContent = textValue;
+    return node;
+  }
+
+  function lineIcon(path) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }).forEach(([k, v]) => svg.setAttribute(k, v));
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', path);
+    svg.appendChild(p);
+    return svg;
+  }
+
+  // One card, one link: the link lies over the whole card, and only Try again sits above it.
   function card({ id, href }) {
     const c = CARDS[id];
-    const box = document.createElement('div');
-    box.className = 'home-card';
+    const box = el('div', 'home-card');
     box.dataset.card = id;
-    const a = document.createElement('a');
-    a.className = 'home-card__head';
+    const a = el('a', 'home-card__link');
     a.href = href;
     a.dataset.app = id;
     if (!href.startsWith('#')) a.rel = 'noopener';
-    const tile = document.createElement('span');
-    tile.className = 'home-card__tile';
-    tile.setAttribute('aria-hidden', 'true');
-    const icon = document.createElement('i');
-    icon.className = 'fa-solid ' + c.icon;
-    tile.appendChild(icon);
-    const text = document.createElement('span');
-    text.className = 'home-card__text';
-    const title = document.createElement('span');
-    title.className = 'home-card__title';
-    title.textContent = c.title;
-    const sub = document.createElement('span');
-    sub.className = 'home-card__sub';
-    sub.textContent = c.sub;
-    text.append(title, sub);
-    const open = document.createElement('span');
-    open.className = 'home-card__open';
-    open.setAttribute('aria-hidden', 'true');
-    open.textContent = 'Open';
-    a.append(tile, text, open);
-    box.appendChild(a);
+    const icon = el('span', 'home-card__icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.appendChild(lineIcon(c.icon));
+    const body = el('div', 'home-card__body');
+    const title = el('span', 'home-card__title', c.title);
+    title.id = `homeTitle-${id}`;
+    const sub = el('span', 'home-card__sub', c.sub);
+    sub.id = `homeSub-${id}`;
+    body.append(title, sub);
+    a.setAttribute('aria-labelledby', title.id);
+    let describedBy = sub.id;
     if (AREAS.includes(id)) {
-      const wait = document.createElement('div');
-      wait.className = 'home-wait';
+      const wait = el('div', 'home-wait');
+      wait.id = `homeWait-${id}`;
       wait.dataset.waiting = id;
       wait.setAttribute('aria-live', 'polite');
       fillWaiting(wait, id);
-      box.appendChild(wait);
+      body.appendChild(wait);
+      describedBy += ` ${wait.id}`;
     }
+    a.setAttribute('aria-describedby', describedBy);
+    const open = el('span', 'home-card__open home-btn', `Open ${c.title}`);
+    open.setAttribute('aria-hidden', 'true');
+    const arrow = el('i', 'fa-solid fa-arrow-right');
+    open.append(' ', arrow);
+    box.append(a, icon, body, open);
     return box;
   }
 
-  // A line for one counted item, or null for a count of 0 or an id this page does not know (a newer server).
+  // A pill for one counted item, or null for a count of 0 or an id this page does not know (a newer server).
   function waitingLine(item) {
     const w = WAITING[item.id];
     const n = item.count;
     if (!w || n === 0) return null;
-    const a = document.createElement('a');
-    a.className = 'home-wait__item home-wait__item--' + w.tone;
-    a.href = w.href;
-    a.dataset.item = item.id;
-    const dot = document.createElement('span');
-    dot.className = 'home-wait__dot';
-    dot.setAttribute('aria-hidden', 'true');
-    const label = document.createElement('span');
-    label.className = 'home-wait__label';
-    label.textContent = `${n} ${n === 1 ? w.one : w.many}`;
-    const chev = document.createElement('i');
-    chev.className = 'fa-solid fa-chevron-right';
-    chev.setAttribute('aria-hidden', 'true');
-    a.append(dot, label, chev);
-    return a;
+    const line = el('span', 'home-wait__item');
+    line.dataset.item = item.id;
+    line.append(el('span', 'home-wait__count', String(n)), ' ', el('span', 'home-wait__label', n === 1 ? w.one : w.many));
+    return line;
   }
 
   function note(cls, textValue) {
@@ -159,24 +166,21 @@ const HomePage = (() => {
     const out = [...lines];
     if (card.failed) {
       el.dataset.state = 'failed';
-      const badge = document.createElement('span');
-      badge.className = 'home-wait__badge';
-      const dot = document.createElement('span');
-      dot.className = 'home-wait__dot';
-      dot.setAttribute('aria-hidden', 'true');
-      badge.append(dot, document.createTextNode('Cannot be checked'));
       const retry = document.createElement('button');
       retry.type = 'button';
-      retry.className = 'btn home-wait__retry';
+      retry.className = 'btn home-btn home-wait__retry';
       retry.textContent = 'Try again';
-      retry.addEventListener('click', () => { retryFocus = area; refreshWaiting(); });
-      out.push(badge, note('home-wait__text', 'HRFlow could not count this just now. There may be work waiting.'), retry);
+      // The button goes away while it asks again, so the focus moves to the card at once.
+      retry.addEventListener('click', () => { retryFocus = area; cardLink(area).focus(); refreshWaiting(); });
+      out.push(note('home-wait__failed', 'Cannot be checked'), note('home-wait__note', 'Work may be waiting'), retry);
     } else {
       el.dataset.state = lines.length ? 'waiting' : 'none';
       if (!lines.length) out.push(note('home-wait__none', 'Nothing is waiting for you'));
     }
     el.replaceChildren(...out);
   }
+
+  const cardLink = (area) => document.querySelector(`#homeCards a[data-app="${area}"]`);
 
   function renderWaiting() {
     document.querySelectorAll('#homeCards [data-waiting]').forEach((el) => fillWaiting(el, el.dataset.waiting));
@@ -204,13 +208,11 @@ const HomePage = (() => {
     waiting = answer;
     renderWaiting();
     if (retryFocus) {
-      const el = document.querySelector(`#homeCards [data-waiting="${retryFocus}"]`);
+      const area = retryFocus;
       retryFocus = null;
-      if (el) {
-        const again = el.querySelector('.home-wait__retry');
-        if (again) again.focus();
-        else { el.tabIndex = -1; el.focus(); }
-      }
+      // Failed again: back to Try again, unless the person has moved on.
+      const again = document.querySelector(`#homeCards [data-waiting="${area}"] .home-wait__retry`);
+      if (again && document.activeElement === cardLink(area)) again.focus();
     }
   }
 
@@ -231,14 +233,18 @@ const HomePage = (() => {
     const first = name.trim().split(/\s+/)[0] || '';
     document.getElementById('homeDate').textContent = dateLine(now);
     document.getElementById('homeUserName').textContent = name;
-    document.querySelectorAll('[data-account-initials="home"]').forEach((el) => {
-      el.textContent = typeof getInitials === 'function' ? getInitials(name) : '--';
+    document.querySelectorAll('[data-account-initials="home"]').forEach((node) => {
+      node.textContent = typeof getInitials === 'function' ? getInitials(name) : '--';
     });
-    document.getElementById('homeGreeting').textContent = first ? `${greeting(now)}, ${first}` : greeting(now);
+    const hello = document.getElementById('homeGreeting');
+    hello.replaceChildren(greeting(now));
+    // <bdi>: an Arabic name keeps its own direction inside the English greeting.
+    if (first) hello.append(', ', el('bdi', '', first));
     const list = cards();
-    document.getElementById('homeCards').replaceChildren(...list.map(card));
-    document.getElementById('homeCards').hidden = list.length === 0;
-    document.getElementById('homeLead').hidden = list.length === 0;
+    const grid = document.getElementById('homeCards');
+    grid.dataset.count = String(list.length);
+    grid.replaceChildren(...list.map(card));
+    grid.hidden = list.length === 0;
     document.getElementById('homeEmpty').hidden = list.length > 0;
   }
 
@@ -306,6 +312,11 @@ const HomePage = (() => {
   }
 
   if (typeof initTopbarPopover === 'function') initTopbarPopover('homeAccountBtn', 'homeAccountPanel');
+  const emptyIcon = document.getElementById('homeEmptyIcon');
+  if (emptyIcon) emptyIcon.appendChild(lineIcon(NO_APPS_ICON));
+  // Loading the page again asks the server again who this person is and which apps are theirs.
+  const checkAgain = document.getElementById('homeCheckAgain');
+  if (checkAgain) checkAgain.addEventListener('click', () => window.location.reload());
 
   function setMockWaiting(cardsAnswer) { mockWaiting = cardsAnswer || null; }
 

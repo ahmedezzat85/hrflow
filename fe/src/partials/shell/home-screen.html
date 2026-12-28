@@ -1,12 +1,12 @@
   <!-- Home page (SIGN-6c): the apps a person may use, one card each. Replaces SIGN-1a's plain page. Filled by public/js/home.js. -->
   <div id="home-screen" hidden>
     <header class="home-topbar">
-      <div class="home-topbar__lead">
-        <h1 class="home-topbar__title">Home</h1>
-        <span class="home-topbar__date" id="homeDate"></span>
+      <div class="home-topbar__brand">
+        <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
+        <span>HRFlow</span>
       </div>
       <div class="home-topbar__who">
-        <span class="home-topbar__name" id="homeUserName"></span>
+        <span class="home-topbar__name" id="homeUserName" dir="auto"></span>
         <div class="account-menu">
           <button type="button" class="account-trigger" id="homeAccountBtn" aria-label="Account menu" aria-haspopup="true" aria-expanded="false" aria-controls="homeAccountPanel">
             <span class="account-avatar"><span class="account-avatar__initials" data-account-initials="home">--</span></span>
@@ -27,14 +27,14 @@
       </div>
     </header>
     <main class="home-main">
-      <h2 class="home-greeting" id="homeGreeting">Welcome</h2>
-      <p class="home-lead" id="homeLead">Choose an app.</p>
+      <h1 class="home-greeting" id="homeGreeting">Welcome</h1>
+      <p class="home-date" id="homeDate"></p>
       <div class="home-grid" id="homeCards"></div>
       <div class="home-empty" id="homeEmpty" hidden>
-        <h3>Nothing to open yet</h3>
-        <p>Your apps are not available here yet. Ask your administrator when they will be.</p>
-        <button type="button" class="btn" id="homeEmptySignOut" onclick="logout()">Sign out</button>
-        <button type="button" class="btn" id="homeEmptySignOutAll" data-sign-out-everywhere style="display:none" onclick="logoutEverywhere()">Sign out everywhere</button>
+        <span class="home-card__icon home-empty__icon" id="homeEmptyIcon" aria-hidden="true"></span>
+        <h2>No apps yet</h2>
+        <p>Your account is ready, but no app is open to you. Ask the owner for access.</p>
+        <button type="button" class="btn home-btn" id="homeCheckAgain">Check again</button>
       </div>
     </main>
   </div>
