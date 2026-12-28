@@ -1,0 +1,60 @@
+"""What the contracts module needs to know of product lines to answer "is it covered?" (CON-3a): the site that counts,
+its time zone and every line that holds the same product there, also at sites joined into it (CON-12)."""
+import datetime as dt
+from dataclasses import dataclass
+
+from sqlalchemy import select, tuple_
+from sqlalchemy.orm import Session
+
+from app.clients.models import ClientProduct, ClientSite, ProductSetting
+
+
+@dataclass(frozen=True)
+class CoverLine:
+    id: str
+    client_id: str
+    site_id: str  # its own
+    counts_at: str  # its own, or the site it was joined into
+    product_id: str
+    time_zone: str  # of `counts_at`
+    family: tuple[str, ...]  # every line, archived too, of this product at `counts_at` and at sites joined into it
+    installed_on: dt.date | None
+    in_subscription: bool  # support is included in the subscription, so there is no free first year
+
+
+def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
+    """The lines by id; an unknown id is left out. The number of queries does not grow with the number of lines."""
+    lines = db.execute(select(ClientProduct.id, ClientProduct.client_id, ClientProduct.site_id,
+                              ClientProduct.product_id, ClientProduct.installed_on,
+                              ProductSetting.included_in_subscription)
+                       .outerjoin(ProductSetting, ProductSetting.product_id == ClientProduct.product_id)
+                       .where(ClientProduct.id.in_(set(line_ids)))).all()
+
+    # Follow "joined into" forward to the site that counts today.
+    start = select(ClientSite.id.label("site"), ClientSite.id.label("at"), ClientSite.merged_into_id.label("next")
+                   ).where(ClientSite.id.in_({row.site_id for row in lines})).cte(recursive=True)
+    start = start.union_all(select(start.c.site, ClientSite.id, ClientSite.merged_into_id)
+                            .join(start, ClientSite.id == start.c.next))
+    counts_at = dict(db.execute(select(start.c.site, start.c.at).where(start.c.next.is_(None))).all())
+
+    # And back: every site joined into one of those, directly or through another.
+    joined = select(ClientSite.id.label("at"), ClientSite.id.label("site")).where(
+        ClientSite.id.in_(set(counts_at.values()))).cte(recursive=True)
+    joined = joined.union_all(select(joined.c.at, ClientSite.id)
+                              .join(joined, ClientSite.merged_into_id == joined.c.site))
+    sites = db.execute(select(joined.c.at, joined.c.site)).all()
+    at_of = {site: at for at, site in sites}
+    zones = dict(db.execute(select(ClientSite.id, ClientSite.time_zone)
+                            .where(ClientSite.id.in_(set(counts_at.values())))).all())
+
+    wanted = {(site, row.product_id) for row in lines for at, site in sites if at == counts_at[row.site_id]}
+    families: dict[tuple[str, str], list[str]] = {}
+    for line_id, site_id, product_id in db.execute(
+            select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id)
+            .where(tuple_(ClientProduct.site_id, ClientProduct.product_id).in_(wanted))):
+        families.setdefault((at_of[site_id], product_id), []).append(line_id)
+
+    return {row.id: CoverLine(row.id, row.client_id, row.site_id, counts_at[row.site_id], row.product_id,
+                              zones[counts_at[row.site_id]],
+                              tuple(sorted(families[counts_at[row.site_id], row.product_id])),
+                              row.installed_on, bool(row.included_in_subscription)) for row in lines}
