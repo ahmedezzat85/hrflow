@@ -7,6 +7,11 @@ from sqlalchemy.orm import Session
 from app.service.models import StaffRef
 
 
+def is_active_staff(db: Session, person_id: str) -> bool:
+    """Whether work can be given to this person."""
+    return db.scalar(select(StaffRef.is_active).where(StaffRef.id == person_id)) is True
+
+
 def names_of(db: Session, person_ids: Collection[str | None]) -> dict[str, str]:
     """Names from our copy of HRFlow's staff. A person who is not in it is missing from the answer; the screen then
     shows only the date."""
