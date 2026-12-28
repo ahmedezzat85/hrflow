@@ -24,6 +24,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Covered Products
+         * @description Which of a client's products are covered between two days: those cannot be ticked for a new contract.
+         */
+        get: operations["covered_products_api_agreements_cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deal Owners
+         * @description Who can be chosen to follow a deal.
+         */
+        get: operations["deal_owners_api_agreements_owners_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreements/search": {
         parameters: {
             query?: never;
@@ -960,6 +1000,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** CoveredProducts */
+        CoveredProducts: {
+            /** Covered */
+            covered: components["schemas"]["Clash"][];
+        };
         /** Deal */
         Deal: {
             /** Billed To Id */
@@ -1144,6 +1189,14 @@ export interface components {
         LineTyped: {
             /** Amount */
             amount?: string | null;
+            /**
+             * Bought
+             * @default not_set
+             * @enum {string}
+             */
+            bought: "not_set" | "direct" | "distributor";
+            /** Distributor Id */
+            distributor_id?: string | null;
             /** Product Id */
             product_id: string;
             /** Site Id */
@@ -1354,6 +1407,20 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** OwnerChoice */
+        OwnerChoice: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** OwnerChoices */
+        OwnerChoices: {
+            /** Me */
+            me: string;
+            /** People */
+            people: components["schemas"]["OwnerChoice"][];
         };
         /** PreviewAnswer */
         PreviewAnswer: {
@@ -1640,6 +1707,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    covered_products_api_agreements_cover_get: {
+        parameters: {
+            query: {
+                client_id: string;
+                start_date: string;
+                end_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoveredProducts"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    deal_owners_api_agreements_owners_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerChoices"];
                 };
             };
         };

@@ -10,7 +10,7 @@ from dataclasses import asdict
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -22,6 +22,7 @@ from app.contracts import deals, listing
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
+from app.service.people import active_staff
 from app.service.sign_in import SignedIn, require_permission
 
 READ = require_permission("contracts.agreement.read")
@@ -38,6 +39,9 @@ class LineTyped(Storable):
     site_id: str = Field(pattern=ID)
     product_id: str = Field(pattern=ID)
     amount: str | None = Field(None, pattern=AMOUNT)  # empty with a total: an equal share
+    # For a product the client does not have yet: saving the deal adds it to the client, with this.
+    bought: Literal["not_set", "direct", "distributor"] = "not_set"
+    distributor_id: str | None = Field(None, pattern=ID)
 
 
 class TermsTyped(Storable):
@@ -54,7 +58,8 @@ class TermsTyped(Storable):
     lines: list[LineTyped] = Field(default_factory=list, max_length=MOST_LINES)
 
     def terms(self) -> deals.Terms:
-        lines = tuple(deals.Line(line.site_id, line.product_id, None if line.amount is None else Decimal(line.amount))
+        lines = tuple(deals.Line(line.site_id, line.product_id, None if line.amount is None else Decimal(line.amount),
+                                 line.bought, line.distributor_id)
                       for line in self.lines)
         return deals.Terms(self.owner_id, self.follow_up_on, self.billed_to_id, self.currency, self.pricing,
                            None if self.total is None else Decimal(self.total), self.start_date, self.end_date, lines)
@@ -155,6 +160,8 @@ def _save(request: Request, agreement_id: str, step):
             db.commit()
         except (deals.UnknownAgreement, clients.UnknownClient):
             raise HTTPException(status_code=404, detail="not found")
+        except deals.MayNotAddProducts:
+            raise HTTPException(status_code=403, detail="no access")
         except deals.Refused as refused:
             body = DealRefused(detail=refused.why, missing=list(refused.missing),
                                clashes=[Clash(**vars(clash)) for clash in refused.clashes])
@@ -168,6 +175,25 @@ def _save(request: Request, agreement_id: str, step):
             db.rollback()
             return _changed(db, agreement_id)
         return _deal(db, agreement_id)
+
+
+def _may_add_products(who: SignedIn) -> bool:
+    """Whether saving a deal may add a product to the client: that changes the client (CON-1d)."""
+    return "contracts.client.write" in who.permissions
+
+
+class OwnerChoice(BaseModel):
+    id: str
+    name: str
+
+
+class OwnerChoices(BaseModel):
+    me: str  # the signed-in person, who may or may not be among them
+    people: list[OwnerChoice]
+
+
+class CoveredProducts(BaseModel):
+    covered: list[Clash]
 
 
 class ListWanted(Storable):
@@ -209,6 +235,25 @@ def search_agreements(wanted: ListWanted, request: Request, _who: SignedIn = Dep
         return asdict(listing.listed(db, wanted.tab, wanted.text))
 
 
+@router.get("/owners", response_model=OwnerChoices)
+def deal_owners(request: Request, who: SignedIn = Depends(WRITE)):
+    """Who can be chosen to follow a deal."""
+    with request.app.state.sessions() as db:
+        return {"me": who.person_id, "people": [{"id": i, "name": name} for i, name in active_staff(db)]}
+
+
+@router.get("/cover", response_model=CoveredProducts, responses={422: {"model": DealRefused}})
+def covered_products(request: Request, client_id: str = Query(pattern=ID), start_date: dt.date = Query(),
+                     end_date: dt.date = Query(), _who: SignedIn = Depends(WRITE)):
+    """Which of a client's products are covered between two days: those cannot be ticked for a new contract."""
+    with request.app.state.sessions() as db:
+        try:
+            found = deals.covered_for(db, client_id, start_date, end_date)
+        except deals.Refused as refused:
+            return JSONResponse(status_code=422, content=DealRefused(detail=refused.why).model_dump())
+        return {"covered": [vars(clash) for clash in found]}
+
+
 @router.get("/{agreement_id}", response_model=Deal)
 def read_deal(agreement_id: str, request: Request, _who: SignedIn = Depends(READ)):
     with request.app.state.sessions() as db:
@@ -218,16 +263,18 @@ def read_deal(agreement_id: str, request: Request, _who: SignedIn = Depends(READ
 
 
 @router.post("", response_model=Deal, responses=ANSWERS)
-def add_deal(new: NewDeal, request: Request, _who: SignedIn = Depends(WRITE)):
+def add_deal(new: NewDeal, request: Request, who: SignedIn = Depends(WRITE)):
     """The same id again, with the same contents, answers with the deal already saved."""
     agreement_id = str(new.id)
     return _save(request, agreement_id,
-                 lambda db: deals.create(db, agreement_id, new.client_id, new.terms(), agreed=new.agreed))
+                 lambda db: deals.create(db, agreement_id, new.client_id, new.terms(), agreed=new.agreed,
+                                         may_add_products=_may_add_products(who)))
 
 
 @router.put("/{agreement_id}", response_model=Deal, responses=ANSWERS)
-def save_deal(agreement_id: str, new: DealChange, request: Request, _who: SignedIn = Depends(WRITE)):
-    return _save(request, agreement_id, lambda db: deals.change(db, agreement_id, new.version, new.terms()))
+def save_deal(agreement_id: str, new: DealChange, request: Request, who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.change(
+        db, agreement_id, new.version, new.terms(), may_add_products=_may_add_products(who)))
 
 
 @router.put("/{agreement_id}/follow-up", response_model=Deal, responses=ANSWERS)

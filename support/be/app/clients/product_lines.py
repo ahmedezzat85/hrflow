@@ -74,17 +74,19 @@ def add_line(db: Session, client_id: str, line_id: str, **typed) -> None:
     db.flush()
 
 
-def line_for(db: Session, client_id: str, site_id: str, product_id: str) -> str:
+def line_for(db: Session, client_id: str, site_id: str, product_id: str, *, bought: str = NOT_SET,
+             distributor_id: str | None = None, may_add: bool = True) -> str | None:
     """The id of the client's line for this product at this site, adding the line if there is none yet. For a deal that
-    names a product the client does not have (CON-1b). The caller has locked the client."""
+    names a product the client does not have (CON-1b). `bought` and `distributor_id` count only for a line added here.
+    None: there is no line and `may_add` is off, so nothing was added. The caller has locked the client."""
     found = db.scalar(select(ClientProduct.id).where(
         ClientProduct.client_id == client_id, ClientProduct.site_id == site_id,
         ClientProduct.product_id == product_id, ClientProduct.archived_at.is_(None)))
-    if found:
+    if found or not may_add:
         return found
     line_id = str(uuid.uuid4())
-    add_line(db, client_id, line_id, site_id=site_id, product_id=product_id, bought=NOT_SET, distributor_id="",
-             installed_on=None)
+    add_line(db, client_id, line_id, site_id=site_id, product_id=product_id, bought=bought,
+             distributor_id=distributor_id or "", installed_on=None)
     return line_id
 
 

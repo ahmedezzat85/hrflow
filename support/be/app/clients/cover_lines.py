@@ -23,6 +23,12 @@ class CoverLine:
     joined_from: dt.date | None = None  # the day of the last join into `counts_at`; None: its site was not joined
 
 
+def lines_in_use(db: Session, client_id: str) -> list[str]:
+    """The ids of the client's product lines, without archived ones."""
+    return list(db.scalars(select(ClientProduct.id).where(ClientProduct.client_id == client_id,
+                                                          ClientProduct.archived_at.is_(None))))
+
+
 def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
     """The lines by id; an unknown id is left out. The number of queries does not grow with the number of lines."""
     lines = db.execute(select(ClientProduct.id, ClientProduct.client_id, ClientProduct.site_id,
