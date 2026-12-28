@@ -11,7 +11,7 @@ The typed text is personal data: never log it, and never put it in an error or a
 import re
 from dataclasses import dataclass
 
-from sqlalchemy import Select, and_, case, func, literal, or_, select, union_all
+from sqlalchemy import ColumnElement, Select, and_, case, func, literal, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -25,7 +25,7 @@ MOST_FOUND = 20
 MOST_RECENT = 5
 SAME, STARTS, HOLDS, ALL_WORDS = range(4)
 NAMES = (Client.name_clean, Client.name_ar_clean, Client.legal_name_clean)
-_BETWEEN_WORDS = re.compile(r"[\s\-\u2010-\u2015]+")  # "Al-Noor" finds "Al Noor"
+BETWEEN_WORDS = re.compile(r"[\s\-\u2010-\u2015]+")  # "Al-Noor" finds "Al Noor"
 
 
 @dataclass(frozen=True)
@@ -53,9 +53,13 @@ def _by_name(name: str, words: list[str]) -> Select:
         or_(*(and_(*(c.contains(word, autoescape=True) for word in words)) for c in NAMES)))
 
 
+def same_phone(column, cleaned: str) -> ColumnElement[bool]:
+    """The country code and the first 0 may both be missing, in the saved number or in the typed one: still the same."""
+    return column.in_({cleaned, cleaned.removeprefix(EGYPT), EGYPT + cleaned})
+
+
 def _by_phone(client_id, column, phones: tuple[str, ...]) -> Select:
-    # The country code and the first 0 may both be missing, in the saved number or in the typed one: still the same number.
-    same = column.in_({phones[0], phones[0].removeprefix(EGYPT), EGYPT + phones[0]})
+    same = same_phone(column, phones[0])
     return select(client_id.label("client_id"), case((same, SAME), else_=HOLDS).label("rank")).where(
         or_(same, *(column.contains(digits, autoescape=True) for digits in phones)))
 
@@ -64,7 +68,7 @@ def matches(typed: str) -> Select | None:
     """Rows of (client_id, rank), maybe several for one client. None when nothing can match. One part per table, so that
     each can use its own index."""
     name, phones, parts = clean_name(typed), typed_phone(typed), []
-    words = list(dict.fromkeys(filter(None, _BETWEEN_WORDS.split(name))))
+    words = list(dict.fromkeys(filter(None, BETWEEN_WORDS.split(name))))
     if words:
         parts.append(_by_name(name, words))
     if phones:

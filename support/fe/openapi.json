@@ -123,6 +123,43 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "NewClient": {
+        "description": "What is typed so far; every field may be empty. As long as the columns of the client.",
+        "properties": {
+          "legal_name": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Legal Name",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Phone",
+            "type": "string"
+          },
+          "tax_number": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Tax Number",
+            "type": "string"
+          }
+        },
+        "title": "NewClient",
+        "type": "object"
+      },
       "SessionInfo": {
         "properties": {
           "hrflow_areas": {
@@ -180,6 +217,57 @@
           "signed_out"
         ],
         "title": "SignedOut",
+        "type": "object"
+      },
+      "SimilarAnswer": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarRow"
+            },
+            "title": "Clients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients"
+        ],
+        "title": "SimilarAnswer",
+        "type": "object"
+      },
+      "SimilarRow": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "archived"
+        ],
+        "title": "SimilarRow",
         "type": "object"
       },
       "ValidationError": {
@@ -267,6 +355,45 @@
           }
         },
         "summary": "Search Clients"
+      }
+    },
+    "/api/clients/similar": {
+      "post": {
+        "description": "Clients, also archived ones, that look like the one being added; the closest first. Only a hint: it changes and\nblocks nothing. A POST for the same reason as the search.",
+        "operationId": "similar_clients_api_clients_similar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Similar Clients"
       }
     },
     "/api/clients/{client_id}/opened": {

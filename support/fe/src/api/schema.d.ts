@@ -25,6 +25,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clients/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Similar Clients
+         * @description Clients, also archived ones, that look like the one being added; the closest first. Only a hint: it changes and
+         *     blocks nothing. A POST for the same reason as the search.
+         */
+        post: operations["similar_clients_api_clients_similar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients/{client_id}/opened": {
         parameters: {
             query?: never;
@@ -196,6 +217,37 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * NewClient
+         * @description What is typed so far; every field may be empty. As long as the columns of the client.
+         */
+        NewClient: {
+            /**
+             * Legal Name
+             * @default
+             */
+            legal_name: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Name Ar
+             * @default
+             */
+            name_ar: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Tax Number
+             * @default
+             */
+            tax_number: string;
+        };
         /** SessionInfo */
         SessionInfo: {
             /** Hrflow Areas */
@@ -214,6 +266,22 @@ export interface components {
              * @enum {string}
              */
             signed_out: "apps" | "everywhere" | "here_only";
+        };
+        /** SimilarAnswer */
+        SimilarAnswer: {
+            /** Clients */
+            clients: components["schemas"]["SimilarRow"][];
+        };
+        /** SimilarRow */
+        SimilarRow: {
+            /** Archived */
+            archived: boolean;
+            /** City */
+            city: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -257,6 +325,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientSearchAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    similar_clients_api_clients_similar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewClient"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarAnswer"];
                 };
             };
             /** @description Validation Error */

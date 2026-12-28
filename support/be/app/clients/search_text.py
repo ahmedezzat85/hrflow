@@ -4,6 +4,7 @@ import unicodedata
 
 EGYPT = "20"
 SHORTEST_PHONE = 3  # digits; fewer are in nearly every number
+SHORTEST_TAX_NUMBER = 5  # digits; an Egyptian one has 9. Fewer is a stand-in such as "N/A" or "0"
 
 
 def _plain(value: str | None) -> str:
@@ -44,3 +45,17 @@ def clean_tax_number(value: str | None) -> str | None:
     """Letters and digits only, so "100-200-300" and "100200300" are the same. None when there are none."""
     kept = (str(unicodedata.digit(c)) if c.isdigit() else c for c in _plain(value).upper() if c.isalnum())
     return "".join(kept) or None
+
+
+def _tells_apart(value: str | None, shortest: int) -> bool:
+    digits = _digits(value)
+    return len(digits) >= shortest and len(set(digits)) > 1  # "000000" stands for "no number"
+
+
+def phone_to_compare(value: str | None) -> str | None:
+    """The cleaned number when it can tell clients apart, for finding the same number at another client."""
+    return clean_phone(value) if _tells_apart(value, SHORTEST_PHONE) else None
+
+
+def tax_number_to_compare(value: str | None) -> str | None:
+    return clean_tax_number(value) if _tells_apart(value, SHORTEST_TAX_NUMBER) else None
