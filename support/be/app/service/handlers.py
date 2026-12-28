@@ -9,6 +9,8 @@ from sqlalchemy import select
 from app.service.inbox import CannotStore, register
 from app.service.models import HolidayRef, StaffRef
 
+HOLIDAYS = "holidays"  # the one record id of the holiday list
+
 
 def store_staff(session, record_id: str, version: int, content: dict) -> None:
     """Saves HRFlow's content of one person, with its version. The caller has locked the record's version and decided
@@ -54,4 +56,7 @@ def apply_staff_change(session, envelope) -> None:
 
 @register("holidays.changed", 1)
 def apply_holidays_change(session, envelope) -> None:
+    # Order and repeats are decided per record id, so a second id could put an older list over a newer one.
+    if envelope.record_id != HOLIDAYS:
+        raise CannotStore("the record id is not the one of the holiday list")
     store_holidays(session, envelope.record_version, envelope.payload)

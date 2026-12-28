@@ -240,6 +240,23 @@ def test_a_list_that_cannot_be_stored_leaves_the_old_one_and_is_reported(
     assert _holidays(sessions) == [("Fine Day", "2027-04-01", "2027-04-01", holiday_version + 2)]
 
 
+def test_a_holiday_list_under_another_record_id_is_refused(client, sessions, holiday_version, caplog):
+    """Its versions would be counted apart, so an older list could replace a newer one."""
+    current = _message("holidays.changed", holiday_version)
+    assert _outcome(client, current) == APPLIED
+    before = _holidays(sessions)
+    other = _message("holidays.changed", holiday_version + 1, "secret_list", holidays=[_day("Other Day", "2027-04-01")])
+    assert _post(client, other).status_code == 422
+    assert "the record id is not the one of the holiday list" in caplog.text and "secret_list" not in caplog.text
+    assert _holidays(sessions) == before
+    with sessions() as s:
+        assert s.get(Inbox, other.id) is None
+        versions = s.execute(select(RecordVersion.record_id, RecordVersion.version)
+                             .where(RecordVersion.kind == "holidays")).all()
+    assert versions == [("holidays", holiday_version)]
+    assert _outcome(client, _message("holidays.changed", holiday_version + 1, holidays=[])) == APPLIED
+
+
 # ---- logs, audit and registration ------------------------------------------------------------------------------------
 
 def test_no_name_or_email_in_the_logs_and_the_audit(client, sessions, caplog):
