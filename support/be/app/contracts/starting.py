@@ -87,17 +87,17 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
         cover.start_kind = start_kind
         cover.released_early = start_kind == "release"
         if cover.kind in STANDING_KINDS:  # work for one ticket replaces nothing
-            _cap_grace(graces, line, cover)
+            cap_grace(graces, line, cover)
         started.append(cover.id)
     db.flush()
     return Started(tuple(started), tuple(expired))
 
 
-def _cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
+def cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
     """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back."""
     last_day = renewal.covered_from - dt.timedelta(days=1)
     for grace in graces:
         if (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
-                and grace.start_date <= renewal.end_date
+                and (renewal.end_date is None or grace.start_date <= renewal.end_date)
                 and min(grace.end_date, grace.capped_on or dt.date.max) >= renewal.covered_from):
             grace.capped_on = last_day

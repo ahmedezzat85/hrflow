@@ -395,6 +395,27 @@
         "title": "ClientDetails",
         "type": "object"
       },
+      "ClientGrace": {
+        "properties": {
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/GraceCover"
+            },
+            "title": "Covers",
+            "type": "array"
+          },
+          "longest_days": {
+            "title": "Longest Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "longest_days",
+          "covers"
+        ],
+        "title": "ClientGrace",
+        "type": "object"
+      },
       "ClientPage": {
         "properties": {
           "added_at": {
@@ -1191,6 +1212,63 @@
         "title": "DealRefused",
         "type": "object"
       },
+      "DecisionLine": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_name",
+          "product_name",
+          "end_date"
+        ],
+        "title": "DecisionLine",
+        "type": "object"
+      },
+      "DecisionMonth": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerDecision"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "this_month": {
+            "title": "This Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "this_month",
+          "rows"
+        ],
+        "title": "DecisionMonth",
+        "type": "object"
+      },
       "Distributor": {
         "properties": {
           "archived": {
@@ -1379,6 +1457,162 @@
           "follow_up_on"
         ],
         "title": "FollowUp",
+        "type": "object"
+      },
+      "GiveGrace": {
+        "properties": {
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/SeenCover"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Covers",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "covers",
+          "until",
+          "reason"
+        ],
+        "title": "GiveGrace",
+        "type": "object"
+      },
+      "GraceCover": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "earliest_until": {
+            "format": "date",
+            "title": "Earliest Until",
+            "type": "string"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "entitlement_id": {
+            "title": "Entitlement Id",
+            "type": "string"
+          },
+          "given": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraceGiven"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_until": {
+            "format": "date",
+            "title": "Latest Until",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entitlement_id",
+          "version",
+          "agreement_id",
+          "agreement_number",
+          "site_name",
+          "product_name",
+          "ends_on",
+          "earliest_until",
+          "latest_until",
+          "given"
+        ],
+        "title": "GraceCover",
+        "type": "object"
+      },
+      "GraceGiven": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "by",
+          "at"
+        ],
+        "title": "GraceGiven",
+        "type": "object"
+      },
+      "GraceRefused": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "GraceRefused",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1719,6 +1953,109 @@
           "version"
         ],
         "title": "MainSeen",
+        "type": "object"
+      },
+      "ManagerDecision": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "day",
+          "decision",
+          "client_id",
+          "client_name",
+          "agreement_id",
+          "agreement_number",
+          "lines",
+          "reason",
+          "by"
+        ],
+        "title": "ManagerDecision",
         "type": "object"
       },
       "NewClient": {
@@ -2672,6 +3009,26 @@
           "notes"
         ],
         "title": "Row",
+        "type": "object"
+      },
+      "SeenCover": {
+        "properties": {
+          "entitlement_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Entitlement Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entitlement_id",
+          "version"
+        ],
+        "title": "SeenCover",
         "type": "object"
       },
       "SeenVersion": {
@@ -5036,6 +5393,94 @@
         "summary": "Add Distributor"
       }
     },
+    "/api/grace": {
+      "get": {
+        "description": "The client's covers that may get grace today, or already got it.",
+        "operationId": "read_grace_api_grace_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-Za-z-]{1,36}$",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientGrace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Grace"
+      },
+      "post": {
+        "description": "Answers with the client's covers as they are now. The same grace sent twice is saved once.",
+        "operationId": "give_grace_api_grace_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveGrace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientGrace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraceRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Give Grace"
+      }
+    },
     "/api/health": {
       "get": {
         "description": "The process is up. Says nothing about the database.",
@@ -5072,6 +5517,54 @@
           }
         },
         "summary": "Ready"
+      }
+    },
+    "/api/manager-decisions": {
+      "get": {
+        "description": "Releases, grace and free cover of one month, newest first.",
+        "operationId": "manager_decisions_api_manager_decisions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionMonth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Manager Decisions"
       }
     },
     "/api/products": {
