@@ -59,15 +59,15 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-6e What waits on each card | S | 0 | Merged | [#308](https://github.com/ahmedezzat85/hrflow/pull/308) | 21 HRFlow tests: each count follows the rule of its approve button, 403 without an approving key, a failing count marks only its card, the route is not mounted with the link off. 25 browser tests: each role, malformed or missing cards, Try again, each line opens a page the person can use. Full HRFlow suite: 1933 passed |
 | M3 | MSG-3a Base for M3 | M | - | Planned | | |
 | M3 | MSG-3b HRFlow sends its changes | M | - | Planned | | |
-| M3 | MSG-3c Support keeps copies | M | - | Planned | | |
+| M3 | MSG-3c Support keeps copies | S | - | Planned | | |
 | M3 | MSG-3d Send everything and repair | M | - | Planned | | |
-| M3 | CLI-1 Client list and page | M | 1 | Planned | | |
+| M3 | CLI-1 Find a client, and its page | M | 1 | Planned | | |
 | M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
 | M3 | CLI-3a Similar clients | M | 1 | Planned | | |
-| M3 | CLI-3b Finance review in HRFlow | M | 2 | Planned | | |
-| M3 | CLI-3c New client | M | 1 | Planned | | |
+| M3 | CLI-3c Add a client | M | 1 | Planned | | |
 | M3 | CLI-4 Supported products | S | 1 | Planned | | |
-| M3 | CLI-5 Distributors | M | 1 | Planned | | |
+| M3 | CLI-6 Products a client uses | M | 1 (not drawn) | Planned | | |
+| M3 | CLI-5 Distributors | S | 1 | Planned | | |
 | M4 | LAP-1 Laptop installation | M | - | Planned | | |
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |
@@ -84,12 +84,15 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M5 | CON-10 Contract documents | S | 1 | Planned | | |
 | M5 | CON-11 Free first year | M | 1 | Planned | | |
 | M5 | CON-12 Move a duplicate client | M | 1 (not drawn) | Planned | | |
+| M5 | CON-13 Cover without a contract | M | 1 (not drawn) | Planned | | |
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
 | M6 | BIL-4 Instalments | M | 1 | Planned | | |
 | M6 | BIL-5 Reissue | S | 2 | Planned | | |
 | M6 | BIL-6 Daily check | M | 2 | Planned | | |
+| M6 | BIL-7 Match the payer | M | 2 (not drawn) | Planned | | |
+| M6 | BIL-8 Choose a customer quickly | S | 2 (not drawn) | Planned | | |
 | M7 | CLD-1 Cloud base | L | - | Planned | | |
 | M7 | CLD-2 Release pipeline | M | - | Planned | | |
 | M7 | CLD-3 Sign-in fixes 2 to 5 | L | - | Planned | | |

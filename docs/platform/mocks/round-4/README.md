@@ -3,7 +3,7 @@
 Screens and the user stories they serve ([implementation plan](../../implementation-plan.md)). Click through them in [prototype.html](../prototype.html) ("All screens" list, id in brackets).
 
 - A ticket opens full screen. Statuses: New, Open, Waiting, Resolved, Closed.
-- **Not drawn:** a manager permanently deleting a file (TKT-6).
+- **Not drawn:** a manager permanently deleting a file (TKT-6); a new ticket that starts from the client search box, with "who contacted us" and cloud cover (TKT-1, TKT-2); offering annual support beside paid hours (PAY-1).
 
 ## Support Desk · The queue
 
