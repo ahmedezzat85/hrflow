@@ -31,7 +31,15 @@ def _read(db: Session, client_id: str, version: int) -> Client:
     return client
 
 
-def _save(db: Session) -> None:
+def read_active(db: Session, client_id: str, version: int) -> Client:
+    """The client as the person saw it, to change it. An archived one is restored first."""
+    client = _read(db, client_id, version)
+    if client.archived_at is not None:
+        raise ChangedMeanwhile
+    return client
+
+
+def save(db: Session) -> None:
     try:
         db.flush()
     except StaleDataError:  # another save came between the read and this one
@@ -41,14 +49,12 @@ def _save(db: Session) -> None:
 
 def save_details(db: Session, client_id: str, version: int, **details: str) -> None:
     """Saves the details; an empty text is stored as "not set"."""
-    client = _read(db, client_id, version)
-    if client.archived_at is not None:
-        raise ChangedMeanwhile
+    client = read_active(db, client_id, version)
     if not clean_name(details["name"]):
         raise NoName
     for field, value in details.items():
         setattr(client, field, value.strip() or None)
-    _save(db)
+    save(db)
 
 
 def set_archived(db: Session, client_id: str, version: int, archived: bool) -> None:
@@ -56,4 +62,4 @@ def set_archived(db: Session, client_id: str, version: int, archived: bool) -> N
     client = _read(db, client_id, version)
     if (client.archived_at is not None) != archived:
         client.archived_at = dt.datetime.now(dt.timezone.utc) if archived else None
-        _save(db)
+        save(db)

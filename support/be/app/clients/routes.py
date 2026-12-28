@@ -1,9 +1,11 @@
 """The browser API of the clients module. Both apps use it. Reading needs `contracts.client.read`; what only serves adding
 a client, and every change, needs `contracts.client.write`."""
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.clients import changing, reading, search, similar
+from app.clients import adding, changing, reading, search, similar
 from app.clients.models import Client
 from app.service.api import ChangedByOther, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
@@ -33,6 +35,7 @@ class ClientSearchAnswer(BaseModel):
     # With a text: all that match, while `clients` holds only the first ones.
     total: int
     clients: list[ClientRow]
+    exact: bool  # one of them has exactly the typed name or number
 
 
 @router.post("/search", response_model=ClientSearchAnswer)
@@ -99,7 +102,16 @@ def read_client(client_id: str, request: Request, _who: SignedIn = Depends(READ)
     return page
 
 
-class SeenVersion(BaseModel):
+class _Storable(BaseModel):
+    @field_validator("*")
+    @classmethod
+    def _storable(cls, value):
+        if isinstance(value, str) and "\0" in value:
+            raise ValueError("this character cannot be stored")
+        return value
+
+
+class SeenVersion(_Storable):
     version: int = Field(ge=1, lt=2**31)  # as read
 
 
@@ -114,13 +126,6 @@ class ClientDetails(SeenVersion):
     city: str = Field("", max_length=100)
     phone: str = Field("", max_length=50)
     note: str = Field("", max_length=2000)
-
-    @field_validator("*")
-    @classmethod
-    def _storable(cls, value):
-        if isinstance(value, str) and "\0" in value:
-            raise ValueError("this character cannot be stored")
-        return value
 
 
 CHANGED = {409: {"model": ChangedByOther}}
@@ -138,6 +143,8 @@ def _change(request: Request, client_id: str, change):
             raise HTTPException(status_code=404, detail="not found")
         except changing.NoName:
             raise HTTPException(status_code=422, detail="name is needed")
+        except adding.NotAddedByYou:
+            raise HTTPException(status_code=403, detail="added by someone else")
         except changing.ChangedMeanwhile:
             return changed_by_other(db, Client, client_id)
         return reading.client_page(db, client_id)
@@ -157,3 +164,32 @@ def archive_client(client_id: str, seen: SeenVersion, request: Request, _who: Si
 @router.post("/{client_id}/restore", response_model=reading.ClientPage, responses=CHANGED)
 def restore_client(client_id: str, seen: SeenVersion, request: Request, _who: SignedIn = Depends(WRITE)):
     return _change(request, client_id, lambda db: changing.set_archived(db, client_id, seen.version, False))
+
+
+class AddClient(_Storable):
+    id: uuid.UUID  # made by the browser, one for each client it wants to add
+    name: str = Field(max_length=255)
+    phone: str = Field("", max_length=50)
+
+
+@router.post("", response_model=reading.ClientPage)
+def add_client(new: AddClient, request: Request, who: SignedIn = Depends(WRITE)):
+    """Adds a client with its first site. The same id again answers with the client already added."""
+    return _change(request, str(new.id),
+                   lambda db: adding.add_client(db, who.person_id, str(new.id), new.name, new.phone))
+
+
+class FirstContact(SeenVersion):
+    """The whole of both fields, not only what changed."""
+
+    phone: str = Field("", max_length=50)
+    contact_id: uuid.UUID  # made by the browser, one for each client it adds
+    contact_name: str = Field("", max_length=255)
+    contact_version: int = Field(0, ge=0, lt=2**31)  # as read; 0: not saved yet
+
+
+@router.put("/{client_id}/first-contact", response_model=reading.ClientPage, responses=CHANGED)
+def save_first_contact(client_id: str, new: FirstContact, request: Request, who: SignedIn = Depends(WRITE)):
+    """The optional phone and contact name of a client this person added."""
+    fields = new.model_dump() | {"contact_id": str(new.contact_id)}
+    return _change(request, client_id, lambda db: adding.save_first_contact(db, who.person_id, client_id, **fields))

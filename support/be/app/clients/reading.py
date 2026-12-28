@@ -42,6 +42,7 @@ class Contact:
     email: str | None
     is_main: bool
     site: str | None  # the site's name; None: for all sites
+    version: int
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,8 @@ class ClientPage:
     note: str | None
     archived_at: dt.datetime | None
     archived_by: str | None
+    added_at: dt.datetime
+    added_by: str | None  # a name, when we know it
     version: int  # sent back with a change
     sites: list[Site]
     contacts: list[Contact]
@@ -81,6 +84,12 @@ def _archived_by(db: Session, client: Client) -> str | None:
     return names_of(db, [person_id]).get(person_id or "")
 
 
+def _added_by(db: Session, client_id: str) -> str | None:
+    person_id = db.scalar(select(AuditLog.actor_person_id).where(
+        AuditLog.entity == CLIENT, AuditLog.entity_id == client_id, AuditLog.action == "insert"))
+    return names_of(db, [person_id]).get(person_id or "")
+
+
 def client_page(db: Session, client_id: str) -> ClientPage | None:
     """An archived client can be read, so that it can be restored. Archived sites and contacts are left out."""
     client = db.get(Client, client_id)
@@ -95,7 +104,7 @@ def client_page(db: Session, client_id: str) -> ClientPage | None:
     return ClientPage(
         client.id, client.name, client.name_ar, client.legal_name, client.tax_number, client.address, client.city,
         client.phone, client.note, client.archived_at, _archived_by(db, client),
-        client.version,
+        client.created_at, _added_by(db, client_id), client.version,
         [Site(s.id, s.name, s.city, s.address, s.time_zone, s.note) for s in sites if s.archived_at is None],
-        [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, site_names.get(c.site_id or ""))
+        [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, site_names.get(c.site_id or ""), c.version)
          for c in contacts])
