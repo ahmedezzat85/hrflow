@@ -4,7 +4,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 - Built on HRFlow's Sales invoices page. The draft shows where it came from and what to complete.
 - **New field:** an optional Stripe payment link. HRFlow invoices have no such field today.
-- **Not drawn:** reissuing a voided invoice (BIL-5) and the daily check (BIL-6). These two are not approved and need screens first.
+- **Not drawn:** reissuing a voided invoice (BIL-5), the daily check (BIL-6), matching the payer to a customer (BIL-7) and the customer search in the invoice form (BIL-8). These are not approved and need screens first.
 
 ## Finance: the draft from Contracts (accountant, HRFlow’s Sales invoices page)
 
