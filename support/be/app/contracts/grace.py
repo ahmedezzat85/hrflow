@@ -229,7 +229,11 @@ def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> No
             guard_site_id=guard_site_id, guard_from=guard_from, kind="grace", grace_for_id=source.id,
             start_date=start, end_date=until, covered_from=start, status="active",
             created_by=context.current_actor().person_id))
+    seen_days = {lines[source.client_product_id].time_zone: today[source.id] for source in sources}
     _record(db, client_id, contracts.pop(), sources, graces, until, why)
+    # Midnight may pass between looking and writing: checked after the whole decision, its event included, is written.
+    if any(today_in(zone) != day for zone, day in seen_days.items()):
+        raise StaleDataError("the day turned over while saving")
 
 
 def _record(db: Session, client_id: str, contract: tuple[str, str] | None, sources: list[Entitlement],
