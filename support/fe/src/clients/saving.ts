@@ -13,20 +13,24 @@ import { useSession } from "@/shared/session";
 import type { Outcome, SavedByOther } from "./change";
 import type { ClientPage } from "./client";
 
-type Typed = Record<string, string>;
+export type Typed = Record<string, string>;
 
-export function useSaving<F extends Typed>(first: ClientPage, options: {
+export interface SavingOptions<F extends Typed> {
   fieldsOf: (client: ClientPage) => F;
-  versionOf: (client: ClientPage) => number;
+  /** The version of each record the form saves to; 0 for one that is not there. */
+  versionsOf: (client: ClientPage) => number[];
   send: (form: F, from: ClientPage) => Promise<Outcome>;
   read: (from: ClientPage) => Promise<Outcome>;
   /** The client as it is now, for the page. */
   changed: (client: ClientPage) => void;
   /** Why nothing can be saved any more, such as "archived"; empty when it can. Asked before `fieldsOf`. */
   stop: (client: ClientPage) => string;
-  /** For what is saved by itself: a save with nothing new to store asks nothing. */
+  /** For what is saved by itself: a save with nothing new to store asks nothing, unless the answer to an earlier one is
+   *  missing: that one may be stored. */
   onlyChanges?: boolean;
-}) {
+}
+
+export function useSaving<F extends Typed>(first: ClientPage, options: SavingOptions<F>) {
   const base = shallowRef(first);
   const stored = computed(() => options.fieldsOf(base.value));
   const form = ref({ ...stored.value }) as Ref<F>;
@@ -39,6 +43,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
   const session = useSession();
   let turn = 0; // which opening of the form
   let waiting = 0; // saves of this opening that are not finished
+  let tried: F[] = []; // sent since the form last knew what is stored; their answers may be lost
   let last: Promise<unknown> = Promise.resolve();
 
   const holds = (now: F, typed: F) => Object.keys(now).every((key) => now[key] === typed[key]?.trim());
@@ -65,6 +70,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
   function start(client: ClientPage): void {
     leave();
     base.value = client;
+    tried = [];
     form.value = { ...stored.value };
     stopped.value = false;
     forget();
@@ -73,6 +79,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
   /** The form now starts from `client`. What was typed after sending stays. */
   function saved(client: ClientPage, typed: F): true {
     base.value = client;
+    tried = [];
     const now = { ...stored.value };
     for (const key of Object.keys(now) as (keyof F)[]) if (form.value[key] !== typed[key]) now[key] = form.value[key];
     form.value = now;
@@ -82,7 +89,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
 
   async function run(mine: number, answered: SavedByOther | null): Promise<boolean> {
     if (gone || mine !== turn || (other.value && other.value !== answered)) return false;
-    if (options.onlyChanges && !dirty.value && !stopped.value) {
+    if (options.onlyChanges && !dirty.value && !stopped.value && tried.length === 0) {
       forget();
       return true;
     }
@@ -92,6 +99,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
     }
     const typed = { ...form.value };
     const from = base.value;
+    tried.push(typed);
     const done = await options.send(typed, from);
     const now = "other" in done ? await options.read(from) : done;
     if ("client" in now) options.changed(now.client);
@@ -114,9 +122,17 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
     // Refused, but it holds what was sent: an earlier try was saved and only its answer was lost, or both chose the same.
     if (holds(theirs, typed)) return saved(now.client, typed);
     const kept = keepMine(stored.value, theirs, form.value);
+    // A field that was sent with another text and then set back is the person's choice too: the first text may be stored.
+    for (const key of Object.keys(typed) as (keyof F)[]) {
+      if (tried.some((one) => one[key] !== form.value[key])) kept.form[key] = form.value[key];
+    }
+    tried = [];
     form.value = kept.form;
     changed.value = kept.changed;
-    valuesBy.value = savedValuesBy(done.other, options.versionOf(from), options.versionOf(now.client));
+    // Each record is compared by itself: in a sum, one that went away would hide saves of another.
+    const after = options.versionsOf(now.client);
+    const steps = options.versionsOf(from).map((version, at) => (after[at] ?? 0) - version).filter((step) => step !== 0);
+    valuesBy.value = steps.length === 1 ? savedValuesBy(done.other, 0, steps[0]!) : null;
     other.value = done.other;
     stopped.value = false;
     base.value = now.client;
@@ -141,5 +157,5 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
     }
   }
 
-  return { form, stored, busy, problem, other, valuesBy, changed, stopped, dirty, start, leave, forget, save };
+  return { base, form, stored, busy, problem, other, valuesBy, changed, stopped, dirty, start, leave, forget, save };
 }

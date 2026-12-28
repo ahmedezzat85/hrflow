@@ -68,7 +68,7 @@ async function answer(page: Page, options: { permissions?: string[]; similar?: u
       return json(route, { detail: "changed by someone else", saved_by: "Omar Example", minutes_ago: 2 }, 409);
     }
     const contacts = body.contact_name ? [{ id: String(body.contact_id), name: String(body.contact_name), job_title: null,
-      phone: String(body.phone) || null, email: null, is_main: true, site: null, version: (contact?.version ?? 0) + 1 }] : [];
+      phone: contact && contact.phone !== client.phone ? contact.phone : String(body.phone) || null, email: null, is_main: true, site: null, version: (contact?.version ?? 0) + 1 }] : [];
     const next = { ...client, phone: String(body.phone) || null, contacts, version: client.version + 1 };
     state.clients.set(id, next);
     return finish(route, next);
@@ -338,6 +338,30 @@ test.describe("adding in a form", () => {
     await expect(input(page, "phone")).toHaveValue(NUMBER);
   });
 
+  for (const key of ["phone", "contact_name"] as const) {
+    test(`the answer to a save was lost, then the field is cleared: the form waits until that is stored (${key})`, async ({ page }) => {
+      const state = await answer(page);
+      await addInForm(page);
+      state.lose = true;
+      await input(page, key).fill(NUMBER);
+      await page.keyboard.press("Enter");
+      await expect(button(page, "Try again")).toBeVisible();
+      await input(page, key).fill("");
+      await button(page, "Next").click();
+      await expect(page.getByTestId("next")).toHaveText("waits");
+      await button(page, "Save again").click();
+      await expect(page.getByTestId("not-saved")).toHaveCount(0);
+      expect(state.only()).toMatchObject({ phone: null, contacts: [] });
+      await button(page, "Next").click();
+      await expect(page.getByTestId("next")).toHaveText("goes on");
+      const sent = state.details.length;
+      await input(page, "phone").focus();
+      await page.getByLabel("What is wrong?").click();
+      await button(page, "Next").click();
+      expect(state.details).toHaveLength(sent); // what is stored is known again: nothing more to ask
+    });
+  }
+
   test("a change made while the first save is on its way is saved after it", async ({ page }) => {
     const state = await answer(page);
     await addInForm(page);
@@ -352,6 +376,42 @@ test.describe("adding in a form", () => {
     await expect(page.getByTestId("next")).toHaveText("goes on");
     expect(state.details.map((d) => d.version)).toEqual([1, 2]);
     expect(state.only()).toMatchObject({ phone: NUMBER, contacts: [{ name: "Dr. Example" }] });
+  });
+
+  test("someone else gave the contact a number: the form names them, and a later change of the name keeps it", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    await input(page, "phone").fill(NUMBER);
+    await input(page, "contact_name").fill("Dr. Example");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => state.only().contacts.length).toBe(1);
+    const now = state.only();
+    state.clients.set(now.id, { ...now, contacts: now.contacts.map((c) => ({ ...c, name: "Dr. Example Omar", phone: "+20 100 000 0088", version: c.version + 1 })) });
+    await input(page, "contact_name").fill("Dr. Example Two");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("added-details")).toContainText("Omar Example saved: Dr. Example Omar");
+    await button(page, "Discard my changes").click();
+    await input(page, "contact_name").fill("Dr. Example Three");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => state.only().contacts[0]).toMatchObject({ name: "Dr. Example Three", phone: "+20 100 000 0088" });
+  });
+
+  test("several people changed the client and archived the contact: no value is given to one of them", async ({ page }) => {
+    const state = await answer(page);
+    await addInForm(page);
+    await input(page, "phone").fill(NUMBER);
+    await input(page, "contact_name").fill("Dr. Example");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => state.only().contacts.length).toBe(1);
+    state.other({ phone: "+20 100 000 0055" });
+    state.other({ city: "Giza" }); // the refusal names only the last one
+    const now = state.only();
+    state.clients.set(now.id, { ...now, contacts: [] }); // archiving a contact does not change the client's version
+    await input(page, "phone").fill("0100 000 0077");
+    await page.keyboard.press("Enter");
+    const details = page.getByTestId("added-details");
+    await expect(details).toContainText("Now saved: +20 100 000 0055");
+    await expect(details).not.toContainText("Omar Example saved:");
   });
 
   test("two presses of Enter before a refused answer: the second is no answer to a conflict not seen yet", async ({ page }) => {

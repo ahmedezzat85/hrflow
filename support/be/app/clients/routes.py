@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.clients import adding, changing, reading, search, similar
 from app.clients.models import Client
+from app.clients.records import RecordChanged
 from app.service.api import ChangedByOther, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
 
@@ -102,7 +103,7 @@ def read_client(client_id: str, request: Request, _who: SignedIn = Depends(READ)
     return page
 
 
-class _Storable(BaseModel):
+class Storable(BaseModel):
     @field_validator("*")
     @classmethod
     def _storable(cls, value):
@@ -111,7 +112,7 @@ class _Storable(BaseModel):
         return value
 
 
-class SeenVersion(_Storable):
+class SeenVersion(Storable):
     version: int = Field(ge=1, lt=2**31)  # as read
 
 
@@ -147,6 +148,8 @@ def _change(request: Request, client_id: str, change):
             raise HTTPException(status_code=403, detail="added by someone else")
         except changing.ChangedMeanwhile:
             return changed_by_other(db, Client, client_id)
+        except RecordChanged as changed:
+            return changed_by_other(db, changed.model, changed.record_id)
         return reading.client_page(db, client_id)
 
 
@@ -166,7 +169,7 @@ def restore_client(client_id: str, seen: SeenVersion, request: Request, _who: Si
     return _change(request, client_id, lambda db: changing.set_archived(db, client_id, seen.version, False))
 
 
-class AddClient(_Storable):
+class AddClient(Storable):
     id: uuid.UUID  # made by the browser, one for each client it wants to add
     name: str = Field(max_length=255)
     phone: str = Field("", max_length=50)

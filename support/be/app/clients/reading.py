@@ -31,6 +31,7 @@ class Site:
     address: str | None
     time_zone: str
     note: str | None
+    version: int  # sent back with a change
 
 
 @dataclass(frozen=True)
@@ -41,8 +42,9 @@ class Contact:
     phone: str | None
     email: str | None
     is_main: bool
-    site: str | None  # the site's name; None: for all sites
-    version: int
+    site_id: str | None  # None: for all sites
+    site: str | None  # its name, also when it is archived
+    version: int  # sent back with a change
 
 
 @dataclass(frozen=True)
@@ -105,6 +107,7 @@ def client_page(db: Session, client_id: str) -> ClientPage | None:
         client.id, client.name, client.name_ar, client.legal_name, client.tax_number, client.address, client.city,
         client.phone, client.note, client.archived_at, _archived_by(db, client),
         client.created_at, _added_by(db, client_id), client.version,
-        [Site(s.id, s.name, s.city, s.address, s.time_zone, s.note) for s in sites if s.archived_at is None],
-        [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, site_names.get(c.site_id or ""), c.version)
+        [Site(s.id, s.name, s.city, s.address, s.time_zone, s.note, s.version) for s in sites if s.archived_at is None],
+        [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, c.site_id,
+                 site_names.get(c.site_id or ""), c.version)
          for c in contacts])

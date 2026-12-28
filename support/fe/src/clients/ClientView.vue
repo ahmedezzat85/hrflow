@@ -6,17 +6,28 @@ import { RouterLink, useRoute } from "vue-router";
 import { api } from "@/api/client";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
+import { useSession } from "@/shared/session";
+import SaveButton from "@/shared/signin/SaveButton.vue";
 import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import { isNewest, outcome, settled, track } from "./change";
 import ClientActions from "./ClientActions.vue";
 import { longDate, type ClientPage } from "./client";
+import ClientContacts from "./ClientContacts.vue";
+import ClientSites from "./ClientSites.vue";
+import type { Said } from "./form";
 
 const route = useRoute();
 const client = ref<ClientPage | null>(null);
 const state = ref<"loading" | "ready" | "missing" | "error">("loading");
-const severalSites = computed(() => (client.value?.sites.length ?? 0) > 1);
+const session = useSession();
+const mayChange = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
+const mayChangeNow = computed(() => mayChange.value && !client.value?.archived_at); // an archived client is restored first
+const sites = ref<InstanceType<typeof ClientSites> | null>(null);
+const contacts = ref<InstanceType<typeof ClientContacts> | null>(null);
+const said = ref<Said | null>(null); // what was just changed
 const details = computed(() => {
   const c = client.value;
   return c
@@ -55,11 +66,13 @@ async function load(id: string): Promise<void> {
   const mine = (asked = new AbortController());
   state.value = "loading";
   client.value = null;
+  said.value = null;
+  outdated.value = false;
   const params = { path: { client_id: id } };
   let data: ClientPage | undefined;
   let status = 0;
   try {
-    const answer = await api.GET("/api/clients/{client_id}", { params, signal: mine.signal });
+    const answer = await track(api.GET("/api/clients/{client_id}", { params, signal: mine.signal }), mine.signal);
     data = answer.data;
     status = answer.response.status;
   } catch {
@@ -68,13 +81,42 @@ async function load(id: string): Promise<void> {
   if (asked !== mine) return;
   client.value = data ?? null;
   state.value = data ? "ready" : status === 404 ? "missing" : "error";
+  unsure = false;
+  if (data) show(data); // a change made just before may still be on its way
   // For "Opened last". Nothing on the page depends on it.
   if (data) api.POST("/api/clients/{client_id}/opened", { params }).catch(() => undefined);
 }
 
-/** A change was saved or read again. Answers may arrive out of order: an older one never replaces a newer one. */
+let unsure = false; // the client on the page came together with other answers and may lack one of their changes
+const outdated = ref(false); // and it could not be read again
+const reading = new Set<string>();
+
+/** A change was saved or read again. Of answers that were on their way together only the first is shown; when all are here,
+ * the client is read once more. */
 function show(now: ClientPage): void {
-  if (client.value?.id === now.id && now.version >= client.value.version) client.value = now;
+  if (client.value?.id !== now.id) return;
+  const newest = isNewest(now);
+  if (newest || !unsure) client.value = now;
+  unsure = !newest;
+  if (newest) outdated.value = false;
+  else void readAgain(now.id);
+}
+
+async function readAgain(id: string): Promise<void> {
+  if (reading.has(id)) return;
+  reading.add(id);
+  outdated.value = false;
+  let now: ClientPage | null = null;
+  do {
+    await settled();
+    if (client.value?.id !== id) break;
+    const again = await outcome(api.GET("/api/clients/{client_id}", { params: { path: { client_id: id } } }));
+    now = "client" in again ? again.client : null;
+  } while (now && !isNewest(now));
+  reading.delete(id);
+  if (client.value?.id !== id) return;
+  if (now) show(now);
+  else outdated.value = unsure;
 }
 
 watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immediate: true });
@@ -110,8 +152,10 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
       <span aria-hidden="true"> › </span><bdi>{{ client.name }}</bdi>
     </nav>
     <ClientActions
+      v-if="mayChange"
       :client="client"
-      @changed="show"
+      @changed="said = null; show($event)"
+      @add-site="sites?.add()"
     />
     <h2 class="break-words text-xl font-bold text-ink-strong">
       <bdi>{{ client.name }}</bdi>
@@ -142,78 +186,63 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
       <AppIcon name="info" />{{ archivedText }}
     </p>
 
-    <section
-      v-if="severalSites"
-      class="mt-5 rounded-xl border border-border bg-surface p-4"
-      aria-labelledby="client-sites"
+    <div
+      role="status"
+      data-testid="client-said"
     >
-      <h3
-        id="client-sites"
-        class="mb-2 font-bold text-ink-strong"
+      <div
+        v-if="said"
+        class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-fv-area-teal-bg p-4"
       >
-        {{ t("client.sites") }}
-      </h3>
-      <ul>
-        <li
-          v-for="site in client.sites"
-          :key="site.id"
-          class="grid gap-x-4 gap-y-1 border-t border-border py-3 md:grid-cols-3"
+        <div class="min-w-0 break-words">
+          <p class="font-semibold text-fv-area-teal-ink">
+            {{ said.title }}
+          </p>
+          <p
+            v-if="said.text"
+            class="text-sm text-text"
+          >
+            {{ said.text }}
+          </p>
+        </div>
+        <SaveButton
+          v-if="said.undo && mayChangeNow"
+          @click="contacts?.makeMain(said.undo)"
         >
-          <span class="min-w-0 break-words">
-            <bdi class="block font-semibold text-ink-strong">{{ site.name }}</bdi>
-            <span class="block text-sm text-ink-muted">{{ [site.city, site.address].filter(Boolean).join(" · ") }}</span>
-          </span>
-          <span><span class="text-sm text-ink-muted">{{ t("client.timeZone") }}:</span> {{ site.time_zone }}</span>
-          <span
-            v-if="site.note"
-            class="min-w-0 whitespace-pre-line break-words"
-          ><span class="text-sm text-ink-muted">{{ t("client.note") }}:</span> {{ site.note }}</span>
-        </li>
-      </ul>
-    </section>
+          {{ t("client.undo") }}
+        </SaveButton>
+      </div>
+    </div>
 
-    <section
-      class="mt-5 rounded-xl border border-border bg-surface p-4"
-      aria-labelledby="client-contacts"
+    <div
+      v-if="outdated"
+      role="alert"
+      class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4"
     >
-      <h3
-        id="client-contacts"
-        class="mb-2 font-bold text-ink-strong"
+      {{ t("client.outdated") }}
+      <button
+        type="button"
+        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        @click="readAgain(client.id)"
       >
-        {{ t("client.contacts") }}
-      </h3>
-      <p
-        v-if="client.contacts.length === 0"
-        class="text-ink-muted"
-      >
-        {{ t("client.noContacts") }}
-      </p>
-      <ul v-else>
-        <li
-          v-for="contact in client.contacts"
-          :key="contact.id"
-          :class="['grid gap-x-4 gap-y-1 border-t border-border py-3', severalSites ? 'md:grid-cols-4' : 'md:grid-cols-3']"
-        >
-          <span class="min-w-0 break-words">
-            <bdi class="font-semibold text-ink-strong">{{ contact.name }}</bdi>
-            <span
-              v-if="contact.is_main"
-              class="ml-2 whitespace-nowrap rounded-full bg-fv-area-teal-bg px-2 py-0.5 text-xs font-semibold text-fv-area-teal-ink"
-            >{{ t("client.mainContact") }}</span>
-            <span
-              v-if="contact.job_title"
-              class="block text-sm text-ink-muted"
-            >{{ contact.job_title }}</span>
-          </span>
-          <span><span class="text-sm text-ink-muted">{{ t("client.phone") }}:</span> <bdi>{{ contact.phone ?? t("client.none") }}</bdi></span>
-          <span class="min-w-0 break-words"><span class="text-sm text-ink-muted">{{ t("client.email") }}:</span> {{ contact.email ?? t("client.none") }}</span>
-          <span
-            v-if="severalSites"
-            class="min-w-0 break-words"
-          ><span class="text-sm text-ink-muted">{{ t("client.site") }}:</span> <bdi>{{ contact.site ?? t("client.allSites") }}</bdi></span>
-        </li>
-      </ul>
-    </section>
+        {{ t("states.retry") }}
+      </button>
+    </div>
+
+    <ClientSites
+      ref="sites"
+      :client="client"
+      :may-change="mayChangeNow"
+      @changed="show"
+      @said="said = $event"
+    />
+    <ClientContacts
+      ref="contacts"
+      :client="client"
+      :may-change="mayChangeNow"
+      @changed="show"
+      @said="said = $event"
+    />
 
     <section
       class="mt-5 rounded-xl border border-border bg-surface p-4"

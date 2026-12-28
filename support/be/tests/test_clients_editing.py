@@ -17,7 +17,7 @@ from tests.test_clients_search import (OTHER, READER, _browser, _client, _names,
 KEYS = ["contracts.client.read", "contracts.client.write"]
 EDITOR = dict(READER, permissions=KEYS)
 SECOND = dict(OTHER, permissions=KEYS)
-FIELDS = dict(name="Example Hospital", name_ar="مستشفى المثال", legal_name="Example LLC", tax_number="100-200",
+FIELDS = dict(name="Example Hospital", name_ar="مستشفى المثال", legal_name="Example LLC", tax_number="100-200-300",
               address="1 Example Road", city="Tanta", phone="+20 100 000 0001", note="Made-up note")
 
 
@@ -177,5 +177,5 @@ def test_what_is_typed_reaches_no_log(db, editor):  # noqa: F811
     assert _put(editor, client.id, 2, name="").status_code == 422
     assert _state(editor, client.id, "archive", 2).status_code == 200
     assert out.getvalue(), "the requests are logged"
-    for value in FIELDS.values():
+    for value in (*FIELDS.values(), "100200300", "1000000001"):
         assert value not in out.getvalue() and json.dumps(value)[1:-1] not in out.getvalue()
