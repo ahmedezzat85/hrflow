@@ -4,6 +4,7 @@ import unicodedata
 
 EGYPT = "20"
 SHORTEST_PHONE = 3  # digits; fewer are in nearly every number
+SHORTEST_TAX_NUMBER = 5  # digits; an Egyptian one has 9. Fewer is a stand-in such as "N/A" or "0"
 
 
 def _plain(value: str | None) -> str:
@@ -44,3 +45,21 @@ def clean_tax_number(value: str | None) -> str | None:
     """Letters and digits only, so "100-200-300" and "100200300" are the same. None when there are none."""
     kept = (str(unicodedata.digit(c)) if c.isdigit() else c for c in _plain(value).upper() if c.isalnum())
     return "".join(kept) or None
+
+
+def _stand_in(digits: str) -> bool:
+    return len(set(digits.lstrip("0"))) < 2  # "000000", "111111" and "00001" stand for "no number"
+
+
+def phone_to_compare(value: str | None) -> str | None:
+    """The cleaned number when it can tell clients apart, for finding the same number at another client. The country code
+    and the first 0 do not count, however they are written: "01", "00201" and "+20 000 000" are no numbers."""
+    cleaned = clean_phone(value) or ""
+    own = cleaned.removeprefix(EGYPT).lstrip("0")
+    return cleaned if len(own) >= SHORTEST_PHONE and not _stand_in(own) else None
+
+
+def tax_number_to_compare(value: str | None) -> str | None:
+    """The cleaned number when it can tell clients apart. Its leading zeros are part of it and count."""
+    digits = _digits(value)
+    return clean_tax_number(value) if len(digits) >= SHORTEST_TAX_NUMBER and not _stand_in(digits) else None

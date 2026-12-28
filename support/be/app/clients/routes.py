@@ -1,11 +1,13 @@
-"""The browser API of the clients module. Both apps use it; reading needs `contracts.client.read`."""
+"""The browser API of the clients module. Both apps use it. Reading needs `contracts.client.read`; what only serves adding
+a client needs `contracts.client.write`."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.clients import search
+from app.clients import search, similar
 from app.service.sign_in import SignedIn, require_permission
 
 READ = require_permission("contracts.client.read")
+WRITE = require_permission("contracts.client.write")
 
 router = APIRouter(prefix="/api/clients")
 
@@ -37,6 +39,35 @@ def search_clients(wanted: ClientSearch, request: Request, who: SignedIn = Depen
     nothing. It is a POST so that the typed name or number is in the body: addresses end up in logs and histories."""
     with request.app.state.sessions() as db:
         return search.find_clients(db, who.person_id, wanted.text, wanted.include_archived)
+
+
+class NewClient(BaseModel):
+    """What is typed so far; every field may be empty. As long as the columns of the client."""
+
+    name: str = Field("", max_length=255)
+    name_ar: str = Field("", max_length=255)
+    legal_name: str = Field("", max_length=255)
+    tax_number: str = Field("", max_length=50)
+    phone: str = Field("", max_length=50)
+
+
+class SimilarRow(BaseModel):
+    id: str
+    name: str
+    city: str | None
+    archived: bool
+
+
+class SimilarAnswer(BaseModel):
+    clients: list[SimilarRow]
+
+
+@router.post("/similar", response_model=SimilarAnswer)
+def similar_clients(new: NewClient, request: Request, who: SignedIn = Depends(WRITE)):
+    """Clients, also archived ones, that look like the one being added; the closest first. Only a hint: it changes and
+    blocks nothing. A POST for the same reason as the search."""
+    with request.app.state.sessions() as db:
+        return {"clients": similar.find_similar(db, **new.model_dump())}
 
 
 @router.post("/{client_id}/opened", status_code=204)
