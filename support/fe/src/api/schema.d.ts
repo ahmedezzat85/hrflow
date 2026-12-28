@@ -657,6 +657,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Grace
+         * @description The client's covers that may get grace today, or already got it.
+         */
+        get: operations["read_grace_api_grace_get"];
+        put?: never;
+        /**
+         * Give Grace
+         * @description Answers with the client's covers as they are now. The same grace sent twice is saved once.
+         */
+        post: operations["give_grace_api_grace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -690,6 +714,26 @@ export interface paths {
          *     itself: a pending migration keeps it not-ready until the separate migration step has run.
          */
         get: operations["ready_api_health_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Manager Decisions
+         * @description Releases, grace and free cover of one month, newest first.
+         */
+        get: operations["manager_decisions_api_manager_decisions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -979,6 +1023,13 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ClientGrace */
+        ClientGrace: {
+            /** Covers */
+            covers: components["schemas"]["GraceCover"][];
+            /** Longest Days */
+            longest_days: number;
+        };
         /** ClientPage */
         ClientPage: {
             /**
@@ -1218,6 +1269,24 @@ export interface components {
              */
             missing: string[];
         };
+        /** DecisionLine */
+        DecisionLine: {
+            /** End Date */
+            end_date: string | null;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+        };
+        /** DecisionMonth */
+        DecisionMonth: {
+            /** Month */
+            month: string;
+            /** Rows */
+            rows: components["schemas"]["ManagerDecision"][];
+            /** This Month */
+            this_month: string;
+        };
         /** Distributor */
         Distributor: {
             /** Archived */
@@ -1290,6 +1359,69 @@ export interface components {
             owner_id: string;
             /** Version */
             version: number;
+        };
+        /** GiveGrace */
+        GiveGrace: {
+            /** Covers */
+            covers: components["schemas"]["SeenCover"][];
+            /** Reason */
+            reason: string;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+        };
+        /** GraceCover */
+        GraceCover: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /**
+             * Earliest Until
+             * Format: date
+             */
+            earliest_until: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /** Entitlement Id */
+            entitlement_id: string;
+            given: components["schemas"]["GraceGiven"] | null;
+            /**
+             * Latest Until
+             * Format: date
+             */
+            latest_until: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+            /** Version */
+            version: number;
+        };
+        /** GraceGiven */
+        GraceGiven: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+        };
+        /** GraceRefused */
+        GraceRefused: {
+            /** Detail */
+            detail: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1404,6 +1536,37 @@ export interface components {
             main_seen?: string | null;
             /** Version */
             version: number;
+        };
+        /** ManagerDecision */
+        ManagerDecision: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Decision */
+            decision: string;
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["DecisionLine"][];
+            /** Reason */
+            reason: string;
         };
         /**
          * NewClient
@@ -1744,6 +1907,13 @@ export interface components {
             start_date: string | null;
             /** Status */
             status: string;
+        };
+        /** SeenCover */
+        SeenCover: {
+            /** Entitlement Id */
+            entitlement_id: string;
+            /** Version */
+            version: number;
         };
         /** SeenVersion */
         SeenVersion: {
@@ -3379,6 +3549,79 @@ export interface operations {
             };
         };
     };
+    read_grace_api_grace_get: {
+        parameters: {
+            query: {
+                client_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientGrace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_grace_api_grace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveGrace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientGrace"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraceRefused"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -3417,6 +3660,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    manager_decisions_api_manager_decisions_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionMonth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
