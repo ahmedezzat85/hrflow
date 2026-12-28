@@ -4,6 +4,48 @@
  */
 
 export interface paths {
+    "/api/clients/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Clients
+         * @description Clients by name, Arabic name, legal name or phone; with no text, those this person opened last. It changes
+         *     nothing. It is a POST so that the typed name or number is in the body: addresses end up in logs and histories.
+         */
+        post: operations["search_clients_api_clients_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Client Opened
+         * @description The person opened this client: it comes first in their "Opened last". Apart from reading the client, because a GET
+         *     never writes (app/request_checks.py).
+         */
+        post: operations["client_opened_api_clients__client_id__opened_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -112,6 +154,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ClientRow */
+        ClientRow: {
+            /** Archived */
+            archived: boolean;
+            /** City */
+            city: string | null;
+            /** Id */
+            id: string;
+            /** Main Contact */
+            main_contact: string | null;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string | null;
+            /** Phone */
+            phone: string | null;
+        };
+        /** ClientSearch */
+        ClientSearch: {
+            /**
+             * Include Archived
+             * @default false
+             */
+            include_archived: boolean;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** ClientSearchAnswer */
+        ClientSearchAnswer: {
+            /** Clients */
+            clients: components["schemas"]["ClientRow"][];
+            /** Total */
+            total: number;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** SessionInfo */
         SessionInfo: {
             /** Hrflow Areas */
@@ -131,6 +215,19 @@ export interface components {
              */
             signed_out: "apps" | "everywhere" | "here_only";
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -140,6 +237,68 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    search_clients_api_clients_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSearchAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_opened_api_clients__client_id__opened_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
