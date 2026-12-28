@@ -8,13 +8,19 @@ A record is applied when its version is equal to or newer than the one held, so 
 message must be newer (platform_kit.messages.receive); that rule stays. Both take the same lock on the record's version,
 so a change that arrives during the run is never replaced by the older content of a page.
 
-Every record is saved on its own: a run that stopped can be started again from the beginning. --after-restore first
-forgets the versions held for the kind, and with staff also those of access messages (sign_in.renew_every_session).
+Every record is saved on its own: a run that stopped can be started again from the beginning.
+
+--after-restore first forgets the versions held for all kinds of the run, and with staff also those of access messages
+(sign_in.renew_every_session). It must run while HRFlow sends nothing. A message from before the restore that still
+arrives would count as newer than everything HRFlow sends from now on, so the run ends by looking for such messages and
+asks for another run when it finds one.
 
 Records that only Support holds are listed for a person to check, never deleted. The output holds ids and counts only.
-Exit code 0: everything HRFlow sent is stored. 1: a record was not stored or sent, or the run stopped.
+Exit code 0: everything HRFlow sent is stored. 1: a record was not stored or sent, a message arrived during
+--after-restore, or the run stopped.
 """
 import argparse
+import re
 from dataclasses import dataclass, field
 
 import httpx
@@ -39,6 +45,7 @@ HRFLOW = "hrflow"
 # Kind -> (its message type, the table of its copies; the holidays are one list, so there is nothing to compare)
 KINDS = {"products": ("product.changed", ProductRef), "staff": ("staff.changed", StaffRef),
          "holidays": ("holidays.changed", None)}
+_ID = re.compile(r"[A-Za-z0-9-]{1,36}")
 
 
 class Stopped(Exception):
@@ -47,22 +54,35 @@ class Stopped(Exception):
 
 @dataclass
 class Result:
-    stored: int = 0
+    stored: dict[str, int] = field(default_factory=dict)  # id -> version
     older: int = 0
     not_stored: list[str] = field(default_factory=list)
     only_here: list[str] = field(default_factory=list)
 
 
+def _version_kinds(kind: str) -> list[str]:
+    return [record_kind(KINDS[kind][0])] + (["access"] if kind == "staff" else [])
+
+
 def forget_versions(sessions, kind: str) -> int:
     """Sets the versions held for the kind to 0, so the lower ones of a restored HRFlow count again. The rows stay: a
     message arriving now waits for them. Returns how many sign-ins must be renewed."""
-    kinds = [record_kind(KINDS[kind][0])] + (["access"] if kind == "staff" else [])
     with sessions() as s:
-        s.execute(update(RecordVersion).where(RecordVersion.producer == HRFLOW, RecordVersion.kind.in_(kinds))
-                  .values(version=0))
+        s.execute(update(RecordVersion).where(RecordVersion.producer == HRFLOW,
+                                           RecordVersion.kind.in_(_version_kinds(kind))).values(version=0))
         renewed = renew_every_session(s) if kind == "staff" else 0
         s.commit()
         return renewed
+
+
+def arrived_meanwhile(sessions, kind: str, stored: dict[str, int]) -> list[str]:
+    """After --after-restore: the ids whose version is not the one this run stored, so a message has set it."""
+    own = record_kind(KINDS[kind][0])
+    with sessions() as s:
+        held = s.execute(select(RecordVersion.kind, RecordVersion.record_id, RecordVersion.version).where(
+            RecordVersion.producer == HRFLOW, RecordVersion.kind.in_(_version_kinds(kind)))).all()
+    return sorted({record_id for held_kind, record_id, version in held
+                   if version != (stored.get(record_id, 0) if held_kind == own else 0)})
 
 
 def copy_everything(sessions, http: httpx.Client, signer: ServiceSigner, kind: str) -> Result:
@@ -74,19 +94,21 @@ def copy_everything(sessions, http: httpx.Client, signer: ServiceSigner, kind: s
     while True:
         page = _page(http, signer, kind, after)
         for data in page["records"]:
-            record_id = data.get("record_id")
+            record_id = data["record_id"]
             try:
                 envelope = Envelope.from_dict(data)
                 if (envelope.producer, envelope.type) != (HRFLOW, message_type):
                     raise Stopped(f"{kind}: HRFlow sent a record of another kind")
                 stored = _store(sessions, envelope)
             except (ContractError, CannotStore):
-                result.not_stored.append(str(record_id))
+                result.not_stored.append(record_id)
             except SQLAlchemyError as failed:  # its text can hold values
                 raise Stopped(f"{kind}: {record_id} could not be saved ({type(failed).__name__})") from None
             else:
-                result.stored += stored
-                result.older += not stored
+                if stored:
+                    result.stored[record_id] = envelope.record_version
+                else:
+                    result.older += 1
             seen.add(record_id)
         result.not_stored += page["not_sent"]
         seen.update(page["not_sent"])
@@ -109,9 +131,22 @@ def _page(http: httpx.Client, signer: ServiceSigner, kind: str, after: str | Non
         raise Stopped(f"{kind}: HRFlow answered {answer.status_code}")
     try:
         page = answer.json()
-        return {"records": list(page["records"]), "not_sent": list(page["not_sent"]), "next": page["next"]}
-    except (ValueError, KeyError, TypeError):
-        raise Stopped(f"{kind}: HRFlow's answer is not a page of records") from None
+    except ValueError:
+        page = None
+    if not _is_page(page):  # nothing of it is used or printed
+        raise Stopped(f"{kind}: HRFlow's answer is not a page of records")
+    return page
+
+
+def _is_page(page) -> bool:
+    def is_id(value) -> bool:
+        return isinstance(value, str) and _ID.fullmatch(value) is not None
+
+    return (isinstance(page, dict) and {"records", "not_sent", "next"} <= page.keys()
+            and isinstance(page["records"], list)
+            and all(isinstance(r, dict) and is_id(r.get("record_id")) for r in page["records"])
+            and isinstance(page["not_sent"], list) and all(is_id(i) for i in page["not_sent"])
+            and (page["next"] is None or is_id(page["next"])))
 
 
 def _store(sessions, envelope: Envelope) -> bool:
@@ -128,12 +163,16 @@ def _store(sessions, envelope: Envelope) -> bool:
 
 
 def _report(kind: str, result: Result) -> None:
-    print(f"{kind}: {result.stored} stored, {result.older} kept because Support holds a newer version")
+    print(f"{kind}: {len(result.stored)} stored, {result.older} kept because Support holds a newer version")
     for title, ids in (("not stored, ask a developer", result.not_stored),
                        ("only in Support, please check (nothing is deleted)", result.only_here)):
-        if ids:
-            print(f"{kind}: {len(ids)} {title}:")
-            print("\n".join(f"  {record_id}" for record_id in ids))
+        _list(kind, title, ids)
+
+
+def _list(kind: str, title: str, ids: list[str]) -> None:
+    if ids:
+        print(f"{kind}: {len(ids)} {title}:")
+        print("\n".join(f"  {record_id}" for record_id in ids))
 
 
 def main(argv=None, settings: Settings | None = None, engine=None, http: httpx.Client | None = None) -> int:
@@ -153,17 +192,23 @@ def main(argv=None, settings: Settings | None = None, engine=None, http: httpx.C
     load_message_handlers()
     sessions = make_session_factory(engine or make_engine(settings.database_url, application_name="support-snapshot"))
     actor = context.set_actor(context.Actor(kind="system", service=PRODUCER))
-    complete = True
+    complete, results = True, {}
+    kinds = [k for k in KINDS if k in (args.kinds or KINDS)]
     try:
         with http or httpx.Client(base_url=settings.hrflow_internal_url, timeout=30) as client:
-            for kind in [k for k in KINDS if k in (args.kinds or KINDS)]:
-                if args.after_restore:
+            if args.after_restore:  # before HRFlow is asked for anything, and the sign-ins first
+                for kind in sorted(kinds, key=lambda k: k != "staff"):
                     renewed = forget_versions(sessions, kind)
                     print(f"{kind}: the versions held are forgotten"
                           + (f"; {renewed} sign-in(s) are checked again with HRFlow" if kind == "staff" else ""))
-                result = copy_everything(sessions, client, signer, kind)
+            for kind in kinds:
+                result = results[kind] = copy_everything(sessions, client, signer, kind)
                 _report(kind, result)
                 complete = complete and not result.not_stored
+            for kind in kinds if args.after_restore else ():
+                arrived = arrived_meanwhile(sessions, kind, results[kind].stored)
+                _list(kind, "changed by a message during this run. Stop HRFlow's delivery and run this again", arrived)
+                complete = complete and not arrived
     except Stopped as stopped:
         print(f"Stopped. {stopped}. What was stored stays; start the command again.")
         return 1

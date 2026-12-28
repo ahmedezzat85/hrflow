@@ -13,6 +13,7 @@ from platform_kit.service_auth import ServiceVerifier
 from app import snapshot
 from app.clients.models import ProductRef
 from app.config import Settings
+from app.registry import load_message_handlers
 from app.service import inbox
 from app.service.models import AuditLog, Inbox, RecordVersion, StaffRef
 from tests.test_access_removal import _change, _message as access, _row, _send, _signed_in  # noqa: F401
@@ -73,6 +74,7 @@ def run(app_engine, tmp_path, there):
 
 def _deliver(sessions, envelope):  # noqa: F811
     """A normal message, as the inbox applies it."""
+    load_message_handlers()
     token = context.set_actor(context.Actor(kind="service", service="hrflow"))
     try:
         with sessions() as s:
@@ -219,6 +221,21 @@ def test_an_answer_that_cannot_be_used_stops_the_run(run, capsys, answer, text):
     assert text in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("wrong", [
+    {"records": [None]}, {"records": {"Secret": 1}}, {"records": "Secret"}, {"records": [{"record_id": "Secret name"}]},
+    {"records": [{"record_id": ["Secret"]}]}, {"records": [{}]}, {"not_sent": "Secret"}, {"not_sent": [7]},
+    {"not_sent": ["Secret name"]}, {"not_sent": None}, {"next": []}, {"next": 7}, {"next": ""}, {"next": "Secret name"},
+    None,
+])
+def test_a_page_of_the_wrong_shape_stops_the_run_before_it_is_used(run, sessions, capsys, wrong):  # noqa: F811
+    good = _message("product.changed")
+    page = [] if wrong is None else {"records": [good.to_dict()], "not_sent": [], "next": None} | wrong
+    assert run("products", answer=lambda request: httpx.Response(200, json=page)) == 1
+    assert capsys.readouterr().out == ("Stopped. products: HRFlow's answer is not a page of records. "
+                                       "What was stored stays; start the command again.\n")
+    assert _held(sessions, "product", good.record_id) is None
+
+
 def test_a_record_of_another_kind_is_not_stored(run, sessions, capsys):  # noqa: F811
     person = _message("staff.changed")
     page = {"records": [person.to_dict()], "not_sent": [], "next": None}
@@ -273,9 +290,53 @@ def test_after_a_restore_new_changes_arrive_again(run, there, sessions, kind):  
     # A change after the restore that arrives before its page is stored, is newer than that page
     change = _message(kind, 4, record.record_id, name="Changed after it")
     there.after_reading = lambda number: _deliver(sessions, change)
-    assert run(KIND[kind], "--after-restore") == 0
+    assert run(KIND[kind], "--after-restore") == 1  # nothing should arrive during this run, so it asks for another
     assert (_copy(sessions, record)[0], _copy(sessions, record)[3]) == ("Changed after it", 4)
+    there.after_reading = lambda number: None
+    there.has(change)
+    assert run(KIND[kind], "--after-restore") == 0
     assert _deliver(sessions, _message(kind, 5, record.record_id, name="Next")) == APPLIED
+
+
+@pytest.mark.parametrize("page", [1, 2])  # before and after its own page is stored
+@pytest.mark.parametrize("known", [True, False])
+def test_an_old_message_during_the_run_is_reported_and_the_next_run_puts_it_right(  # noqa: F811
+        run, there, sessions, capsys, page, known):
+    rows = sorted((_message("product.changed", 3, name="Restored") for _ in range(3)), key=lambda m: m.record_id)
+    record = rows[0] if known else _message("product.changed", 9)  # or one that HRFlow no longer has
+    assert _deliver(sessions, _message("product.changed", 8, record.record_id)) == APPLIED
+    there.has(*rows)
+    late = _message("product.changed", 9, record.record_id, name="Secret Name")
+    there.after_reading = lambda number: number == page and _deliver(sessions, late)
+    assert run("products", "--after-restore") == 1
+    out = capsys.readouterr().out
+    assert out.endswith("1 changed by a message during this run. Stop HRFlow's delivery and run this again:\n"
+                        f"  {record.record_id}\n")
+    assert "Secret Name" not in out and _held(sessions, "product", record.record_id) == 9
+
+    there.after_reading = lambda number: None  # HRFlow's delivery is stopped
+    assert run("products") == 0 and _held(sessions, "product", record.record_id) == 9  # an ordinary run keeps it
+    assert run("products", "--after-restore") == 0
+    if known:
+        assert (_copy(sessions, record)[0], _copy(sessions, record)[3]) == ("Restored", 3)
+        assert _deliver(sessions, _message("product.changed", 4, record.record_id, name="Next")) == APPLIED
+    else:
+        assert _held(sessions, "product", record.record_id) == 0
+
+
+def _no_connection(number):
+    raise httpx.ConnectError("made-up")
+
+
+def test_all_versions_are_forgotten_before_hrflow_is_asked(run, there, sessions, holiday_version, capsys):  # noqa: F811
+    held = [_message("product.changed", 9), _message("staff.changed", 9),
+            _message("holidays.changed", holiday_version + 5)]
+    for envelope in held:
+        assert _deliver(sessions, envelope) == APPLIED
+    there.on_page = _no_connection
+    assert run("--after-restore") == 1
+    assert [_held(sessions, m.type.split(".")[0], m.record_id) for m in held] == [0, 0, 0]
+    assert there.asked == [("products", "")] and capsys.readouterr().out.startswith("staff: ")
 
 
 def test_after_a_restore_the_holiday_list_arrives_again(run, there, sessions, holiday_version):  # noqa: F811
@@ -306,6 +367,22 @@ def test_after_a_restore_an_access_change_ends_the_session_again(app, hrflow, mo
     assert _held(app.state.sessions, "access", mona["public_id"]) == 0
     assert _send(app, access(mona, 2, active=False)).json()["outcome"] == "applied"
     assert _row(app, mona).ended_at is not None and restored.get("/api/session").status_code == 401
+
+
+def test_the_sign_ins_are_marked_even_when_the_products_cannot_be_read(  # noqa: F811
+        app, hrflow, run, there, restored):
+    asked = len(hrflow.renewals)
+    there.on_page = _no_connection
+    assert run("--after-restore") == 1 and there.asked == [("products", "")]
+    assert restored.get("/api/session").status_code == 200 and len(hrflow.renewals) == asked + 1
+
+
+def test_an_access_message_during_the_run_is_reported(app, mona, run, there, restored, capsys):  # noqa: F811
+    there.after_reading = lambda number: _send(app, access(mona, 8, active=True))
+    assert run("staff", "--after-restore") == 1
+    assert mona["public_id"] in capsys.readouterr().out
+    there.after_reading = lambda number: None
+    assert run("staff", "--after-restore") == 0
 
 
 def test_after_a_restore_every_session_asks_hrflow_at_its_next_request(app, hrflow, mona, run, restored):  # noqa: F811

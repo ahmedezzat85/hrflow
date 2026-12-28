@@ -58,7 +58,7 @@ The `keys` container makes test-only signing keys once, in the `keys` volume. Ea
     docker compose -f deploy/test/compose.yml --env-file deploy/test/.env exec hrflow python -m platform_link.ping --wait 30
     docker compose -f deploy/test/compose.yml --env-file deploy/test/.env exec support python -m app.ping --wait 30
 
-It then lets Support read all products, staff and holidays from HRFlow (MSG-3d). The steps after a restore are in [the runbook](../prod/RUNBOOK.md#after-a-restore-the-copies-in-support):
+It then lets Support read all products, staff and holidays from HRFlow (MSG-3d). The steps after a restore are in [the runbook](../prod/RUNBOOK.md#restore-with-the-support-service-its-copies):
 
     docker compose -f deploy/test/compose.yml --env-file deploy/test/.env exec support python -m app.snapshot
 
