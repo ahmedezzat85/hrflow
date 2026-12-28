@@ -23,6 +23,7 @@ ALLOWED: dict[str, set[tuple[str, str]]] = {
     "support": {
         ("GET", f"{PREFIX}/ping"),
         ("POST", f"{PREFIX}/messages"),
+        ("GET", f"{PREFIX}/snapshot/{{kind}}"),
         ("GET", f"{PREFIX}/sign-in/keys"),
         ("POST", f"{PREFIX}/sign-in/token"),
         ("POST", f"{PREFIX}/sign-in/renew"),
@@ -83,6 +84,23 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
     @router.get("/ping")
     async def ping(caller: CallerIdentity = Depends(service_caller)) -> dict:
         return {"service": PRODUCER, "caller": caller.service, "person": caller.person_id}
+
+    from platform_link import snapshot
+
+    @router.get("/snapshot/{kind}")
+    async def send_everything(kind: str, response: Response, after: str | None = None,
+                              caller: CallerIdentity = Depends(service_caller)) -> dict:
+        """One page of all products, staff or holidays (MSG-3d). `after` is the `next` of the page before."""
+        def run() -> dict:
+            with session_context() as session:
+                return snapshot.read_page(session, kind, after, PRODUCER)
+
+        try:
+            page = await run_in_threadpool(run)
+        except snapshot.BadRequest:
+            raise HTTPException(status_code=404, detail="no such snapshot")
+        response.headers["Cache-Control"] = "no-store"
+        return page
 
     if person_keys is not None:
         keys = {"keys": [dict(k) for k in person_keys["keys"]]}
