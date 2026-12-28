@@ -1,6 +1,6 @@
 """What the clients module offers. Other modules import only this (tools/check_boundaries.py)."""
 from app.clients.changing import UnknownClient
-from app.clients.cover_lines import CoverLine, cover_lines
+from app.clients.cover_lines import CoverLine, cover_lines, lines_in_use
 from app.clients.guard import Line, set_guard, site_time_zones
 from app.clients.guard import Refused as ProductRefused
 from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, NamedClient, clients_by_id, clients_named,
@@ -18,5 +18,5 @@ from app.clients.similar import find_similar, find_similar_names
 __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "NamedClient", "Place", "ProductRefused",
            "RecordChanged", "UnknownClient", "client_names", "clients_by_id", "clients_named", "cover_lines",
            "find_clients", "find_similar", "find_similar_names", "ids_matching", "line_clients", "line_for",
-           "lines_at", "lock_client", "mark_opened", "places", "product_router", "products_named", "record_router",
+           "lines_at", "lines_in_use", "lock_client", "mark_opened", "places", "product_router", "products_named", "record_router",
            "router", "set_guard", "site_time_zones", "sites_of"]

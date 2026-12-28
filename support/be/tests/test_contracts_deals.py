@@ -19,7 +19,8 @@ from tests.test_clients_search import OTHER, READER, _browser, _signed_in, app, 
 from tests.test_contracts_tables import _cover
 
 READ, WRITE = "contracts.agreement.read", "contracts.agreement.write"
-OFFICER = dict(READER, public_id="5f0c1d2e-0000-4000-8000-00000000c1b1", permissions=[READ, WRITE])
+OFFICER = dict(READER, public_id="5f0c1d2e-0000-4000-8000-00000000c1b1",
+               permissions=[READ, WRITE, "contracts.client.write"])
 LOOKER = dict(READER, public_id="5f0c1d2e-0000-4000-8000-00000000c1b2", permissions=[READ])
 OWNER = OTHER["public_id"]
 START, END = dt.date(2027, 1, 1), dt.date(2027, 12, 31)
@@ -461,7 +462,7 @@ def test_an_invoiced_or_part_paid_import_cannot_be_reopened(db, officer, client,
 def test_the_one_who_saved_last_is_named_also_for_a_line(officer, app, hrflow, client, products):  # noqa: F811
     a, b = products("A"), products("B")
     deal = _ok(_new(officer, client, a))
-    other = _signed_in(app, hrflow, dict(OTHER, permissions=[READ, WRITE]))
+    other = _signed_in(app, hrflow, dict(OTHER, permissions=[READ, WRITE, "contracts.client.write"]))
     _ok(_put(other, deal, client, b))  # only the lines differ
     r = _put(officer, deal, client, a)
     assert r.status_code == 409 and r.json()["saved_by"] == "Other Example"

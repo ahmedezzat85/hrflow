@@ -241,6 +241,8 @@ def _fill(path: str) -> str:
 # What each current GET route answers to a valid signed-in request, so the handler surely ran. A new GET route must
 # be added here (with a valid request) or the test fails.
 SIGNED_IN_ANSWERS = {
+    "/api/agreements/cover": 200,
+    "/api/agreements/owners": 200,
     "/api/agreements/{agreement_id}": 200,
     "/api/clients/added-last": 200,
     "/api/clients/{client_id}": 200,
@@ -255,6 +257,12 @@ SIGNED_IN_ANSWERS = {
     "/contracts/{path:path}": 200,
     "/desk": 200,
     "/desk/{path:path}": 200,
+}
+
+
+QUERIES = {
+    "/api/session/start": {"next": "/desk"},
+    "/api/agreements/cover": {"client_id": "x", "start_date": "2027-01-01", "end_date": "2027-12-31"},
 }
 
 
@@ -283,7 +291,7 @@ def test_no_get_route_writes_except_the_listed_sign_in_ones(app_engine, sign_in,
     assert sorted(reads) == sorted(SIGNED_IN_ANSWERS), "a GET route was added or removed: list its answer above"
     for path in reads:
         writes.clear()
-        r = signed_in.get(_fill(path), params={"next": "/desk"} if path == "/api/session/start" else None)
+        r = signed_in.get(_fill(path), params=QUERIES.get(path))
         assert r.status_code == SIGNED_IN_ANSWERS[path], f"GET {path} did not run as expected"
         assert writes == [], f"GET {path} wrote to the database"
 

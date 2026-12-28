@@ -764,6 +764,22 @@
         "title": "ContractList",
         "type": "object"
       },
+      "CoveredProducts": {
+        "properties": {
+          "covered": {
+            "items": {
+              "$ref": "#/components/schemas/Clash"
+            },
+            "title": "Covered",
+            "type": "array"
+          }
+        },
+        "required": [
+          "covered"
+        ],
+        "title": "CoveredProducts",
+        "type": "object"
+      },
       "Deal": {
         "properties": {
           "billed_to_id": {
@@ -1290,6 +1306,28 @@
             ],
             "title": "Amount"
           },
+          "bought": {
+            "default": "not_set",
+            "enum": [
+              "not_set",
+              "direct",
+              "distributor"
+            ],
+            "title": "Bought",
+            "type": "string"
+          },
+          "distributor_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-Za-z-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Id"
+          },
           "product_id": {
             "pattern": "^[0-9A-Za-z-]{1,36}$",
             "title": "Product Id",
@@ -1797,6 +1835,45 @@
           "city"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "OwnerChoice": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OwnerChoice",
+        "type": "object"
+      },
+      "OwnerChoices": {
+        "properties": {
+          "me": {
+            "title": "Me",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerChoice"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "me",
+          "people"
+        ],
+        "title": "OwnerChoices",
         "type": "object"
       },
       "PreviewAnswer": {
@@ -2628,6 +2705,86 @@
           }
         },
         "summary": "Add Deal"
+      }
+    },
+    "/api/agreements/cover": {
+      "get": {
+        "description": "Which of a client's products are covered between two days: those cannot be ticked for a new contract.",
+        "operationId": "covered_products_api_agreements_cover_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-Za-z-]{1,36}$",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveredProducts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Covered Products"
+      }
+    },
+    "/api/agreements/owners": {
+      "get": {
+        "description": "Who can be chosen to follow a deal.",
+        "operationId": "deal_owners_api_agreements_owners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Deal Owners"
       }
     },
     "/api/agreements/search": {
