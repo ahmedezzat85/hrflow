@@ -270,22 +270,83 @@ def test_savepoints(make):
     assert [v for _k, v, _p in _sent(make, third[1])] == [1]
 
 
-def test_a_message_that_cannot_be_written_stops_the_change(make, monkeypatch):
+@pytest.mark.parametrize("end, sent", [
+    ("close", False), ("rollback", False), ("close the outer one", False), ("session rollback", False),
+    ("release", True), ("commit with it open", True), ("release, then close the outer one", False)])
+def test_a_delete_in_a_savepoint_is_sent_only_when_it_happened(make, end, sent):
+    from finance.models import ProductDB
+
+    row_id, public_id = _saved(make, _product())
+    with make() as db:
+        outer = db.begin_nested()
+        inner = db.begin_nested()
+        db.delete(db.get(ProductDB, row_id))
+        db.flush()
+        if end == "close":
+            inner.close()
+        elif end == "rollback":
+            inner.rollback()
+        elif end == "session rollback":
+            db.rollback()
+        elif end.startswith("release"):
+            inner.commit()
+        if end.endswith("close the outer one"):
+            if inner.is_active:
+                inner.close()
+            outer.close()
+        db.commit()
+    with make() as db:
+        assert (db.get(ProductDB, row_id) is None) is sent
+    assert [(v, p["active"]) for _k, v, p in _sent(make, public_id)] == [(1, True)] + [(2, False)] * sent
+
+
+def test_a_savepoint_left_open_in_a_begin_block_is_reported(make, caplog):
+    """SQLAlchemy gives no moment to write the message then. HRFlow has no such code; it must not go unnoticed."""
+    from finance.models import ProductDB
+
+    row_id, _public_id = _saved(make, _product())
+    with make() as db, db.begin():
+        db.begin_nested()
+        db.get(ProductDB, row_id).name = "Renamed"
+    assert "saved without a message" in caplog.text
+
+
+@pytest.mark.parametrize("fails_at", [1, 2])
+def test_a_message_that_cannot_be_written_stops_the_change(make, monkeypatch, fails_at):
+    """Of two changes the first or the second message fails. Trying the commit again is refused until a rollback."""
     from finance.models import ProductDB
     from platform_link import link as link_module
 
-    row_id, public_id = _saved(make, _product(name="Kept"))
+    rows, send, calls = [_saved(make, _product(name="Kept")) for _ in range(2)], link_module.send, []
 
-    def broken(*_args, **_kw):
-        raise RuntimeError("made-up failure")
+    def broken(*args, **kw):
+        calls.append(1)
+        if len(calls) == fails_at:
+            raise RuntimeError("made-up failure")
+        return send(*args, **kw)
+
+    def rename(db, name):
+        for row_id, _public_id in rows:
+            db.get(ProductDB, row_id).name = name
+
+    def state():
+        with make() as other:
+            return [(other.get(ProductDB, r).name, [(v, p["name"]) for _k, v, p in _sent(make, public_id)])
+                    for r, public_id in rows]
 
     monkeypatch.setattr(link_module, "send", broken)
-    with pytest.raises(RuntimeError):
-        _edit(make, ProductDB, row_id, name="Lost")
     with make() as db:
-        row = db.get(ProductDB, row_id)
-        assert (row.name, row.record_version) == ("Kept", 1)
-    assert len(_sent(make, public_id)) == 1
+        rename(db, "Lost")
+        with pytest.raises(RuntimeError, match="made-up failure"):
+            db.commit()
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="roll back"):
+                db.commit()
+        db.rollback()
+        assert state() == [("Kept", [(1, "Kept")])] * 2
+        rename(db, "Second try")
+        db.commit()
+    assert state() == [("Second try", [(1, "Kept"), (2, "Second try")])] * 2
 
 
 # ---- two people at once, on PostgreSQL -------------------------------------------------------------------------------
@@ -416,8 +477,9 @@ def test_the_finance_audit_trail_shows_no_version(make):
 # ---- code that would go around the listener --------------------------------------------------------------------------
 
 MODELS, TABLES = {"UserDB", "ProductDB", "HolidayDB"}, "users|finance_products|holidays"
-WRITE_SQL = re.compile(rf"(?i)\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+"
-                       rf"(?:only\s+)?(?:public\.)?[\"']?(?:{TABLES})\b")
+WRITE_SQL = re.compile(rf"""(?ix)\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+
+                       (?:only\s+)?(?:["'`]?\w+["'`]?\s*\.\s*)?["'`]?(?:{TABLES})\b""")
+WRITES = {"update", "insert", "delete"}
 BULK = {"bulk_save_objects", "bulk_insert_mappings", "bulk_update_mappings"}
 # file -> how many: the access message raises access_version, which is not a sent field.
 KNOWN = {"platform_link/access_changed.py": 1}
@@ -435,11 +497,34 @@ def _start(node):
     return getattr(node, "id", None)
 
 
+def _aliases(tree) -> tuple[set, set, set]:
+    """Other names in the file for the three models and their tables, for update/insert/delete, and for queries."""
+    tables, writes, queries = set(MODELS), set(WRITES), set()
+    given = [(alias.asname, ast.Name(alias.name)) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+             for alias in n.names if alias.asname]
+    for n in ast.walk(tree):
+        targets = n.targets if isinstance(n, ast.Assign) else \
+            [n.target] if isinstance(n, (ast.AnnAssign, ast.NamedExpr)) and n.value else []
+        given += [(t.id, n.value) for t in targets if isinstance(t, ast.Name)]
+    before = None
+    while before != (before := (len(tables), len(writes), len(queries))):  # an alias of an alias needs another round
+        for name, value in given:
+            names = _names(value)
+            plain = not any(isinstance(n, ast.Call) for n in ast.walk(value))
+            last = getattr(value, "attr", getattr(value, "id", None))
+            if plain and (last in tables or last == "__table__" and names & tables):
+                tables.add(name)
+            elif plain and last in writes:
+                writes.add(name)
+            elif names & tables and names & {"query", "__table__", "aliased"} or _start(value) in queries:
+                queries.add(name)
+    return tables, writes, queries
+
+
 def _writes_around_the_session(source: str) -> list[int]:
     """Lines with SQL text, bulk calls, or update/insert/delete statements that write one of the three tables."""
     tree, found = ast.parse(source), set()
-    queries = {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and _names(n.value) & MODELS
-               and _names(n.value) & {"query", "__table__"} for t in n.targets if isinstance(t, ast.Name)}
+    tables, writes, queries = _aliases(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):
             text = "".join(v.value if isinstance(v, ast.Constant) else "?" for v in node.values)
@@ -449,16 +534,18 @@ def _writes_around_the_session(source: str) -> list[int]:
             found.add(node.lineno)
         if not isinstance(node, ast.Call):
             continue
+        called_on = node.func.value if isinstance(node.func, ast.Attribute) else None
         name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")
         if name in BULK:
             found.add(node.lineno)
-        elif name in {"update", "insert", "delete"}:
-            of_a_query = isinstance(node.func, ast.Attribute) and (
-                _names(node.func.value) & MODELS and _names(node.func.value) & {"query", "__table__"}
-                or _start(node.func.value) in queries)
-            of_a_model = node.args and _names(node.args[0]) & MODELS and not (
-                isinstance(node.func, ast.Attribute) and _names(node.func.value) & {"db", "session"})
-            if of_a_query or of_a_model:
+        elif name in writes:
+            if called_on is not None and (_names(called_on) & tables and _names(called_on) & {"query", "__table__"}
+                                          or _start(called_on) in tables | queries):
+                found.add(node.lineno)
+            target = node.args[0] if node.args else next(
+                (k.value for k in node.keywords if k.arg in ("table", "entity")), None)
+            through_session = called_on is not None and _names(called_on) & {"db", "session"}  # db.delete(row)
+            if target is not None and _names(target) & tables and not through_session:
                 found.add(node.lineno)
     return sorted(found)
 
@@ -472,6 +559,16 @@ def _writes_around_the_session(source: str) -> list[int]:
     ("q = db.query(UserDB)\nq.update({'name': 'x'})", True),
     ("ProductDB.__table__.update().values(name='x')", True),
     ("db.bulk_save_objects(rows)", True),
+    ("t = UserDB.__table__\ndb.execute(update(t).values(name='x'))", True),
+    ("t = UserDB.__table__\nt2 = t\ndb.execute(t2.delete())", True),
+    ("from models_db import UserDB as Person\ndb.execute(update(Person).values(name='x'))", True),
+    ("from models_db import UserDB as Person\nq = db.query(Person)\nq2 = q.filter()\nq2.delete()", True),
+    ("import models_db as m\ndb.execute(update(m.UserDB).values(name='x'))", True),
+    ("from sqlalchemy import update as change\ndb.execute(change(UserDB).values(name='x'))", True),
+    ("from sqlalchemy.dialects.postgresql import insert as pg_insert\npg_insert(HolidayDB)", True),
+    ("db.execute(text('UPDATE \"public\".\"users\" SET name = 1'))", True),
+    ("db.execute(text('INSERT INTO public . holidays VALUES (1)'))", True),
+    ("from models_db import UserRoleDB as Link\ndb.execute(update(Link).values(area='x'))", False),
     ("db.delete(user)", False),
     ("db.delete(db.get(UserDB, 1))", False),
     ("q = db.query(UserDB)\nq.filter(UserDB.id == 1).delete()", True),

@@ -11,12 +11,18 @@ Nothing calls this module: it listens to every database session, because these r
   changes of the list follow each other. A deleted holiday is missing from the next list.
 - **Active** means `users.archived_at` is empty, the same test as for signing in. A deleted user or product is sent
   once more, as not active.
-- **Rolled back:** a change undone by a rollback, also to a savepoint, sends nothing.
+- **Rolled back:** a change undone by a rollback, also to a savepoint, sends nothing. Only a savepoint that is released
+  hands its changes on; one that ends in any other way was undone.
+- **A message that cannot be written** stops the commit, and the session refuses to commit again until it is rolled
+  back. A second try would otherwise save the change without its message.
+- **Do not leave `with session.begin():` with a savepoint still open:** SQLAlchemy then gives no moment to write the
+  messages. HRFlow has no such code; if it happens, an error is logged.
 - **Not seen:** bulk statements and direct SQL. tests/test_record_changes.py refuses new ones on these tables.
 
 access_changed.py is separate: it tells Support to check a person's access again and has its own version. Archiving a
 person sends both messages. With PLATFORM_LINK_ENABLED off nothing is written and platform_kit is not imported.
 """
+import logging
 from uuid import uuid4
 
 from sqlalchemy import event, inspect, select, update
@@ -27,6 +33,9 @@ from config import Config
 SCHEMA_VERSION = 1
 HOLIDAYS = "holidays"
 _NOTED = "msg_3b_noted"
+_FAILED = "msg_3b_failed"
+
+logger = logging.getLogger(__name__)
 
 
 def _same(value):
@@ -122,8 +131,18 @@ def _holiday_list(session: Session) -> tuple[int, dict]:
 
 @event.listens_for(Session, "before_commit")
 def _write_messages(session: Session) -> None:
+    if session.info.get(_FAILED):
+        raise RuntimeError("A message of this transaction could not be written: roll back before the next commit.")
     if not Config.PLATFORM_LINK_ENABLED or session.in_nested_transaction():  # a savepoint is not the end
         return
+    try:
+        _send_noted(session)
+    except BaseException:
+        session.info[_FAILED] = True
+        raise
+
+
+def _send_noted(session: Session) -> None:
     session.flush()
     noted = {(table, record_id): last_state
              for _transaction, table, record_id, last_state in session.info.pop(_NOTED, ())}
@@ -142,19 +161,31 @@ def _write_messages(session: Session) -> None:
                  record_version=state[0], payload=state[1])
 
 
-@event.listens_for(Session, "after_soft_rollback")
-def _forget_rolled_back(session: Session, rolled_back) -> None:
-    """Drops what was noted inside the savepoint or transaction that is undone."""
+@event.listens_for(Session, "after_commit")
+def _keep_released(session: Session) -> None:
+    """A released savepoint hands what it noted to the transaction around it."""
+    notes = session.info.get(_NOTED)
+    if not notes:
+        return
+    released = session.get_nested_transaction()
+    if released is None:
+        logger.error("%s record changes were saved without a message: a savepoint was open at the commit", len(notes))
+        return
+    session.info[_NOTED] = [(released.parent, *note[1:]) if note[0] is released else note for note in notes]
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _forget_undone(session: Session, ended) -> None:
+    """What still belongs to a transaction when it ends was undone: rolled back, or closed without a release."""
+    if ended.parent is None:
+        session.info.pop(_NOTED, None)
+        session.info.pop(_FAILED, None)
+        return
+
     def inside(transaction) -> bool:
-        while transaction is not None and transaction is not rolled_back:
+        while transaction is not None and transaction is not ended:
             transaction = transaction.parent
         return transaction is not None
 
     if session.info.get(_NOTED):
         session.info[_NOTED] = [note for note in session.info[_NOTED] if not inside(note[0])]
-
-
-@event.listens_for(Session, "after_transaction_end")
-def _forget_at_the_end(session: Session, transaction) -> None:
-    if transaction.parent is None:
-        session.info.pop(_NOTED, None)
