@@ -68,6 +68,7 @@ def test_each_situation_with_what_it_needs():
     assert messages(situation="Expired, in grace", grace_end_date="2027-07-30", reason="Renewal is being signed") == []
     assert messages(situation="Invoice is in HRFlow", reference="INV-1", amount=None, currency=None) == []
     assert messages(release_early="Yes", reason="Purchase order received") == []
+    assert messages(situation="Invoice is in HRFlow", reference="INV-1", amount=None) == []  # the amount is in HRFlow
 
 
 @pytest.mark.parametrize(
@@ -93,6 +94,12 @@ def test_each_situation_with_what_it_needs():
         (dict(amount=10.005), "At most two decimals"),
         (dict(amount="=45000*2"), "Has a formula. Type the value instead"),
         (dict(client="x" * 256), "Too long"),
+        (dict(client="#N/A"), "Has an Excel error. Type the value instead"),
+        (dict(site="\u0640\u0640"), "Has nothing to read"),
+        (dict(contract_reference="\u0640"), "Has nothing to read"),
+        (dict(situation="Paid outside HRFlow", reference="#REF!", paid_date="2026-07-01"),
+         "Has an Excel error. Type the value instead"),
+        (dict(situation="Invoice is in HRFlow", reference="INV-1", currency=None), "Currency is missing"),
         (dict(situation="Paid outside HRFlow", paid_date="2026-07-01"), "Invoice or payment reference is missing"),
         (dict(situation="Paid outside HRFlow", reference="R"), "Paid date is missing"),
         (dict(situation="Paid outside HRFlow", reference="R", paid_date="2026-07-01", amount_paid=1),
@@ -125,6 +132,24 @@ def test_each_mistake_is_named(changes, expected):
 def test_cover_without_a_price(changes, expected):
     row = {key: value for key, value in {**CLOUD, **changes}.items() if value is not None}
     assert [p.message for p in checked(row)[0].problems] == [expected]
+
+
+def test_dates_stored_as_iso_dates_are_read():
+    book = Workbook(iso_dates=True)
+    sheet = book.active
+    sheet.append([column.title for column in COLUMNS])
+    values = {**YEAR, "start_date": date(2026, 7, 1), "end_date": date(2027, 6, 30)}
+    sheet.append([values.get(column.key) for column in COLUMNS])
+    out = BytesIO()
+    book.save(out)
+    row = check_rows(read_sheet(out.getvalue()), CURRENCIES)[0]
+    assert row.problems == [] and (row.start_date, row.end_date) == (date(2026, 7, 1), date(2027, 6, 30))
+
+
+@pytest.mark.parametrize("paid, no_cover", [("2027-06-30", False), ("2027-07-01", True), ("2026-01-01", False)])
+def test_a_row_paid_after_its_cover_ended_is_accepted_and_marked(paid, no_cover):
+    row = checked(dict(YEAR, situation="Paid outside HRFlow", reference="R-7", paid_date=paid))[0]
+    assert row.problems == [] and row.no_cover is no_cover
 
 
 def test_every_problem_of_a_row_is_listed_with_its_column():

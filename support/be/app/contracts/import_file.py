@@ -30,9 +30,14 @@ class Formula:
 
 
 @dataclass(frozen=True)
+class ErrorValue:
+    """A cell that holds an Excel error, such as #N/A. It is not text."""
+
+
+@dataclass(frozen=True)
 class SheetRow:
     number: int  # the row's number in the spreadsheet
-    cells: dict[str, object]  # column key to value: str, int, float, bool, datetime, Formula; empty cells are left out
+    cells: dict[str, object]  # column key to value: str, int, float, bool, date, datetime, Formula, ErrorValue; empty cells are left out
 
 
 def read_sheet(data: bytes) -> list[SheetRow]:
@@ -72,7 +77,8 @@ def _rows(sheet) -> list[SheetRow]:
     for number, cells in enumerate(sheet.iter_rows(max_col=MAX_SHEET_COLUMNS), start=1):
         if number > MAX_SHEET_ROWS:
             raise ImportFileError("The sheet has rows far below the data. Delete the empty rows and save it again.")
-        values = [Formula() if cell.data_type == "f" else cell.value for cell in cells]
+        markers = {"f": Formula, "e": ErrorValue}
+        values = [markers[cell.data_type]() if cell.data_type in markers else cell.value for cell in cells]
         values = [None if isinstance(v, str) and not v.strip() else v for v in values]
         if number == 1:
             keys = _headings(values)

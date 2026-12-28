@@ -12,7 +12,7 @@ from typing import Sequence
 
 from platform_kit.names import clean_name
 
-from app.contracts.import_file import Formula, SheetRow
+from app.contracts.import_file import ErrorValue, Formula, SheetRow
 from app.contracts.import_template import COLUMNS, SITUATIONS, TITLES
 
 CONTRACT = ("hrflow_invoice", "paid_outside", "part_paid", "grace", "not_invoiced")  # lines of a yearly contract
@@ -51,6 +51,7 @@ class ImportRow:
     grace_end_date: date | None = None
     release_early: bool = False
     reason: str | None = None
+    no_cover: bool = False  # not a mistake: the row can be imported, but it covers no day
     problems: list[Problem] = field(default_factory=list)
 
     @property
@@ -78,7 +79,7 @@ def _text(value: object) -> str:
 
 
 def _date(value: object) -> date:
-    day = value.date() if isinstance(value, datetime) else None
+    day = value.date() if isinstance(value, datetime) else value if isinstance(value, date) else None
     if isinstance(value, str):
         for form in _DATE_FORMATS:
             try:
@@ -115,12 +116,16 @@ def _read(sheet_row: SheetRow, currencies: Sequence[str]) -> ImportRow:
         try:
             if isinstance(value, Formula):
                 raise ValueError("Has a formula. Type the value instead")
+            if isinstance(value, ErrorValue):
+                raise ValueError("Has an Excel error. Type the value instead")
             if column.kind == "date":
                 parsed = _date(value)
             elif column.kind == "amount":
                 parsed = _amount(value)
             else:
                 parsed = _text(value)
+                if not clean_name(parsed):  # only marks that comparing drops, such as the Arabic tatweel
+                    raise ValueError("Has nothing to read")
                 if len(parsed) > _LONGEST.get(column.key, 255):
                     raise ValueError("Too long")
                 if column.key == "situation":
@@ -167,8 +172,6 @@ def _check_fields(row: ImportRow, unreadable: set[str]) -> None:
             need("amount", "currency")
         elif row.amount is not None:
             need("currency")
-        elif row.currency is not None:
-            need("amount")
     else:
         not_used("billed_to", "currency", "amount")
         if kind != "free":
@@ -180,6 +183,8 @@ def _check_fields(row: ImportRow, unreadable: set[str]) -> None:
         not_used("reference")
     if kind == "paid_outside":
         need("paid_date")
+        # Cover runs from the day of payment. Paid late is allowed: the row then gives no cover.
+        row.no_cover = None not in (row.paid_date, row.end_date) and row.paid_date > row.end_date
         if row.amount is not None and row.amount_paid not in (None, row.amount):
             row.wrong("amount_paid", "Paid in full means the amount paid is the amount")
     else:
