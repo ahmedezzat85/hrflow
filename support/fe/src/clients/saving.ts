@@ -25,7 +25,8 @@ export interface SavingOptions<F extends Typed> {
   changed: (client: ClientPage) => void;
   /** Why nothing can be saved any more, such as "archived"; empty when it can. Asked before `fieldsOf`. */
   stop: (client: ClientPage) => string;
-  /** For what is saved by itself: a save with nothing new to store asks nothing. */
+  /** For what is saved by itself: a save with nothing new to store asks nothing, unless the answer to an earlier one is
+   *  missing: that one may be stored. */
   onlyChanges?: boolean;
 }
 
@@ -88,7 +89,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
 
   async function run(mine: number, answered: SavedByOther | null): Promise<boolean> {
     if (gone || mine !== turn || (other.value && other.value !== answered)) return false;
-    if (options.onlyChanges && !dirty.value && !stopped.value) {
+    if (options.onlyChanges && !dirty.value && !stopped.value && tried.length === 0) {
       forget();
       return true;
     }

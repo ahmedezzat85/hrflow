@@ -338,6 +338,30 @@ test.describe("adding in a form", () => {
     await expect(input(page, "phone")).toHaveValue(NUMBER);
   });
 
+  for (const key of ["phone", "contact_name"] as const) {
+    test(`the answer to a save was lost, then the field is cleared: the form waits until that is stored (${key})`, async ({ page }) => {
+      const state = await answer(page);
+      await addInForm(page);
+      state.lose = true;
+      await input(page, key).fill(NUMBER);
+      await page.keyboard.press("Enter");
+      await expect(button(page, "Try again")).toBeVisible();
+      await input(page, key).fill("");
+      await button(page, "Next").click();
+      await expect(page.getByTestId("next")).toHaveText("waits");
+      await button(page, "Save again").click();
+      await expect(page.getByTestId("not-saved")).toHaveCount(0);
+      expect(state.only()).toMatchObject({ phone: null, contacts: [] });
+      await button(page, "Next").click();
+      await expect(page.getByTestId("next")).toHaveText("goes on");
+      const sent = state.details.length;
+      await input(page, "phone").focus();
+      await page.getByLabel("What is wrong?").click();
+      await button(page, "Next").click();
+      expect(state.details).toHaveLength(sent); // what is stored is known again: nothing more to ask
+    });
+  }
+
   test("a change made while the first save is on its way is saved after it", async ({ page }) => {
     const state = await answer(page);
     await addInForm(page);
