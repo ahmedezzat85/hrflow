@@ -26,6 +26,7 @@ class PricedLine:
     """What a suggestion needs to know about a line that is already on the contract."""
 
     product_id: str
+    site_id: str  # the canonical site: of a merged site, the one it was merged into
     currency: str
     amount: Decimal | None  # None: not priced
     added_later: bool = False
@@ -74,6 +75,7 @@ def days(start: date, end: date) -> int:
 def suggest_price(
     *,
     product_id: str,
+    site_id: str,
     currency: str,
     lines: Iterable[PricedLine],
     contract_start: date,
@@ -81,25 +83,27 @@ def suggest_price(
     line_start: date,
     line_end: date,
 ) -> Decimal | None:
-    """The suggested price of a line added during the year, in ``currency``; staff can change it.
+    """The suggested price of a line added during the year, in ``currency``, for a product at ``site_id`` (the canonical
+    site, as on ``lines``); staff can change it.
 
-    The price of the same product on the contract (the average, if it is there more than once), or else the average
+    The price of the same product at another site of the contract (the average, if at more than one), or else the average
     line, times the days of the new line, divided by the days of the contract, rounded to the nearest step. Only lines
     of the first sale count: the price of a line added later is already for part of a year. None when there is nothing
-    to work from or the result rounds to zero, so that no zero is invented.
+    to work from, or the result rounds to zero (no zero is invented) or is more than an amount can be.
     """
     contract_days = days(contract_start, contract_end)
     line_days = days(line_start, line_end)
     usable = [
-        (line.product_id, amount(line.amount))
+        (line, amount(line.amount))
         for line in lines
         if line.currency == currency and line.amount is not None and not line.added_later
     ]
-    base = [value for product, value in usable if product == product_id] or [value for _, value in usable]
+    elsewhere = [value for line, value in usable if line.product_id == product_id and line.site_id != site_id]
+    base = elsewhere or [value for _, value in usable]
     if not base:
         return None
     # One division, at the end, so nothing is rounded on the way.
     price = sum(base, Decimal(0)) * line_days / (len(base) * contract_days)
     step = SUGGESTION_STEP_BY_CURRENCY.get(currency, SUGGESTION_STEP)
     rounded = (price / step).quantize(Decimal(1), rounding=ROUND_HALF_UP) * step
-    return amount(rounded) if rounded else None
+    return amount(rounded) if 0 < rounded <= MAX_AMOUNT else None

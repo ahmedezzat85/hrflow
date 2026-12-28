@@ -13,12 +13,12 @@ YEAR = dict(contract_start=date(2026, 7, 1), contract_end=date(2027, 6, 30))  # 
 REST = dict(line_start=date(2026, 12, 28), line_end=date(2027, 6, 30))  # 185 days
 
 
-def line(amount, product="pacs", currency="EGP", added_later=False):
-    return PricedLine(product, currency, None if amount is None else D(amount), added_later)
+def line(amount, product="pacs", currency="EGP", added_later=False, site="main"):
+    return PricedLine(product, site, currency, None if amount is None else D(amount), added_later)
 
 
-def suggest(lines, product="pacs", currency="EGP", **period):
-    return suggest_price(product_id=product, currency=currency, lines=lines, **{**YEAR, **REST, **period})
+def suggest(lines, product="pacs", currency="EGP", site="new", **period):
+    return suggest_price(product_id=product, site_id=site, currency=currency, lines=lines, **{**YEAR, **REST, **period})
 
 
 @pytest.mark.parametrize(
@@ -81,6 +81,21 @@ def test_the_same_product_counts_before_the_average_line():
     lines = [line("40000"), line("60000"), line("10000", "worklist")]
     assert suggest(lines) == D("25300.00")  # the average of the two of this product, 50,000
     assert suggest(lines, product="dictation") == D("18600.00")  # not on the contract: all three lines
+
+
+def test_a_product_added_again_is_priced_from_the_other_site_not_its_own_earlier_line():
+    year = dict(contract_start=date(2026, 1, 1), contract_end=date(2026, 12, 31))
+    again = dict(line_start=date(2026, 7, 1), line_end=date(2026, 12, 31))
+    own = line("10000", site="a")  # ended early
+    assert suggest([own, line("50000", site="b")], site="a", **year, **again) == D("25200.00")
+    # With the product at no other site, the average of all lines, its own earlier one included.
+    assert suggest([own, line("30000", "worklist", site="b")], site="a", **year, **again) == D("10100.00")
+
+
+def test_a_suggestion_too_large_for_an_amount_is_left_to_a_person():
+    full = dict(line_start=date(2026, 7, 1), line_end=date(2027, 6, 30))
+    assert suggest([line(str(prices.MAX_AMOUNT))], **full) is None
+    assert suggest([line("999999999900")], **full) == D("999999999900.00")
 
 
 def test_a_line_added_earlier_in_the_year_does_not_lower_the_suggestion():
