@@ -137,7 +137,7 @@ def _end_line(found: _Line, last_day: dt.date | None) -> None:
         return
     if cutoff < cover.end_date:
         cover.end_date, cover.ended_early_at = cutoff, now
-        cover.guard_site_id, cover.guard_from = deals._guard_of(found.place, cutoff)
+        cover.guard_site_id, cover.guard_from = deals.guard_of(found.place, cutoff)
     if grace_ends is not None and grace_ends > cutoff:
         grace.ended_early_at = now
         if grace.start_date > cutoff:
