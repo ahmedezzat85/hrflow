@@ -158,6 +158,28 @@ def test_part_of_a_number_and_a_client_with_several_hits(db, reader):
         assert _names(reader, typed) == found, typed
 
 
+@pytest.mark.parametrize("own", [True, False])
+@pytest.mark.parametrize("saved", ["+20 3 123 4567", "03 123 4567", "31234567"])
+def test_the_whole_number_comes_before_numbers_that_hold_it_also_at_the_limit(db, reader, saved, own):
+    for n in range(search.MOST_FOUND):
+        _client(db, f"Alpha {n:02}", phone="+20 10 3123 4567")
+    exact = dict(phone=saved) if own else dict(contacts=[dict(name="Main Person", phone=saved, is_main=True)])
+    _client(db, "Zeta", **exact)
+    # With the country code only the number itself is left: the others do not hold those digits in a row.
+    for typed, total in {"31234567": 21, "031234567": 21, "+20 3 123 4567": 1, "0020 3 123 4567": 1}.items():
+        found = _search(reader, typed)
+        assert (found["clients"][0]["name"], found["total"]) == ("Zeta", total), typed
+        assert len(found["clients"]) == min(total, search.MOST_FOUND), typed
+
+
+def test_the_shortest_number_is_counted_as_typed(db, reader):
+    _client(db, "Example", phone="+20 100 000 0001")
+    for typed in ("0", "01", "02", "٠١", "+2", "0-1"):
+        assert typed_phone(typed) == () and _names(reader, typed) == [], typed
+    for typed in ("010", "٠١٠"):
+        assert typed_phone(typed) == ("2010", "010") and _names(reader, typed) == ["Example"], typed
+
+
 def test_the_number_of_an_archived_contact_finds_nobody(db, reader):
     _client(db, "Example", contacts=[dict(name="Left Person", phone="0100 000 0001", is_main=True, archived_at=NOW)])
     assert _names(reader, "0100 000 0001") == []

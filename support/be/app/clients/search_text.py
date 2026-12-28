@@ -34,6 +34,8 @@ def typed_phone(value: str) -> tuple[str, ...]:
     0 is no country code."""
     if not all(c.isdigit() or c.isspace() or c in "+()./" or unicodedata.category(c) in ("Pd", "Cf") for c in _plain(value)):
         return ()
+    if len(_digits(value)) < SHORTEST_PHONE:  # as typed: the country code that cleaning adds does not count
+        return ()
     found = dict.fromkeys((clean_phone(value) or "", _digits(value)))
     return tuple(digits for digits in found if len(digits) >= SHORTEST_PHONE)
 

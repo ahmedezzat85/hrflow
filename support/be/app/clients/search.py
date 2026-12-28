@@ -54,8 +54,8 @@ def _by_name(name: str, words: list[str]) -> Select:
 
 
 def _by_phone(client_id, column, phones: tuple[str, ...]) -> Select:
-    # A number saved with neither the country code nor its first 0 is kept as it is, so it is compared whole.
-    same = column.in_({phones[0], phones[0].removeprefix(EGYPT)})
+    # The country code and the first 0 may both be missing, in the saved number or in the typed one: still the same number.
+    same = column.in_({phones[0], phones[0].removeprefix(EGYPT), EGYPT + phones[0]})
     return select(client_id.label("client_id"), case((same, SAME), else_=HOLDS).label("rank")).where(
         or_(same, *(column.contains(digits, autoescape=True) for digits in phones)))
 
