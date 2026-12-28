@@ -91,7 +91,7 @@ def test_each_situation_with_what_it_needs():
         (dict(currency="EUR"), "The currency must be one of: EGP, USD"),
         (dict(amount=-1), "Not an amount. Type digits only, for example 90000 or 90,000.50"),
         (dict(amount="90,50"), "Not an amount. Type digits only, for example 90000 or 90,000.50"),
-        (dict(amount=10.005), "At most two decimals"),
+        (dict(amount=10.005), "An amount can have at most two decimals."),
         (dict(amount="=45000*2"), "Has a formula. Type the value instead"),
         (dict(client="x" * 256), "Too long"),
         (dict(client="#N/A"), "Has an Excel error. Type the value instead"),

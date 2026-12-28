@@ -131,6 +131,12 @@ Defaults until the owner says otherwise:
 - Import: rows from an officer wait with no cover; the template has a reason column; a row paid outside needs the paid date; a row with the same key but other values is flagged in the preview; conflicting distributor or installation date, or a client as its own distributor, is shown in the preview for the manager to choose. The receipts keep the amounts of the spreadsheet; the rule against money is about screens.
 - Joined duplicate lines keep both past histories under the old identities; only future cover is joined.
 
+**Decided while building CON-9a**
+
+- **Installation date in the import** (the "conflicting installation date" default above): a free first year row is compared only with the installation date of the product line in use at that site, which is also where a manager settles it after joining sites. A different date is an error: correct the file or the client's page. Dates on removed or joined lines are not compared, though their cover still counts as history. With no date saved there, the row's start date is taken as the installation date (CON-9b saves it).
+- **Cancelled cover in the import:** it counts as earlier cover only if it had started before it was cancelled. Whoever cancels cover as "ended early" or "replaced" stores the time (`ended_early_at`). Without it, a row asking for a free first year is stopped until the record is corrected.
+- **Upload size:** the web server in front of Support limits `/api/contracts/import/preview` to 8 MiB. Today only the test stack does (`deploy/test/frontdoor/nginx.conf`); **production must carry the same limit** when Support is added to it.
+
 For the tests of CON-12: a joined subscription product that is missing on the destination is a transfer, not a new sale, so no cloud cover is created for it. When both lines cover today and one ends today, the move can be tried again only from the next day in the destination's time zone; test this with a chain of two moves.
 
 ### CON-1b Deals and their rules (M)
