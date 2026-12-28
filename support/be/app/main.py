@@ -1,7 +1,8 @@
 """Support service API and the built Contracts and Support Desk pages (app/pages.py)."""
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -11,6 +12,7 @@ from platform_kit.logs import configure_logging
 from platform_kit.service_auth import ServiceVerifier, load_trusted_keys
 from platform_kit.web import CorrelationMiddleware
 
+from app.clients import api as clients
 from app.config import Settings, load_settings
 from app.migrate import head_revision
 from app.pages import add_pages
@@ -24,6 +26,11 @@ def build_verifier(settings: Settings) -> ServiceVerifier:
     """With no trusted keys configured, every internal call is refused."""
     trusted = load_trusted_keys(settings.trusted_keys_file) if settings.trusted_keys_file else {}
     return ServiceVerifier("support", trusted, internal.ALLOWED)
+
+
+def _invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Says which field is wrong and why. FastAPI's own answer also repeats what was sent, which may be personal data."""
+    return JSONResponse({"detail": [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]}, status_code=422)
 
 
 def create_app(
@@ -50,6 +57,8 @@ def create_app(
     app.state.sign_in = sign_in or sign_in_module.build_sign_in(settings)
     app.include_router(internal.router)
     app.include_router(sign_in_module.router)
+    app.include_router(clients.router)
+    app.add_exception_handler(RequestValidationError, _invalid_request)
     expected = head_revision()
 
     @app.get("/api/health")
