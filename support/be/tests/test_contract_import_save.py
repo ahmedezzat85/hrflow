@@ -405,6 +405,15 @@ def test_the_amounts_of_one_contract_must_fit_together(db, manager, pacs, produc
     assert _number(db, ImportBatch) == [1]
 
 
+@pytest.mark.parametrize("end, grace_end", [("2026-12-31", "2027-01-20"), ("2026-12-28", "2027-01-20"),
+                                            ("2026-11-30", "2026-12-30")])
+def test_a_grace_row_counts_once_while_its_old_period_or_grace_covers_today(db, manager, pacs, end,  # noqa: F811
+                                                                            grace_end):
+    answer = _import(manager, _row(situation="Expired, in grace", start_date="2026-01-01", end_date=end,
+                                   grace_end_date=grace_end, reason="Renewal agreed"))
+    assert (answer["imported"], answer["covered"], answer["not_covered_yet"]) == (1, 1, 0)
+
+
 def test_2000_rows_are_saved_in_under_a_minute(db, manager, pacs):  # noqa: F811
     rows = [_paid(client=f"Hospital {n // 4}", site=f"Site {n}", contract_reference=f"C-{n // 4}")
             for n in range(2000)]

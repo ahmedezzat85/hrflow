@@ -394,6 +394,33 @@ def test_similar_names_are_asked_for_together(db, officer, pacs, app_engine):  #
         event.remove(app_engine, "before_cursor_execute", count)
 
 
+def test_rows_joining_saved_contracts_are_read_together(db, officer, pacs, app_engine):  # noqa: F811
+    for i in range(40):
+        client = _client(db, f"Made-up Client {i}")
+        db.add(Agreement(id=str(uuid.uuid4()), number=f"CTR-2026-{i + 1:04d}", client_id=client.id,
+                         billed_to_id=client.id, currency="EGP", pricing="per_line", total=1000,
+                         start_date=dt.date(2026, 1, 1), end_date=dt.date(2026, 12, 31), status="agreed",
+                         external_ref=f"R-{i}", created_by="u-1001"))
+    db.commit()
+    asked = []
+
+    def count(*_args):
+        asked.append(1)
+
+    def queries(n):
+        asked.clear()
+        answer = _preview(officer, *[_row(client=f"Made-up Client {i}", contract_reference=f"R-{i}")
+                                     for i in range(n)])
+        assert all(any("Joins contract" in note for note in row["notes"]) for row in answer["rows"])
+        return len(asked)
+
+    event.listen(app_engine, "before_cursor_execute", count)
+    try:
+        assert queries(40) == queries(2)
+    finally:
+        event.remove(app_engine, "before_cursor_execute", count)
+
+
 def test_asking_for_many_names_at_once_finds_what_one_at_a_time_finds(db):  # noqa: F811
     for name, arabic in (("Cedar Gate Hospital", "مستشفى بوابة الأرز"), ("Cedar Gate Clinic", None),
                          ("Al Noor Center", None), ("Sunrise Medical", None), ("Unit 14", None)):

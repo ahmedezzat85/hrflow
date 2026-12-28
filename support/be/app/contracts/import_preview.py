@@ -58,6 +58,7 @@ class PreviewRow:
     site_id: str | None = None
     product_id: str | None = None
     agreement_id: str | None = None  # the contract it joins
+    agreement: Agreement | None = None  # as loaded with the others
     site_family: frozenset[str] = frozenset()
     in_subscription: bool = False
     installed_on: dt.date | None = None  # of the line in use at the site the row means
@@ -110,7 +111,7 @@ def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, 
     _check_free(db, matched)
     _check_saved_cover(db, matched)
     _check_saved_contracts(db, matched)
-    _check_amounts(db, matched)
+    _check_amounts(matched)
     for found in matched:
         _status(found, can_release)
     return Preview(matched, asked, _records(db, matched))
@@ -350,7 +351,7 @@ def _check_saved_contracts(db: Session, matched: list[PreviewRow]) -> None:
             row.wrong("contract_reference", "More than one saved contract has this reference")
         elif same:
             contract = same[0]
-            found.agreement_id = contract.id
+            found.agreement_id, found.agreement = contract.id, contract
             if contract.status == "proposed":
                 row.wrong("contract_reference", f"Contract {contract.number} is a proposed deal again. Agree it first")
             if contract.end_scheduled_on:
@@ -362,7 +363,7 @@ def _check_saved_contracts(db: Session, matched: list[PreviewRow]) -> None:
             found.notes.append(f"Joins contract {contract.number}")
 
 
-def _check_amounts(db: Session, matched: list[PreviewRow]) -> None:
+def _check_amounts(matched: list[PreviewRow]) -> None:
     """The rows of one contract, with what it holds already, must fit the largest amount that can be saved."""
     contracts: dict[tuple, list[PreviewRow]] = defaultdict(list)
     for found in matched:
@@ -372,7 +373,7 @@ def _check_amounts(db: Session, matched: list[PreviewRow]) -> None:
     for rows in contracts.values():
         if any(f.row.situation == "hrflow_invoice" or f.row.amount is None for f in rows):
             continue  # such a contract has no total
-        saved = db.get(Agreement, rows[0].agreement_id) if rows[0].agreement_id else None
+        saved = rows[0].agreement
         if saved and saved.pricing == "from_invoice":
             continue
         if sum((f.row.amount for f in rows), (saved.total or 0) if saved else 0) > MAX_AMOUNT:

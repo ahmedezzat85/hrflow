@@ -392,7 +392,8 @@ def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str]) -
     """What was saved, as of today at each site: cover that begins later is not counted as covered."""
     lines = clients.cover_lines(db, {item.line_id for item in rows})
     created = [i for i in rows if not i.waits]
-    uncovered = [i for i in created if not _covered_today(i.cover, lines[i.line_id].time_zone)]
+    uncovered = [i for i in created  # a grace row is covered by its old period, then by the grace
+                 if not any(_covered_today(c, lines[i.line_id].time_zone) for c in (i.source, i.cover))]
     names = clients.client_names(db, {i.client_id for i in uncovered})
     return Result(
         imported=len(rows), covered=len(created) - len(uncovered), waiting_for_manager=len(rows) - len(created),
