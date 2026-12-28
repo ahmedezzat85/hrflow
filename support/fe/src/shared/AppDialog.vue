@@ -8,11 +8,12 @@ import { t } from "@/i18n";
 
 import AppIcon from "./AppIcon.vue";
 
-defineProps<{ title: string; text: string; icon: "search" | "edit" | "warning" }>();
+defineProps<{ title: string; text: string; icon: "search" | "edit" | "warning" | "clients" }>();
 const emit = defineEmits<{ closed: [] }>();
 
 const COLOURS = {
   search: "bg-fv-area-blue-bg text-fv-area-blue-ink",
+  clients: "bg-fv-area-blue-bg text-fv-area-blue-ink",
   edit: "bg-fv-area-teal-bg text-fv-area-teal-ink",
   warning: "bg-fv-area-ochre-bg text-fv-area-ochre-ink",
 };

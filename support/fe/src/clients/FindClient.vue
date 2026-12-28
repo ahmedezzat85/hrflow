@@ -7,13 +7,13 @@ import { t } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
 import AppIcon from "@/shared/AppIcon.vue";
 
-import type { ClientRow } from "./client";
+import type { Chosen } from "./client";
 import ClientSearchBox from "./ClientSearchBox.vue";
 
 const router = useRouter();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
 
-function choose(client: ClientRow): void {
+function choose(client: Pick<Chosen, "id">): void {
   dialog.value?.close();
   void router.push({ name: "desk-client", params: { id: client.id } });
 }
@@ -54,6 +54,8 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
     <ClientSearchBox
       focus
       label-hidden
+      can-add
+      @added="choose"
       @choose="choose"
     />
     <template #buttons>

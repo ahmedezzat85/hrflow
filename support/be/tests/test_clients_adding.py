@@ -179,6 +179,8 @@ def test_a_contact_name_without_a_phone_is_kept_and_can_be_corrected(db, editor)
     assert _more(editor, page, contact_id, contact_name="Dr. Example", phone=PHONE).json()["version"] == 3, "no change"
     page = _more(editor, page, contact_id, phone=PHONE).json()
     assert page["contacts"] == [] and _count(db, ClientContact) == 1, "archived, not deleted"
+    page = _more(editor, page, contact_id, contact_name="Dr. Again").json()
+    assert [(c["name"], c["is_main"]) for c in page["contacts"]] == [("Dr. Again", True)] and _count(db, ClientContact) == 1
 
 
 def test_someone_else_changed_the_client_first(db, editor, second):  # noqa: F811

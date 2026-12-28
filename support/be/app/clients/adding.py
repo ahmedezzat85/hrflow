@@ -47,7 +47,8 @@ def add_client(db: Session, person_id: str, client_id: str, name: str, phone: st
 def save_first_contact(db: Session, person_id: str, client_id: str, version: int, phone: str, contact_id: str,
                        contact_name: str, contact_version: int) -> None:
     """The phone goes to the client. With a name, that person becomes a contact with the same phone, and the main one when
-    there is none yet; without a name the contact made here before is archived. `contact_version` is 0 before it is made.
+    there is none yet; without a name the contact made here before is archived. `contact_version` is 0 while there is none,
+    also after it was archived: the browser does not see archived contacts.
     A contact always changes the client's version too, so two saves at once cannot both succeed."""
     client = read_active(db, client_id, version)
     if _added_by(db, client_id) != person_id:
@@ -55,7 +56,7 @@ def save_first_contact(db: Session, person_id: str, client_id: str, version: int
     contact = db.get(ClientContact, contact_id)
     if contact is not None and contact.client_id != client_id:
         raise UnknownClient
-    if (contact.version if contact else 0) != contact_version:
+    if (contact.version if contact and contact.archived_at is None else 0) != contact_version:
         raise ChangedMeanwhile
     client.phone = number = phone.strip() or None
     name = contact_name.strip()
