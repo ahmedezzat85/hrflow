@@ -1,6 +1,6 @@
 # M3 story plans: clients and sites
 
-**Status:** Written December 27, 2026. Changed December 28, 2026: clients and payers are separate, and cover belongs to each product (D-083). HRFlow's customers are no longer copied, Finance no longer reviews new clients (CLI-3b was removed), and CLI-6 is new. Later the same day, the search was split from its screens, so that building does not wait for design. No M3 code is written. Coding starts after M2 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. Changed December 28, 2026: clients and payers are separate, and cover belongs to each product (D-083). HRFlow's customers are no longer copied, Finance no longer reviews new clients (CLI-3b was removed), and CLI-6 is new. Later the same day, the search was split from its screens, so that building does not wait for design. No M3 code is written. The owner accepted M2 on December 28, 2026, so M3 can start.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Messages between HRFlow and the Support service", "Clients, products and payers", section 6), [implementation-plan.md](implementation-plan.md) (M3), [round 1 screens](mocks/round-1/README.md).
 
 This page splits the seven M3 stories into small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
