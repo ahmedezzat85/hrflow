@@ -845,3 +845,16 @@ The following items are established architectural baseline rules or future roadm
 - **Decision:** (1) A contract is billed to the distributor by default; staff can change it to the client. (2) The free first year starts on the installation date and is given for each newly bought product, not once per client; staff start it, and a cloud product gets none. (3) A manager may give grace before cover ends. (4) A contract is one year by default, and staff may change the end date. (5) If payment comes after the start date, the agreed dates do not move and cover runs from the day of payment.
 - **Reason:** Cover belongs to each product (D-083), and end dates must stay stable so that renewals and aligned contracts are predictable.
 - **Related References:** `docs/platform/m5-story-plans.md` (section 1), `docs/platform/architecture-plan.md` (section 4).
+
+### D-085 — Client Search Box: One List
+- **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
+- **Decision:** (1) A client is chosen everywhere with one search box: a single list under the field, one row per client. A list with a preview panel was drawn and not chosen. (2) "Add as new" is the last line; a similar client is a hint above it and never blocks. (3) The site is asked after the client, only when there are several. (4) A newly added client is chosen at once, with optional phone and contact name in the same place.
+- **Reason:** The box is used while someone is talking, so speed matters most, and one layout works in a window, a side panel and on a phone.
+- **Consequence:** The long "New client" form is not built; see D-086 for adding on purpose. In the New ticket window this replaces the "Who is it?" list of site and client pairs, and its "Client not registered" line becomes "Open without a client", offered to everyone. No separate path is designed for a site that is not registered.
+- **Related References:** `docs/platform/m3-story-plans.md` (CLI-1, CLI-3a, CLI-3c), `docs/platform/mocks/round-1/README.md`.
+
+### D-086 — Client, Site, Contact, Product and Distributor Screens
+- **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
+- **Decision:** (1) A client is added in two ways: "Add as new" in the search box, and a "New client" button that opens a window with only the name and shows similar clients while typing. (2) Support Desk has no Clients or Distributors menu pages; "Find a client" is in the top bar. (3) Cover and "bought through" are shown on each product. (4) A save that would overwrite another person's change is refused, shows what they changed and keeps the typed text. (5) Products are not added here; each has "we support this", "support is included in the subscription" and "invoice its support as".
+- **Reason:** Adding on purpose, or into an empty list, must not depend on searching first. The rest follows D-083.
+- **Related References:** `docs/platform/m3-story-plans.md`, `docs/platform/mocks/round-1/README.md`.

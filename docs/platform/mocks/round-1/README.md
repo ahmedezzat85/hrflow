@@ -4,11 +4,35 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 - **Changed by D-083, and the plan wins:** clients are found with one search box, and the Clients page in Contracts lists only those with a contract or a deal. The tabs "No contract" and "Cover ended" and the Clients page in Support Desk's menu are not built. Cover and "bought through" are shown on each product, not on the client.
 - Clients and distributors are the same records in both apps. In Support Desk their pages show no money and no contract actions, to keep them short. It is not a restriction: support staff see the amounts and work on contracts in Contracts (D-079).
-- **Differs from the plan, and the plan wins:** the Supported products screen lets you add a product. Products are added in HRFlow; the built screen has "we support this" and "invoice its support as" and "support is included in the subscription" instead (CLI-4).
-- **New client is not a separate form any more:** a client is added from the search box with only a name (CLI-3c). Similar names appear there (CLI-3a).
-- **All screens still to draw for M3** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5.
+- **New client is not a long form any more:** a client is added from the [search box](#client-search-box) or with the "New client" button, with only a name (CLI-3c, D-086). Similar names appear in both (CLI-3a).
+- **M3 screens** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5, with the open points.
 - **Missing from the SLA screen:** the "not confirmed" mark on targets (CON-7).
-- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); adding or editing a site or contact outside a new contract (CLI-2); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4); moving a duplicate client (CON-12); the products a client uses (CLI-6); cloud and free cover (CON-13).
+- **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4); moving a duplicate client (CON-12); cloud and free cover (CON-13).
+
+## Client search box
+
+Approved December 28, 2026 (D-085). One component, used in a new ticket, a new contract, "bought through" and the Clients page. It is drawn inside the New ticket window; the new contract step, "bought through" and the Clients page use the same field and list. Behaviour: [m3-story-plans.md](../../m3-story-plans.md) (CLI-1b, CLI-3a, CLI-3c).
+
+- **"What is wrong?" under a chosen client** shows that the ticket carries on. The ticket's later fields belong to TKT-1 and are not redrawn here; do not ask the same thing twice.
+- **Older screens** that show "site and client" in one field (the new contract step `New1`, `NewCovered`, `NewNot`, `NewFree`, `NewUnknown`) are replaced by this box for choosing the client.
+- **A ticket with no client** can be opened by everyone (TKT-1): the button at the bottom left of the New ticket window, or the line in the list for a person who cannot add clients. It belongs to the window, not to the search box. A site that is not registered gets no separate path (owner, December 28, 2026).
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Before typing: recent clients](../round-4/screens/NewCall.webp) | `NewCall` | CLI-1b, TKT-1 |
+| [By name](screens/SearchName.webp) | `SearchName` | CLI-1b |
+| [By Arabic name](screens/SearchArabic.webp) | `SearchArabic` | CLI-1b |
+| [By phone number](screens/SearchPhone.webp) | `SearchPhone` | CLI-1b |
+| [No exact match: add as new](screens/SearchNoMatch.webp) | `SearchNoMatch` | CLI-3c |
+| [Similar client](screens/SearchSimilar.webp) | `SearchSimilar` | CLI-3a |
+| [Similar client chosen](screens/SearchSimilarOpened.webp) | `SearchSimilarOpened` | CLI-3a |
+| [Client added](screens/SearchAdded.webp) | `SearchAdded` | CLI-3c |
+| [Chosen: which site](screens/SearchSites.webp) | `SearchSites` | CLI-1b, TKT-1 |
+| [Loading](screens/SearchLoading.webp) | `SearchLoading` | CLI-1b |
+| [No permission to add](screens/SearchNoAccess.webp) | `SearchNoAccess` | CLI-3c, TKT-1 |
+| [On a phone: recent clients](screens/PhoneSearch.webp) | `PhoneSearch` | CLI-1b |
+| [On a phone: similar client](screens/PhoneSearchSimilar.webp) | `PhoneSearchSimilar` | CLI-3a |
+| [On a phone: client added](screens/PhoneSearchAdded.webp) | `PhoneSearchAdded` | CLI-3c |
 
 ## Start: home, app switching and menus
 
@@ -17,13 +41,107 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 | [Contracts dashboard](screens/Dashboard.webp) | `Dashboard` | CON-8 |
 | [Dashboard on a phone](screens/Phone.webp) | `Phone` | CON-8 |
 
-## Clients and sites
+## Client screens (D-086)
+
+### Clients page
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Client list](screens/Clients.webp) | `Clients` | CLI-1 |
-| [New client](screens/NewClient.webp) | `NewClient` | CLI-3 |
-| [Client page](screens/Client.webp) | `Client` | CLI-1, TKT-8 |
+| [Clients: search and added last](screens/Clients.webp) | `Clients` | CLI-1b |
+| [Clients: two nearly equal names](screens/ClientsSearch.webp) | `ClientsSearch` | CLI-1b |
+| [Clients, later: with a contract or a proposed deal](screens/ClientsDeals.webp) | `ClientsDeals` | CON-1c |
+| [Clients: no clients yet](screens/ClientsEmpty.webp) | `ClientsEmpty` | CLI-1b |
+| [New client: from the button](screens/ClientAdd.webp) | `ClientAdd` | CLI-3c |
+| [New client: a similar name exists](screens/ClientAddTyped.webp) | `ClientAddTyped` | CLI-3c |
+
+### Find a client from Support Desk
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Find a client from the top bar](screens/FindClient.webp) | `FindClient` | CLI-1b |
+| [Find a client: add as new](screens/FindClientAdd.webp) | `FindClientAdd` | CLI-3c |
+
+### Client page and products
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Client page: one site](screens/ClientOne.webp) | `ClientOne` | CLI-1b |
+| [Client page: three sites, 12 product lines](screens/ClientSites.webp) | `ClientSites` | CLI-1b |
+| [Edit details](screens/EditDetails.webp) | `EditDetails` | CLI-1b |
+| [Add a product line](screens/ProductAdd.webp) | `ProductAdd` | CLI-6 |
+| [Edit a product line](screens/ProductChange.webp) | `ProductChange` | CLI-6 |
+| [Archive a product line](screens/ProductArchive.webp) | `ProductArchive` | CLI-6 |
+| [Archive a client](screens/ClientArchive.webp) | `ClientArchive` | CLI-1b |
+| [Client page: archived](screens/ClientArchived.webp) | `ClientArchived` | CLI-1b |
+| [Client page: just added, nothing yet](screens/ClientNewEmpty.webp) | `ClientNewEmpty` | CLI-1b |
+| [Client page from Support Desk: one site](screens/DClientOne.webp) | `DClientOne` | CLI-1b |
+| [Just added from Support Desk](screens/ScNewClient.webp) | `ScNewClient` | CLI-3c |
+| [Add its cloud product](screens/ScProduct.webp) | `ScProduct` | CLI-6 |
+| [Cloud product through a distributor](screens/ScProductFilled.webp) | `ScProductFilled` | CLI-6 |
+| [Client with its cloud product](screens/ScSaved.webp) | `ScSaved` | CLI-6 |
+| [Phone: client page](screens/PhoneClient.webp) | `PhoneClient` | CLI-1b |
+
+### Client page with cover
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Client page, later: cover on each product](screens/Client.webp) | `Client` | CON-3b |
+| [Client page, later: to confirm](screens/ClientToConfirm.webp) | `ClientToConfirm` | CON-3b |
+| [Client page, later, in Support Desk](screens/DClient.webp) | `DClient` | CON-3b |
+
+### Sites
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Add a site](screens/SiteNew.webp) | `SiteNew` | CLI-2 |
+| [After the second site: names appear](screens/SiteSecond.webp) | `SiteSecond` | CLI-2 |
+| [Edit a site](screens/SiteChange.webp) | `SiteChange` | CLI-2 |
+| [Archive a site](screens/SiteArchive.webp) | `SiteArchive` | CLI-2 |
+
+### Contacts
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Add a contact](screens/ContactNew.webp) | `ContactNew` | CLI-2 |
+| [Edit a contact](screens/ContactChange.webp) | `ContactChange` | CLI-2 |
+| [Archive a contact](screens/ContactArchive.webp) | `ContactArchive` | CLI-2 |
+| [Main contact changed](screens/ContactMain.webp) | `ContactMain` | CLI-2 |
+
+### Someone else changed this
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Someone else changed this: site](screens/SiteConflict.webp) | `SiteConflict` | CLI-1b |
+| [Saved after checking](screens/SiteSaved.webp) | `SiteSaved` | CLI-1b |
+| [Someone else changed this: details](screens/DetailsConflict.webp) | `DetailsConflict` | CLI-1b |
+| [Someone else changed this: product line](screens/ProductConflict.webp) | `ProductConflict` | CLI-6 |
+| [Someone else changed this: contact](screens/ContactConflict.webp) | `ContactConflict` | CLI-1b |
+
+### Supported products
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Supported products](screens/Products.webp) | `Products` | CLI-4 |
+| [Change product settings](screens/ProductSettings.webp) | `ProductSettings` | CLI-4 |
+
+### Distributors
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Distributor list](screens/Distributors.webp) | `Distributors` | CLI-5 |
+| [Distributor page](screens/Distributor.webp) | `Distributor` | CLI-5 |
+| [New distributor: search first](screens/DistNew.webp) | `DistNew` | CLI-5 |
+| [New distributor: an existing client](screens/DistNewChosen.webp) | `DistNewChosen` | CLI-5 |
+| [New distributor: added by name](screens/DistNewAdded.webp) | `DistNewAdded` | CLI-5 |
+| [Phone: distributor list](screens/PhoneDistributors.webp) | `PhoneDistributors` | CLI-5 |
+
+### The search box in other forms
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Found by phone: a hospital](screens/SearchPhoneHospital.webp) | `SearchPhoneHospital` | CLI-1b |
+| ["Bought through": choose a distributor](screens/ProductAddPick.webp) | `ProductAddPick` | CLI-6 |
+| [New contract: choose the client](screens/New1.webp) | `New1` | CON-1d |
 
 ## Contracts
 
@@ -63,33 +181,6 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 | [Import](screens/Import.webp) | `Import` | CON-9 |
 | [Import preview](screens/ImportPreview.webp) | `ImportPreview` | CON-9 |
 
-## Clients: one directory
-
-| Screen | Id | Stories |
-|---|---|---|
-| [Under contract](screens/ClientsContract.webp) | `ClientsContract` | CLI-1 |
-| [Free first year](screens/ClientsFree.webp) | `ClientsFree` | CLI-1, CON-11 |
-| [Cover ended](screens/ClientsEnded.webp) | `ClientsEnded` | CLI-1 |
-| [No contract](screens/ClientsNone.webp) | `ClientsNone` | CLI-1 |
-| [A client in the free year](screens/ClientNew.webp) | `ClientNew` | CLI-1, CON-11 |
-| [Distributors](screens/Distributors.webp) | `Distributors` | CLI-5 |
-| [One distributor’s clients](screens/DistClients.webp) | `DistClients` | CLI-5 |
-
-## The same Clients pages, opened from Support Desk (support engineer: no money, no contract actions)
-
-| Screen | Id | Stories |
-|---|---|---|
-| [Client list](screens/DClients.webp) | `DClients` | CLI-1 |
-| [Under contract](screens/DClientsContract.webp) | `DClientsContract` | CLI-1 |
-| [Free first year](screens/DClientsFree.webp) | `DClientsFree` | CLI-1, CON-11 |
-| [Cover ended](screens/DClientsEnded.webp) | `DClientsEnded` | CLI-1 |
-| [No contract](screens/DClientsNone.webp) | `DClientsNone` | CLI-1 |
-| [A client in the free year](screens/DClientNew.webp) | `DClientNew` | CLI-1, CON-11 |
-| [Client page](screens/DClient.webp) | `DClient` | CLI-1, TKT-8 |
-| [Distributors](screens/DDistributors.webp) | `DDistributors` | CLI-5 |
-| [One distributor’s clients](screens/DDistClients.webp) | `DDistClients` | CLI-5 |
-| [A distributor](screens/DDistributor.webp) | `DDistributor` | CLI-5 |
-
 ## Contracts: grace, Finance answers, free year, distributors
 
 | Screen | Id | Stories |
@@ -100,8 +191,6 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 | [Billing: waiting for Finance](screens/BillAsked.webp) | `BillAsked` | BIL-1, BIL-3 |
 | [Refused by Finance](screens/BillRefused.webp) | `BillRefused` | BIL-2 |
 | [Billing: sent again](screens/BillSent.webp) | `BillSent` | BIL-1, BIL-2 |
-| [A distributor](screens/Distributor.webp) | `Distributor` | CLI-5 |
-| [New distributor](screens/DistNew.webp) | `DistNew` | CLI-5 |
 
 ## Finance: the draft from Contracts (accountant, HRFlow’s Sales invoices page)
 

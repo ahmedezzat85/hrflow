@@ -1,6 +1,6 @@
 # UI/UX design phase: Contracts and Support Desk
 
-**Status:** Initial design accepted by the owner, December 27, 2026 (D-078). Screens: [mocks](mocks/README.md). Round 2 is accepted in part; try-outs and the accessibility check are still to do.
+**Status:** Initial design accepted by the owner, December 27, 2026 (D-078); the client search box was added December 28, 2026 (D-085), and the client, site, contact, product and distributor screens too (D-086). Screens: [mocks](mocks/README.md). Round 2 is accepted in part; try-outs and the accessibility check are still to do.
 
 **Goal:** you click through every screen, with realistic made-up data, and agree it before anyone builds it.
 
