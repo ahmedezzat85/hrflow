@@ -207,10 +207,10 @@ def _apply(db: Session, agreement: Agreement, chosen: list[_Line], every: list[_
         detail.update({
             "number": agreement.number, "client_name": client_name, "whole": whole, "last_day": last_day,
             "lines": [_record(f, places[f.cover.client_product_id], *before[f.cover.id]) for f in changed]})
-        db.flush()
-        # The last thing before the caller saves: what was checked and decided by the day must still be that day.
-        if any(today_in(found.place.time_zone) != found.today for found in every):
-            raise StaleDataError("the day changed while this was being saved")
+    # The last thing before the caller saves, the event written too: the day all was decided by must still be that day.
+    # Raising here makes the caller roll the whole transaction back.
+    if any(today_in(found.place.time_zone) != found.today for found in every):
+        raise StaleDataError("the day changed while this was being saved")
 
 
 def end_early(db: Session, agreement_id: str, version: int, last_day: dt.date, reason: str,
@@ -228,6 +228,8 @@ def end_early(db: Session, agreement_id: str, version: int, last_day: dt.date, r
         raise deals.Refused("nothing to end")
     if any(last_day < found.today for found in chosen):
         raise deals.Refused("date before today")
+    if last_day > max(found.ends_on() for found in chosen):
+        raise deals.Refused("date after the end")
     _apply(db, agreement, chosen, every, last_day, why, whole=len(chosen) == len(running))
 
 

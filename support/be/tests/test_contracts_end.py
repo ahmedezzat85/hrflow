@@ -2,7 +2,7 @@
 import datetime as dt
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from platform_kit import context
 
@@ -94,7 +94,7 @@ def test_the_whole_contract_ends_today_and_the_product_is_free_from_the_next_day
     again = dict(agreed=True, end_date=str(END))
     assert _why(_new(officer, client, product, start_date=str(TODAY), **again)) == "already covered"
     _ok(_new(officer, client, product, start_date=str(TODAY + dt.timedelta(days=1)), **again))
-    assert _why(_end(manager, deal, TODAY + dt.timedelta(days=5))) == "nothing to end"
+    assert _why(_end(manager, deal, TODAY + dt.timedelta(days=5))) == "date after the end"
 
 
 def test_dates_reasons_and_lines_that_are_refused(manager, db, running):  # noqa: F811
@@ -211,17 +211,41 @@ def test_what_is_over_is_neither_offered_nor_touched(manager, db, contract, site
 
 
 @pytest.mark.parametrize("path", ["end", "cancel"])
-def test_a_day_that_turns_over_while_saving_refuses_all_of_it(manager, db, running, monkeypatch, path):  # noqa: F811
+@pytest.mark.parametrize("when", ["while the day is looked at", "as the event is written"])
+def test_a_day_that_turns_over_while_saving_refuses_all_of_it(manager, db, running, monkeypatch, path,  # noqa: F811
+                                                              when):
     tomorrow = TODAY + dt.timedelta(days=1)
     deal = running(start=tomorrow)  # released, starts tomorrow
     body = {"version": _ending(manager, deal)["version"], "reason": "At midnight"}
     if path == "end":
         body["last_day"] = str(TODAY)
-    days = iter([TODAY])
-    monkeypatch.setattr(ending_early, "today_in", lambda zone: next(days, tomorrow))
-    assert manager.post(f"/api/agreements/{deal['id']}/{path}", json=body).status_code == 409
+    today = [TODAY]
+
+    def midnight(*_):
+        today[0] = tomorrow
+
+    looks = iter([TODAY])
+    monkeypatch.setattr(ending_early, "today_in", (lambda zone: next(looks, tomorrow))
+                        if when == "while the day is looked at" else lambda zone: today[0])
+    if when == "as the event is written":
+        event.listen(Event, "before_insert", midnight)
+    try:
+        assert manager.post(f"/api/agreements/{deal['id']}/{path}", json=body).status_code == 409
+    finally:
+        if event.contains(Event, "before_insert", midnight):
+            event.remove(Event, "before_insert", midnight)
     [cover] = _covers(db, deal)
     assert (cover.status, cover.end_date, _agreement(db, deal).status) == ("active", END, "active")
+    assert _count(db, Event, Event.kind.in_(("cover_ended", "contract_cancelled"))) == 0
+
+
+def test_an_end_after_the_cover_ends_changes_nothing(manager, db, running):  # noqa: F811
+    deal = running("A", "B")
+    paid, waiting = _covers(db, deal)
+    _change(db, waiting, status="waiting", covered_from=None)
+    assert _why(_end(manager, deal, END + dt.timedelta(days=100))) == "date after the end"
+    assert [(c.status, c.end_date) for c in _covers(db, deal)] == [(c.status, END) for c in (paid, waiting)]
+    assert _agreement(db, deal).end_scheduled_on is None
     assert _count(db, Event, Event.kind.in_(("cover_ended", "contract_cancelled"))) == 0
 
 
