@@ -68,6 +68,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M3 | CLI-3a Similar clients | S | - | Planned | | |
 | M3 | CLI-3c Add a client | M | 1 | Planned | | |
 | M3 | CLI-4 Supported products | S | 1 | Planned | | |
+| M3 | LOOK-1 Same look as HRFlow | M | 0, 1 | Planned | | |
 | M3 | CLI-6 Products a client uses | M | 1 (not drawn) | Planned | | |
 | M3 | CLI-5 Distributors | S | 1 | Planned | | |
 | M4 | LAP-1 Laptop installation | M | - | Planned | | |

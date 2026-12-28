@@ -28,19 +28,20 @@ This page splits the seven M3 stories into small ones, one pull request each. Th
 | CLI-3a Similar clients | S | MSG-3a | No screen |
 | CLI-3c Add a client | M | CLI-1b, 3a | Approved |
 | CLI-4 Supported products | S | MSG-3a | Approved |
-| CLI-6 Products a client uses | M | CLI-1b, CLI-4 | Approved |
+| LOOK-1 Same look as HRFlow | M | CLI-2 | Approved |
+| CLI-6 Products a client uses | M | LOOK-1, CLI-4 | Approved |
 | CLI-5 Distributors | S | CLI-6 | Approved |
 
 The number CLI-3b is not used again.
 
-**Order:** MSG-3a goes first and alone. After it is merged, four stories need only `main` and no screens: MSG-3b, MSG-3c, CLI-1a and CLI-3a. CLI-4 needs only `main` too; its screen is approved. The longest chain is five: MSG-3a, CLI-1a, CLI-1b, CLI-6, CLI-5. That is one more than the delivery rule allows, on purpose: CLI-1a was split from CLI-1b so that it can be built while the screens are drawn.
+**Order:** MSG-3a goes first and alone. After it is merged, four stories need only `main` and no screens: MSG-3b, MSG-3c, CLI-1a and CLI-3a. CLI-4 needs only `main` too; its screen is approved. The longest chain is five: MSG-3a, CLI-1a, CLI-1b, CLI-6, CLI-5. That is one more than the delivery rule allows, on purpose: CLI-1a was split from CLI-1b so that it can be built while the screens are drawn. LOOK-1 was added at checkpoint 3.1 (December 28, 2026) and comes before CLI-6, which makes the chain six, because every later screen copies its styles.
 
 **Two builders** (the working rules are in `AGENTS.md`, "Delivery rules for milestones"):
 
 | Builder | Stories, in order |
 |---|---|
 | A: messages, products | MSG-3b, MSG-3c, CLI-4, MSG-3d |
-| B: clients | CLI-1a, CLI-3a, CLI-1b, CLI-3c, CLI-2, CLI-6, CLI-5 |
+| B: clients | CLI-1a, CLI-3a, CLI-1b, CLI-3c, CLI-2, LOOK-1, CLI-6, CLI-5 |
 
 A story whose screens are not approved is skipped, and the next one in the list starts.
 
@@ -48,7 +49,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 
 | Checkpoint | Ready when these are on `main` |
 |---|---|
-| 3.1 Clients, sites and contacts | CLI-1a, CLI-1b, CLI-2, CLI-3a, CLI-3c |
+| 3.1 Clients, sites and contacts | CLI-1a, CLI-1b, CLI-2, CLI-3a, CLI-3c. The owner looks again after LOOK-1 |
 | 3.2 Products a client uses | MSG-3b, MSG-3c, CLI-4, CLI-6 |
 | M3 demo (section 8) | All stories |
 
@@ -67,6 +68,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
   - Input outlines have a contrast of 3 or more. Today's `--fv-input-border` has about 1.3 in light and 1.6 in dark, so CLI-1b adds one new token, `--field-outline`, to `tokens.css`: `#7f8db6` in light, `#6a7db8` in dark. Only the new apps use it for now; HRFlow's own screens change in M12.
   - No text is smaller than 12px, except on the left strip.
   - A browser test measures all three on each new screen, in both themes.
+- **The same look as HRFlow,** on every screen of Contracts and Support Desk. A person who moves between them should not notice a change. Colours alone are not enough: fonts, sizes, spacing and corners follow the table in LOOK-1. A new screen uses the shared styles and adds no sizes of its own. Where this rule and readability differ, readability wins.
 
 ## 4. Stories
 
@@ -185,6 +187,36 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Screen (D-086):** `Products` and `ProductSettings`. No "Add product", no family or type column, no lines of cover. Versions come with SYS-1.
 - **Tests:** a renamed product keeps its settings; an archived product cannot be chosen; the change is audited.
 
+### LOOK-1 Same look as HRFlow (M)
+
+- **Why:** at checkpoint 3.1 the owner found that the new apps do not feel like HRFlow. They took only its colours. No font is loaded, so they use the computer's own, and text, spacing and corners are larger. The approved design uses HRFlow's fonts; the build differs from it.
+- **Delivers:** the same look in Contracts and Support Desk, as one change to the shared styles. What the screens do does not change.
+- **Values,** measured on HRFlow's User accounts and Bills pages at 1440 px:
+
+| Part | HRFlow, and the target | New apps on December 28 |
+|---|---|---|
+| Text | Inter | The computer's font |
+| Page and section titles, menu title | Sora, 700 | The computer's font |
+| Table text; table heads | 13.5px; 12px | 16px; 14px |
+| Menu row | 13.5px, 36px high | 16px, 44px high |
+| Buttons | 13px, 32px high, corners 8px | 16px, about 40px high, corners 18px |
+| Fields | Corners 8px. The main client search may stay larger, as drawn | Corners 18px |
+| Cards | Corners 14px | Corners 22px |
+| Icon tiles and initials | Squares with rounded corners | Circles |
+| Page title in the top bar; bar height | 16px; 52px | 18px; 65px |
+| Left strip; strip and menu together | 68px; 300px | 80px; 320px |
+| Page background | `--fv-canvas` | `--bg` |
+| Logo | HRFlow's heart | "HF" |
+
+- **One cause to know:** `--radius-lg` in `tokens.css` is 18px, and Tailwind's `rounded-lg` reads the same name. So every button became almost a pill.
+- **Fonts are files in the app,** with their licences. The page policy allows only its own fonts, and it stays that way. HRFlow keeps loading its fonts as today.
+- **Sizes come from one place,** the shared styles, not from each screen. Colours keep coming only from `tokens.css`.
+- **Home page** (HRFlow): only the background and the title colour change, to those of HRFlow's other pages. Its layout stays as designed, without the strip on the left (owner, December 28, 2026).
+- **Kept:** the readability rule, `--field-outline`, visible keyboard focus, and the behaviour of every screen.
+- **Left out:** Analytics in the left strip (section 5, open points).
+- **Tests:** a browser test measures the table above on the Clients page, a client page, Supported products and a dialog, in light and dark, and fails when a value differs or a font did not load; the lint refuses font sizes and corners outside the shared set; Arabic names; phone width; the readability and existing tests still pass.
+- **For the review:** pictures of each screen before and after, beside an HRFlow page.
+
 ### CLI-6 Products a client uses (M)
 
 - **Delivers:** on the client's page, one line per product and site: product, bought through, installation date. In M5 the same line shows the cover.
@@ -229,6 +261,7 @@ All M3 screens were approved on December 28, 2026 (D-085, D-086). The ids are th
 
 | Point | Decide before |
 |---|---|
+| HRFlow's left strip shows Analytics, the new apps' strip does not. Adding it changes the areas named in the sign-in token | M5 demo |
 | Ticket screens show "Bought through" for the whole client; it belongs to the product on the ticket | M6 |
 | The old Sites list (versions behind) and the product version pages have no way in | SYS-1 |
 | Refusals not drawn: the same product twice at one site, and a client buying through itself | Built with the form's usual field message (CLI-6) |
