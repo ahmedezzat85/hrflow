@@ -1,5 +1,7 @@
-"""The browser API for deals and contracts (CON-1b). Reading needs `contracts.agreement.read`; saving a deal and moving
-it along need `contracts.agreement.write`. Every answer is the contract as it is now.
+"""The browser API for deals and contracts (CON-1b). Reading needs `contracts.agreement.read`; saving a deal, moving
+it along and asking for an early release need `contracts.agreement.write`; releasing cover and answering such a request
+(CON-5a) need `contracts.cover.release`. All three of those also need the read right, as each
+answers with the contract and its prices. Every answer is the contract as it is now.
 
 A save that breaks a rule answers 422 with a fixed text the screens know; "not ready to agree" also names what is
 missing, "already covered" the cover that stands in the way. A save over someone else's answers 409.
@@ -18,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import deals, listing
+from app.contracts import deals, listing, releasing
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
@@ -27,6 +29,7 @@ from app.service.sign_in import SignedIn, require_permission
 
 READ = require_permission("contracts.agreement.read")
 WRITE = require_permission("contracts.agreement.write")
+RELEASE = require_permission("contracts.cover.release")
 
 router = APIRouter(prefix="/api/agreements")
 
@@ -89,6 +92,50 @@ class Reopen(SeenVersion):
 
 class Lost(SeenVersion):
     reason: str = Field(max_length=2000)
+
+
+class Release(SeenVersion):
+    reason: str = Field(max_length=2000)
+    request_id: str | None = Field(None, pattern=ID)  # the answer "release" to this request
+
+
+class AskRelease(SeenVersion):
+    reason: str = Field(max_length=2000)
+
+
+class KeepWaiting(SeenVersion):
+    reason: str = Field(max_length=2000)
+    request_id: str = Field(pattern=ID)
+
+
+class WaitingLine(BaseModel):
+    site_name: str
+    product_name: str
+    starts_on: dt.date
+    end_date: dt.date
+    asked: bool
+
+
+class ReleaseRequest(BaseModel):
+    id: str
+    reason: str
+    by: str | None
+    at: dt.datetime
+    out_of_date: bool
+
+
+class ReleaseKept(BaseModel):
+    reason: str
+    by: str | None
+    at: dt.datetime
+
+
+class ReleaseState(BaseModel):
+    version: int
+    started_before: bool
+    waiting: list[WaitingLine]
+    request: ReleaseRequest | None
+    kept: ReleaseKept | None
 
 
 class DealLine(BaseModel):
@@ -297,3 +344,32 @@ def deal_back_to_proposed(agreement_id: str, seen: Reopen, request: Request, _wh
 @router.post("/{agreement_id}/lost", response_model=Deal, responses=ANSWERS)
 def lose_deal(agreement_id: str, lost: Lost, request: Request, _who: SignedIn = Depends(WRITE)):
     return _save(request, agreement_id, lambda db: deals.lose(db, agreement_id, lost.version, lost.reason))
+
+
+@router.get("/{agreement_id}/release", response_model=ReleaseState)
+def read_release(agreement_id: str, request: Request, _who: SignedIn = Depends(READ)):
+    """What waits for release, and the request about it."""
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in agreement_id:
+                raise deals.UnknownAgreement
+            return asdict(releasing.state(db, agreement_id))
+        except deals.UnknownAgreement:
+            raise HTTPException(status_code=404, detail="not found")
+
+
+@router.post("/{agreement_id}/release", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
+def release_cover(agreement_id: str, new: Release, request: Request, _who: SignedIn = Depends(RELEASE)):
+    return _save(request, agreement_id, lambda db: releasing.release(
+        db, agreement_id, new.version, new.reason, new.request_id))
+
+
+@router.post("/{agreement_id}/release/ask", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
+def ask_release(agreement_id: str, new: AskRelease, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: releasing.ask(db, agreement_id, new.version, new.reason))
+
+
+@router.post("/{agreement_id}/release/keep-waiting", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
+def keep_waiting(agreement_id: str, new: KeepWaiting, request: Request, _who: SignedIn = Depends(RELEASE)):
+    return _save(request, agreement_id, lambda db: releasing.keep_waiting(
+        db, agreement_id, new.version, new.reason, new.request_id))
