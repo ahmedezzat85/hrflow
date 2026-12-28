@@ -28,6 +28,7 @@ from app.contracts.cover import today_in
 from app.contracts.free_year import free_year_end
 from app.contracts.import_preview import Preview, PreviewRow, payload_hash, preview, reference_key, seen_token
 from app.contracts.import_rows import CONTRACT, ImportRow
+from app.contracts.releasing import release_facts
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
                                   ManagerRequest, ManagerRequestTarget)
 from app.contracts.starting import cap_graces, start_cover
@@ -294,9 +295,12 @@ def _start(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
     for item in rows:
         if item.row.release_early and not item.waits:
             agreement_id = agreement_of[item.agreement_line_id]
-            with events.decision(db, "released", item.row.reason, client_id=item.client_id, agreement_id=agreement_id,
-                                 agreement_line_id=item.agreement_line_id, entitlement_id=item.cover.id):
+            detail: dict = {}
+            with events.decision(db, "released", item.row.reason, detail=detail, client_id=item.client_id,
+                                 agreement_id=agreement_id, agreement_line_id=item.agreement_line_id,
+                                 entitlement_id=item.cover.id):
                 start_cover(db, agreement_id, start_kind="release", line_ids={item.agreement_line_id})
+                detail.update(release_facts(db, db.get(Agreement, agreement_id), [item.cover]))
 
 
 def _ask_managers(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
@@ -336,8 +340,10 @@ def _ask_managers(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -
             db.add(ManagerRequestTarget(request_id=request.id, entitlement_id=cover_id, entitlement_version=version,
                                         proposed_start=start, proposed_end=end))
         if kind == "release":
+            named = db.scalars(select(Entitlement).where(Entitlement.id.in_(targets)).order_by(Entitlement.id)).all()
             events.record(db, "release_asked", note=request.reason, client_id=items[0].client_id,
-                          agreement_id=agreement_id)
+                          agreement_id=agreement_id, detail=release_facts(db, db.get(Agreement, agreement_id), named)
+                          | {"request_id": request.id})
     db.flush()
 
 

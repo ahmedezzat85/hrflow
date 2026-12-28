@@ -165,6 +165,7 @@ def test_a_manager_releases_a_row_early_with_its_reason(db, manager, pacs):  # n
     assert (cover.status, cover.released_early, cover.covered_from) == ("active", True, dt.date(2026, 12, 28))
     released, = [e for e in _all(db, Event) if e.kind == "released"]
     assert released.manager_reason == "Work has started" and released.entitlement_id == cover.id
+    assert released.detail["lines"][0]["covered_from"] == "2026-12-28"
 
 
 def test_a_corrected_file_replaces_the_open_request_with_one_naming_all_its_cover(db, officer, pacs, products):  # noqa: F811
@@ -177,6 +178,22 @@ def test_a_corrected_file_replaces_the_open_request_with_one_naming_all_its_cove
     assert (old.status, old.answer_reason, new.status) == ("closed", "replaced by an import", "open")
     assert new.reason == "Work has started; Also this one"
     assert sum(t.request_id == new.id for t in _all(db, ManagerRequestTarget)) == 2
+
+
+def test_a_manager_can_answer_the_release_an_import_asked_for(db, app, hrflow, officer, manager, pacs):  # noqa: F811
+    _import(officer, _row(release_early="Yes", reason="Work has started", start_date="2026-12-01"))
+    asked, = [e for e in _all(db, Event) if e.kind == "release_asked"]
+    request, = _all(db, ManagerRequest)
+    assert asked.detail["request_id"] == request.id and asked.detail["lines"][0]["product_name"] == "RadView PACS"
+    contract, = _all(db, Agreement)
+    answerer = _signed_in(app, hrflow, dict(
+        OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c905",
+        permissions=["contracts.agreement.read", "contracts.cover.release"]))
+    answer = answerer.post(f"/api/agreements/{contract.id}/release",
+                           json={"version": contract.version, "reason": "Checked", "request_id": request.id})
+    assert answer.status_code == 200, answer.text
+    cover, = _all(db, Entitlement)
+    assert cover.status == "active" and _all(db, ManagerRequest)[0].status == "accepted"
 
 
 def test_grace_stops_where_a_saved_renewal_begins(db, manager, pacs):  # noqa: F811
