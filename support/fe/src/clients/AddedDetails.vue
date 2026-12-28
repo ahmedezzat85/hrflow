@@ -7,7 +7,7 @@ import { computed, nextTick, ref, useId } from "vue";
 import { api } from "@/api/client";
 import { t } from "@/i18n";
 import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
-import { keepMine } from "@/shared/conflict/keepMine";
+import { keepMine, savedValuesBy } from "@/shared/conflict/keepMine";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SavedValue from "@/shared/conflict/SavedValue.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
@@ -33,6 +33,7 @@ const form = ref<Form>(fieldsOf(props.client));
 const state = ref<"idle" | "saving" | "saved">("idle");
 const problem = ref("");
 const other = ref<SavedByOther | null>(null); // who saved first
+const valuesBy = ref<string | null>(null); // whose values those are, when that is certain
 const changed = ref<Field[]>([]); // the fields they changed
 const stored = computed(() => fieldsOf(saved.value));
 
@@ -55,6 +56,7 @@ function take(client: ClientPage): void {
 function forget(): void {
   problem.value = "";
   other.value = null;
+  valuesBy.value = null;
   changed.value = [];
 }
 
@@ -81,6 +83,7 @@ async function send(asked: boolean): Promise<boolean> {
   if ("other" in done && !same(mine, fieldsOf(now.client))) {
     const kept = keepMine(stored.value, fieldsOf(now.client), form.value);
     form.value = kept.form;
+    valuesBy.value = savedValuesBy(done.other, saved.value.version, now.client.version);
     take(now.client);
     if (now.client.archived_at) problem.value = t("clientSearch.archivedMeanwhile");
     else {
@@ -156,7 +159,7 @@ defineExpose({ finish: () => save(false) });
         <SavedValue
           v-if="changed.includes(field.key)"
           :id="`${id}-${field.key}-saved`"
-          :by="other?.saved_by"
+          :by="valuesBy"
           :value="stored[field.key]"
         />
       </div>
