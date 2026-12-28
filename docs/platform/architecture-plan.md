@@ -514,6 +514,7 @@ Phases say **what** is built. Where it runs (PC, laptop, cloud) is in the [deplo
 | 3a | Site systems and version records | M8 | Every supported site shows its products, their current versions, and whether each is covered |
 | 3b | Tickets, cover checks, SLA clocks, sessions, incidents, on-demand charging | M9, M10 | One covered, one on-demand and one critical request are completed end to end |
 | | **Deployment, after all development (D-081)**: laptop test, cloud move, Contracts go-live, then Support Desk go-live | M4, M7, M11 | HRFlow, Contracts and Support Desk run in the cloud with real data, and the team works from them every day |
+| | **UI enhancements** in HRFlow and both apps | M12 | Every screen passes the contrast test in light and in all three dark themes |
 | 4 | Email from the platform, upgrade planning, checklists, PDF site report, time reports | Later | One product release is rolled out to all its sites from the system |
 | 5 | Client portal | Later | Separate security review passed |
 | 6 | Live chat, if clients use the portal and ask for it | Later | Someone is on duty to answer |

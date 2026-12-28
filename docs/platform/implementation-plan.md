@@ -13,6 +13,7 @@ flowchart LR
   C --> S[Support Desk: M8 to M10]
   S --> F{You accept the whole system on the test stack}
   F --> L[Deployment: M4 laptop test, M7 cloud and Contracts go-live, M11 Support Desk go-live]
+  L --> U[UI enhancements: M12]
 ```
 
 **No screen is built before its design is approved.** M0 runs beside the design phase. Coding starts with M1, after a separate go-ahead from you. **The work flows of all five design rounds must be agreed before M5,** because ticket rules shape the contract tables.
@@ -34,6 +35,7 @@ flowchart LR
 | M4 | Laptop test | Use it from your phone, outside the office | 4 | M10 |
 | M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M10 |
 | M11 | Support Desk go-live | Run support from the system every day | 4 | M7 |
+| M12 | UI enhancements | Read every screen easily, and choose between three dark themes | 7 | M11 |
 
 No deployment work (M4, M7, M11) starts before you accept M10.
 
@@ -468,6 +470,28 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 
 **LIVE-4 Switch (S).** As the owner, I want the switch to be deliberate.
 - Open tickets match on both sides, charges from the trial are billed once, and the old method is closed.
+
+### M12 UI enhancements
+
+The owner placed this last, after all development is done (December 27, 2026). It covers HRFlow, Contracts and Support Desk. Details, decisions and colours: [m12-ui-enhancements.md](m12-ui-enhancements.md).
+
+**UI-1 Readable text in HRFlow (M).** As a user, I want to read every word, in light and dark.
+- Normal text has a contrast of 4.5 or more on every page and popup, checked by a test.
+
+**UI-2 Outlines, small text and dark popups in HRFlow (M).** As a user, I want to see at once where to type and what is in front.
+- Input outlines have a contrast of 3 or more. Text is 12px or bigger, except the left strip. Dark popups are lighter than the page.
+
+**UI-3 The same in Contracts and Support Desk (M).** As a user, I want all apps to look the same.
+- The rules of UI-1 and UI-2 hold there too. On a ticket, only problems have a coloured background.
+
+**UI-4 Colours from tokens, and the theme choice (L).** As a user, I want to choose my dark theme.
+- No fixed colours remain that should follow the theme. Navy is the first dark theme. There is no "Same as device".
+
+**UI-5 Midnight (M)** and **UI-6 Graphite (S).** As a user who does not like navy, I want another dark theme.
+- Each new theme passes the same contrast test. No status shares the main action colour.
+
+**UI-7 Repairs from the UI review (L).** As the owner, I want to choose which review findings are fixed.
+- I approve the list before work starts.
 
 ## 4. Later, not planned in detail
 
