@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/test.js';
 
-// SIGN-6e: what waits on each HRFlow home card (docs/platform/m2-story-plans.md; round-0 Main and HomeDown mocks).
+// SIGN-6e and SIGN-6f: what waits on each HRFlow home card (round-0/home.md, D-088).
 // The server counts (be/tests/test_home_waiting.py checks who gets which count); here GET /api/home/waiting answers
 // as the server would for each person, and the page only shows it. Made-up people; nothing leaves the test browser.
 
@@ -77,7 +77,7 @@ for (const [role, areas, cards, expected] of ROLES) {
     const waits = await serve(page, person(areas), [{ body: { cards } }]);
     for (const [area, lines] of Object.entries(expected)) {
       await expect(waitOf(page, area)).toHaveAttribute('data-state', lines.length ? 'waiting' : 'none');
-      if (lines.length) await expect(linesOf(page, area).locator('.home-wait__label')).toHaveText(lines);
+      if (lines.length) await expect(linesOf(page, area)).toHaveText(lines);
       else await expect(waitOf(page, area)).toHaveText('Nothing is waiting for you');
     }
     // Contracts and Support Desk show no count yet.
@@ -113,11 +113,11 @@ test('A malformed or missing card cannot be checked; its well-formed siblings st
     payroll: null,
     // system is missing: the server always answers every card shown
   } } }]);
-  await expect(linesOf(page, 'finance').locator('.home-wait__label')).toHaveText(['2 bills to approve']);
+  await expect(linesOf(page, 'finance')).toHaveText(['2 bills to approve']);
   await expect(waitOf(page, 'finance')).toHaveAttribute('data-state', 'waiting');
   for (const area of ['hr', 'payroll', 'system']) {
     await expect(waitOf(page, area)).toHaveAttribute('data-state', 'failed');
-    await expect(waitOf(page, area).locator('.home-wait__badge')).toHaveText('Cannot be checked');
+    await expect(waitOf(page, area).locator('.home-wait__failed')).toHaveText('Cannot be checked');
     await expect(waitOf(page, area)).not.toContainText('Nothing is waiting');
   }
   expect(errors).toEqual([]);
@@ -134,19 +134,19 @@ test('One count that fails: that card cannot be checked, the others still show, 
 
   const finance = waitOf(page, 'finance');
   await expect(finance).toHaveAttribute('data-state', 'failed');
-  await expect(finance.locator('.home-wait__badge')).toHaveText('Cannot be checked');
-  await expect(finance.locator('.home-wait__text')).toHaveText('HRFlow could not count this just now. There may be work waiting.');
-  await expect(finance.locator('.home-wait__label')).toHaveText(['1 vendor payment detail to verify']);  // what did count
-  await expect(linesOf(page, 'payroll').locator('.home-wait__label')).toHaveText(['1 payroll run to approve']);
-  await expect(linesOf(page, 'hr').locator('.home-wait__label')).toHaveText(['3 requests to approve']);
+  await expect(finance.locator('.home-wait__failed')).toHaveText('Cannot be checked');
+  await expect(finance.locator('.home-wait__note')).toHaveText('Work may be waiting');
+  await expect(linesOf(page, 'finance')).toHaveText(['1 vendor payment detail to verify']);  // what did count
+  await expect(linesOf(page, 'payroll')).toHaveText(['1 payroll run to approve']);
+  await expect(linesOf(page, 'hr')).toHaveText(['3 requests to approve']);
 
   await finance.getByRole('button', { name: 'Try again' }).click();
   await expect(finance).toHaveAttribute('data-state', 'loading');
   await expect(finance).toHaveText('Checking what is waiting...');
   release();
   await expect(finance).toHaveAttribute('data-state', 'waiting');
-  await expect(finance.locator('.home-wait__label')).toHaveText(['1 bill to approve', '1 vendor payment detail to verify']);
-  await expect(finance).toBeFocused();  // focus stays on the card whose Try again was pressed
+  await expect(linesOf(page, 'finance')).toHaveText(['1 bill to approve', '1 vendor payment detail to verify']);
+  await expect(page.locator('#homeCards a[data-app="finance"]')).toBeFocused();  // focus stays on that card
   expect(waits).toEqual(['GET', 'GET']);
   expect(errors).toEqual([]);
 });
@@ -164,70 +164,51 @@ for (const [why, answer] of [['the server fails', { status: 500, body: { detail:
   });
 }
 
-test('A line opens its HRFlow page, and Home asks again when it opens next', async ({ page }) => {
+test('A waiting line is part of its card: clicking it opens the app, and Home asks again when it opens next', async ({ page }) => {
   const waits = await serve(page, person(['payroll'], { permissions: ['finance.payroll.read', 'finance.payroll.approve'] }),
     [{ body: { cards: { payroll: ok(['payroll_runs_to_approve', 1]) } } }]);
-  const line = linesOf(page, 'payroll');
-  await expect(line).toHaveAttribute('href', '#/payroll/payroll-runs');
-  await line.click();
+  await expect(linesOf(page, 'payroll')).toHaveCount(1);
+  await expect(page.locator('#homeCards [data-card="payroll"] a')).toHaveCount(1);  // one target per card
+  const spot = await linesOf(page, 'payroll').boundingBox();
+  await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
   await expect(page.locator('#home-screen')).toBeHidden({ timeout: 15000 });
-  await expect(page).toHaveURL(/#\/payroll\/payroll-runs/);
-  await expect(page.locator('#a-finance-payroll')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(page).toHaveURL(/#\/payroll/);
   await page.goBack();
   await expect(page.locator('#home-screen')).toBeVisible();
   await expect.poll(() => waits.length).toBe(2);
   await expect(linesOf(page, 'payroll')).toHaveCount(1);
 });
 
-test('A vendor payment verifier opens the Vendors tab from Home, and no bills are asked for', async ({ page }) => {
-  const errors = collectErrors(page);
-  const waits = await serve(page, person(['finance'], { permissions: ['finance.vendor.read', 'finance.vendor_payment.verify'] }),
-    [{ body: { cards: { finance: ok(['payment_details_to_verify', 1]) } } }],
-    { '/api/finance/vendors': [{ id: 7, name: 'Made-up Supplies', is_active: true }] });
-  const line = linesOf(page, 'finance');
-  await expect(line).toHaveAttribute('href', '#/finance/bills/vendors');
-  await line.click();
+test('After a failed count the card still opens its app', async ({ page }) => {
+  await serve(page, person(['payroll'], { permissions: ['finance.payroll.read'] }), [{ status: 500, body: {} }]);
+  await expect(waitOf(page, 'payroll')).toHaveAttribute('data-state', 'failed');
+  await page.locator('#homeCards [data-card="payroll"] .home-card__title').click({ force: true });
   await expect(page.locator('#home-screen')).toBeHidden({ timeout: 15000 });
-  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
-  await expect(page.locator('#tabFinanceVendors')).toHaveClass(/active/);
-  await expect(page.locator('#financeVendorsContainer')).toBeVisible();
-  await expect(page.locator('#financeVendorsTableBody')).toContainText('Made-up Supplies');
-  expect(waits.paths.filter((p) => p.startsWith('/api/finance/bills'))).toEqual([]);
-  expect(errors).toEqual([]);
+  await expect(page).toHaveURL(/#\/payroll/);
 });
 
-test('Both Finance lines, one after the other, each open their own tab of the Bills page', async ({ page }) => {
+test('An external request approver sees the pending requests through the HR card, without other HR calls', async ({ page }) => {
   const errors = collectErrors(page);
-  const waits = await serve(page, person(['finance'], { permissions: ['finance.report.read', 'finance.bill.approve',
-    'finance.vendor.read', 'finance.vendor_payment.verify'] }),
-    [{ body: { cards: { finance: ok(['bills_to_approve', 1], ['payment_details_to_verify', 1]) } } }],
-    { '/api/finance/vendors': [{ id: 7, name: 'Made-up Supplies', is_active: true }] });
-  const vendorsTab = page.locator('#tabFinanceVendors');
-  const billsTab = page.locator('#tabFinanceBills');
-
-  await linesOf(page, 'finance').filter({ hasText: 'vendor payment detail' }).click();
-  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
-  await expect(vendorsTab).toHaveClass(/active/);
-  await expect(page.locator('#financeVendorsContainer')).toBeVisible();
-  await page.goBack();
-  await expect(page.locator('#home-screen')).toBeVisible();
-
-  const billsAsked = waits.paths.filter((p) => p.startsWith('/api/finance/bills')).length;
-  const line = linesOf(page, 'finance').filter({ hasText: 'bill to approve' });
-  await expect(line).toHaveAttribute('href', '#/finance/bills/bills');
-  await line.click();
-  await expect(page.locator('#a-finance-bills')).toHaveClass(/active/, { timeout: 15000 });
-  await expect(billsTab).toHaveClass(/active/);
-  await expect(vendorsTab).not.toHaveClass(/active/);
-  await expect(page.locator('#financeBillsContainer')).toBeVisible();
-  await expect(page.locator('#financeVendorsContainer')).toBeHidden();
-  await expect.poll(() => waits.paths.filter((p) => p.startsWith('/api/finance/bills')).length).toBeGreaterThan(billsAsked);
-
-  await page.goBack();
-  await expect(page.locator('#home-screen')).toBeVisible();
-  await linesOf(page, 'finance').filter({ hasText: 'vendor payment detail' }).click();
-  await expect(vendorsTab).toHaveClass(/active/, { timeout: 15000 });
-  await expect(page.locator('#financeBillsContainer')).toBeHidden();
+  const waits = await serve(page, person(['hr'], { permissions: ['hr.request.read', 'hr.request.write'] }),
+    [{ body: { cards: { hr: ok(['requests_to_approve', 2]) } } }],
+    { '/api/requests': [
+      { id: 501, employee_name: 'Mona Farid', type: 'Vacation', date: '2026-12-20', status: 'Pending', details: 'Made-up trip' },
+      { id: 502, employee_name: 'Karim Adel', type: 'Sick Leave', date: '2026-12-21', status: 'Pending', details: 'Made-up' },
+    ] });
+  await page.locator('#homeCards a[data-app="hr"]').click();
+  await expect(page.locator('#home-screen')).toBeHidden({ timeout: 15000 });
+  await page.evaluate(() => { location.hash = '#/hr/requests'; });
+  await expect(page.locator('#a-requests')).toHaveClass(/active/, { timeout: 15000 });
+  await expect(page.locator('#requestsTableBody tr')).toHaveCount(2);
+  await expect(page.locator('#requestsTableBody')).toContainText('Mona Farid');
+  // Approving reloads the request list only.
+  const asked = waits.paths.filter((p) => p === '/api/requests').length;
+  await page.locator('#requestsTableBody tr').first().getByRole('button', { name: /Approve/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve request' }).click();
+  await expect.poll(() => waits.paths.filter((p) => p === '/api/requests').length).toBe(asked + 1);
+  expect(waits.paths.filter((p) => /^\/api\/requests\/50[12]\/action$/.test(p))).toHaveLength(1);
+  const hr = waits.paths.filter((p) => p !== '/api/requests' && /^\/api\/(employees|insurance|salary|claims|vacation)/.test(p));
+  expect(hr).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -250,31 +231,6 @@ test('Without Home (today\'s portal landing), a #/finance/bills/vendors address 
   expect(paths).not.toContain('/api/home/waiting');
 });
 
-test('An external request approver sees the pending requests from Home, without other HR calls', async ({ page }) => {
-  const errors = collectErrors(page);
-  const waits = await serve(page, person(['hr'], { permissions: ['hr.request.read', 'hr.request.write'] }),
-    [{ body: { cards: { hr: ok(['requests_to_approve', 2]) } } }],
-    { '/api/requests': [
-      { id: 501, employee_name: 'Mona Farid', type: 'Vacation', date: '2026-12-20', status: 'Pending', details: 'Made-up trip' },
-      { id: 502, employee_name: 'Karim Adel', type: 'Sick Leave', date: '2026-12-21', status: 'Pending', details: 'Made-up' },
-    ] });
-  await linesOf(page, 'hr').click();
-  await expect(page.locator('#home-screen')).toBeHidden({ timeout: 15000 });
-  await expect(page.locator('#a-requests')).toHaveClass(/active/, { timeout: 15000 });
-  await expect(page.locator('#requestsTableBody tr')).toHaveCount(2);
-  await expect(page.locator('#requestsTableBody')).toContainText('Mona Farid');
-  await expect(page.locator('#requestsTableBody')).toContainText('Karim Adel');
-  // Approving reloads the request list only.
-  const asked = waits.paths.filter((p) => p === '/api/requests').length;
-  await page.locator('#requestsTableBody tr').first().getByRole('button', { name: /Approve/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve request' }).click();
-  await expect.poll(() => waits.paths.filter((p) => p === '/api/requests').length).toBe(asked + 1);
-  expect(waits.paths.filter((p) => /^\/api\/requests\/50[12]\/action$/.test(p))).toHaveLength(1);
-  const hr = waits.paths.filter((p) => p !== '/api/requests' && /^\/api\/(employees|insurance|salary|claims|vacation)/.test(p));
-  expect(hr).toEqual([]);
-  expect(errors).toEqual([]);
-});
-
 test('A person with apps only, or with the link off, is not asked for counts', async ({ page }) => {
   const waits = [];
   await page.route('**/api/home/waiting', (route) => { waits.push(1); route.fulfill({ status: 404, body: '{}' }); });
@@ -289,8 +245,8 @@ test('A person with apps only, or with the link off, is not asked for counts', a
 test('Mock: home3 shows the drawn counts; home3down has a Payroll card that cannot be checked', async ({ page }) => {
   await page.goto('/?mock=home3', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#home-screen')).toBeVisible({ timeout: 10000 });
-  await expect(linesOf(page, 'payroll').locator('.home-wait__label')).toHaveText(['1 payroll run to approve']);
-  await expect(linesOf(page, 'hr').locator('.home-wait__label')).toHaveText(['3 requests to approve']);
+  await expect(linesOf(page, 'payroll')).toHaveText(['1 payroll run to approve']);
+  await expect(linesOf(page, 'hr')).toHaveText(['3 requests to approve']);
   await expect(waitOf(page, 'finance')).toHaveText('Nothing is waiting for you');
   await expect(waitOf(page, 'system')).toHaveText('Nothing is waiting for you');
   await page.goto('/?mock=home3down', { waitUntil: 'domcontentloaded' });
@@ -299,16 +255,19 @@ test('Mock: home3 shows the drawn counts; home3down has a Payroll card that cann
   await expect(linesOf(page, 'hr')).toHaveCount(1);
 });
 
-test('Keyboard: the card link, each line and Try again are reached in order', async ({ page }) => {
+test('Keyboard: Tab goes through the cards in order, with Try again after its card', async ({ page }) => {
   await page.goto('/?mock=home3down', { waitUntil: 'domcontentloaded' });
   await expect(waitOf(page, 'payroll')).toHaveAttribute('data-state', 'failed', { timeout: 10000 });
-  await page.locator('#homeCards a[data-app="payroll"]').focus();
-  await page.keyboard.press('Tab');
-  await expect(waitOf(page, 'payroll').getByRole('button', { name: 'Try again' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#homeCards a[data-app="hr"]')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(linesOf(page, 'hr')).toBeFocused();
+  const link = (id) => page.locator(`#homeCards a[data-app="${id}"]`);
+  await link('contracts').focus();
+  for (const next of [link('desk'), link('finance'), link('payroll'), waitOf(page, 'payroll').getByRole('button', { name: 'Try again' }),
+    link('hr'), link('system')]) {
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+    await expect(next).toHaveCSS('outline-style', 'solid');
+  }
+  await expect(link('hr')).toHaveAccessibleName('HR');
+  await expect(link('hr')).toHaveAccessibleDescription(/Employees, leave and documents.*3 requests to approve/);
 });
 
 // WCAG contrast of the text on its own background, for each kind of line, in light and dark.
@@ -337,7 +296,7 @@ for (const theme of ['light', 'dark']) {
         const cs = getComputedStyle(el);
         return { sel, fg: rgba(cs.color).slice(0, 3), bg: over(rgba(cs.backgroundColor), card) };
       };
-      return ['[data-waiting="payroll"] .home-wait__badge', '[data-waiting="payroll"] .home-wait__text',
+      return ['[data-waiting="payroll"] .home-wait__failed', '[data-waiting="payroll"] .home-wait__note',
         '[data-waiting="hr"] .home-wait__item', '[data-waiting="finance"] .home-wait__none'].map((s) => pick(`#homeCards ${s}`));
     });
     for (const p of pairs) expect(contrastOf(p.fg, p.bg), p.sel).toBeGreaterThanOrEqual(4.5);

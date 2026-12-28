@@ -1,6 +1,6 @@
 # Home page
 
-**Accepted by the owner, December 28, 2026 (D-088). Design only; not built.** Story: SIGN-6f in [m3-story-plans.md](../../m3-story-plans.md). It replaces the first Home design of round 0. HRFlow's Home on `main` (SIGN-6c, 6e) still looks like the first one.
+**Accepted by the owner, December 28, 2026 (D-088). Built by SIGN-6f.** Story: SIGN-6f in [m3-story-plans.md](../../m3-story-plans.md). It replaces the first Home design of round 0.
 
 Click through it in [prototype.html](../prototype.html): "All screens", group "Home page".
 
