@@ -13,9 +13,9 @@ import { useSession } from "@/shared/session";
 import type { Outcome, SavedByOther } from "./change";
 import type { ClientPage } from "./client";
 
-type Typed = Record<string, string>;
+export type Typed = Record<string, string>;
 
-export function useSaving<F extends Typed>(first: ClientPage, options: {
+export interface SavingOptions<F extends Typed> {
   fieldsOf: (client: ClientPage) => F;
   versionOf: (client: ClientPage) => number;
   send: (form: F, from: ClientPage) => Promise<Outcome>;
@@ -26,7 +26,9 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
   stop: (client: ClientPage) => string;
   /** For what is saved by itself: a save with nothing new to store asks nothing. */
   onlyChanges?: boolean;
-}) {
+}
+
+export function useSaving<F extends Typed>(first: ClientPage, options: SavingOptions<F>) {
   const base = shallowRef(first);
   const stored = computed(() => options.fieldsOf(base.value));
   const form = ref({ ...stored.value }) as Ref<F>;
@@ -141,5 +143,5 @@ export function useSaving<F extends Typed>(first: ClientPage, options: {
     }
   }
 
-  return { form, stored, busy, problem, other, valuesBy, changed, stopped, dirty, start, leave, forget, save };
+  return { base, form, stored, busy, problem, other, valuesBy, changed, stopped, dirty, start, leave, forget, save };
 }
