@@ -4,7 +4,8 @@ name: Deploy production
 # Runs only for tags or a manual start; pull requests and branch pushes never reach the runner.
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+    # Final versions only: a candidate such as v1.2.3-rc.1 never deploys to production.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       version:
@@ -37,7 +38,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           VERSION="${INPUT_VERSION:-$REF_NAME}"
-          if ! echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'; then echo "Invalid version: $VERSION"; exit 1; fi
+          if ! echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then echo "Not a final release version: $VERSION"; exit 1; fi
           git rev-parse --verify "refs/tags/$VERSION^{commit}" >/dev/null
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse "refs/tags/$VERSION^{commit}")" >> "$GITHUB_OUTPUT"
@@ -77,7 +78,18 @@ jobs:
         with:
           ref: refs/tags/${{ needs.verify.outputs.version }}
 
-      - name: Backup, build, start, health check (rolls back on failure)
+      - name: Use the current deploy scripts for an old release
+        # Releases up to v1.4.17 migrate when they start, so their own scripts cannot go back to them once the database is
+        # newer. The app itself is still built from the chosen tag.
+        shell: powershell -ExecutionPolicy Bypass -command ". '{0}'"
+        run: |
+          if (Test-Path deploy/prod/scripts/migrate.py) { exit 0 }
+          git fetch --depth 1 origin main
+          if ($LASTEXITCODE) { exit 1 }
+          git checkout FETCH_HEAD -- deploy/prod/scripts deploy/prod/docker-compose.yml
+          exit $LASTEXITCODE
+
+      - name: Backup, build, migrate, start, health check (rolls back on failure)
         # Same command GitHub uses for "powershell", plus -ExecutionPolicy Bypass for this one process only. Windows
         # defaults to "Restricted", which refused to run the job script ("running scripts is disabled on this system")
         # when the runner was started outside the usual context. No machine setting is changed.

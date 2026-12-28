@@ -86,21 +86,52 @@ def get_db_context() -> Generator[Session, None, None]:
         db.close()
 
 
+def _alembic_scripts():
+    from alembic.config import Config as AlembicConfig
+    from alembic.script import ScriptDirectory
+    here = os.path.dirname(os.path.abspath(__file__))
+    cfg = AlembicConfig(os.path.join(here, "alembic.ini"))
+    cfg.set_main_option("script_location", os.path.join(here, "migrations"))
+    return ScriptDirectory.from_config(cfg)
+
+
 def alembic_head_revision():
     """The newest Alembic revision in migrations/versions, or None when it cannot be read."""
     try:
-        from alembic.config import Config as AlembicConfig
-        from alembic.script import ScriptDirectory
-        cfg = AlembicConfig(os.path.join(os.path.dirname(os.path.abspath(__file__)), "alembic.ini"))
-        cfg.set_main_option("script_location", os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations"))
-        return ScriptDirectory.from_config(cfg).get_current_head()
+        return _alembic_scripts().get_current_head()
     except Exception:  # noqa: BLE001 - a version check must never stop the app from starting
         return None
 
 
+def _known_revisions() -> set:
+    return {s.revision for s in _alembic_scripts().walk_revisions()}
+
+
+_schema_checked = False
+
+
+def database_problem() -> str | None:
+    """Why the app cannot work with its database, or None. For the public health check, so it holds no details."""
+    global _schema_checked
+    from sqlalchemy import text
+    try:
+        engine = get_engine()
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001 - whatever the reason, the database cannot be used
+        return "database unavailable"
+    # The schema changes only while the app is stopped, so one good answer is enough. A newer schema is fine.
+    if not _schema_checked:
+        if check_schema_version(engine) == "behind":
+            return "database update pending"
+        _schema_checked = True
+    return None
+
+
 def check_schema_version(engine) -> str:
-    """'ok', 'behind' (database revision differs from the code's head), 'unstamped' (no alembic_version row) or 'unknown'.
-    Logs an error for the first two: the schema is changed only by `alembic upgrade head`, never by the app."""
+    """'ok', 'behind' (migrations are waiting), 'newer' (the database has migrations this code does not know, as after a
+    rollback), 'unstamped' (no alembic_version row) or 'unknown'. Only logs: the schema is changed only by
+    `alembic upgrade head`, never by the app."""
     import logging
     from sqlalchemy import inspect, text
     log = logging.getLogger(__name__)
@@ -116,6 +147,9 @@ def check_schema_version(engine) -> str:
     except Exception:  # noqa: BLE001
         return "unknown"
     if current != head:
+        if current not in _known_revisions():
+            log.warning("The database schema (%s) is newer than this version of the code (%s). Expected after a rollback.", current, head)
+            return "newer"
         log.error("The database schema is at revision %s but the code expects %s. Run `alembic upgrade head`.", current, head)
         return "behind"
     return "ok"
@@ -123,7 +157,7 @@ def check_schema_version(engine) -> str:
 
 def init_db():
     """Prepares the database for the app. The schema is changed only by Alembic migrations (`alembic upgrade head`,
-    which the production container runs on every start): this function never alters an existing table.
+    which the deploy runs as its own step): this function never alters an existing table.
     A brand-new SQLite file (local development and tests) gets its tables from the models so it works without a
     migration run; every other database is only checked against the Alembic head and an error is logged when behind."""
     import models_db  # noqa: F401 - ensure all models are registered with Base
@@ -196,7 +230,8 @@ def init_db():
 
 def reset_engine_for_testing(custom_url: str = None):
     """Utility for test fixtures to bind a fresh in-memory or temporary database."""
-    global _engine, _SessionFactory
+    global _engine, _SessionFactory, _schema_checked
+    _schema_checked = False
     if custom_url:
         connect_args = {"check_same_thread": False} if custom_url.startswith("sqlite") else {}
         _engine = create_engine(custom_url, connect_args=connect_args, pool_pre_ping=True)

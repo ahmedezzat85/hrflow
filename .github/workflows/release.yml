@@ -4,7 +4,7 @@ name: Release
 #   gh workflow run release.yml -f bump=patch          (or GitHub > Actions > Release > Run workflow)
 # It waits for the required checks on the latest main, creates the next vX.Y.Z tag, then starts "Deploy production" for
 # that tag. If GitHub never started CI for that commit (a dropped push event), it starts CI itself and keeps waiting.
-# The deploy itself (backup, build, migrations, health check, automatic rollback) is unchanged.
+# The deploy itself (backup, build, migrations, health check, automatic rollback) is in deploy/prod/scripts/deploy.ps1.
 # A dry run only prints the version it would create and the state of the checks; it creates no tag and deploys nothing.
 on:
   workflow_dispatch:

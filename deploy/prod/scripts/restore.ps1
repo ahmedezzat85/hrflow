@@ -31,6 +31,8 @@ try {
         Get-ChildItem $docs -Force | Remove-Item -Recurse -Force
         Copy-Item (Join-Path $stage 'documents\*') $docs -Recurse -Force
     }
+    # Bring the restored database up to the installed version, then start.
+    Invoke-Compose run --rm migrate --allow-newer
     Invoke-Compose up -d
     Write-Host 'Restore complete.'
 } finally {

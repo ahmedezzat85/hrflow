@@ -27,15 +27,16 @@ C="docker compose --env-file D:/services/hrflow-prod/.env -f deploy/prod/docker-
 ## First install
 1. Copy `.env.prod.example` (repo root) to `D:/services/hrflow-prod/.env`; create `D:/services/hrflow-prod/data/secrets/` (put `google-credentials.json` there if Drive or Sheets export is used); fill `SECRET_KEY`, both Postgres passwords (letters/digits only), `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `BACKUP_PASSPHRASE`. Save `BACKUP_PASSPHRASE` and `TOKEN_ENCRYPTION_KEY` in a password manager.
 2. In Google Cloud Console the OAuth client must be a **Web application** whose consent screen is **Internal** (an External app in Testing makes refresh tokens expire after 7 days). Add `http://localhost/api/auth/google/callback` (and, with the tunnel, `https://<public hostname>/api/auth/google/callback`) to its Authorized redirect URIs, and copy its secret into `GOOGLE_OAUTH_CLIENT_SECRET`. The public URL must be on port 80/443 (nginx passes the host without the port). Generate the encryption key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
-3. `$C up -d --build` (migrations run automatically at app start).
+3. `$C build`, then `$C run --rm migrate` (creates the tables), then `$C up -d`.
 4. Create the first admin: `docker exec hrflow-prod-app-1 python scripts/bootstrap_admin.py --email you@voyance.health`.
 5. Browse to `http://localhost` (always `localhost`; the secure session cookie is not accepted on other hostnames over HTTP, and Safari does not accept it at all).
 
 ## Upgrade
 1. Run `deploy/prod/scripts/backup.ps1`.
-2. `git pull` / checkout the release, set `HRFLOW_VERSION` in `.env` (e.g. the commit hash), `$C up -d --build`.
-3. Check `$C ps` (all healthy) and `http://localhost/api/health`.
-Rollback: set `HRFLOW_VERSION` to the previous tag and `$C up -d`; if a migration changed the schema, restore the pre-upgrade backup.
+2. `git pull` / checkout the release, set `HRFLOW_VERSION` in `.env` (e.g. the commit hash), `$C build`.
+3. `$C stop app`, `$C run --rm migrate`, `$C up -d`. The app never changes the database when it starts, and `/api/health` answers 503 while a migration is waiting.
+4. Check `$C ps` (all healthy) and `http://localhost/api/health`.
+Rollback: set `HRFLOW_VERSION` to the previous tag and `$C up -d --no-build`. The database stays as it is, also when a migration changed it. Use the compose file of `main`: releases up to v1.4.17 migrate when started with their own compose file, and then refuse a newer database.
 
 ## Backup / restore
 - `powershell deploy/prod/scripts/backup.ps1` - encrypted (AES-256, PBKDF2) dump + documents to `BACKUP_LOCAL_DIR` and, if set, `BACKUP_DRIVE_DIR` (point it at a Google Drive for Desktop folder). Schedule it nightly with Windows Task Scheduler.
@@ -141,7 +142,7 @@ Production updates itself from release tags. A pull request into `main` (checks 
 
 1. Merge your PR into `main` and wait for the checks on `main` to turn green.
 2. Create the release on the latest `main`: `git fetch && git tag v1.2.0 origin/main` and `git push origin v1.2.0` (or create a release on GitHub targeting `main`). A new release tag must point at the current tip of `main`; the images are always built from that commit.
-3. The workflow **Deploy production** runs: it refuses a tag that is not on `main` or whose required checks are not green, then the self-hosted runner on this PC runs `deploy/prod/scripts/deploy.ps1`: encrypted backup, build the new images (the old version keeps running), start the new version (database migrations run on start), wait for `http://localhost/api/health`. If it never becomes healthy, it switches back to the previous version and the workflow fails.
+3. The workflow **Deploy production** runs: it refuses a tag that is not on `main` or whose required checks are not green, then the self-hosted runner on this PC runs `deploy/prod/scripts/deploy.ps1`: encrypted backup, build the new images (the old version keeps running), stop the app, apply the database migrations as their own step, start the new version, wait for `http://localhost/api/health` (which also checks the database). If any of these fails, it starts the previous version again on the database as it is, and the workflow fails. Nothing entered before the deploy is lost.
 4. On success `HRFLOW_VERSION` in `D:/services/hrflow-prod/.env` is set to the deployed tag.
 
 ### One-click release
@@ -155,14 +156,22 @@ gh run watch                                    # follow it; then Actions > Depl
 Or GitHub > Actions > Release > Run workflow (pick the bump, tick `dry_run` to preview). It waits for the three required checks on the latest `main` (if no CI run exists for that commit after 2 minutes, it starts **Finance UX CI** itself), creates the next `vX.Y.Z` tag on exactly that commit, and starts **Deploy production** for the tag. Everything after that is the deploy described above. It refuses to run if `main` is already tagged, a required check failed, or `main` moved while it waited. It must be started from the `main` branch (a dry run may start anywhere). Rolling back is unchanged (run **Deploy production** with an older tag).
 
 ### Database migrations in a release
-Migrations ship inside the release: the Alembic files in `be/migrations/versions/` are part of the tagged commit, and the app container runs `alembic upgrade head` every time it starts (`deploy/prod/scripts/entrypoint.sh`). So a release that contains a new migration applies it automatically during the deploy, after the pre-deploy backup and before the health check; a release without one changes nothing in the database. You do not run anything by hand.
+Migrations ship inside the release: the Alembic files in `be/migrations/versions/` are part of the tagged commit, and `deploy.ps1` runs them once per deploy, after the backup and while the app is stopped (the `migrate` service in `docker-compose.yml`). They run in one transaction: when one fails, the database is exactly as it was. Starting the app never changes the schema. You do not run anything by hand.
 
 Rules for a change that needs a migration:
 - Add the Alembic file in the same PR as the code that needs it, with a `down_revision` that is the current head (`alembic heads` must show exactly one head), a working `downgrade`, and a test that upgrades and downgrades it.
-- Make it backward compatible with the previous release where possible (add nullable columns or tables first; drop or rename in a later release). If the new version fails its health check, the deploy switches back to the previous version, but the migration has already run, so the old code must still work against the new schema.
-- If a migration itself is the problem, restore the backup taken at the start of that deploy with `scripts/restore.ps1`.
+- It must work with the previous release: only add (tables, nullable columns or columns with a server default). Drop or rename in a later release, when no version we may return to needs the old part. After a rollback the old code runs on the new schema.
+- Do not leave the single transaction (no `autocommit_block`), or a failed migration can no longer be undone by itself.
 
-Roll back to an older release: GitHub > Actions > Deploy production > Run workflow > enter the old tag (e.g. `v1.1.0`). If a bad migration already ran, restore the backup taken at the start of that deploy with `scripts/restore.ps1`.
+Roll back to an older release: GitHub > Actions > Deploy production > Run workflow > enter the old tag (e.g. `v1.4.17`). The newer database is kept. Only a version whose code still works with it can run, so prefer the release just before the current one. Tags that are not final versions, such as `v1.5.0-rc.1`, are never deployed.
+
+### If the rollback fails
+The workflow ends with "The rollback did not become healthy either". Users cannot work, but no data is lost.
+
+1. Read the app log at the end of the workflow output, or `$C logs --tail 100 app`.
+2. If the log points to Docker, disk space or memory, fix that and run `$C up -d --no-build` with `HRFLOW_VERSION` in `.env` at the previous version.
+3. If the old code cannot work with the new schema, the best fix is usually a corrected release: it keeps all data.
+4. Last resort: restore the backup taken at the start of that deploy with `scripts/restore.ps1 -File <backup>`. Everything entered after it is lost, so take a new backup first.
 
 ### The deploy runner
 The runner (`D:/services/actions-runner`, name `hrflow-prod-pc`, label `hrflow-prod`) is the only thing that deploys; test workflows run on GitHub's own machines.
