@@ -3104,8 +3104,9 @@ PRODUCT_TYPES = ("saas_subscription", "license", "implementation_service", "supp
 
 
 class ProductBase(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255)
-    code: str = Field(..., min_length=1, max_length=50)
+    # Blank text is refused by ProductsService with a clear message; a blank one stored earlier can still be listed.
+    name: str = Field(..., max_length=255)
+    code: str = Field(..., max_length=50)
     product_type: str = Field("other", description="saas_subscription | license | implementation_service | support | other")
     default_currency: str = Field("USD", min_length=3, max_length=10)
     default_price: Optional[float] = Field(None, ge=0.0)
@@ -3118,8 +3119,8 @@ class ProductCreate(ProductBase):
 
 
 class ProductUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=255)
-    code: Optional[str] = Field(None, min_length=1, max_length=50)
+    name: Optional[str] = Field(None, max_length=255)
+    code: Optional[str] = Field(None, max_length=50)
     product_type: Optional[str] = None
     default_currency: Optional[str] = Field(None, min_length=3, max_length=10)
     default_price: Optional[float] = Field(None, ge=0.0)

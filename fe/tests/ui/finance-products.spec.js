@@ -45,6 +45,43 @@ test.describe('X3: Product catalog (D-030)', () => {
     await expect(body.locator('tr:has-text("SUP-PREM")')).toBeVisible();
   });
 
+  test('A blank name or code is refused with a message', async ({ page }) => {
+    await openAdminPage(page, 'a-finance-settings');
+    await page.click('#subtabSettingsProducts');
+    await page.click('#financeAddProductBtn');
+    const dialog = page.locator('#financeProductModal');
+    await page.fill('#fFinanceProductName', '   ');
+    await page.fill('#fFinanceProductCode', '   ');
+    await page.click('#financeProductSaveBtn');
+    await expect(dialog).toContainText('Product name is required');
+    await expect(dialog).toContainText('Product code is required');
+
+    // The server's own answer is shown as it is, and the dialog stays open
+    await page.route('**/api/finance/products', (route) => route.fulfill({ status: 422,
+      headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' },
+      json: { detail: 'Product name is required.' } }));
+    await page.evaluate(() => { FinanceApi.createProduct = (p) => apiRequest('POST', '/api/finance/products', p); });
+    await page.fill('#fFinanceProductName', 'Example');
+    await page.fill('#fFinanceProductCode', 'EXAMPLE');
+    await page.click('#financeProductSaveBtn');
+    await expect(page.getByText('Product name is required.', { exact: true })).toBeVisible();
+    await expect(dialog).toBeVisible();
+  });
+
+  test('A product stored with a blank name and code is listed and can be corrected', async ({ page }) => {
+    await page.evaluate(() => FinanceMockState.products.push({ id: 901, name: '', code: '', product_type: 'other',
+      default_currency: 'USD', default_price: null, default_receiving_account_id: null, is_active: true }));
+    await openAdminPage(page, 'a-finance-settings');
+    await page.click('#subtabSettingsProducts');
+    const row = page.locator('#financeProductsTableBody tr[data-product-id="901"]');
+    await row.locator('.btn-product-edit').click();
+    await page.fill('#fFinanceProductName', 'Corrected');
+    await page.fill('#fFinanceProductCode', 'fixed');
+    await page.click('#financeProductSaveBtn');
+    await expect(row).toContainText('Corrected');
+    await expect(row).toContainText('FIXED');
+  });
+
   test('Invoice line product picker prefills a draft', async ({ page }) => {
     await openAdminPage(page, 'a-finance-invoices');
     await expect(page.locator('#financeInvoicesTableBody tr').first()).toBeVisible({ timeout: 10000 });

@@ -3,6 +3,10 @@ be/tests/test_finance_products.py
 X3 (D-030): product catalog CRUD, code uniqueness, permissions, invoice lines with/without a product,
 and the product lock once an invoice is Sent (D-022).
 """
+import uuid
+
+import pytest
+
 from invoice_test_helpers import BASE as INV, make_customer, make_account
 
 P = "/api/finance/products"
@@ -41,6 +45,52 @@ def test_product_crud_and_uniqueness(app_client, admin_cookies):
     assert prod["id"] not in active_ids and other["id"] in active_ids
     assert app_client.get(f"{P}/{prod['id']}", cookies=admin_cookies).status_code == 200
     assert app_client.get(f"{P}/999999", cookies=admin_cookies).status_code == 404
+
+
+@pytest.mark.parametrize("field, message", [("name", "Product name is required."), ("code", "Product code is required.")])
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+def test_a_blank_name_or_code_is_refused(app_client, admin_cookies, field, message, blank):
+    before = app_client.get(P, cookies=admin_cookies).json()
+    refused = app_client.post(P, json={"name": "Blank Check", "code": "X3-BLANK"} | {field: blank},
+                              cookies=admin_cookies)
+    assert (refused.status_code, refused.json()["detail"]) == (422, message)
+    assert app_client.get(P, cookies=admin_cookies).json() == before
+
+    product = app_client.post(P, json={"name": "Full", "code": f"X3-{uuid.uuid4().hex[:8]}"}, cookies=admin_cookies).json()
+    refused = app_client.patch(f"{P}/{product['id']}", json={field: blank, "is_active": False}, cookies=admin_cookies)
+    assert (refused.status_code, refused.json()["detail"]) == (422, message)
+    assert app_client.get(f"{P}/{product['id']}", cookies=admin_cookies).json() == product
+
+
+def test_spaces_around_a_name_and_code_are_removed_as_before(app_client, admin_cookies):
+    product = _product(app_client, admin_cookies, " x3-trim ", name="  Trimmed  ").json()
+    assert (product["name"], product["code"]) == ("Trimmed", "X3-TRIM")
+    edited = app_client.patch(f"{P}/{product['id']}", json={"name": " Again ", "code": " x3-again "}, cookies=admin_cookies)
+    assert (edited.json()["name"], edited.json()["code"]) == ("Again", "X3-AGAIN")
+
+
+def test_a_product_stored_with_a_blank_name_and_code_can_be_listed_and_corrected(app_client, admin_cookies):
+    from db import get_db_context
+    from finance.models import ProductDB
+
+    with get_db_context() as db:
+        row = ProductDB(name="", code="", product_type="other", default_currency="USD")
+        db.add(row)
+        db.commit()
+        pid = row.id
+    try:
+        listed = app_client.get(P, cookies=admin_cookies)
+        assert listed.status_code == 200
+        assert [(p["name"], p["code"]) for p in listed.json() if p["id"] == pid] == [("", "")]
+        assert app_client.get(f"{P}/{pid}", cookies=admin_cookies).status_code == 200
+        off = app_client.patch(f"{P}/{pid}", json={"is_active": False}, cookies=admin_cookies)
+        assert off.status_code == 200 and off.json()["is_active"] is False
+        fixed = app_client.patch(f"{P}/{pid}", json={"name": "Corrected", "code": "x3-fixed"}, cookies=admin_cookies)
+        assert fixed.status_code == 200 and (fixed.json()["name"], fixed.json()["code"]) == ("Corrected", "X3-FIXED")
+    finally:
+        with get_db_context() as db:
+            db.delete(db.get(ProductDB, pid))
+            db.commit()
 
 
 def test_product_permissions(app_client, admin_cookies, employee_cookies):
