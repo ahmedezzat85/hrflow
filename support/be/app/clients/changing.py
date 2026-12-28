@@ -2,6 +2,7 @@
 saw; when someone saved after that, nothing is changed and `ChangedMeanwhile` is raised."""
 import datetime as dt
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -25,7 +26,11 @@ class ChangedMeanwhile(Exception):
 
 def _read(db: Session, client_id: str, version: int, lock: bool = False) -> Client:
     """`lock`: the row is held until the commit, as for a change of its sites and product lines (records.lock)."""
-    client = db.get(Client, client_id, with_for_update={"key_share": True} if lock else None)
+    if lock:  # read again, also when this session already holds an older copy (db.get would fail on its version)
+        client = db.scalar(select(Client).where(Client.id == client_id).with_for_update(key_share=True)
+                           .execution_options(populate_existing=True))
+    else:
+        client = db.get(Client, client_id)
     if client is None:
         raise UnknownClient
     if client.version != version:

@@ -1,6 +1,7 @@
 """What changing a site, a contact and a product line share (CLI-2, CLI-6). Every such change locks the client's row first, so two of them
 at one client run one after the other. That keeps the rules that look at several rows: a name used once, one main contact, at
 least one site, one line per product and site."""
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.clients.changing import UnknownClient
@@ -18,8 +19,12 @@ class RecordChanged(Exception):
 
 def lock(db: Session, client_id: str) -> Client:
     """The client, for a change of its sites, contacts or product lines. An archived one is restored first.
-    The lock leaves the row free for a foreign key: a product line of one client names another one as distributor."""
-    client = db.get(Client, client_id, with_for_update={"key_share": True})
+    The lock leaves the row free for a foreign key: a product line of one client names another one as distributor.
+
+    Every writer of what hangs on a client (also contracts and cover) takes it first and reads after it: a client read
+    earlier is read again here, so call this before changing that object."""
+    client = db.scalar(select(Client).where(Client.id == client_id).with_for_update(key_share=True)
+                       .execution_options(populate_existing=True))
     if client is None:
         raise UnknownClient
     if client.archived_at is not None:

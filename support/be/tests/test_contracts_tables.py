@@ -3,6 +3,7 @@ events and the guard that keeps lines with cover in place. Made-up data only."""
 import datetime as dt
 import threading
 import uuid
+from contextlib import contextmanager
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -15,7 +16,8 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
-from app.clients import guard
+from app.clients import api as clients
+from app.clients import changing, guard
 from app.clients.models import Client, ClientProduct, ClientSite
 from app.contracts import changes, events, numbering
 from app.contracts.models import (Agreement, AgreementLine, AgreementNumber, CoverageDecision, Entitlement, Event,
@@ -322,6 +324,87 @@ def test_a_change_of_a_line_alone_is_seen_by_who_saves_the_contract_later(db, li
     assert agreement.version == seen + 1
     with pytest.raises(StaleDataError):
         changes.touch_agreement(db, agreement.id, seen)
+
+
+# ---- Archiving while a contract is being written ------------------------------------------------------------------
+
+@contextmanager
+def _session(app_engine):
+    with make_session_factory(app_engine)() as session:
+        yield session
+
+
+def _waits(work):
+    """Runs `work` beside the test and checks that it is held back; returns a call that gives its outcome."""
+    outcome = []
+
+    def run():
+        context.set_actor(context.Actor(kind="person", person_id="u-1002"))
+        try:
+            outcome.append(work())
+        except Exception as failed:  # handed to the test
+            outcome.append(failed)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(0.5)
+    assert thread.is_alive(), outcome
+
+    def done():
+        thread.join(10)
+        assert not thread.is_alive()
+        return outcome[0]
+
+    return done
+
+
+def _write_contract(db, client_id, payer_id) -> None:  # noqa: F811
+    """What every contract writer does: the clients' locks in the order of their ids, then the rows."""
+    for locked in sorted({client_id, payer_id}):
+        clients.lock_client(db, locked)
+    _new(db, Agreement(number=f"T-{uuid.uuid4().hex[:10]}", client_id=client_id, billed_to_id=payer_id,
+                       created_by="u-1001"))
+
+
+@pytest.mark.parametrize("archived", ["client", "payer"])
+@pytest.mark.parametrize("first", ["the contract", "the archive"])
+def test_archiving_and_writing_a_contract_wait_for_each_other(db, app, app_engine, client, first, archived):  # noqa: F811
+    payer = _payer(db)
+    db.commit()
+    target = client.id if archived == "client" else payer.id
+    with _session(app_engine) as writer, _session(app_engine) as archiver:
+        seen = writer.get(Client, target)  # read before the lock, as a screen's request may
+        version = seen.version
+
+        def archive():
+            changing.set_archived(archiver, target, version, True)
+
+        def write():
+            _write_contract(writer, client.id, payer.id)
+
+        if first == "the contract":
+            write()
+            done = _waits(archive)
+            writer.commit()
+            assert isinstance(done(), guard.Refused)
+        else:
+            archive()
+            done = _waits(write)
+            archiver.commit()
+            assert isinstance(done(), clients.RecordChanged)
+            assert seen.archived_at is not None  # the old copy was read again
+    db.rollback()
+    assert bool(db.scalar(select(Agreement.id))) == (first == "the contract")
+
+
+def test_an_archive_with_an_old_copy_of_the_client_says_it_changed(db, app, app_engine, client):  # noqa: F811
+    with _session(app_engine) as archiver:
+        seen = archiver.get(Client, client.id)  # held, as by a request that showed it first
+        version = seen.version
+        db.get(Client, client.id).note = "Made-up note"
+        db.commit()
+        with pytest.raises(changing.ChangedMeanwhile):
+            changing.set_archived(archiver, client.id, version, True)
 
 
 # ---- Rights of the runtime login -------------------------------------------------------------------------------------
