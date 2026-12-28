@@ -1,19 +1,19 @@
 <script setup lang="ts">
 // "Edit details" of a client. When someone else saved first, nothing is stored: the window shows who it was and what
 // they saved, keeps what this person typed, and "Save again" saves on top of the new version (D-086).
-import { computed, nextTick, onBeforeUnmount, ref, useId } from "vue";
+import { nextTick, ref, useId } from "vue";
 
 import { api } from "@/api/client";
 import { t, type TextKey } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
 import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
-import { keepMine, savedValuesBy } from "@/shared/conflict/keepMine";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SavedValue from "@/shared/conflict/SavedValue.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
-import { outcome, type SavedByOther } from "./change";
+import { outcome } from "./change";
 import type { ClientPage } from "./client";
+import { useSaving } from "./saving";
 
 const props = defineProps<{ client: ClientPage }>();
 const emit = defineEmits<{ changed: [client: ClientPage] }>();
@@ -37,17 +37,15 @@ const GROUPS: { title: TextKey | null; fields: { key: Field; label: TextKey; max
 
 const id = useId();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
-const form = ref<Record<Field, string>>(detailsOf(props.client));
-const busy = ref(false);
-const problem = ref("");
-const other = ref<SavedByOther | null>(null); // who saved first
-const valuesBy = ref<string | null>(null); // whose values the page now holds, when that is certain
-const changed = ref<Field[]>([]); // the fields they changed
-const stopped = ref(false); // archived or gone meanwhile: saving again cannot work
-let turn = 0; // an answer that arrives after the window was closed belongs to an earlier one
-onBeforeUnmount(() => (turn += 1));
-
-const stored = computed(() => detailsOf(props.client));
+const path = (client: ClientPage) => ({ params: { path: { client_id: client.id } } });
+const { form, stored, busy, problem, other, valuesBy, changed, stopped, start, leave, save } = useSaving(props.client, {
+  fieldsOf: detailsOf,
+  versionOf: (client) => client.version,
+  send: (typed, from) => outcome(api.PUT("/api/clients/{client_id}", { ...path(from), body: { ...typed, version: from.version } })),
+  read: (from) => outcome(api.GET("/api/clients/{client_id}", path(from))),
+  changed: (client) => emit("changed", client),
+  stop: (client) => (client.archived_at ? t("client.archivedMeanwhile") : ""),
+});
 
 function detailsOf(client: ClientPage): Record<Field, string> {
   const { name, name_ar, legal_name, tax_number, address, city, phone, note } = client;
@@ -55,62 +53,15 @@ function detailsOf(client: ClientPage): Record<Field, string> {
     address: address ?? "", city: city ?? "", phone: phone ?? "", note: note ?? "" };
 }
 
-function forget(): void {
-  problem.value = "";
-  other.value = null;
-  valuesBy.value = null;
-  changed.value = [];
-}
-
 async function open(): Promise<void> {
-  turn += 1;
-  form.value = detailsOf(props.client);
-  busy.value = stopped.value = false;
-  forget();
+  start(props.client);
   await dialog.value?.open();
   await nextTick();
   document.getElementById(`${id}-name`)?.focus();
 }
 
-/** Someone else saved first: reads the client again and keeps what this person changed. */
-async function readAgain(first: SavedByOther, mine: number): Promise<void> {
-  const now = await outcome(api.GET("/api/clients/{client_id}", { params: { path: { client_id: props.client.id } } }));
-  if (mine !== turn) return;
-  if (!("client" in now)) {
-    problem.value = "problem" in now ? now.problem : t("client.failed");
-    return;
-  }
-  const kept = keepMine(stored.value, detailsOf(now.client), form.value);
-  form.value = kept.form;
-  if (now.client.archived_at) {
-    stopped.value = true;
-    problem.value = t("client.archivedMeanwhile");
-  } else {
-    changed.value = kept.changed;
-    other.value = first;
-    valuesBy.value = savedValuesBy(first, props.client.version, now.client.version);
-  }
-  emit("changed", now.client);
-}
-
-async function save(): Promise<void> {
-  if (busy.value || stopped.value) return;
-  const mine = turn;
-  busy.value = true;
-  const done = await outcome(api.PUT("/api/clients/{client_id}", {
-    params: { path: { client_id: props.client.id } },
-    body: { ...form.value, version: props.client.version },
-  }));
-  if ("client" in done) emit("changed", done.client);
-  if (mine !== turn) return;
-  if ("client" in done) dialog.value?.close();
-  else {
-    forget();
-    await nextTick(); // the banner is made again, so it is read out and takes the focus again
-    if ("other" in done) await readAgain(done.other, mine);
-    else problem.value = done.problem;
-  }
-  if (mine === turn) busy.value = false;
+async function submit(): Promise<void> {
+  if (!busy.value && !stopped.value && await save(true)) dialog.value?.close();
 }
 
 defineExpose({ open });
@@ -122,12 +73,12 @@ defineExpose({ open });
     icon="edit"
     :title="t('client.edit')"
     :text="t('client.editText')"
-    @closed="turn += 1"
+    @closed="leave"
   >
     <form
       :id="`${id}-form`"
       data-testid="client-edit"
-      @submit.prevent="save"
+      @submit.prevent="submit"
     >
       <ChangedByOther
         v-if="other"

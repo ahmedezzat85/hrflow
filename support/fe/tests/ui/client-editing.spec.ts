@@ -132,6 +132,34 @@ test.describe("editing", () => {
 });
 
 test.describe("someone else saved first", () => {
+  test("a late answer to a closed window: the reopened form keeps its version, and never undoes that save", async ({ page }) => {
+    const state = await answer(page);
+    await open(page);
+    await button(page, "Edit details").click();
+    await field(page, "city").fill("Cairo");
+    let release: () => void = () => undefined;
+    state.wait = new Promise<void>((r) => (release = r));
+    await button(page, "Save").click();
+    await expect.poll(() => state.calls.length).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await button(page, "Edit details").click();
+    await expect(field(page, "city")).toHaveValue("Giza"); // not saved yet
+    await field(page, "phone").fill("+20 100 000 0777");
+    state.wait = null;
+    release();
+    await expect(page.getByTestId("client-page")).toContainText("Cairo"); // the page has the answer
+    await expect(dialog(page)).toBeVisible();
+    await button(page, "Save").click();
+    await expect(dialog(page)).toContainText("Not saved");
+    await expect(field(page, "city")).toHaveValue("Cairo");
+    await expect(field(page, "phone")).toHaveValue("+20 100 000 0777");
+    await button(page, "Save again").click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(state.calls.map((c) => c.body.version)).toEqual([4, 4, 5]);
+    expect(state.client).toMatchObject({ city: "Cairo", phone: "+20 100 000 0777", version: 6 });
+  });
+
   test("two saves in between: no name next to a value that may be another person's", async ({ page }) => {
     const state = await answer(page);
     await open(page);

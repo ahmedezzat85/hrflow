@@ -64,6 +64,11 @@ async function load(id: string): Promise<void> {
   if (data) api.POST("/api/clients/{client_id}/opened", { params }).catch(() => undefined);
 }
 
+/** A change was saved or read again. Answers may arrive out of order: an older one never replaces a newer one. */
+function show(now: ClientPage): void {
+  if (client.value?.id === now.id && now.version >= client.value.version) client.value = now;
+}
+
 watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immediate: true });
 </script>
 
@@ -98,7 +103,7 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
     </nav>
     <ClientActions
       :client="client"
-      @changed="client = $event"
+      @changed="show"
     />
     <h2 class="break-words text-xl font-bold text-ink-strong">
       <bdi>{{ client.name }}</bdi>
