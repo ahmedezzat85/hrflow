@@ -176,12 +176,12 @@ onUnmounted(() => clearTimeout(waiting));
                       :name="row.client_name"
                       class="max-md:hidden"
                     />
-                    <span class="min-w-0 flex-1 wrap-break-word">
-                      <bdi class="mr-2 font-semibold text-ink-strong xl:block">{{ row.client_name }}</bdi>
-                      <span class="block text-sm text-ink-muted max-xl:order-last">
+                    <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-break-word xl:block">
+                      <bdi class="font-semibold text-ink-strong xl:block">{{ row.client_name }}</bdi>
+                      <span class="order-last block w-full text-sm text-ink-muted">
                         <span class="font-semibold">{{ row.number }}</span> · <bdi>{{ siteSummary(row.sites) }}</bdi>
                       </span>
-                      <span :class="['pill mt-1 inline-block', STATUS_CHIP[row.status as Status]]">
+                      <span :class="['pill inline-block xl:mt-1', STATUS_CHIP[row.status as Status]]">
                         {{ t(`contractList.status.${row.status as Status}`) }}
                       </span>
                     </span>
