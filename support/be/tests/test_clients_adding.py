@@ -61,7 +61,7 @@ def test_a_number_typed_first_is_saved_with_it(db, editor):  # noqa: F811
                                    {"phone": "1" * 51}, {"id": "not an id"}])
 def test_a_wrong_value_is_refused_and_not_repeated(db, editor, wrong):  # noqa: F811
     r = editor.post("/api/clients", json={"id": str(uuid.uuid4()), "name": NAME} | wrong)
-    assert r.status_code == 422 and "xxx" not in r.text and "111" not in r.text
+    assert r.status_code == 422 and "xxx" not in r.text and "1" * 9 not in r.text
     assert _count(db, Client) == 0
 
 
@@ -236,8 +236,11 @@ def test_a_second_contact_is_not_the_main_one(db, editor):  # noqa: F811
 def test_no_typed_text_reaches_a_log(db, editor):  # noqa: F811
     out = io.StringIO()
     configure_logging("support", stream=out)
-    page = _add(editor, "Zzyzx Clinic", phone="+20 100 000 0999").json()
-    _more(editor, page, str(uuid.uuid4()), phone="+20 100 000 0999", contact_name="Dr. Qwerty")
+    phone = "+20 100 000 0999 Qwz"  # the letters show also a part of it; ids and times hold short numbers by chance
+    page = _add(editor, "Zzyzx Clinic", phone=phone).json()
+    assert _more(editor, page, str(uuid.uuid4()), phone=phone, contact_name="Dr. Qwerty").status_code == 200
     _more(editor, page, str(uuid.uuid4()), contact_name="Dr. Qwerty")
     logged = out.getvalue()
-    assert "/api/clients" in logged and not any(text in logged for text in ("Zzyzx", "0999", "Qwerty"))
+    assert "/api/clients" in logged
+    for typed in ("Zzyzx", "Qwerty", "Qwz", "100 000 0999", "1000000999"):
+        assert typed not in logged, typed

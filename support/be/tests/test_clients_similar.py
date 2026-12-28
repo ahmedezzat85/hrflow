@@ -233,7 +233,7 @@ def test_the_typed_text_is_in_no_log_and_no_error(db, app, writer, monkeypatch):
         configure_logging("support")
     logged = stream.getvalue()
     assert "DataError" in logged and logged.count('"event": "request"') == 8
-    for value in ("ecretive", "سري", "\\u0633", "987-654", "987654321", "1000000077", "000 0077"):
+    for value in ("ecretive", "سري", "\\u0633", "987-654-321", "987654321", "1000000077", "000 0077"):
         assert value not in logged, value
 
 

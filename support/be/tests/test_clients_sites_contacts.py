@@ -16,7 +16,7 @@ from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_search import (NOW, READER, _browser, _client, _signed_in, app, db, hrflow, owner,  # noqa: F401
                                        sign_in)
 
-SITE = dict(name="Canal branch", city="Ismailia", address="18 Example Road", time_zone="Africa/Cairo", note="Side door 4711")
+SITE = dict(name="Canal branch", city="Ismailia", address="18 Example Road", time_zone="Africa/Cairo", note="Side door Qwz")
 CONTACT = dict(name="Aya Example", phone="+20 100 000 0001", job_title="Technician", email="aya@example.test", site_id="")
 
 
@@ -91,13 +91,13 @@ def test_a_second_site_is_added_changed_and_audited(db, client, editor):  # noqa
     assert page.status_code == 200 and [s["name"] for s in page.json()["sites"]] == ["Canal branch", "Main site"]
     site = _named(page, "sites", "Canal branch")
     assert (site["city"], site["time_zone"], site["note"], site["version"]) == (None, "Africa/Cairo", SITE["note"], 1)
-    page = _save(editor, client, "sites", site, name="Riyadh branch", time_zone="Asia/Riyadh", note="Other text 4712")
+    page = _save(editor, client, "sites", site, name="Riyadh branch", time_zone="Asia/Riyadh", note="Other text Qwz")
     assert page.json() == editor.get(f"/api/clients/{client.id}").json()
     assert _named(page, "sites", "Riyadh branch")["version"] == 2
     changes = _audit(db, ClientSite)[0]
     assert changes["name"] == {"old": "Canal branch", "new": "Riyadh branch"}
     assert changes["time_zone"] == {"old": "Africa/Cairo", "new": "Asia/Riyadh"}
-    assert "471" not in json.dumps(changes), "the text of a note is not in the audit log"
+    assert "Qwz" not in json.dumps(changes), "the text of a note is not in the audit log"
 
 
 def test_the_time_zone_is_one_of_the_list(client, editor):  # noqa: F811
@@ -284,5 +284,5 @@ def test_what_is_typed_reaches_no_log(client, editor):  # noqa: F811
         configure_logging("support")
     logged = out.getvalue()
     assert client.id in logged
-    for value in (*SITE.values(), *CONTACT.values(), "Yy Example", "Zz Example", "xxx"):
+    for value in (*SITE.values(), *CONTACT.values(), "1000000001", "Yy Example", "Zz Example", "xxx"):
         assert not value or value == SITE["time_zone"] or value not in logged, value
