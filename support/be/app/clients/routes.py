@@ -3,12 +3,12 @@ a client, and every change, needs `contracts.client.write`."""
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from app.clients import adding, changing, reading, search, similar
 from app.clients.models import Client
 from app.clients.records import RecordChanged, Refused
-from app.service.api import ChangedByOther, changed_by_other
+from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
 
 READ = require_permission("contracts.client.read")
@@ -101,19 +101,6 @@ def read_client(client_id: str, request: Request, _who: SignedIn = Depends(READ)
     if page is None:
         raise HTTPException(status_code=404, detail="not found")
     return page
-
-
-class Storable(BaseModel):
-    @field_validator("*")
-    @classmethod
-    def _storable(cls, value):
-        if isinstance(value, str) and "\0" in value:
-            raise ValueError("this character cannot be stored")
-        return value
-
-
-class SeenVersion(Storable):
-    version: int = Field(ge=1, lt=2**31)  # as read
 
 
 class ClientDetails(SeenVersion):

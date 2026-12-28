@@ -1,0 +1,212 @@
+"""The browser API for deals and contracts (CON-1b). Reading needs `contracts.agreement.read`; saving a deal and moving
+it along need `contracts.agreement.write`. Every answer is the contract as it is now.
+
+A save that breaks a rule answers 422 with a fixed text the screens know; "not ready to agree" also names what is
+missing, "already covered" the cover that stands in the way. A save over someone else's answers 409.
+"""
+import datetime as dt
+import uuid
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
+
+from app.clients import api as clients
+from app.contracts import deals
+from app.contracts.models import Agreement, Event
+from app.contracts.money import DEFAULT_CURRENCY
+from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
+from app.service.sign_in import SignedIn, require_permission
+
+READ = require_permission("contracts.agreement.read")
+WRITE = require_permission("contracts.agreement.write")
+
+router = APIRouter(prefix="/api/agreements")
+
+ID = r"^[0-9A-Za-z-]{1,36}$"
+AMOUNT = r"^\d{1,12}(\.\d{1,2})?$"  # money travels as text, never as a floating point number
+MOST_LINES = 200
+
+
+class LineTyped(Storable):
+    site_id: str = Field(pattern=ID)
+    product_id: str = Field(pattern=ID)
+    amount: str | None = Field(None, pattern=AMOUNT)  # empty with a total: an equal share
+
+
+class TermsTyped(Storable):
+    """Every field, not only the changed ones."""
+
+    owner_id: str | None = Field(None, pattern=ID)
+    follow_up_on: dt.date | None = None
+    billed_to_id: str | None = Field(None, pattern=ID)
+    currency: str = Field(DEFAULT_CURRENCY, max_length=3)
+    pricing: Literal["total", "per_line"] = "total"
+    total: str | None = Field(None, pattern=AMOUNT)  # only with "total"
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    lines: list[LineTyped] = Field(default_factory=list, max_length=MOST_LINES)
+
+    def terms(self) -> deals.Terms:
+        lines = tuple(deals.Line(line.site_id, line.product_id, None if line.amount is None else Decimal(line.amount))
+                      for line in self.lines)
+        return deals.Terms(self.owner_id, self.follow_up_on, self.billed_to_id, self.currency, self.pricing,
+                           None if self.total is None else Decimal(self.total), self.start_date, self.end_date, lines)
+
+
+class NewDeal(TermsTyped):
+    id: uuid.UUID  # made by the browser, one for each deal it wants to add
+    client_id: str = Field(pattern=ID)
+    agreed: bool = False  # "Save as agreed"
+
+
+class DealChange(TermsTyped, SeenVersion):
+    pass
+
+
+class FollowUp(SeenVersion):
+    owner_id: str = Field(pattern=ID)
+    follow_up_on: dt.date
+
+
+class Reopen(SeenVersion):
+    """Who follows the deal and when: needed only if the contract has none ("save as agreed")."""
+
+    owner_id: str | None = Field(None, pattern=ID)
+    follow_up_on: dt.date | None = None
+
+
+class Lost(SeenVersion):
+    reason: str = Field(max_length=2000)
+
+
+class DealLine(BaseModel):
+    id: str
+    site_id: str
+    product_id: str
+    amount: Decimal | None
+
+
+class Deal(BaseModel):
+    id: str
+    number: str
+    version: int
+    status: str
+    client_id: str
+    owner_id: str | None
+    follow_up_on: dt.date | None
+    billed_to_id: str | None
+    currency: str
+    pricing: str
+    total: Decimal | None
+    start_date: dt.date | None
+    end_date: dt.date | None
+    closed_reason: str | None
+    lines: list[DealLine]
+
+
+class Clash(BaseModel):
+    site_id: str
+    product_id: str
+    kind: str
+    agreement_id: str | None
+    number: str | None
+    start_date: dt.date
+    end_date: dt.date | None
+
+
+class DealRefused(BaseModel):
+    detail: str
+    missing: list[str] = []  # "products", "price", "dates", "billed_to"
+    clashes: list[Clash] = []
+
+
+ANSWERS = {409: {"model": ChangedByOther}, 422: {"model": DealRefused}}
+
+
+def _deal(db: Session, agreement_id: str) -> Deal:
+    agreement = db.get(Agreement, agreement_id)
+    if agreement is None:
+        raise HTTPException(status_code=404, detail="not found")
+    lines = [DealLine(id=line.id, site_id=place.site_id, product_id=place.product_id, amount=line.amount)
+             for line, place in deals.lines_of(db, agreement_id)]
+    return Deal(lines=lines, **{name: getattr(agreement, name) for name in Deal.model_fields if name != "lines"})
+
+
+def _changed(db: Session, agreement_id: str) -> JSONResponse:
+    """A change of a line or of cover leaves the contract's own audit trail as it was; its history has it."""
+    event = db.execute(select(Event.at, Event.actor_id).where(Event.agreement_id == agreement_id)
+                       .order_by(Event.at.desc()).limit(1)).first()
+    return changed_by_other(db, Agreement, agreement_id, also=event and (event.at, event.actor_id))
+
+
+def _save(request: Request, agreement_id: str, step):
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in agreement_id:
+                raise deals.UnknownAgreement
+            step(db)
+            db.commit()
+        except (deals.UnknownAgreement, clients.UnknownClient):
+            raise HTTPException(status_code=404, detail="not found")
+        except deals.Refused as refused:
+            body = DealRefused(detail=refused.why, missing=list(refused.missing),
+                               clashes=[Clash(**vars(clash)) for clash in refused.clashes])
+            return JSONResponse(status_code=422, content=body.model_dump(mode="json"))
+        except clients.ProductRefused as refused:
+            return JSONResponse(status_code=422, content=DealRefused(detail=refused.why).model_dump())
+        except clients.RecordChanged as changed:
+            db.rollback()  # gives the client's row free
+            return changed_by_other(db, changed.model, changed.record_id)
+        except (StaleDataError, deals.SavedOtherwise):
+            db.rollback()
+            return _changed(db, agreement_id)
+        return _deal(db, agreement_id)
+
+
+@router.get("/{agreement_id}", response_model=Deal)
+def read_deal(agreement_id: str, request: Request, _who: SignedIn = Depends(READ)):
+    with request.app.state.sessions() as db:
+        if "\0" in agreement_id:
+            raise HTTPException(status_code=404, detail="not found")
+        return _deal(db, agreement_id)
+
+
+@router.post("", response_model=Deal, responses=ANSWERS)
+def add_deal(new: NewDeal, request: Request, _who: SignedIn = Depends(WRITE)):
+    """The same id again, with the same contents, answers with the deal already saved."""
+    agreement_id = str(new.id)
+    return _save(request, agreement_id,
+                 lambda db: deals.create(db, agreement_id, new.client_id, new.terms(), agreed=new.agreed))
+
+
+@router.put("/{agreement_id}", response_model=Deal, responses=ANSWERS)
+def save_deal(agreement_id: str, new: DealChange, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.change(db, agreement_id, new.version, new.terms()))
+
+
+@router.put("/{agreement_id}/follow-up", response_model=Deal, responses=ANSWERS)
+def save_follow_up(agreement_id: str, new: FollowUp, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.follow_up(
+        db, agreement_id, new.version, new.owner_id, new.follow_up_on))
+
+
+@router.post("/{agreement_id}/agree", response_model=Deal, responses=ANSWERS)
+def agree_deal(agreement_id: str, seen: SeenVersion, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.agree(db, agreement_id, seen.version))
+
+
+@router.post("/{agreement_id}/back-to-proposed", response_model=Deal, responses=ANSWERS)
+def deal_back_to_proposed(agreement_id: str, seen: Reopen, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.back_to_proposed(
+        db, agreement_id, seen.version, seen.owner_id, seen.follow_up_on))
+
+
+@router.post("/{agreement_id}/lost", response_model=Deal, responses=ANSWERS)
+def lose_deal(agreement_id: str, lost: Lost, request: Request, _who: SignedIn = Depends(WRITE)):
+    return _save(request, agreement_id, lambda db: deals.lose(db, agreement_id, lost.version, lost.reason))

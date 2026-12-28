@@ -4,6 +4,112 @@
  */
 
 export interface paths {
+    "/api/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Deal
+         * @description The same id again, with the same contents, answers with the deal already saved.
+         */
+        post: operations["add_deal_api_agreements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Deal */
+        get: operations["read_deal_api_agreements__agreement_id__get"];
+        /** Save Deal */
+        put: operations["save_deal_api_agreements__agreement_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/agree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agree Deal */
+        post: operations["agree_deal_api_agreements__agreement_id__agree_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/back-to-proposed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deal Back To Proposed */
+        post: operations["deal_back_to_proposed_api_agreements__agreement_id__back_to_proposed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Follow Up */
+        put: operations["save_follow_up_api_agreements__agreement_id__follow_up_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lose Deal */
+        post: operations["lose_deal_api_agreements__agreement_id__lost_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients": {
         parameters: {
             query?: never;
@@ -577,6 +683,26 @@ export interface components {
             /** Saved By */
             saved_by?: string | null;
         };
+        /** Clash */
+        Clash: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: string | null;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
         /**
          * ClientDetails
          * @description Every detail of the client, not only the changed ones. Only the name is required.
@@ -756,6 +882,95 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Deal */
+        Deal: {
+            /** Billed To Id */
+            billed_to_id: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Closed Reason */
+            closed_reason: string | null;
+            /** Currency */
+            currency: string;
+            /** End Date */
+            end_date: string | null;
+            /** Follow Up On */
+            follow_up_on: string | null;
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["DealLine"][];
+            /** Number */
+            number: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Pricing */
+            pricing: string;
+            /** Start Date */
+            start_date: string | null;
+            /** Status */
+            status: string;
+            /** Total */
+            total: string | null;
+            /** Version */
+            version: number;
+        };
+        /** DealChange */
+        DealChange: {
+            /** Billed To Id */
+            billed_to_id?: string | null;
+            /**
+             * Currency
+             * @default EGP
+             */
+            currency: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Follow Up On */
+            follow_up_on?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["LineTyped"][];
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Pricing
+             * @default total
+             * @enum {string}
+             */
+            pricing: "total" | "per_line";
+            /** Start Date */
+            start_date?: string | null;
+            /** Total */
+            total?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** DealLine */
+        DealLine: {
+            /** Amount */
+            amount: string | null;
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+        };
+        /** DealRefused */
+        DealRefused: {
+            /**
+             * Clashes
+             * @default []
+             */
+            clashes: components["schemas"]["Clash"][];
+            /** Detail */
+            detail: string;
+            /**
+             * Missing
+             * @default []
+             */
+            missing: string[];
+        };
         /** Distributor */
         Distributor: {
             /** Archived */
@@ -792,6 +1007,18 @@ export interface components {
              * @default
              */
             phone: string;
+            /** Version */
+            version: number;
+        };
+        /** FollowUp */
+        FollowUp: {
+            /**
+             * Follow Up On
+             * Format: date
+             */
+            follow_up_on: string;
+            /** Owner Id */
+            owner_id: string;
             /** Version */
             version: number;
         };
@@ -832,6 +1059,22 @@ export interface components {
             product_id: string;
             /** Site Id */
             site_id: string;
+            /** Version */
+            version: number;
+        };
+        /** LineTyped */
+        LineTyped: {
+            /** Amount */
+            amount?: string | null;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+        };
+        /** Lost */
+        Lost: {
+            /** Reason */
+            reason: string;
             /** Version */
             version: number;
         };
@@ -899,6 +1142,46 @@ export interface components {
              * @default
              */
             site_id: string;
+        };
+        /** NewDeal */
+        NewDeal: {
+            /**
+             * Agreed
+             * @default false
+             */
+            agreed: boolean;
+            /** Billed To Id */
+            billed_to_id?: string | null;
+            /** Client Id */
+            client_id: string;
+            /**
+             * Currency
+             * @default EGP
+             */
+            currency: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Follow Up On */
+            follow_up_on?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lines */
+            lines?: components["schemas"]["LineTyped"][];
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Pricing
+             * @default total
+             * @enum {string}
+             */
+            pricing: "total" | "per_line";
+            /** Start Date */
+            start_date?: string | null;
+            /** Total */
+            total?: string | null;
         };
         /** NewLine */
         NewLine: {
@@ -1000,6 +1283,18 @@ export interface components {
             invoice_as_product_id?: string | null;
             /** Is Supported */
             is_supported: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * Reopen
+         * @description Who follows the deal and when: needed only if the contract has none ("save as agreed").
+         */
+        Reopen: {
+            /** Follow Up On */
+            follow_up_on?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
             /** Version */
             version: number;
         };
@@ -1116,6 +1411,299 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    add_deal_api_agreements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDeal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_deal_api_agreements__agreement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_deal_api_agreements__agreement_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DealChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    agree_deal_api_agreements__agreement_id__agree_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    deal_back_to_proposed_api_agreements__agreement_id__back_to_proposed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reopen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    save_follow_up_api_agreements__agreement_id__follow_up_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUp"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    lose_deal_api_agreements__agreement_id__lost_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lost"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
     add_client_api_clients_post: {
         parameters: {
             query?: never;

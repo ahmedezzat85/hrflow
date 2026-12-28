@@ -1,8 +1,9 @@
 """What the contracts module offers. Other modules and app/main.py import only this (tools/check_boundaries.py)."""
 from app.contracts.cover import CoverAnswer, UnknownLine, check_cover, check_cover_many, decide_cover, explain
+from app.contracts.deal_routes import router
 from app.contracts.ending import EndingCover, ending_soon
 from app.contracts.line_guard import LineGuard
 from app.contracts.starting import CannotStart, Started, start_cover
 
 __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", "UnknownLine", "check_cover",
-           "check_cover_many", "decide_cover", "ending_soon", "explain", "start_cover"]
+           "check_cover_many", "decide_cover", "ending_soon", "explain", "router", "start_cover"]
