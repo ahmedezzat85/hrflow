@@ -858,3 +858,9 @@ The following items are established architectural baseline rules or future roadm
 - **Decision:** (1) A client is added in two ways: "Add as new" in the search box, and a "New client" button that opens a window with only the name and shows similar clients while typing. (2) Support Desk has no Clients or Distributors menu pages; "Find a client" is in the top bar. (3) Cover and "bought through" are shown on each product. (4) A save that would overwrite another person's change is refused, shows what they changed and keeps the typed text. (5) Products are not added here; each has "we support this", "support is included in the subscription" and "invoice its support as".
 - **Reason:** Adding on purpose, or into an empty list, must not depend on searching first. The rest follows D-083.
 - **Related References:** `docs/platform/m3-story-plans.md`, `docs/platform/mocks/round-1/README.md`.
+
+### D-087 — M5 Screens: Contracts and Cover
+- **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
+- **Decision:** (1) The client page shows cover grouped by site. (2) Grace given after cover has ended counts the days since it ended as covered. (3) "Where did you check it?" on confirming a cloud subscription is optional. (4) Only managers see the monthly list of decisions. (5) Only managers choose the SLA policy on a contract. (6) Officers see "Released, not paid" on the dashboard. (7) Officers may mark "Not renewing", with a written reason. (8) A duplicate client is moved in a step-by-step window. (9) The contract page shows the SLA policy.
+- **Reason:** Staff are often on the phone, so the answer is shown where the product is, and officers see what they need to answer a client. Choices that change what a client is owed stay with managers.
+- **Related References:** `docs/platform/m5-story-plans.md`, `docs/platform/mocks/round-1/m5-screens.md`.

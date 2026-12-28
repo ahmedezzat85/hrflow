@@ -1,6 +1,6 @@
 # UI/UX design phase: Contracts and Support Desk
 
-**Status:** Initial design accepted by the owner, December 27, 2026 (D-078); the client search box was added December 28, 2026 (D-085), and the client, site, contact, product and distributor screens too (D-086). Screens: [mocks](mocks/README.md). Round 2 is accepted in part; try-outs and the accessibility check are still to do.
+**Status:** Initial design accepted by the owner, December 27, 2026 (D-078); the client search box was added December 28, 2026 (D-085), and the client, site, contact, product and distributor screens too (D-086). The M5 screens for contracts and cover were approved December 28, 2026 (D-087). Screens: [mocks](mocks/README.md). Round 2 is accepted in part; try-outs and the accessibility check are still to do.
 
 **Goal:** you click through every screen, with realistic made-up data, and agree it before anyone builds it.
 
@@ -9,7 +9,7 @@
 | Round | Covers | Unlocks | State (December 27, 2026) |
 |---|---|---|---|
 | 0 Foundations | Home page, app switcher, menus of both apps, tables, forms, empty, loading and error states | M2, and all later rounds | Accepted, with the account menu and sign-in screens |
-| 1 Clients and Contracts | Clients, sites, contracts, cover, renewals, import | M3, M5 | Accepted, with gaps listed in mocks |
+| 1 Clients and Contracts | Clients, sites, contracts, cover, renewals, import | M3, M5 | Accepted; M5 screens complete |
 | 2 Finance side, in HRFlow | Drafts from Contracts, clients to review, reissue, daily check | M6 | Accepted in part: reissue and daily check not drawn |
 | 3 Installed systems | Systems, versions, connection details, version report | M8 | Accepted, with gaps listed in mocks |
 | 4 Support Desk | Tickets, cover, deadlines, sessions, incidents, on-demand charging | M9, M10 | Accepted; file purge not drawn |

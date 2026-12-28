@@ -9,7 +9,7 @@ One row per story of the [implementation plan](implementation-plan.md). From M3,
 | Round | State | Approved on |
 |---|---|---|
 | 0 Foundations | Approved, with the [account menu and sign-in screens](mocks/round-0/README.md) | December 27, 2026 |
-| 1 Clients and Contracts | Approved; [some screens not drawn](mocks/round-1/README.md) | December 27, 2026 |
+| 1 Clients and Contracts | Approved, with the [M5 screens](mocks/round-1/m5-screens.md) (D-087) | December 27 and 28, 2026 |
 | 2 Finance side | Approved in part; [reissue and daily check not drawn](mocks/round-2/README.md) | December 27, 2026 |
 | 3 Installed systems | Approved; [some screens not drawn](mocks/round-3/README.md) | December 27, 2026 |
 | 4 Support Desk | Approved; [file purge not drawn](mocks/round-4/README.md) | December 27, 2026 |
@@ -80,10 +80,10 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M5 | CON-1d New contract, step by step | M | 1 | Planned | | |
 | M5 | CON-2 Prices | S | - | Planned | | |
 | M5 | CON-3a Cover rules | M | - | Planned | | |
-| M5 | CON-3b Cover on the client's page | S | 1 (not drawn) | Planned | | |
+| M5 | CON-3b Cover on the client's page | S | 1 | Planned | | |
 | M5 | CON-4 Add a site or product during the year | M | 1 | Planned | | |
 | M5 | CON-5a Early release and grace | M | 1 | Planned | | |
-| M5 | CON-5b End cover before its date | S | 1 (not drawn) | Planned | | |
+| M5 | CON-5b End cover before its date | S | 1 | Planned | | |
 | M5 | CON-6 Renewals | M | 1 | Planned | | |
 | M5 | CON-7 SLA policies and support hours | M | 1 | Planned | | |
 | M5 | CON-8 Contracts dashboard | M | 1 | Planned | | |
@@ -91,8 +91,8 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M5 | CON-9b Import | M | 1 | Planned | | |
 | M5 | CON-10 Contract documents | S | 1 | Planned | | |
 | M5 | CON-11 Free first year | S | 1 | Planned | | |
-| M5 | CON-12 Move a duplicate client | M | 1 (not drawn) | Planned | | |
-| M5 | CON-13 Cover without a contract | M | 1 (not drawn) | Planned | | |
+| M5 | CON-12 Move a duplicate client | M | 1 | Planned | | |
+| M5 | CON-13 Cover without a contract | M | 1 | Planned | | |
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
