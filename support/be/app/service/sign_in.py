@@ -588,6 +588,19 @@ def apply_access_change(s, envelope) -> None:
     log.info("access changed: %d session(s) must renew", marked, extra={"event": "access_changed"})
 
 
+def renew_every_session(s) -> int:
+    """After HRFlow was restored from a backup (MSG-3d, app/snapshot.py), its access versions start lower than those
+    held here. Every live session forgets its version and asks HRFlow at its next request, which ends it, or gives it
+    the person's access and version of now. Returns how many. Nothing here gives access."""
+    rows = s.scalars(select(AppSession).where(AppSession.ended_at.is_(None)).order_by(AppSession.id)
+                     .with_for_update()).all()
+    now = dt.datetime.now(dt.timezone.utc)
+    for row in rows:
+        row.access_version, row.must_renew_version = 0, None
+        row.token_expires_at = min(row.token_expires_at, now)
+    return len(rows)
+
+
 # ---- route coverage ---------------------------------------------------------------------------------------------
 
 
