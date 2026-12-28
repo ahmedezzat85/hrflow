@@ -619,6 +619,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/distributors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Distributors */
+        get: operations["read_distributors_api_distributors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/distributors/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bought Through */
+        get: operations["read_bought_through_api_distributors__client_id__get"];
+        put?: never;
+        /**
+         * Add Distributor
+         * @description Makes an existing company a distributor. It stays a client too. An archived one is restored first.
+         */
+        post: operations["add_distributor_api_distributors__client_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -826,6 +864,30 @@ export interface components {
             reason: string;
             /** Version */
             version: number;
+        };
+        /** BoughtLine */
+        BoughtLine: {
+            /** City */
+            city: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Id */
+            id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site */
+            site: string | null;
+        };
+        /** BoughtThrough */
+        BoughtThrough: {
+            /** Also Client */
+            also_client: boolean;
+            /** Clients */
+            clients: number;
+            /** Lines */
+            lines: components["schemas"]["BoughtLine"][];
         };
         /** ChangedByOther */
         ChangedByOther: {
@@ -1166,6 +1228,28 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** DistributorList */
+        DistributorList: {
+            /** Distributors */
+            distributors: components["schemas"]["DistributorRow"][];
+        };
+        /** DistributorRow */
+        DistributorRow: {
+            /** City */
+            city: string | null;
+            /** Clients */
+            clients: number;
+            /** Contact Name */
+            contact_name: string | null;
+            /** Contact Phone */
+            contact_phone: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string | null;
         };
         /**
          * FirstContact
@@ -3200,6 +3284,97 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+        };
+    };
+    read_distributors_api_distributors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistributorList"];
+                };
+            };
+        };
+    };
+    read_bought_through_api_distributors__client_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoughtThrough"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_distributor_api_distributors__client_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

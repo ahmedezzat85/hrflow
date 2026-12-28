@@ -9,6 +9,8 @@ import "@/styles/main.css";
 
 import ClientsView from "@/clients/ClientsView.vue";
 import ClientView from "@/clients/ClientView.vue";
+import DistributorsView from "@/clients/DistributorsView.vue";
+import DistributorView from "@/clients/DistributorView.vue";
 
 import AppShell from "./AppShell.vue";
 import { MENUS, PAGES, type AppId } from "./nav";
@@ -20,6 +22,8 @@ const SCREENS: Record<string, Component> = {
   "contracts-clients": ClientsView,
   "contracts-client": ClientView,
   "desk-client": ClientView,
+  "contracts-distributors": DistributorsView,
+  "contracts-distributor": DistributorView,
 };
 
 export function mountApp(app: AppId, screens: Record<string, Component> = {}): void {
