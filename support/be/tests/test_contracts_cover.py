@@ -20,7 +20,8 @@ from app.service.session import make_session_factory
 from tests.test_clients_editing import editor  # noqa: F401  (fixture)
 from tests.test_clients_products import client, products, seller  # noqa: F401
 from tests.test_clients_search import app, db, hrflow, owner, sign_in  # noqa: F401
-from tests.test_contracts_tables import TODAY, WHY, _agreement, _booked, _cover, _new, line  # noqa: F401
+from tests.test_contracts_tables import (TODAY, WHY, _agreement, _booked, _cover, _new, line,  # noqa: F401
+                                         pinned_today)
 
 DAY = dt.timedelta(days=1)
 START, END = TODAY - 100 * DAY, TODAY + 265 * DAY
