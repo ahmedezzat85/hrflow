@@ -90,6 +90,7 @@ def test_one_app_opens_directly_on_its_first_permitted_page(link, perms, url):
     ({"desk.release.manage", "contracts.unpaid.read"}, "/desk/decisions"),
     ({"desk.charge.price"}, "/desk/"),   # no Desk page at all: the Support site shows its own No access page
     ({"contracts.sla.manage"}, "/contracts/"),
+    ({"contracts.client.read", "contracts.client.write"}, "/contracts/"),   # Settings is shown, the dashboard is first
 ])
 def test_first_permitted_page_follows_the_support_menu_rule(perms, path):
     from routers.auth import _app_home_path

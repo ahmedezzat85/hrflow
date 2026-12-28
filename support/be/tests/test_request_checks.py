@@ -244,6 +244,7 @@ SIGNED_IN_ANSWERS = {
     "/api/clients/{client_id}": 200,
     "/api/health": 200,
     "/api/health/ready": 200,
+    "/api/products": 200,
     "/api/session": 200,
     "/api/session/start": 302,
     "/contracts": 200,

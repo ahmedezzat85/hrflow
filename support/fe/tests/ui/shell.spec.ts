@@ -31,7 +31,7 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
   agent: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
-      "contracts-distributors", "contracts-import"],
+      "contracts-distributors", "contracts-import", "contracts-settings"],
     desk: ["desk-new", "desk-home", "desk-faults"],
   },
   manager: {
@@ -44,7 +44,7 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
     // desk.ticket.read alone opens Support Desk, the same rule as the backend's require_app.
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
-      "contracts-distributors", "contracts-import"],
+      "contracts-distributors", "contracts-import", "contracts-settings"],
     desk: ["desk-home", "desk-faults"],
   },
   viewer: {

@@ -61,6 +61,39 @@
         "title": "AddedClient",
         "type": "object"
       },
+      "ChangedByOther": {
+        "properties": {
+          "detail": {
+            "default": "changed by someone else",
+            "title": "Detail",
+            "type": "string"
+          },
+          "minutes_ago": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Ago"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By"
+          }
+        },
+        "title": "ChangedByOther",
+        "type": "object"
+      },
       "ClientPage": {
         "properties": {
           "address": {
@@ -397,6 +430,34 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "InvoiceAs": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "archived"
+        ],
+        "title": "InvoiceAs",
+        "type": "object"
+      },
       "NewClient": {
         "description": "What is typed so far; every field may be empty. As long as the columns of the client.",
         "properties": {
@@ -432,6 +493,108 @@
           }
         },
         "title": "NewClient",
+        "type": "object"
+      },
+      "Product": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "included_in_subscription": {
+            "title": "Included In Subscription",
+            "type": "boolean"
+          },
+          "invoice_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceAs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_supported": {
+            "title": "Is Supported",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "is_supported",
+          "included_in_subscription",
+          "invoice_as",
+          "version"
+        ],
+        "title": "Product",
+        "type": "object"
+      },
+      "ProductList": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "products"
+        ],
+        "title": "ProductList",
+        "type": "object"
+      },
+      "ProductSettings": {
+        "properties": {
+          "included_in_subscription": {
+            "title": "Included In Subscription",
+            "type": "boolean"
+          },
+          "invoice_as_product_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-Za-z-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice As Product Id"
+          },
+          "is_supported": {
+            "title": "Is Supported",
+            "type": "boolean"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "is_supported",
+          "included_in_subscription",
+          "version"
+        ],
+        "title": "ProductSettings",
         "type": "object"
       },
       "SessionInfo": {
@@ -861,6 +1024,78 @@
           }
         },
         "summary": "Ready"
+      }
+    },
+    "/api/products": {
+      "get": {
+        "description": "HRFlow's active products by name, each with our settings.",
+        "operationId": "list_products_api_products_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Products"
+      }
+    },
+    "/api/products/{product_id}/settings": {
+      "put": {
+        "description": "409 when someone else saved them first: nothing is changed, and the page reads the list again.",
+        "operationId": "save_product_settings_api_products__product_id__settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Product Settings"
       }
     },
     "/api/session": {
