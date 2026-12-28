@@ -12,6 +12,7 @@ from app.clients.models import Client, ClientProduct, ClientSite
 from app.contracts import import_save
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
                                   ManagerRequest, ManagerRequestTarget)
+from app.service.models import AuditLog
 from tests.test_clients_products import products  # noqa: F401  (fixture)
 from tests.test_clients_search import _client, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contract_import_preview import (OFFICER, _cloud, _covered, _row, _site, manager, officer, pacs,  # noqa: F401
@@ -132,7 +133,12 @@ def test_a_manager_imports_every_situation(db, manager, pacs):  # noqa: F811
                                   ("paid_outside", "outside"), ("not_invoiced", None)):
         assert receipts[situation].settlement == settlement and receipts[situation].agreement_line_id
     reasons = {e.kind: e.manager_reason for e in _all(db, Event) if e.manager_reason}
-    assert reasons == {"cloud_set": "Seen on the list", "free_given": "Seen on the list"}
+    assert reasons == {"grace_given": "Renewal agreed", "cloud_set": "Seen on the list", "free_given": "Seen on the list"}
+    granted = {e.kind: e.entitlement_id for e in _all(db, Event) if e.manager_reason}
+    assert granted == {"grace_given": grace.id, "cloud_set": cloud.id, "free_given": free.id}
+    for cover, why in ((source, "Renewal agreed"), (grace, "Renewal agreed"), (cloud, "Seen on the list")):
+        assert db.scalars(select(AuditLog.reason).where(AuditLog.entity_id == cover.id,
+                                                        AuditLog.action == "insert")).all() == [why]
     assert _number(db, ManagerRequest) == [0]
 
 
@@ -228,7 +234,8 @@ def test_the_same_file_again_creates_nothing(db, officer, pacs):  # noqa: F811
     answer = _import(officer, *rows)
     assert (answer["imported"], answer["already_here"]) == (0, 9)
     after = _number(db, *SAVED)
-    assert after[:6] + after[8:] == before[:6] + before[8:]  # only a batch and its receipts are added
+    # only a batch, its receipts and the record of the request are added
+    assert after[:6] + after[8:] == before[:6] + [before[8], before[9] + 1]
 
 
 def test_a_distributor_is_added_once_and_pays(db, manager, pacs):  # noqa: F811
@@ -287,7 +294,7 @@ def test_two_people_importing_at_once_create_it_once(db, officer, manager, pacs,
 
     def slow(*args):
         time.sleep(0.5)  # the other import arrives while this one is not committed yet
-        save(*args)
+        return save(*args)
 
     monkeypatch.setattr(import_save, "_save", slow)
     with ThreadPoolExecutor(2) as both:
@@ -308,6 +315,94 @@ def test_a_failure_on_the_last_row_leaves_nothing(db, manager, pacs, monkeypatch
     with pytest.raises(RuntimeError):
         _import(manager, *_rows_of_every_situation())
     assert _number(db, *SAVED) == [0] * len(SAVED)
+
+
+@pytest.mark.parametrize("changed", [
+    {"start_date": "2027-02-01"}, {"contract_reference": "C-2"}, {"client": "Other Hospital"},
+    {"site": "East wing"}, {"bought_through": "Another Supplies"}])
+def test_the_check_of_one_file_does_not_let_another_be_saved(db, manager, pacs, changed):  # noqa: F811
+    seen = _checked(manager, _file(_row(bought_through="Delta Medical Supplies")))["seen"]
+    other = _file(_row(**{"bought_through": "Delta Medical Supplies"} | changed))
+    assert _send(manager, other, seen).status_code == 409
+    assert _number(db, Client, Agreement, ImportBatch) == [0, 0, 0]
+
+
+def test_a_changed_way_of_buying_on_the_client_must_be_checked_again(db, manager, pacs):  # noqa: F811
+    client = _client(db, "Example Hospital")
+    site = _site(db, client)
+    line = ClientProduct(id=str(uuid.uuid4()), client_id=client.id, site_id=site.id, product_id=pacs, bought="not_set")
+    db.add(line)
+    db.commit()
+    file = _file(_row())
+    seen = _checked(manager, file)["seen"]
+    line.bought = "direct"  # no warning either way, but not what was checked
+    db.commit()
+    assert _send(manager, file, seen).status_code == 409
+
+
+def test_a_replaced_request_keeps_what_it_asked_about(db, officer, pacs, products):  # noqa: F811
+    products("RadView RIS")
+    first = _row(release_early="Yes", reason="Work has started", start_date="2026-12-01")
+    _import(officer, first)
+    asked, = _all(db, ManagerRequestTarget)
+    cover = db.get(Entitlement, asked.entitlement_id)
+    both = _file(first, first | {"product": "RadView RIS"})
+    seen = _checked(officer, both)["seen"]
+    cover.end_date = dt.date(2027, 6, 30)  # shortened after it was asked about
+    db.commit()
+    assert _send(officer, both, seen).status_code == 409
+    assert _send(officer, both, _checked(officer, both)["seen"]).status_code == 200
+    new, = [r for r in _all(db, ManagerRequest) if r.status == "open"]
+    kept, = [t for t in _all(db, ManagerRequestTarget) if t.request_id == new.id and t.entitlement_id == cover.id]
+    assert (kept.entitlement_version, kept.proposed_end) == (asked.entitlement_version, dt.date(2027, 12, 31))
+    assert db.get(Entitlement, cover.id).version > kept.entitlement_version
+
+
+def test_a_press_is_repeated_only_as_it_was_and_answers_as_it_did(db, manager, pacs):  # noqa: F811
+    _client(db, "Example Hospitals")
+    file, batch = _file(_row()), str(uuid.uuid4())
+    checked = _checked(manager, file)
+    choice, = checked["choices"]
+    first = _send(manager, file, checked["seen"], batch)
+    assert first.status_code == 200 and first.json()["covered"] == 0
+    other = _send(manager, file, checked["seen"], batch, choices={choice["key"]: "new"})
+    assert other.status_code == 409
+    cover, = _all(db, Entitlement)
+    cover.status, cover.covered_from, cover.start_kind = "active", dt.date(2027, 1, 1), "payment"  # paid since
+    cover.start_date = cover.covered_from = dt.date(2026, 12, 1)
+    db.commit()
+    assert _send(manager, file, checked["seen"], batch).json() == first.json()
+
+
+def test_cover_that_begins_later_is_not_counted_as_covered(db, manager, pacs):  # noqa: F811
+    answer = _import(manager, _paid(start_date="2027-03-01", end_date="2028-02-28"),
+                     _cloud(client="Cloud Hospital", start_date="2027-01-01"))
+    assert (answer["covered"], answer["not_covered_yet"]) == (0, 2)
+
+
+@pytest.mark.parametrize("cloud_first", [True, False])
+def test_grace_stops_where_cloud_cover_of_the_same_file_begins(db, manager, pacs, cloud_first):  # noqa: F811
+    grace = _row(situation="Expired, in grace", start_date="2025-12-01", end_date="2026-11-30",
+                 grace_end_date="2026-12-30", reason="Renewal agreed")
+    cloud = _cloud(start_date="2026-12-11")
+    _import(manager, *([cloud, grace] if cloud_first else [grace, cloud]))
+    saved, = [c for c in _all(db, Entitlement) if c.kind == "grace"]
+    assert saved.capped_on == dt.date(2026, 12, 10)
+
+
+def test_the_amounts_of_one_contract_must_fit_together(db, manager, pacs, products):  # noqa: F811
+    products("RadView RIS")
+    huge = [_row(amount=600_000_000_000), _row(product="RadView RIS", amount=600_000_000_000)]
+    file = _file(*huge)
+    checked = _checked(manager, file)
+    assert checked["counts"] == {"error": 2}
+    assert "too large" in checked["rows"][0]["problems"][0]["message"]
+    assert _send(manager, file, checked["seen"]).status_code == 422
+    _import(manager, huge[0])
+    with_saved = _file(*huge)
+    assert _checked(manager, with_saved)["counts"] == {"already_here": 1, "error": 1}
+    assert _send(manager, with_saved, _checked(manager, with_saved)["seen"]).status_code == 422
+    assert _number(db, ImportBatch) == [1]
 
 
 def test_2000_rows_are_saved_in_under_a_minute(db, manager, pacs):  # noqa: F811

@@ -20,7 +20,9 @@ from platform_kit.names import clean_name
 from app.clients import api as clients
 from app.contracts.free_year import free_year_end
 from app.contracts.import_rows import CAIRO, CONTRACT, ImportRow, Who, check_together, period
-from app.contracts.models import STANDING_KINDS, Agreement, Entitlement, ImportRow as Receipt
+from app.contracts.models import (STANDING_KINDS, Agreement, Entitlement, ImportRow as Receipt, ManagerRequest,
+                                  ManagerRequestTarget)
+from app.contracts.prices import MAX_AMOUNT
 
 NEW = "new"
 # The other cancel reasons (refused, deal lost or reopened, contract cancelled) are only for cover that never started.
@@ -67,6 +69,7 @@ class PreviewRow:
 class Preview:
     rows: list[PreviewRow]
     choices: list[Choice]
+    records: list = field(default_factory=list)  # the saved records that the rows were checked against
 
 
 def payload_hash(found: PreviewRow) -> str:
@@ -77,10 +80,15 @@ def payload_hash(found: PreviewRow) -> str:
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
 
 
-def seen_token(found: Preview) -> str:
-    """Stands for what the person was shown: the import is refused when checking again gives something else."""
-    data = [[f.row.number, f.status, f.client_id, f.agreement_id, f.site_id, payload_hash(f)] for f in found.rows]
-    data.append([[c.key, c.chosen] for c in found.choices])
+def seen_token(found: Preview, file_sha: str, choices: dict[str, str]) -> str:
+    """Stands for what the person was shown: this file and these choices, what each row matched and would do on which
+    days, the warnings, and the saved records behind it. The import is refused when checking again gives something else,
+    also on a later day."""
+    rows = [[f.row.number, f.status, f.notes, [[p.column, p.message] for p in f.row.problems], f.client_id, f.payer_id,
+             f.distributor_id, f.site_id, sorted(f.site_family), f.product_id, f.in_subscription, f.agreement_id,
+             f.installed_on, str(f.time_zone), f.today, payload_hash(f)] for f in found.rows]
+    asked = [[c.key, c.chosen, [[o.id, o.name, o.city] for o in c.options]] for c in found.choices]
+    data = [file_sha, sorted(choices.items()), rows, asked, found.records]
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
 
 
@@ -102,9 +110,10 @@ def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, 
     _check_free(db, matched)
     _check_saved_cover(db, matched)
     _check_saved_contracts(db, matched)
+    _check_amounts(db, matched)
     for found in matched:
         _status(found, can_release)
-    return Preview(matched, asked)
+    return Preview(matched, asked, _records(db, matched))
 
 
 def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, str]):
@@ -351,6 +360,45 @@ def _check_saved_contracts(db: Session, matched: list[PreviewRow]) -> None:
             if contract.billed_to_id != found.payer_id:
                 row.wrong("billed_to", f"Contract {contract.number} has another payer")
             found.notes.append(f"Joins contract {contract.number}")
+
+
+def _check_amounts(db: Session, matched: list[PreviewRow]) -> None:
+    """The rows of one contract, with what it holds already, must fit the largest amount that can be saved."""
+    contracts: dict[tuple, list[PreviewRow]] = defaultdict(list)
+    for found in matched:
+        if found.row.situation in CONTRACT and found.status == "ready":
+            client = found.client_id or clean_name(found.row.client)
+            contracts[(client, reference_key(found.row))].append(found)
+    for rows in contracts.values():
+        if any(f.row.situation == "hrflow_invoice" or f.row.amount is None for f in rows):
+            continue  # such a contract has no total
+        saved = db.get(Agreement, rows[0].agreement_id) if rows[0].agreement_id else None
+        if saved and saved.pricing == "from_invoice":
+            continue
+        if sum((f.row.amount for f in rows), (saved.total or 0) if saved else 0) > MAX_AMOUNT:
+            for found in rows:
+                found.row.wrong("amount", "The amounts of this contract together are too large")
+
+
+def _records(db: Session, matched: list[PreviewRow]) -> list:
+    """The saved product lines, cover, contracts and open manager requests that the rows meet, as they are now."""
+    lines = clients.lines_at(db, {f.site_id for f in matched if f.site_id})
+    found_lines = sorted([*key, line.id, line.bought, line.distributor_id, line.installed_on]
+                         for key, line in lines.items())
+    sites = set().union(*(f.site_family for f in matched)) if matched else set()
+    cover = db.execute(select(Entitlement.id, Entitlement.version).where(
+        or_(Entitlement.site_id.in_(sites), Entitlement.guard_site_id.in_(sites))).order_by(Entitlement.id)).all()
+    contracts = db.execute(select(Agreement.id, Agreement.version).where(
+        Agreement.client_id.in_({f.client_id for f in matched if f.client_id}),
+        Agreement.external_ref.is_not(None)).order_by(Agreement.id)).all()
+    requests = db.execute(
+        select(ManagerRequest.id, ManagerRequest.version, ManagerRequestTarget.entitlement_id,
+               ManagerRequestTarget.entitlement_version, Entitlement.version)
+        .join(ManagerRequestTarget, ManagerRequestTarget.request_id == ManagerRequest.id)
+        .join(Entitlement, Entitlement.id == ManagerRequestTarget.entitlement_id)
+        .where(ManagerRequest.status == "open", ManagerRequest.agreement_id.in_([c.id for c in contracts]))
+        .order_by(ManagerRequest.id, ManagerRequestTarget.entitlement_id)).all()
+    return [found_lines, [list(r) for r in cover], [list(r) for r in contracts], [list(r) for r in requests]]
 
 
 def _status(found: PreviewRow, can_release: bool) -> None:

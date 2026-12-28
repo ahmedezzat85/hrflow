@@ -145,6 +145,7 @@ Defaults until the owner says otherwise:
 - A row cannot join a contract that is a proposed deal again or is being ended early.
 - Without every amount, or with an invoice in HRFlow, an imported contract has no total yet.
 - An import that adds a client, site or product, or fills in a saved product line, also needs `contracts.client.write`, as the screens do. Without it nothing is saved (403).
+- "Covered" on the result means covered that day at the site; cover that begins later or has ended is not counted.
 
 For the tests of CON-12: a joined subscription product that is missing on the destination is a transfer, not a new sale, so no cloud cover is created for it. When both lines cover today and one ends today, the move can be tried again only from the next day in the destination's time zone; test this with a chain of two moves.
 

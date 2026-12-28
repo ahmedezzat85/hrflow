@@ -93,6 +93,24 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
     return Started(tuple(started), tuple(expired))
 
 
+def cap_graces(db: Session, line_ids) -> None:
+    """The same rule for cover that did not start through `start_cover`: at these product lines, grace ends where
+    standing cover that is active begins, whichever of the two was saved first. The caller holds the client's lock."""
+    lines = clients.cover_lines(db, set(line_ids))
+    family = {member for line in lines.values() for member in line.family}
+    saved = db.scalars(select(Entitlement).where(
+        Entitlement.client_product_id.in_(family), Entitlement.status == "active",
+        Entitlement.kind.in_(STANDING_KINDS)).order_by(Entitlement.covered_from, Entitlement.id)).all()
+    graces = db.scalars(select(Entitlement).where(
+        Entitlement.client_product_id.in_(family), Entitlement.kind == "grace", Entitlement.status != "cancelled")
+        .order_by(Entitlement.id).with_for_update()).all()
+    for line in lines.values():
+        for renewal in saved:
+            if renewal.client_product_id in line.family:
+                cap_grace(graces, line, renewal)
+    db.flush()
+
+
 def cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
     """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back."""
     last_day = renewal.covered_from - dt.timedelta(days=1)

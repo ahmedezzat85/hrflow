@@ -7,9 +7,12 @@ A row whose client, contract or cover is saved already is skipped. A row paid af
 line and receipt, and no cover.
 """
 import datetime as dt
+import hashlib
+import json
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass
+from contextlib import nullcontext
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Callable
 
@@ -25,9 +28,9 @@ from app.contracts.cover import today_in
 from app.contracts.free_year import free_year_end
 from app.contracts.import_preview import Preview, PreviewRow, payload_hash, preview, reference_key, seen_token
 from app.contracts.import_rows import CONTRACT, ImportRow
-from app.contracts.models import (STANDING_KINDS, Agreement, AgreementLine, Entitlement, ImportBatch,
-                                  ImportRow as Receipt, ManagerRequest, ManagerRequestTarget)
-from app.contracts.starting import start_cover
+from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
+                                  ManagerRequest, ManagerRequestTarget)
+from app.contracts.starting import cap_graces, start_cover
 
 _ONE_AT_A_TIME = 0x494D504F5254  # the key of the database lock that imports share
 SKIPPED = ("already_here", "changed")
@@ -67,15 +70,19 @@ class _Row:
 
 
 def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]], choices: dict[str, str], seen: str,
-        *, can_release: bool, can_edit_clients: bool) -> None:
-    """Saves the file as batch `batch_id`, made by the browser: a second press finds it saved. `read` gives the rows
-    afresh each time, because checking writes its findings on them. The caller commits."""
+        *, can_release: bool, can_edit_clients: bool) -> dict:
+    """Saves the file as batch `batch_id`, made by the browser, and returns the result (a `Result` as a dict). A second
+    press of the same request gets the first answer again. `read` gives the rows afresh each time, because checking
+    writes its findings on them. The caller commits."""
     db.execute(select(func.pg_advisory_xact_lock(_ONE_AT_A_TIME)))
     person = context.current_actor().person_id
+    asked = hashlib.sha256(json.dumps([sha, sorted(choices.items()), seen]).encode()).hexdigest()
     if saved := db.get(ImportBatch, batch_id):
-        if (saved.imported_by, saved.file_sha256) != (person, sha):
+        first = db.scalar(select(Event.detail).where(Event.kind == "imported", Event.actor_id == person,
+                                                     Event.detail["batch"].astext == batch_id))
+        if saved.imported_by != person or not first or first["request"] != asked:
             raise OutOfDate
-        return
+        return first["result"]
     found = preview(db, read(), choices, can_release=can_release)
     named = {i for f in found.rows for i in (f.client_id, f.payer_id, f.distributor_id) if i}
     for client_id in sorted(named):
@@ -85,14 +92,17 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
             raise OutOfDate from None
     db.expire_all()
     found = preview(db, read(), choices, can_release=can_release)
-    if seen_token(found) != seen:
+    if seen_token(found, sha, choices) != seen:
         raise OutOfDate
     if any(f.status == "error" for f in found.rows) or any(c.chosen is None for c in found.choices):
         raise HasErrors
-    _save(db, batch_id, sha, found, can_edit_clients)
+    result = asdict(_save(db, batch_id, sha, found, can_edit_clients))
+    # The request and its answer, kept as they were: what is saved may change afterwards.
+    events.record(db, "imported", detail={"batch": batch_id, "request": asked, "result": result})
+    return result
 
 
-def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients: bool) -> None:
+def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients: bool) -> "Result":
     person = context.current_actor().person_id
     statuses = [f.status for f in found.rows]
     skipped, waiting = sum(s in SKIPPED for s in statuses), statuses.count("waits_for_manager")
@@ -103,9 +113,11 @@ def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients
     if _save_records(db, rows) and not can_edit_clients:
         raise MayNotEditClients  # nothing is committed
     contracts = _save_contracts(db, batch_id, rows)
-    _save_cover(db, batch_id, rows, contracts)
-    _start(db, rows)
-    _ask_managers(db, rows)
+    agreement_of = {i.agreement_line_id: agreement_id for agreement_id, items in contracts.items() for i in items}
+    _save_cover(db, batch_id, rows, contracts, agreement_of)
+    _start(db, rows, agreement_of)
+    cap_graces(db, {i.line_id for i in rows if i.source or (i.cover and i.row.situation in WITHOUT_CONTRACT)})
+    _ask_managers(db, rows, agreement_of)
     _history(db, rows, contracts)
     for item in rows:
         _receipt(db, batch_id, item)
@@ -116,6 +128,7 @@ def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients
                            source_client=clean_name(f.row.client)[:255], source_site=clean_name(f.row.site)[:255],
                            payload_hash=payload_hash(f)))
     db.flush()
+    return _result(db, batch_id, rows, statuses)
 
 
 def _save_records(db: Session, rows: list[_Row]) -> bool:
@@ -208,8 +221,10 @@ def _save_contracts(db: Session, batch_id: str, rows: list[_Row]) -> dict[str, l
     return contracts
 
 
-def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[str, list[_Row]]) -> None:
-    """The cover of each row as it stands before anything starts it. What waits for a manager gives no cover yet."""
+def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[str, list[_Row]],
+                agreement_of: dict[str, str]) -> None:
+    """The cover of each row as it stands before anything starts it. What waits for a manager gives no cover yet. What
+    a manager's own import gives is a decision for each grant, with its reason and the exact cover."""
     lines = clients.cover_lines(db, {item.line_id for item in rows})
     person = context.current_actor().person_id
 
@@ -217,62 +232,59 @@ def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[st
         guard_site_id, guard_from = deals.guard_of(lines[item.line_id], end)
         if status == "active":
             more = {"covered_from": start, "start_kind": "direct"} | more
-        cover = Entitlement(
-            id=str(uuid.uuid4()), client_product_id=item.line_id, site_id=item.site_id,
-            product_id=item.found.product_id, guard_site_id=guard_site_id, guard_from=guard_from, kind=kind,
-            start_date=start, end_date=end, status=status, import_batch_id=batch_id, created_by=person, **more)
+        cover = Entitlement(**{"id": str(uuid.uuid4())} | more,
+            client_product_id=item.line_id, site_id=item.site_id, product_id=item.found.product_id,
+            guard_site_id=guard_site_id, guard_from=guard_from, kind=kind, start_date=start, end_date=end,
+            status=status, import_batch_id=batch_id, created_by=person)
         db.add(cover)
         return cover
+
+    def grant(item: _Row, kind: str, cover_id: str, start: dt.date, end: dt.date | None):
+        if item.waits:
+            return nullcontext()
+        return events.decision(db, kind, item.row.reason, client_id=item.client_id,
+                               agreement_id=agreement_of.get(item.agreement_line_id),
+                               agreement_line_id=item.agreement_line_id, entitlement_id=cover_id,
+                               detail={"start_date": start, "end_date": end})
 
     direct = []
     for item in rows:
         row = item.row
-        given = "pending_approval" if item.waits else "active"
         if row.situation == "grace":
-            item.source = add(item, "annual", row.start_date, row.end_date, given,
-                              agreement_line_id=item.agreement_line_id)
+            given = "pending_approval" if item.waits else "active"
+            cover_id, start = str(uuid.uuid4()), row.end_date + dt.timedelta(days=1)
+            with grant(item, "grace_given", cover_id, start, row.grace_end_date):
+                item.source = add(item, "annual", row.start_date, row.end_date, given,
+                                  agreement_line_id=item.agreement_line_id)
+                db.flush()  # the grace names its source, which must be there first
+                item.cover = add(item, "grace", start, row.grace_end_date, given, id=cover_id,
+                                 grace_for_id=item.source.id)
         elif row.situation in CONTRACT:
             if not row.no_cover:
                 item.cover = add(item, "annual", row.start_date, row.end_date, "waiting",
                                  agreement_line_id=item.agreement_line_id)
         else:
             direct.append(item)
-    db.flush()  # a grace names its source, which must be there first
-    for item in rows:
-        row = item.row
-        if item.source:
-            renewed = db.scalar(select(func.min(Entitlement.covered_from)).where(
-                Entitlement.client_product_id.in_(lines[item.line_id].family), Entitlement.kind.in_(STANDING_KINDS),
-                Entitlement.status == "active", Entitlement.start_date > row.end_date,
-                Entitlement.start_date <= row.grace_end_date))  # a renewal saved before replaces the grace
-            item.cover = add(item, "grace", row.end_date + dt.timedelta(days=1), row.grace_end_date,
-                             item.source.status, grace_for_id=item.source.id,
-                             capped_on=renewed - dt.timedelta(days=1) if renewed else None)
     db.flush()
     for agreement_id, items in contracts.items():
         if any(i.source and not i.waits for i in items):
             db.get(Agreement, agreement_id).status = "active"
-    # Cover without a contract: a manager's cloud or free cover is a decision of its own, each with its reason.
+    # Cover without a contract.
     for item in direct:
         row = item.row
         if row.situation == "free_first_year":
             item.cover = add(item, row.situation, row.start_date, free_year_end(row.start_date), "active")
             continue
         start = row.start_date or today_in(lines[item.line_id].time_zone)
-        if item.waits:
-            item.cover = add(item, row.situation, start, row.end_date, "pending_approval")
-            continue
-        kind = "cloud_set" if row.situation == "cloud" else "free_given"
-        with events.decision(db, kind, row.reason, client_id=item.client_id,
-                             detail={"start_date": start, "end_date": row.end_date}):
-            item.cover = add(item, row.situation, start, row.end_date, "active")
+        cover_id = str(uuid.uuid4())
+        with grant(item, "cloud_set" if row.situation == "cloud" else "free_given", cover_id, start, row.end_date):
+            item.cover = add(item, row.situation, start, row.end_date,
+                             "pending_approval" if item.waits else "active", id=cover_id)
     db.flush()
 
 
-def _start(db: Session, rows: list[_Row]) -> None:
+def _start(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
     """Paid outside HRFlow: covered from the day of payment. Released early by a manager: from today."""
-    agreement_of = dict(db.execute(select(AgreementLine.id, AgreementLine.agreement_id).where(
-        AgreementLine.id.in_([i.agreement_line_id for i in rows if i.agreement_line_id]))).all())
     paid: dict[tuple, set[str]] = defaultdict(set)
     for item in rows:
         if item.row.situation == "paid_outside" and item.cover:
@@ -287,12 +299,10 @@ def _start(db: Session, rows: list[_Row]) -> None:
                 start_cover(db, agreement_id, start_kind="release", line_ids={item.agreement_line_id})
 
 
-def _ask_managers(db: Session, rows: list[_Row]) -> None:
+def _ask_managers(db: Session, rows: list[_Row], agreement_of: dict[str, str]) -> None:
     """One open request for a contract and kind, naming exactly the cover it is about; without a contract, one for each
-    cover. A request still open on the contract is replaced by one that also names the new cover."""
-    lines = {i.agreement_line_id for i in rows if i.waits and i.agreement_line_id}
-    agreement_of = dict(db.execute(select(AgreementLine.id, AgreementLine.agreement_id)
-                                   .where(AgreementLine.id.in_(lines))).all())
+    cover. A request still open on the contract is replaced by one that also names the new cover. What it named before
+    keeps the version and dates that were asked about, so a later change is still seen by the manager's answer."""
     wanted: dict[tuple, list[_Row]] = defaultdict(list)
     for item in rows:
         if not item.waits:
@@ -302,16 +312,18 @@ def _ask_managers(db: Session, rows: list[_Row]) -> None:
         wanted[(agreement_id, kind, None if agreement_id else item.cover.id)].append(item)
     person, now = context.current_actor().person_id, dt.datetime.now(dt.timezone.utc)
     for (agreement_id, kind, _), items in wanted.items():
-        covers = [c for i in items for c in (i.source, i.cover) if c]
+        targets = {c.id: (c.version, c.start_date, c.end_date) for i in items for c in (i.source, i.cover) if c}
         reasons = list(dict.fromkeys(i.row.reason for i in items))
         old = agreement_id and db.scalar(select(ManagerRequest).where(
             ManagerRequest.agreement_id == agreement_id, ManagerRequest.kind == kind, ManagerRequest.status == "open")
             .with_for_update())
         if old:
-            covers += db.scalars(
-                select(Entitlement).join(ManagerRequestTarget, ManagerRequestTarget.entitlement_id == Entitlement.id)
-                .where(ManagerRequestTarget.request_id == old.id,
-                       Entitlement.status.in_(("waiting", "pending_approval")))).all()
+            for asked in db.scalars(
+                    select(ManagerRequestTarget)
+                    .join(Entitlement, Entitlement.id == ManagerRequestTarget.entitlement_id)
+                    .where(ManagerRequestTarget.request_id == old.id,
+                           Entitlement.status.in_(("waiting", "pending_approval")))):
+                targets[asked.entitlement_id] = (asked.entitlement_version, asked.proposed_start, asked.proposed_end)
             old.status, old.answered_at, old.answered_by = "closed", now, person
             old.answer_reason = "replaced by an import"
             reasons = list(dict.fromkeys([old.reason, *reasons]))
@@ -320,10 +332,9 @@ def _ask_managers(db: Session, rows: list[_Row]) -> None:
                                  reason="; ".join(reasons), asked_by=person)
         db.add(request)
         db.flush()
-        for cover in covers:
-            db.add(ManagerRequestTarget(request_id=request.id, entitlement_id=cover.id,
-                                        entitlement_version=cover.version, proposed_start=cover.start_date,
-                                        proposed_end=cover.end_date))
+        for cover_id, (version, start, end) in targets.items():
+            db.add(ManagerRequestTarget(request_id=request.id, entitlement_id=cover_id, entitlement_version=version,
+                                        proposed_start=start, proposed_end=end))
         if kind == "release":
             events.record(db, "release_asked", note=request.reason, client_id=items[0].client_id,
                           agreement_id=agreement_id)
@@ -370,21 +381,23 @@ class Result:
     without_contract: int
 
 
-def result_of(db: Session, batch_id: str) -> Result:
-    """What the batch saved, read from its receipts, so that a repeated press answers the same."""
-    found = db.execute(select(Receipt.result, Receipt.situation, Receipt.client_product_id, Entitlement.status)
-                       .outerjoin(Entitlement, Entitlement.id == Receipt.entitlement_id)
-                       .where(Receipt.batch_id == batch_id)).all()
-    waiting = [r for r in found if r.result == "waiting"]
-    created = [r for r in found if r.result == "created"]
-    uncovered = [r for r in created if r.status != "active"]
-    owners = clients.line_clients(db, {r.client_product_id for r in uncovered})
-    names = clients.client_names(db, set(owners.values()))
+def _covered_today(cover: Entitlement | None, time_zone: str) -> bool:
+    if cover is None or cover.status != "active":
+        return False
+    last = min(cover.end_date or dt.date.max, cover.capped_on or dt.date.max)
+    return cover.covered_from <= today_in(time_zone) <= last
+
+
+def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str]) -> Result:
+    """What was saved, as of today at each site: cover that begins later is not counted as covered."""
+    lines = clients.cover_lines(db, {item.line_id for item in rows})
+    created = [i for i in rows if not i.waits]
+    uncovered = [i for i in created if not _covered_today(i.cover, lines[i.line_id].time_zone)]
+    names = clients.client_names(db, {i.client_id for i in uncovered})
     return Result(
-        imported=len(created) + len(waiting), covered=len(created) - len(uncovered),
-        waiting_for_manager=len(waiting), not_covered_yet=len(uncovered),
-        not_covered_clients=sorted(set(names.values())),
-        already_here=sum(r.result == "already_here" for r in found), changed=sum(r.result == "changed" for r in found),
+        imported=len(rows), covered=len(created) - len(uncovered), waiting_for_manager=len(rows) - len(created),
+        not_covered_yet=len(uncovered), not_covered_clients=sorted(set(names.values())),
+        already_here=statuses.count("already_here"), changed=statuses.count("changed"),
         contracts_created=db.scalar(select(func.count()).select_from(Agreement).where(
             Agreement.import_batch_id == batch_id)),
-        without_contract=sum(r.situation in WITHOUT_CONTRACT for r in created + waiting))
+        without_contract=sum(i.row.situation in WITHOUT_CONTRACT for i in rows))

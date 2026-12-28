@@ -116,7 +116,8 @@ def _sheet(data: bytes) -> list:
 
 @router.post("/preview", response_model=PreviewAnswer)
 def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(WRITE)):
-    rows = check_rows(_sheet(_data(body)), CURRENCIES, together=False)
+    data = _data(body)
+    rows = check_rows(_sheet(data), CURRENCIES, together=False)
     with request.app.state.sessions() as db:  # never committed
         try:
             found = preview(db, rows, body.choices, can_release=RELEASE in who.permissions)
@@ -133,7 +134,7 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
     for row in answer:
         counts[row.status] = counts.get(row.status, 0) + 1
     return PreviewAnswer(
-        rows=answer, counts=counts, seen=seen_token(found),
+        rows=answer, counts=counts, seen=seen_token(found, hashlib.sha256(data).hexdigest(), body.choices),
         choices=[Choice(key=c.key, name=c.name, rows=c.rows, chosen=c.chosen,
                         options=[Option(id=o.id, name=o.name, city=o.city) for o in c.options])
                  for c in found.choices])
@@ -145,7 +146,7 @@ def import_file(body: ImportRequest, request: Request, who: SignedIn = Depends(W
     sheet = _sheet(data)
     with request.app.state.sessions() as db:
         try:
-            import_save.run(db, body.id, hashlib.sha256(data).hexdigest(),
+            result = import_save.run(db, body.id, hashlib.sha256(data).hexdigest(),
                             lambda: check_rows(sheet, CURRENCIES, together=False), body.choices, body.seen,
                             can_release=RELEASE in who.permissions,
                             can_edit_clients=EDIT_CLIENTS in who.permissions)
@@ -158,4 +159,4 @@ def import_file(body: ImportRequest, request: Request, who: SignedIn = Depends(W
                                                         "you may not do. Ask someone who can.")
         except import_save.HasErrors:
             raise HTTPException(status_code=422, detail="Some rows still have a problem.")
-        return ImportAnswer(**vars(import_save.result_of(db, body.id)))
+        return ImportAnswer(**result)
