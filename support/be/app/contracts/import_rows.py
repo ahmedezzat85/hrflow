@@ -8,21 +8,24 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Sequence
+from typing import Callable, Sequence
+from zoneinfo import ZoneInfo
 
 from platform_kit.names import clean_name
 
+from app.contracts.free_year import free_year_end
 from app.contracts.import_file import ErrorValue, Formula, SheetRow
 from app.contracts.import_template import COLUMNS, SITUATIONS, TITLES
+from app.contracts.prices import MAX_AMOUNT, amount
 
 CONTRACT = ("hrflow_invoice", "paid_outside", "part_paid", "grace", "not_invoiced")  # lines of a yearly contract
 RELEASABLE = ("hrflow_invoice", "part_paid", "not_invoiced")
 NEEDS_REASON = ("grace", "cloud", "free")
 GRACE_DAYS = 30
+CAIRO = ZoneInfo("Africa/Cairo")  # the time zone of a site that is not saved yet
 _LONGEST = {"contract_reference": 100, "reference": 100, "reason": 500}  # other texts: 255, as the names of clients
 _NUMBER = re.compile(r"(\d{1,3}(,\d{3})+|\d+)(\.\d+)?")
 _DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d %b %Y", "%d %B %Y")  # day before month
-_MAX_AMOUNT = Decimal("999999999999.99")
 
 
 @dataclass(frozen=True)
@@ -62,12 +65,38 @@ class ImportRow:
         self.problems.append(Problem(TITLES.get(key), message))
 
 
-def check_rows(sheet_rows: Sequence[SheetRow], currencies: Sequence[str]) -> list[ImportRow]:
+def check_rows(sheet_rows: Sequence[SheetRow], currencies: Sequence[str], *, together: bool = True) -> list[ImportRow]:
+    """``together=False`` leaves out the checks between rows, for a caller that runs ``check_together`` itself."""
     rows = [_read(sheet_row, currencies) for sheet_row in sheet_rows]
-    _check_same_row_twice(rows)
-    _check_one_contract(rows)
-    _check_overlaps(rows)
+    if together:
+        check_together(rows)
     return rows
+
+
+@dataclass(frozen=True)
+class Who:
+    """Which client, site, product and payer a row means: the typed names, or saved records once they are known."""
+
+    client: object
+    site: object
+    product: object
+    payer: object
+    today: date  # at the site
+
+
+def cairo_today() -> date:
+    return datetime.now(CAIRO).date()
+
+
+def by_name(row: ImportRow) -> Who:
+    return Who(*(clean_name(value) for value in (row.client, row.site, row.product, row.payer)), cairo_today())
+
+
+def check_together(rows: Sequence[ImportRow], who: Callable[[ImportRow], Who] = by_name) -> None:
+    """The checks between rows: the same row twice, one contract, and overlapping cover."""
+    _check_same_row_twice(rows, who)
+    _check_one_contract(rows, who)
+    _check_overlaps(rows, who)
 
 
 def _text(value: object) -> str:
@@ -98,11 +127,9 @@ def _amount(value: object) -> Decimal:
         number = Decimal(repr(value))  # the shortest writing of the cell's number; no sums are done in floating point
     elif isinstance(value, str) and _NUMBER.fullmatch(value.strip()):
         number = Decimal(value.strip().replace(",", ""))
-    if number is None or not number.is_finite() or not 0 <= number <= _MAX_AMOUNT:
+    if number is None or not number.is_finite() or not 0 <= number <= MAX_AMOUNT:
         raise ValueError("Not an amount. Type digits only, for example 90000 or 90,000.50")
-    if number != number.quantize(Decimal("0.01")):
-        raise ValueError("At most two decimals")
-    return number.quantize(Decimal("0.01")).copy_abs()
+    return amount(number)  # the rule of CON-2: exact, at most two decimals
 
 
 def _read(sheet_row: SheetRow, currencies: Sequence[str]) -> ImportRow:
@@ -210,31 +237,28 @@ def _check_fields(row: ImportRow, unreadable: set[str]) -> None:
         not_used("reason")
 
 
-def _name(*values: str | None) -> tuple[str, ...]:
-    return tuple(clean_name(value) for value in values)
-
-
-def _check_same_row_twice(rows: list[ImportRow]) -> None:
+def _check_same_row_twice(rows: Sequence[ImportRow], who) -> None:
     first: dict[tuple, int] = {}
     for row in rows:
         if not (row.client and row.site and row.product):
             continue
-        key = (*_name(row.client, row.site, row.product, row.contract_reference), row.start_date)
+        it = who(row)
+        key = (it.client, it.site, it.product, clean_name(row.contract_reference), row.start_date)
         if key in first:
             row.wrong(None, f"The same client, site, product, reference and start date as row {first[key]}")
         first.setdefault(key, row.number)
 
 
-def _check_one_contract(rows: list[ImportRow]) -> None:
+def _check_one_contract(rows: Sequence[ImportRow], who) -> None:
     """Rows of one client with one reference are one contract: one currency and one payer."""
     currencies: dict[tuple, ImportRow] = {}
     payers: dict[tuple, ImportRow] = {}
     for row in rows:
         if row.situation not in CONTRACT or not (row.client and row.contract_reference):
             continue
-        contract = _name(row.client, row.contract_reference)
+        contract = (who(row).client, clean_name(row.contract_reference))
         first = payers.setdefault(contract, row)
-        if clean_name(first.payer) != clean_name(row.payer):
+        if who(first).payer != who(row).payer:
             row.wrong("billed_to", f"One contract has one payer; row {first.number} names another")
         if row.currency:
             first = currencies.setdefault(contract, row)
@@ -242,18 +266,38 @@ def _check_one_contract(rows: list[ImportRow]) -> None:
                 row.wrong("currency", f"One contract has one currency; row {first.number} has {first.currency}")
 
 
-def _check_overlaps(rows: list[ImportRow]) -> None:
-    """Two rows cannot cover the same product at a site on the same day. A row with no end date goes on for ever, except
-    the free first year, whose end the cover rules work out: here only its first day is compared."""
-    places: dict[tuple, list[ImportRow]] = defaultdict(list)
+def last_day(row: ImportRow, start: date) -> date:
+    """The last day a row starting on ``start`` covers; ``date.max`` when it has no end."""
+    if row.situation == "free_first_year":
+        return free_year_end(start)
+    return row.end_date or date.max
+
+
+def period(row: ImportRow, today: date) -> tuple[date, date] | None:
+    """The days a row covers, for the checks of overlap and history; None when it covers no day.
+
+    Free cover with no start date starts today.
+    """
+    start = row.start_date or (today if row.situation == "free" else None)
+    if row.situation is None or row.no_cover or start is None or last_day(row, start) < start:
+        return None
+    return start, last_day(row, start)
+
+
+def _check_overlaps(rows: Sequence[ImportRow], who) -> None:
+    """Two rows cannot cover the same product at a site on the same day, and a free first year comes before all."""
+    places: dict[tuple, list[tuple[date, int, date, ImportRow]]] = defaultdict(list)
     for row in rows:
-        if row.client and row.site and row.product and row.situation and row.start_date:
-            places[_name(row.client, row.site, row.product)].append(row)
+        if row.client and row.site and row.product:
+            it = who(row)
+            if days := period(row, it.today):
+                places[(it.client, it.site, it.product)].append((days[0], row.number, days[1], row))
     for same in places.values():
         furthest: tuple[date, ImportRow] | None = None  # the latest last day so far, and its row
-        for row in sorted(same, key=lambda r: (r.start_date, r.number)):
-            last = row.end_date or (row.start_date if row.situation == "free_first_year" else date.max)
-            if furthest and row.start_date <= furthest[0]:
+        for start, _, end, row in sorted(same, key=lambda entry: entry[:2]):
+            if furthest and start <= furthest[0]:
                 row.wrong("start_date", f"Cover overlaps row {furthest[1].number} for this product and site")
-            if furthest is None or last > furthest[0]:
-                furthest = (last, row)
+            elif furthest and row.situation == "free_first_year":
+                row.wrong("situation", f"Row {furthest[1].number} covers this product earlier, so there is no free year")
+            if furthest is None or end > furthest[0]:
+                furthest = (end, row)

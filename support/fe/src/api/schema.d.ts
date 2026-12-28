@@ -470,6 +470,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check File */
+        post: operations["check_file_api_contracts_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Template */
+        get: operations["template_api_contracts_import_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -682,6 +716,19 @@ export interface components {
             minutes_ago?: number | null;
             /** Saved By */
             saved_by?: string | null;
+        };
+        /** Choice */
+        Choice: {
+            /** Chosen */
+            chosen: string | null;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["Option"][];
+            /** Rows */
+            rows: number[];
         };
         /** Clash */
         Clash: {
@@ -1234,6 +1281,42 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
+        /** Option */
+        Option: {
+            /** City */
+            city: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PreviewAnswer */
+        PreviewAnswer: {
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Rows */
+            rows: components["schemas"]["Row"][];
+        };
+        /** PreviewRequest */
+        PreviewRequest: {
+            /** Choices */
+            choices?: {
+                [key: string]: string;
+            };
+            /** File */
+            file: string;
+        };
+        /** Problem */
+        Problem: {
+            /** Column */
+            column: string | null;
+            /** Message */
+            message: string;
+        };
         /** Product */
         Product: {
             /** Code */
@@ -1297,6 +1380,35 @@ export interface components {
             owner_id?: string | null;
             /** Version */
             version: number;
+        };
+        /** Row */
+        Row: {
+            /** Amount */
+            amount: string | null;
+            /** Client */
+            client: string | null;
+            /** Currency */
+            currency: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Notes */
+            notes: string[];
+            /** Number */
+            number: number;
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** Product */
+            product: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Site */
+            site: string | null;
+            /** Situation */
+            situation: string | null;
+            /** Start Date */
+            start_date: string | null;
+            /** Status */
+            status: string;
         };
         /** SeenVersion */
         SeenVersion: {
@@ -2502,6 +2614,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_file_api_contracts_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    template_api_contracts_import_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
                 };
             };
         };

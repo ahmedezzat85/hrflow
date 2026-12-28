@@ -65,6 +65,7 @@ def create_app(
     app.include_router(clients.product_router)
     app.include_router(clients.record_router)
     app.include_router(contracts.router)
+    app.include_router(contracts.import_router)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     expected = head_revision()
 
