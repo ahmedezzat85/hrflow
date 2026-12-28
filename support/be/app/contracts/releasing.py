@@ -1,8 +1,9 @@
 """Early release (CON-5a): a manager starts a contract's waiting cover before payment, or an officer asks for it.
 
 A release covers **everything that waits** on the contract: the whole contract the first time, later the lines added
-since. **Answering a request** releases only what the person asking saw, and only while it is still as it was. "Keep
-waiting" answers a request and changes no cover.
+since. A request is **accepted** only when every cover it names is still waiting, as the person asking saw it, and can
+still be released; answering "release" then releases exactly those. A release that does not name the request closes it
+when it no longer holds. "Keep waiting" answers a request and changes no cover.
 
 Each function takes the client's lock, then the contract's, and only then changes anything. The caller commits; a
 refusal leaves nothing behind.
@@ -34,6 +35,7 @@ class Waiting:
     product_name: str
     starts_on: dt.date  # today at the site, or the start date when that is later
     end_date: dt.date
+    asked: bool  # the open request names it
 
 
 @dataclass(frozen=True)
@@ -42,7 +44,7 @@ class Asked:
     reason: str
     by: str | None  # a name, when we know it
     at: dt.datetime
-    out_of_date: bool  # what was asked for has changed since: it cannot be accepted as it stands
+    out_of_date: bool  # what was asked for has changed or ended since: it cannot be accepted
 
 
 @dataclass(frozen=True)
@@ -113,14 +115,16 @@ def _open_request(db: Session, agreement_id: str) -> ManagerRequest | None:
         ManagerRequest.status == "open").with_for_update().execution_options(populate_existing=True))
 
 
-def _asked_for(db: Session, request: ManagerRequest, covers: list[Entitlement]) -> list[Entitlement] | None:
-    """The covers the request names, or None when one of them is no longer waiting as it was."""
-    now = {cover.id: cover for cover in covers if cover.status == "waiting"}
-    targets = db.execute(select(ManagerRequestTarget.entitlement_id, ManagerRequestTarget.entitlement_version)
-                         .where(ManagerRequestTarget.request_id == request.id)).all()
-    if any(cover_id not in now or now[cover_id].version != version for cover_id, version in targets):
-        return None
-    return [now[cover_id] for cover_id, _ in targets]
+def _targets(db: Session, request: ManagerRequest) -> dict[str, int]:
+    """The covers the request names, each with the version the person asking saw."""
+    return dict(db.execute(select(ManagerRequestTarget.entitlement_id, ManagerRequestTarget.entitlement_version)
+                           .where(ManagerRequestTarget.request_id == request.id)).all())
+
+
+def _still_holds(targets: dict[str, int], releasable: list[Entitlement]) -> bool:
+    """Whether every cover named can still be released, unchanged."""
+    now = {cover.id: cover.version for cover in releasable}
+    return all(now.get(cover_id) == version for cover_id, version in targets.items())
 
 
 def _answer(request: ManagerRequest, status: str, why: str) -> None:
@@ -146,25 +150,34 @@ def release(db: Session, agreement_id: str, version: int, reason: str, request_i
     agreement = _locked(db, agreement_id, version)
     why = _why(reason)
     covers = _covers(db, agreement_id)
+    releasable = [cover for cover, _ in _releasable(db, covers)]
     request = _open_request(db, agreement_id)
+    targets = {} if request is None else _targets(db, request)
+    holds = request is not None and _still_holds(targets, releasable)
     line_ids = None
     if request_id is not None:
         if request is None or request.id != request_id:
             raise deals.Refused("already answered")
-        asked = _asked_for(db, request, covers)
-        if asked is None:
+        if not holds:
             raise deals.Refused("request is out of date")
-        line_ids = {cover.agreement_line_id for cover in asked}
-    if not _releasable(db, covers):
+        line_ids = {cover.agreement_line_id for cover in releasable if cover.id in targets}
+    if not releasable:
         raise deals.Refused("nothing to release")
     detail: dict = {}
     with events.decision(db, "released", why, detail=detail, client_id=agreement.client_id,
                          agreement_id=agreement_id):
-        started = start_cover(db, agreement_id, start_kind="release", line_ids=line_ids, seen_version=version).started
+        started = set(start_cover(db, agreement_id, start_kind="release", line_ids=line_ids,
+                                  seen_version=version).started)
+        # Midnight may pass between looking and starting: an accepted request has all it named started, or nothing.
+        if request_id is not None and started != set(targets):
+            raise deals.Refused("request is out of date")
         if not started:
             raise deals.Refused("nothing to release")
-        if request is not None:  # a release without naming it starts all that waits, so it answers it too
-            _answer(request, "accepted", why)
+        if request is not None:
+            accepted = holds and set(targets) <= started
+            _answer(request, "accepted" if accepted else "closed", why)
+            if accepted:
+                detail["request_id"] = request.id
         detail.update(_facts(db, agreement, [cover for cover in covers if cover.id in started]))
 
 
@@ -175,7 +188,10 @@ def ask(db: Session, agreement_id: str, version: int, reason: str) -> None:
     _lock_client(db, agreement_id)  # before looking: the second of two presses at once waits for the first
     found = _open_request(db, agreement_id)
     if found is not None and (found.asked_by, found.reason) == (person_id, why):
-        return  # a second press
+        # A second press, only if what would be asked for now is what was asked for, as it was.
+        now = {cover.id: cover.version for cover, _ in _releasable(db, _covers(db, agreement_id))}
+        if _targets(db, found) == now:
+            return
     agreement = _locked(db, agreement_id, version)
     why = _why(why)
     if _open_request(db, agreement_id) is not None:
@@ -190,7 +206,7 @@ def ask(db: Session, agreement_id: str, version: int, reason: str) -> None:
     db.add_all(ManagerRequestTarget(request_id=request.id, entitlement_id=cover.id, entitlement_version=cover.version)
                for cover in waiting)
     events.record(db, "release_asked", note=why, client_id=agreement.client_id, agreement_id=agreement_id,
-                  detail=_facts(db, agreement, waiting))
+                  detail=_facts(db, agreement, waiting) | {"request_id": request.id})
 
 
 def keep_waiting(db: Session, agreement_id: str, version: int, reason: str, request_id: str) -> None:
@@ -200,10 +216,12 @@ def keep_waiting(db: Session, agreement_id: str, version: int, reason: str, requ
     request = _open_request(db, agreement_id)
     if request is None or request.id != request_id:
         raise deals.Refused("already answered")
-    changes.touch_agreement(db, agreement_id, version)
-    detail = _facts(db, agreement, [cover for cover in _covers(db, agreement_id) if cover.status == "waiting"])
+    targets = _targets(db, request)
+    named = [cover for cover in _covers(db, agreement_id) if cover.id in targets]
+    detail = _facts(db, agreement, named) | {"request_id": request.id}
     with events.decision(db, "release_kept_waiting", why, detail=detail, client_id=agreement.client_id,
                          agreement_id=agreement_id):
+        changes.touch_agreement(db, agreement_id, version)
         _answer(request, "refused", why)
 
 
@@ -214,18 +232,20 @@ def state(db: Session, agreement_id: str) -> ReleaseState:
         raise deals.UnknownAgreement
     covers = _covers(db, agreement_id)
     releasable = _releasable(db, covers) if agreement.status in RUNNING else []
-    places = {line.id: place for line, place in deals.lines_of(db, agreement_id)}
-    waiting = sorted((Waiting(places[cover.agreement_line_id].site_name, places[cover.agreement_line_id].product_name,
-                              day, cover.end_date) for cover, day in releasable),
-                     key=lambda line: (line.site_name, line.product_name))
     requests = db.scalars(select(ManagerRequest).where(
         ManagerRequest.agreement_id == agreement_id, ManagerRequest.kind == "release")).all()
     open_one = next((r for r in requests if r.status == "open"), None)
     last = max((r for r in requests if r.status != "open"), key=lambda r: r.answered_at, default=None)
+    targets = {} if open_one is None else _targets(db, open_one)
+    places = {line.id: place for line, place in deals.lines_of(db, agreement_id)}
+    waiting = sorted((Waiting(places[cover.agreement_line_id].site_name, places[cover.agreement_line_id].product_name,
+                              day, cover.end_date, cover.id in targets) for cover, day in releasable),
+                     key=lambda line: (line.site_name, line.product_name))
     kept = last if waiting and open_one is None and last is not None and last.status == "refused" else None
     names = names_of(db, [open_one and open_one.asked_by, kept and kept.answered_by])
     return ReleaseState(
         agreement.version, any(cover.covered_from for cover in covers), waiting,
         None if open_one is None else Asked(open_one.id, open_one.reason, names.get(open_one.asked_by),
-                                            open_one.asked_at, _asked_for(db, open_one, covers) is None),
+                                            open_one.asked_at,
+                                            not _still_holds(targets, [cover for cover, _ in releasable])),
         None if kept is None else Kept(kept.answer_reason, names.get(kept.answered_by), kept.answered_at))

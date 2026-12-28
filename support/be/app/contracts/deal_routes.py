@@ -1,6 +1,7 @@
 """The browser API for deals and contracts (CON-1b). Reading needs `contracts.agreement.read`; saving a deal, moving
 it along and asking for an early release need `contracts.agreement.write`; releasing cover and answering such a request
-(CON-5a) need `contracts.cover.release`. Every answer is the contract as it is now.
+(CON-5a) need `contracts.cover.release`. All three of those also need the read right, as each
+answers with the contract and its prices. Every answer is the contract as it is now.
 
 A save that breaks a rule answers 422 with a fixed text the screens know; "not ready to agree" also names what is
 missing, "already covered" the cover that stands in the way. A save over someone else's answers 409.
@@ -107,6 +108,7 @@ class WaitingLine(BaseModel):
     product_name: str
     starts_on: dt.date
     end_date: dt.date
+    asked: bool
 
 
 class ReleaseRequest(BaseModel):
@@ -309,18 +311,18 @@ def read_release(agreement_id: str, request: Request, _who: SignedIn = Depends(R
             raise HTTPException(status_code=404, detail="not found")
 
 
-@router.post("/{agreement_id}/release", response_model=Deal, responses=ANSWERS)
+@router.post("/{agreement_id}/release", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
 def release_cover(agreement_id: str, new: Release, request: Request, _who: SignedIn = Depends(RELEASE)):
     return _save(request, agreement_id, lambda db: releasing.release(
         db, agreement_id, new.version, new.reason, new.request_id))
 
 
-@router.post("/{agreement_id}/release/ask", response_model=Deal, responses=ANSWERS)
+@router.post("/{agreement_id}/release/ask", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
 def ask_release(agreement_id: str, new: AskRelease, request: Request, _who: SignedIn = Depends(WRITE)):
     return _save(request, agreement_id, lambda db: releasing.ask(db, agreement_id, new.version, new.reason))
 
 
-@router.post("/{agreement_id}/release/keep-waiting", response_model=Deal, responses=ANSWERS)
+@router.post("/{agreement_id}/release/keep-waiting", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
 def keep_waiting(agreement_id: str, new: KeepWaiting, request: Request, _who: SignedIn = Depends(RELEASE)):
     return _save(request, agreement_id, lambda db: releasing.keep_waiting(
         db, agreement_id, new.version, new.reason, new.request_id))

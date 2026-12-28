@@ -5,6 +5,7 @@ import threading
 import pytest
 from sqlalchemy import select
 
+from app.contracts import releasing, starting
 from app.contracts.models import AgreementLine, Entitlement, Event, ManagerRequest
 from app.service import audit
 from tests.test_clients_editing import editor  # noqa: F401
@@ -16,8 +17,17 @@ from tests.test_contracts_deals import (LOOKER, OFFICER, READ, WRITE, _count, _n
 
 RELEASE = "contracts.cover.release"
 MANAGER = dict(OTHER, permissions=[READ, WRITE, RELEASE])
-TODAY = dt.date.today()
+TODAY = dt.date(2027, 3, 15)  # the sites' date in every test, whatever the date and zone of the machine
 START, END = TODAY - dt.timedelta(days=30), TODAY + dt.timedelta(days=300)
+
+
+@pytest.fixture(autouse=True)
+def site_date(monkeypatch):
+    """Today at every site. A test may move it."""
+    day = [TODAY]
+    for module in (releasing, starting):
+        monkeypatch.setattr(module, "today_in", lambda zone: day[0])
+    return day
 
 
 @pytest.fixture()
@@ -161,3 +171,68 @@ def test_two_managers_at_once_release_once(manager, app, hrflow, db, contract): 
         press.join(30)
     assert sorted(answers) == [200, 409]
     assert _count(db, Event, Event.kind == "released") == 1
+
+
+def test_the_contract_and_its_prices_are_not_answered_without_the_read_right(officer, app, hrflow, db,  # noqa: F811
+                                                                            contract):
+    deal = contract()
+    _ok(_do(officer, deal, "release/ask"))
+    state = _state(officer, deal)
+    body = {"version": state["version"], "reason": "Now", "request_id": state["request"]["id"]}
+    blind = _signed_in(app, hrflow, dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c5a1",
+                                         permissions=[WRITE, RELEASE]))
+    for path in ("release", "release/ask", "release/keep-waiting"):
+        assert blind.post(f"/api/agreements/{deal['id']}/{path}", json=body).status_code == 403, path
+    assert _covers(db, deal)[0].status == "waiting" and db.scalar(select(ManagerRequest.status)) == "open"
+
+
+def _change(db, cover, **days):  # noqa: F811
+    """A made-up correction of a cover: any change gives it a new version."""
+    with audit.reason(db, "made-up correction"):
+        cover.end_date += dt.timedelta(**days)
+    db.commit()
+
+
+def test_a_release_without_the_request_never_accepts_a_stale_one(officer, manager, db, contract):  # noqa: F811
+    deal = contract("A", "B")
+    ask = {"version": _state(officer, deal)["version"], "reason": "Please"}
+    _ok(officer.post(f"/api/agreements/{deal['id']}/release/ask", json=ask))
+    _change(db, _covers(db, deal)[0], days=-1)
+    # The same words again are no second press any more.
+    assert officer.post(f"/api/agreements/{deal['id']}/release/ask", json=ask).status_code == 409
+    assert _why(_do(officer, deal, "release/ask", reason="Please")) == "already asked"
+    _ok(_do(manager, deal))
+    request = db.scalar(select(ManagerRequest))
+    assert request.status == "closed"
+    assert "request_id" not in db.scalar(select(Event.detail).where(Event.kind == "released"))
+
+
+def test_a_request_with_a_cover_that_has_ended_cannot_be_accepted(officer, manager, db, site_date,  # noqa: F811
+                                                                  contract):
+    deal = contract("A", "B")
+    _change(db, _covers(db, deal)[0], days=-295)  # one ends five days from today
+    _ok(_do(officer, deal, "release/ask"))
+    site_date[0] = TODAY + dt.timedelta(days=10)
+    state = _state(manager, deal)
+    assert state["request"]["out_of_date"] and [line["asked"] for line in state["waiting"]] == [True]
+    assert _why(_do(manager, deal, request_id=state["request"]["id"])) == "request is out of date"
+    assert {c.status for c in _covers(db, deal)} == {"waiting"}
+    _ok(_do(manager, deal))
+    assert sorted(c.status for c in _covers(db, deal)) == ["active", "waiting"]
+    assert db.scalar(select(ManagerRequest.status)) == "closed"
+
+
+def test_the_answer_keep_waiting_records_what_was_asked_for(officer, manager, db, site_date, contract):  # noqa: F811
+    deal = contract("A", "B")
+    _change(db, _covers(db, deal)[0], days=-295)
+    site_date[0] = TODAY + dt.timedelta(days=10)  # one has ended: only the other is asked for
+    _ok(_do(officer, deal, "release/ask"))
+    site_date[0] = TODAY
+    state = _state(manager, deal)
+    assert sorted(line["asked"] for line in state["waiting"]) == [False, True]
+    request_id = state["request"]["id"]
+    _ok(_do(manager, deal, "release/keep-waiting", request_id=request_id))
+    detail = db.scalar(select(Event.detail).where(Event.kind == "release_kept_waiting"))
+    assert detail["request_id"] == request_id
+    asked_for = [cover.id for cover in _covers(db, deal) if cover.end_date == END]
+    assert [line["entitlement_id"] for line in detail["lines"]] == asked_for and len(asked_for) == 1

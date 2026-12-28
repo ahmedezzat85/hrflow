@@ -1714,6 +1714,8 @@ export interface components {
         };
         /** WaitingLine */
         WaitingLine: {
+            /** Asked */
+            asked: boolean;
             /**
              * End Date
              * Format: date

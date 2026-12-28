@@ -2776,6 +2776,10 @@
       },
       "WaitingLine": {
         "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "boolean"
+          },
           "end_date": {
             "format": "date",
             "title": "End Date",
@@ -2799,7 +2803,8 @@
           "site_name",
           "product_name",
           "starts_on",
-          "end_date"
+          "end_date",
+          "asked"
         ],
         "title": "WaitingLine",
         "type": "object"
