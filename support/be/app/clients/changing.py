@@ -7,7 +7,8 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit.names import clean_name
 
-from app.clients.models import Client
+from app.clients import guard
+from app.clients.models import Client, ClientProduct
 
 
 class UnknownClient(Exception):
@@ -22,8 +23,9 @@ class ChangedMeanwhile(Exception):
     """Someone else saved this client after it was read, or archived it: an archived client is restored first."""
 
 
-def _read(db: Session, client_id: str, version: int) -> Client:
-    client = db.get(Client, client_id)
+def _read(db: Session, client_id: str, version: int, lock: bool = False) -> Client:
+    """`lock`: the row is held until the commit, as for a change of its sites and product lines (records.lock)."""
+    client = db.get(Client, client_id, with_for_update={"key_share": True} if lock else None)
     if client is None:
         raise UnknownClient
     if client.version != version:
@@ -59,7 +61,9 @@ def save_details(db: Session, client_id: str, version: int, **details: str) -> N
 
 def set_archived(db: Session, client_id: str, version: int, archived: bool) -> None:
     """Archives or restores. Its sites and contacts stay as they are. Already so: nothing changes."""
-    client = _read(db, client_id, version)
+    client = _read(db, client_id, version, lock=archived)
     if (client.archived_at is not None) != archived:
+        if archived:
+            guard.check("client_archive", db, client_id, guard.lines_where(db, ClientProduct.client_id == client_id))
         client.archived_at = dt.datetime.now(dt.timezone.utc) if archived else None
         save(db)

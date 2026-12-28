@@ -14,6 +14,7 @@ from platform_kit.web import CorrelationMiddleware
 
 from app.clients import api as clients
 from app.config import Settings, load_settings
+from app.contracts import api as contracts
 from app.migrate import head_revision
 from app.pages import add_pages
 from app.registry import load_message_handlers
@@ -57,6 +58,7 @@ def create_app(
     app.state.service_verifier = verifier or build_verifier(settings)
     app.state.sign_in = sign_in or sign_in_module.build_sign_in(settings)
     load_message_handlers()
+    clients.set_guard(contracts.LineGuard())  # clients may not call contracts, so the check is handed in here
     app.include_router(internal.router)
     app.include_router(sign_in_module.router)
     app.include_router(clients.router)

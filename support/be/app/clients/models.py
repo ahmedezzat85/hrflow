@@ -46,6 +46,7 @@ class Client(_Record, Base):
     __tablename__ = "client"
     __table_args__ = (
         CheckConstraint("name_clean <> ''", name="name"),
+        CheckConstraint("moved_to_id <> id AND (moved_to_id IS NULL OR archived_at IS NOT NULL)", name="moved_to"),
         Index("ix_client_search", "name_clean", "name_ar_clean", "legal_name_clean", "phone_clean",
               postgresql_using="gin", postgresql_ops=dict.fromkeys(
                   ("name_clean", "name_ar_clean", "legal_name_clean", "phone_clean"), "gin_trgm_ops")),
@@ -67,6 +68,7 @@ class Client(_Record, Base):
     legal_name_clean: Mapped[str | None] = _col(Text, rule=Rule.KEY)
     tax_number_clean: Mapped[str | None] = _col(Text, rule=Rule.KEY)
     phone_clean: Mapped[str | None] = _col(Text, rule=Rule.KEY)
+    moved_to_id: Mapped[str | None] = _col(String(36), ForeignKey("clients.client.id"))  # CON-12: a moved duplicate
 
 
 class ClientSite(_Record, Base):
@@ -78,6 +80,9 @@ class ClientSite(_Record, Base):
         UniqueConstraint("id", "client_id", name="uq_client_site_id_client_id"),  # for the two-column foreign keys below
         Index("uq_client_site_active_name", "client_id", "name_clean", unique=True, postgresql_where=ACTIVE),
         Index("ix_client_site_client_id", "client_id"),
+        CheckConstraint("num_nonnulls(merged_into_id, merged_from) IN (0, 2) AND merged_into_id <> id "
+                        "AND (merged_into_id IS NULL OR archived_at IS NOT NULL)", name="merged"),
+        Index("ix_client_site_merged_into_id", "merged_into_id"),
         {"schema": "clients"},
     )
 
@@ -88,6 +93,9 @@ class ClientSite(_Record, Base):
     time_zone: Mapped[str] = _col(String(64), nullable=False, default="Africa/Cairo", server_default="Africa/Cairo")
     note: Mapped[str | None] = _col(Text, rule=Rule.TEXT)
     name_clean: Mapped[str] = _col(Text, rule=Rule.KEY, nullable=False)
+    # CON-12: this site is the same place as another one. Its history is read with that site's, from `merged_from`.
+    merged_into_id: Mapped[str | None] = _col(String(36), ForeignKey("clients.client_site.id"))
+    merged_from: Mapped[dt.date | None] = _col(Date)
 
 
 class ClientContact(_Record, Base):
@@ -97,7 +105,7 @@ class ClientContact(_Record, Base):
     __tablename__ = "client_contact"
     __table_args__ = (
         ForeignKeyConstraint(["site_id", "client_id"], ["clients.client_site.id", "clients.client_site.client_id"],
-                             name="fk_client_contact_site_of_client"),
+                             name="fk_client_contact_site_of_client", deferrable=True, initially="IMMEDIATE"),
         CheckConstraint("btrim(name) <> ''", name="name"),
         Index("uq_client_contact_main", "client_id", unique=True, postgresql_where=text("is_main AND archived_at IS NULL")),
         Index("ix_client_contact_client_id", "client_id"),
@@ -154,7 +162,8 @@ class ClientProduct(_Record, Base):
     __tablename__ = "client_product"
     __table_args__ = (
         ForeignKeyConstraint(["site_id", "client_id"], ["clients.client_site.id", "clients.client_site.client_id"],
-                             name="fk_client_product_site_of_client"),
+                             name="fk_client_product_site_of_client", deferrable=True, initially="IMMEDIATE"),
+        UniqueConstraint("id", "site_id", "product_id", name="uq_client_product_id_site_id_product_id"),  # for cover
         CheckConstraint("bought IN ('not_set', 'direct', 'distributor')", name="bought"),
         CheckConstraint("(bought = 'distributor') = (distributor_id IS NOT NULL)", name="distributor"),
         CheckConstraint("distributor_id <> client_id", name="not_through_itself"),

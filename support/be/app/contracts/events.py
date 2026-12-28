@@ -1,0 +1,47 @@
+"""The one writer of `contracts.event`: what a person did, for the contract's history and the list of manager decisions.
+
+`detail` holds the facts as they are at that moment (contract number, dates, site and product ids and names, the old and
+new last day), so the history never changes when a record does. One call is one event; several decisions, as in an import,
+are written one by one.
+"""
+from contextlib import contextmanager
+
+from sqlalchemy.orm import Session
+
+from platform_kit import context
+
+from app.contracts.models import MANAGER_KINDS, OTHER_KINDS, Event
+from app.service import audit
+
+
+def _person() -> str:
+    actor = context.current_actor()
+    if actor is None or actor.kind != "person":
+        raise audit.AuditError("a contract event is written for a signed-in person")
+    return actor.person_id
+
+
+def record(db: Session, kind: str, *, detail: dict | None = None, note: str | None = None, **ids: str | None) -> Event:
+    """An event without a manager's decision. `ids`: client_id, agreement_id, agreement_line_id, entitlement_id."""
+    if kind not in OTHER_KINDS:
+        raise ValueError(f"not an event kind without a manager's reason: {kind}")
+    event = Event(kind=kind, actor_id=_person(), detail=detail or {}, note=note, **ids)
+    db.add(event)
+    db.flush()
+    return event
+
+
+@contextmanager
+def decision(db: Session, kind: str, reason: str, *, detail: dict | None = None, **ids: str | None):
+    """A manager's decision: make the changes inside the block. They and the event are audited with the reason; an empty
+    reason, or no signed-in person, is refused before anything changes.
+
+        with events.decision(db, "released", reason, agreement_id=agreement.id):
+            cover.released_early = True
+    """
+    if kind not in MANAGER_KINDS:
+        raise ValueError(f"not a manager's decision: {kind}")
+    actor_id, why = _person(), (reason or "").strip()
+    with audit.reason(db, why):
+        yield
+        db.add(Event(kind=kind, actor_id=actor_id, manager_reason=why, detail=detail or {}, **ids))

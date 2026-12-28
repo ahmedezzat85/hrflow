@@ -4,6 +4,7 @@ least one site, one line per product and site."""
 from sqlalchemy.orm import Session
 
 from app.clients.changing import UnknownClient
+from app.clients.guard import Refused
 from app.clients.models import Client, ClientContact, ClientProduct, ClientSite
 
 
@@ -13,14 +14,6 @@ class RecordChanged(Exception):
     def __init__(self, record: Client | ClientSite | ClientContact | ClientProduct):
         super().__init__("changed by someone else")
         self.model, self.record_id = type(record), record.id
-
-
-class Refused(Exception):
-    """The change breaks a rule. `why` is a fixed text without anything typed; the screens know it."""
-
-    def __init__(self, why: str):
-        super().__init__(why)
-        self.why = why
 
 
 def lock(db: Session, client_id: str) -> Client:

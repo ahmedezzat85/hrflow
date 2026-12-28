@@ -1,0 +1,384 @@
+"""CON-1a: the base of M5. The tables, their rules in the database, the rights of the runtime login, contract numbers,
+events and the guard that keeps lines with cover in place. Made-up data only."""
+import datetime as dt
+import threading
+import uuid
+from decimal import Decimal
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import CheckConstraint, create_engine, select, text
+from sqlalchemy.exc import IntegrityError, ProgrammingError
+
+from platform_kit import context
+
+from app.clients import guard
+from app.clients.models import Client, ClientProduct, ClientSite
+from app.contracts import events, numbering
+from app.contracts.models import (Agreement, AgreementLine, AgreementNumber, CoverageDecision, Entitlement, Event,
+                                  ManagerRequest, SlaPolicy, SlaTarget)
+from app.db import Base
+from app.registry import load_all_models
+from app.service import audit
+from app.service.session import make_session_factory
+from app.service.models import AuditLog
+from tests.test_clients_editing import editor  # noqa: F401  (fixture)
+from tests.test_clients_products import _add, _archive, _lines, client, products  # noqa: F401
+from tests.test_clients_search import app, db, hrflow, owner, sign_in  # noqa: F401
+
+TODAY = dt.datetime.now(numbering.CAIRO).date()
+YEAR = dt.timedelta(days=365)
+DAY = dt.timedelta(days=1)
+WHY = "Made-up reason"
+
+
+def _new(db, row):  # noqa: F811
+    db.add(row)
+    db.flush()
+    return row
+
+
+@pytest.fixture()
+def line(db, client, products) -> ClientProduct:  # noqa: F811
+    row = _new(db, ClientProduct(client_id=client.id, site_id=client.main_site, product_id=products()))
+    db.commit()
+    return row
+
+
+def _agreement(db, line, **kw) -> Agreement:  # noqa: F811
+    return _new(db, Agreement(**{"number": f"T-{uuid.uuid4().hex[:10]}", "client_id": line.client_id,
+                                 "created_by": "u-1001"} | kw))
+
+
+def _booked(db, line, agreement=None, **kw) -> AgreementLine:  # noqa: F811
+    agreement = agreement or _agreement(db, line)
+    return _new(db, AgreementLine(**{"agreement_id": agreement.id, "client_product_id": line.id,
+                                     "created_by": "u-1001"} | kw))
+
+
+def _cover(db, line, kind="cloud", start=TODAY, end=TODAY + YEAR, **kw) -> Entitlement:  # noqa: F811
+    if kind == "annual" and "agreement_line_id" not in kw:
+        kw["agreement_line_id"] = _booked(db, line).id
+    values = {"client_product_id": line.id, "site_id": line.site_id, "product_id": line.product_id,
+              "guard_site_id": line.site_id, "kind": kind, "start_date": start, "end_date": end,
+              "status": "waiting", "created_by": "u-1001"}
+    return _new(db, Entitlement(**values | kw))
+
+
+def _refused(db, make, rule):  # noqa: F811
+    with pytest.raises(IntegrityError, match=rule):
+        with db.begin_nested():
+            make()
+
+
+# ---- The migration ---------------------------------------------------------------------------------------------------
+
+def _contract_tables() -> set[str]:
+    load_all_models()
+    return {name for name in Base.metadata.tables if name.startswith("contracts.")}
+
+
+def test_the_migration_matches_the_models(migrated):
+    tables = _contract_tables()
+    engine = create_engine(migrated.owner_url)
+    try:
+        with engine.connect() as c:
+            wanted = {"include_schemas": True, "compare_type": True, "compare_server_default": True,
+                      "include_name": lambda name, kind, parent: kind != "table"
+                      or f"{parent['schema_name']}.{name}" in tables,
+                      "include_object": lambda obj, name, kind, *_: kind != "table" or obj.fullname in tables}
+            assert compare_metadata(MigrationContext.configure(c, opts=wanted), Base.metadata) == []
+            # Alembic does not compare check constraints.
+            found = set(c.execute(text("SELECT conname FROM pg_constraint WHERE contype = 'c' AND conrelid = "
+                                       "ANY(CAST(:t AS regclass[]))"), {"t": sorted(tables)}).scalars())
+    finally:
+        engine.dispose()
+    modelled = {str(k.name) for t in tables for k in Base.metadata.tables[t].constraints
+                if isinstance(k, CheckConstraint)}
+    assert found == modelled and len(tables) == 13
+
+
+def test_the_seeds_are_there_and_not_confirmed(db):  # noqa: F811
+    policy = db.scalar(select(SlaPolicy).where(SlaPolicy.is_default))
+    assert (policy.name, policy.confirmed_at) == ("Standard", None)
+    targets = {t.priority: (t.first_reply_minutes, t.solution_minutes)
+               for t in db.scalars(select(SlaTarget).where(SlaTarget.policy_id == policy.id))}
+    assert targets == {"critical": (60, 480), "high": (240, 960), "normal": (480, 2400)}
+    hours = db.execute(text("SELECT working_days, day_start, day_end, time_zone, confirmed_at "
+                            "FROM contracts.business_calendar")).one()
+    assert tuple(hours) == ([7, 1, 2, 3, 4], dt.time(9), dt.time(17), "Africa/Cairo", None)
+
+
+def test_down_and_up_again(migrated):
+    from alembic import command
+
+    from app.migrate import alembic_config
+
+    engine = create_engine(migrated.owner_url)
+    gone = text("SELECT count(*) FROM pg_tables WHERE schemaname = 'contracts'")
+    try:
+        command.downgrade(alembic_config(migrated.owner_url), "0008")
+        with engine.connect() as c:
+            assert c.execute(gone).scalar_one() == 0
+    finally:
+        command.upgrade(alembic_config(migrated.owner_url), "head")
+        engine.dispose()
+
+
+# ---- Overlap ---------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("second", ["annual", "cloud", "free", "free_first_year"])
+@pytest.mark.parametrize("first", ["annual", "cloud", "free", "free_first_year"])
+def test_standing_cover_never_overlaps(db, line, first, second):  # noqa: F811
+    if first == second == "free_first_year":
+        pytest.skip("only one free first year at all")
+    _cover(db, line, first)
+    _refused(db, lambda: _cover(db, line, second, start=TODAY + YEAR, end=TODAY + 2 * YEAR),  # the last day is included
+             "ex_entitlement_overlap")
+    _cover(db, line, second, start=TODAY + YEAR + DAY, end=TODAY + 2 * YEAR)
+
+
+def test_open_end_runs_for_ever_and_other_cover_does_not_count(db, line):  # noqa: F811
+    first = _cover(db, line, end=None)
+    _refused(db, lambda: _cover(db, line, "free", start=TODAY + 50 * YEAR, end=None), "ex_entitlement_overlap")
+    _cover(db, line, "grace", end=TODAY + 29 * DAY, grace_for_id=first.id)
+    _cover(db, line, "on_demand")
+    _cover(db, line, status="cancelled", cancel_kind="refused")
+
+
+def test_moved_cover_is_checked_only_from_the_day_it_counts_at_the_new_site(db, client, line):  # noqa: F811
+    other = _new(db, ClientSite(client_id=client.id, name="Second site"))
+    there = _new(db, ClientProduct(client_id=client.id, site_id=other.id, product_id=line.product_id))
+    _cover(db, there, end=TODAY + YEAR)
+    # Cover of the first site that counts at the second only after what is there has ended.
+    _cover(db, line, guard_site_id=other.id, guard_from=TODAY + YEAR + DAY, end=TODAY + 2 * YEAR)
+    _refused(db, lambda: _cover(db, line, "free", guard_site_id=other.id, guard_from=TODAY + YEAR,
+                                start=TODAY, end=TODAY + YEAR), "ex_entitlement_overlap")
+    _refused(db, lambda: _cover(db, line, guard_site_id=other.id), "ck_entitlement_guard")
+
+
+# ---- What the database itself refuses --------------------------------------------------------------------------------
+
+def test_a_line_with_cover_keeps_its_site_and_product(db, client, line, products):  # noqa: F811
+    _cover(db, line)
+    db.commit()
+    other = products("Other Example")
+
+    def move():
+        db.get(ClientProduct, line.id).product_id = other
+        db.flush()
+
+    _refused(db, move, "fk_entitlement_client_product_id_client_product")
+
+
+def test_cover_of_a_contract_line_is_for_the_same_product_line(db, client, line, products):  # noqa: F811
+    other = _new(db, ClientProduct(client_id=client.id, site_id=client.main_site,
+                                   product_id=products("Other Example")))
+    booked = _booked(db, other)
+    _refused(db, lambda: _cover(db, line, "annual", agreement_line_id=booked.id),
+             "fk_entitlement_agreement_line_id_agreement_line")
+
+
+@pytest.mark.parametrize("values,rule", [
+    (dict(kind="annual", agreement_line_id=None), "ck_entitlement_line"),
+    (dict(kind="annual", end_date=None), "ck_entitlement_(open_end|line)"),
+    (dict(kind="free_first_year", end_date=None), "ck_entitlement_open_end"),
+    (dict(kind="grace", end_date=TODAY), "ck_entitlement_grace_source"),
+    (dict(status="active"), "ck_entitlement_active"),
+    (dict(status="cancelled"), "ck_entitlement_cancelled"),
+    (dict(end_date=TODAY - DAY), "ck_entitlement_dates|range"),
+])
+def test_cover_that_makes_no_sense_is_refused(db, line, values, rule):  # noqa: F811
+    with pytest.raises(Exception, match=rule):
+        _cover(db, line, **{"kind": values.pop("kind", "cloud")} | (
+            {"end": values.pop("end_date")} if "end_date" in values else {}) | values)
+
+
+def test_an_agreed_contract_needs_payer_dates_and_total(db, line):  # noqa: F811
+    _refused(db, lambda: _agreement(db, line, status="agreed"), "ck_agreement_agreed")
+    _refused(db, lambda: _agreement(db, line, status="lost", closed_by="u-1001",
+                                    closed_at=dt.datetime.now(dt.timezone.utc)), "ck_agreement_closed")
+    kept = _agreement(db, line, status="agreed", billed_to_id=line.client_id, start_date=TODAY,
+                      end_date=TODAY + YEAR, total=Decimal("1000.10"), currency="USD")
+    db.expire(kept)
+    assert (kept.total, kept.currency) == (Decimal("1000.10"), "USD")
+
+
+@pytest.mark.parametrize("kind,actor,reason", [
+    ("released", "u-1001", None), ("released", "u-1001", " \n\t"), ("released", None, WHY), ("agreed", "u-1001", WHY),
+])
+def test_the_database_wants_a_person_and_a_reason_for_a_managers_decision(db, kind, actor, reason):  # noqa: F811
+    _refused(db, lambda: _new(db, Event(kind=kind, actor_id=actor, manager_reason=reason)), "ck_event_reason")
+
+
+def test_a_coverage_answer_and_a_closed_request_name_who(db, line):  # noqa: F811
+    _refused(db, lambda: _new(db, CoverageDecision(
+        client_product_id=line.id, site_id=line.site_id, product_id=line.product_id, day=TODAY, work_kind="problem",
+        result="covered", reason_code="made_up")), "ck_coverage_decision_decider")
+    _refused(db, lambda: _new(db, ManagerRequest(kind="release", reason=WHY, asked_by="u-1001", status="accepted",
+                                                 answered_by="u-1001", answered_at=dt.datetime.now(dt.timezone.utc))),
+             "ck_manager_request_answer")
+
+
+# ---- Events and audit ------------------------------------------------------------------------------------------------
+
+def test_a_managers_decision_is_an_event_and_audited_with_the_reason(db, line):  # noqa: F811
+    cover = _cover(db, line)
+    db.commit()
+    with events.decision(db, "released", f"  {WHY} ", client_id=line.client_id, entitlement_id=cover.id):
+        cover.released_early = True
+    db.commit()
+    event = db.scalar(select(Event).where(Event.entitlement_id == cover.id))
+    assert (event.actor_id, event.manager_reason) == ("u-1001", WHY)
+    logged = db.scalars(select(AuditLog).where(AuditLog.entity_id.in_([cover.id, event.id]))).all()
+    assert [r.reason for r in logged if r.entity == "contracts.entitlement"][-1] == WHY
+    assert {r.reason for r in logged if r.entity == "contracts.event"} == {WHY}
+    assert events.record(db, "not_renewing", note="Made-up", entitlement_id=cover.id).manager_reason is None
+
+
+def test_an_early_release_needs_a_reason(db, line):  # noqa: F811
+    cover = _cover(db, line)
+    db.commit()
+    with pytest.raises(audit.AuditError):
+        cover.released_early = True
+        db.flush()
+    db.rollback()
+
+
+@pytest.mark.parametrize("reason", ["", "   "])
+def test_no_reason_no_decision(db, reason):  # noqa: F811
+    ran = []
+    with pytest.raises(audit.AuditError):
+        with events.decision(db, "released", reason):
+            ran.append(True)
+    assert not ran
+
+
+def test_events_are_written_for_a_person_only(db):  # noqa: F811
+    token = context.set_actor(context.Actor(kind="service", service="made-up-job"))
+    try:
+        with pytest.raises(audit.AuditError):
+            events.record(db, "imported")
+        with pytest.raises(audit.AuditError):
+            with events.decision(db, "released", WHY):
+                pass
+    finally:
+        context.reset_actor(token)
+    with pytest.raises(ValueError):
+        events.record(db, "released")
+
+
+# ---- Rights of the runtime login -------------------------------------------------------------------------------------
+
+ADD_ONLY = {"coverage_decision", "event", "import_batch", "import_row", "manager_request_target"}
+
+
+def test_the_runtime_login_cannot_delete_and_cannot_change_what_is_add_only(app_engine):
+    for name in sorted(_contract_tables()):
+        column = Base.metadata.tables[name].columns.keys()[0]
+        statements = [f"DELETE FROM {name}"]
+        if name.split(".")[1] in ADD_ONLY:
+            statements.append(f"UPDATE {name} SET {column} = {column}")
+        for statement in statements:
+            with pytest.raises(ProgrammingError, match="permission denied"):
+                with app_engine.begin() as c:
+                    c.execute(text(statement))
+        if name.split(".")[1] not in ADD_ONLY:
+            with app_engine.begin() as c:
+                c.execute(text(f"UPDATE {name} SET {column} = {column} WHERE false"))
+
+
+# ---- Contract numbers ------------------------------------------------------------------------------------------------
+
+def test_numbers_go_by_the_year_in_cairo_and_two_people_get_two(db, app_engine):  # noqa: F811
+    late = dt.datetime(2190, 12, 31, 23, 0, tzinfo=dt.timezone.utc)  # already the next year in Cairo
+    assert numbering.next_number(db, late) == "AGR-2191-0001"
+    taken = []
+
+    def other():
+        with make_session_factory(app_engine)() as session:
+            taken.append(numbering.next_number(session, late))
+            session.commit()
+
+    waiting = threading.Thread(target=other)
+    waiting.start()
+    waiting.join(0.5)
+    assert waiting.is_alive() and not taken  # held until the first one commits
+    db.commit()
+    waiting.join(10)
+    assert taken == ["AGR-2191-0002"]
+    assert db.get(AgreementNumber, 2191).last == 2
+
+
+# ---- The guard on lines, sites and clients ---------------------------------------------------------------------------
+
+def _line_on_page(browser, client, products):
+    assert _add(browser, client, products()).status_code == 200
+    return _lines(browser, client)[0]
+
+
+def _stored(db, shown) -> ClientProduct:  # noqa: F811
+    return db.get(ClientProduct, shown["id"])
+
+
+def _archive_client(browser, client, db):  # noqa: F811
+    version = db.execute(select(Client.version).where(Client.id == client.id)).scalar_one()
+    db.rollback()
+    return browser.post(f"/api/clients/{client.id}/archive", json={"version": version})
+
+
+@pytest.mark.parametrize("hangs", ["cover_today", "cover_ends_today", "cover_later", "waiting_open_end", "deal"])
+def test_a_line_with_cover_or_an_open_contract_stays(db, editor, client, products, hangs):  # noqa: F811
+    shown = _line_on_page(editor, client, products)
+    line = _stored(db, shown)
+    if hangs == "deal":
+        _booked(db, line)
+    else:
+        start, end = {"cover_today": (TODAY - DAY, TODAY + DAY), "cover_ends_today": (TODAY - DAY, TODAY),
+                      "cover_later": (TODAY + DAY, TODAY + YEAR), "waiting_open_end": (TODAY - YEAR, None)}[hangs]
+        _cover(db, line, start=start, end=end)
+    db.commit()
+    for answer in (_archive(editor, client, shown), _archive_client(editor, client, db)):
+        assert (answer.status_code, answer.json()["detail"]) == (422, "cover or contract stands")
+    assert len(_lines(editor, client)) == 1
+
+
+def test_the_product_of_a_line_with_old_cover_is_fixed_but_it_can_be_removed(db, editor, client, products):  # noqa: F811
+    shown = _line_on_page(editor, client, products)
+    _cover(db, _stored(db, shown), start=TODAY - YEAR, end=TODAY - DAY)
+    db.commit()
+    body = {key: shown[key] for key in ("site_id", "bought", "installed_on", "version")}
+    answer = editor.put(f"/api/clients/{client.id}/products/{shown['id']}",
+                        json=body | {"product_id": products("Other Example"), "distributor_id": ""})
+    assert (answer.status_code, answer.json()["detail"]) == (422, "line has cover")
+    assert _archive(editor, client, shown).status_code == 200
+
+
+def test_a_site_with_cover_stays(db, editor, client, products):  # noqa: F811
+    other = _new(db, ClientSite(client_id=client.id, name="Second site"))
+    there = _new(db, ClientProduct(client_id=client.id, site_id=other.id, product_id=products()))
+    cover = _cover(db, there)
+    db.commit()
+    url = f"/api/clients/{client.id}/sites/{other.id}/archive"
+    answer = editor.post(url, json={"version": other.version})
+    assert (answer.status_code, answer.json()["detail"]) == (422, "cover or contract stands")
+    cover.status, cover.cancel_kind = "cancelled", "refused"
+    db.commit()
+    assert editor.post(url, json={"version": other.version}).status_code == 200
+
+
+def test_a_payer_of_an_open_contract_stays(db, editor, client, products):  # noqa: F811
+    shown = _line_on_page(editor, client, products)
+    payer = _new(db, Client(name="Made-up Payer"))
+    _new(db, ClientSite(client_id=payer.id, name="Main site"))
+    _agreement(db, _stored(db, shown), billed_to_id=payer.id)
+    db.commit()
+    answer = _archive_client(editor, payer, db)
+    assert (answer.status_code, answer.json()["detail"]) == (422, "cover or contract stands")
+
+
+def test_without_a_guard_nothing_is_archived(db, client, line, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(guard, "_guard", None)
+    with pytest.raises(RuntimeError):
+        guard.check("lines_archive", db, [])

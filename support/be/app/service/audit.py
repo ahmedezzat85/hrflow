@@ -42,6 +42,7 @@ NOT_AUDITED = {
     "service.inbox": "delivery bookkeeping; what a message changes is audited itself",
     "service.record_version": "delivery bookkeeping",
     "clients.recent_client": "which clients a person opened last, for the search box; it changes no business record",
+    "contracts.agreement_number": "a counter; the number itself is audited on the contract",
 }
 
 AUDIT_REASON_KEY = "audit_reason"
@@ -111,6 +112,8 @@ def _plain(value):
         return str(value)
     if isinstance(value, enum.Enum):
         return _plain(value.value)
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_plain(v) for v in value]
     return str(value)

@@ -90,11 +90,12 @@ All M5 screens are approved.
 
 | Table | Holds |
 |---|---|
-| `agreement` | Number, client, billed to (a client record), currency, how it is priced (one total or per line), total, start and end date, status, owner, follow-up date, lost or cancelled reason, SLA policy, the agreement it renews, version |
+| `agreement` | Number, client, billed to (a client record), currency, how it is priced (one total or per line), total, start and end date, status, owner, follow-up date, lost or cancelled reason, SLA policy, version |
 | `agreement_line` | Agreement, the client's product line (`clients.client_product`), amount, start and end date, first sale or added later, the line it renews |
 | `entitlement` | The client's product line, reason, optional agreement line, start and end date (the end may be empty for cloud and free cover), status `to confirm`, `waiting`, `active` or `cancelled`, covered from, released early or not, version |
 | `coverage_decision` | The question (product line, day, kind of work), the result and its reason, the entitlement used, when, by whom or by which rule |
-| `release_request` | An officer's request for early release: agreement, reason, open or answered |
+| `manager_request`, `manager_request_target` | What waits for a manager (early release, or an imported grace, free or cloud row), with the exact cover it is about |
+| `event` | What a person did, with the manager's reason and the facts as they were then |
 | `sla_policy`, `sla_target` | Named policies, with the first reply and solution time per priority, "not confirmed" mark |
 | `business_calendar` | Working days, hours, time zone |
 | `import_batch`, `import_row` | The file's fingerprint, who imported it, each row's own key and result |
@@ -105,6 +106,32 @@ All M5 screens are approved.
 - **Numbers:** `AGR-2027-0001`, by year; gaps are allowed. Two people saving at once get different numbers. The accepted screens show `C-0311`; the architecture plan's form is used.
 - **Starting data:** the Standard policy, and support hours Sunday to Thursday, 09:00 to 17:00 Cairo time, both marked "not confirmed".
 - **Tests:** the migration on a throwaway PostgreSQL copy; every column has its audit rule; the overlap rule for each pair of reasons, on the last day and the day after; two numbers at the same moment; an open end date overlaps everything later.
+
+**Decided while building CON-1a (December 28, 2026)**
+
+Changes to the plan above:
+
+- **`contracts.event`** is kept beside the audit log, for the contract's history and the list of manager decisions.
+- **No `agreement.renews`:** one renewal can take lines of several contracts, so only the line says what it renews (`renews_entitlement_id`, set once).
+- **Moving a duplicate (CON-12):** no line, cover or import receipt is ever re-pointed. A merged site points to its successor (`client_site.merged_into_id`, `merged_from`), and cover counts there for the overlap rule from that day (`entitlement.guard_site_id`, `guard_from`). `client.moved_to_id` points to the right client.
+
+Answers of the owner:
+
+- **A line with cover is locked:** its product and site cannot change, and it cannot be removed while cover runs or is booked.
+- **Currencies:** EGP (filled in) and USD. The list is in `app/contracts/money.py`; the database checks only the form, so another currency needs no migration.
+- **No virus scanner.** CON-10 is on hold until the owner decides what replaces it. No file can be opened without a scan.
+
+Defaults until the owner says otherwise:
+
+- Every manager's action has a box for a written reason, also where the screen shows none.
+- The installations field is kept, without a screen. The SLA starting values are those of the screen, "not confirmed".
+- A contract number carries the year in which it was entered.
+- A contract ended early can be renewed for its shortened cover; "Not renewing" takes it off the list.
+- A yearly contract on a product with cloud cover (to confirm or active) is refused until that cover is refused or ended.
+- Import: rows from an officer wait with no cover; the template has a reason column; a row paid outside needs the paid date; a row with the same key but other values is flagged in the preview; conflicting distributor or installation date, or a client as its own distributor, is shown in the preview for the manager to choose. The receipts keep the amounts of the spreadsheet; the rule against money is about screens.
+- Joined duplicate lines keep both past histories under the old identities; only future cover is joined.
+
+For the tests of CON-12: a joined subscription product that is missing on the destination is a transfer, not a new sale, so no cloud cover is created for it. When both lines cover today and one ends today, the move can be tried again only from the next day in the destination's time zone; test this with a chain of two moves.
 
 ### CON-1b Deals and their rules (M)
 
@@ -172,6 +199,8 @@ All M5 screens are approved.
 - **Tests:** the whole form with the keyboard; Back keeps everything typed; a double press saves once; a product with cover until March, and a contract from April; different distributors.
 
 ### CON-10 Contract documents (S)
+
+**On hold** (owner, December 28, 2026): there will be no virus scanner, and what replaces it is not decided.
 
 - **Delivers:** the signed file on the contract page, and in the form of CON-1d.
 - **Rules:** uses the file storage of BASE-5. PDF only, up to 20 MB; the accepted screen says 4 MB, which is too small for a scanned contract. Replacing a file keeps the earlier one, shown under "Earlier versions" with date and person. The form asks to check that no patient information is in the file.
