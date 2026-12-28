@@ -130,6 +130,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/{agreement_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Release
+         * @description What waits for release, and the request about it.
+         */
+        get: operations["read_release_api_agreements__agreement_id__release_get"];
+        put?: never;
+        /** Release Cover */
+        post: operations["release_cover_api_agreements__agreement_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/release/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Release */
+        post: operations["ask_release_api_agreements__agreement_id__release_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/release/keep-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep Waiting */
+        post: operations["keep_waiting_api_agreements__agreement_id__release_keep_waiting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients": {
         parameters: {
             query?: never;
@@ -725,6 +780,13 @@ export interface components {
             /** Name Ar */
             name_ar: string | null;
         };
+        /** AskRelease */
+        AskRelease: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
         /** ChangedByOther */
         ChangedByOther: {
             /**
@@ -1116,6 +1178,15 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** KeepWaiting */
+        KeepWaiting: {
+            /** Reason */
+            reason: string;
+            /** Request Id */
+            request_id: string;
+            /** Version */
+            version: number;
+        };
         /**
          * LineChange
          * @description Every field, not only the changed ones.
@@ -1434,6 +1505,54 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Release */
+        Release: {
+            /** Reason */
+            reason: string;
+            /** Request Id */
+            request_id?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ReleaseKept */
+        ReleaseKept: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /** ReleaseRequest */
+        ReleaseRequest: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Id */
+            id: string;
+            /** Out Of Date */
+            out_of_date: boolean;
+            /** Reason */
+            reason: string;
+        };
+        /** ReleaseState */
+        ReleaseState: {
+            kept: components["schemas"]["ReleaseKept"] | null;
+            request: components["schemas"]["ReleaseRequest"] | null;
+            /** Started Before */
+            started_before: boolean;
+            /** Version */
+            version: number;
+            /** Waiting */
+            waiting: components["schemas"]["WaitingLine"][];
+        };
         /**
          * Reopen
          * @description Who follows the deal and when: needed only if the contract has none ("save as agreed").
@@ -1592,6 +1711,23 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WaitingLine */
+        WaitingLine: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
         };
     };
     responses: never;
@@ -1896,6 +2032,169 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Lost"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_release_api_agreements__agreement_id__release_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_cover_api_agreements__agreement_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Release"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    ask_release_api_agreements__agreement_id__release_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    keep_waiting_api_agreements__agreement_id__release_keep_waiting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepWaiting"];
             };
         };
         responses: {

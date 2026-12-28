@@ -242,6 +242,7 @@ def _fill(path: str) -> str:
 # be added here (with a valid request) or the test fails.
 SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}": 200,
+    "/api/agreements/{agreement_id}/release": 200,
     "/api/clients/added-last": 200,
     "/api/clients/{client_id}": 200,
     "/api/contracts/import/template": 200,
