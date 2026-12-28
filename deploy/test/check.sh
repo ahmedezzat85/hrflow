@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE
+# Git Bash on Windows would turn a path inside a container (/certs) into a Windows path. No effect on Linux.
+docker() { MSYS_NO_PATHCONV=1 command docker "$@"; }
 dc() { docker compose -f compose.yml --env-file .env "$@"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
