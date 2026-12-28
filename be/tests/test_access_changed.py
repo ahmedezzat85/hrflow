@@ -274,7 +274,8 @@ def test_a_crash_between_the_change_and_the_delivery_loses_nothing(on):
     got = []
     Worker(get_session_factory(), PlatformOutbox, PRODUCER,
            lambda envelope, destination: got.append((envelope, destination)) or Delivered()).run_once()
-    assert [(e["id"], e["type"], e["payload"], d) for e, d in got] == [
+    # The new person and the archiving are also sent as staff.changed (MSG-3b), which is not this test.
+    assert [(e["id"], e["type"], e["payload"], d) for e, d in got if e["type"] != "staff.changed"] == [
         (message["id"], "access.changed", message["payload"], "support")]
     assert _of(uid)[0]["state"] == "delivered"
 
@@ -287,7 +288,8 @@ def test_send_now_delivers_at_once_and_leaves_a_failure_to_the_worker(on, monkey
     from platform_link.models import PlatformOutbox
 
     answers = [Failed("HTTP 503"), Delivered()]
-    worker = Worker(get_session_factory(), PlatformOutbox, PRODUCER, lambda envelope, destination: answers.pop(0))
+    worker = Worker(get_session_factory(), PlatformOutbox, PRODUCER, lambda envelope, destination:
+                    answers.pop(0) if envelope["type"] == "access.changed" else Delivered())
     monkeypatch.setattr(access_changed, "_get_worker", lambda: worker)
     uid, _, _ = _signed_in_to_support(on)
     with get_db_context() as db:

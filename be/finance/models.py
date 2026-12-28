@@ -1315,3 +1315,5 @@ class PayrollTaxSettingsDB(Base):
 import finance.period_lock  # noqa: E402,F401
 # The automatic audit trail of finance records (after_flush hook, audit 2026-11 H-4).
 import finance.audit_trail  # noqa: E402,F401
+# The version of each product and its message to other services (session hooks, MSG-3b).
+import platform_link.record_changes  # noqa: E402,F401
