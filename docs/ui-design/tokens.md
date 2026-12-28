@@ -166,3 +166,9 @@ For icon tiles that tell areas apart. Use the `-ink` token for text.
 - Always enclosed within `.card`.
 - Headers `<th>` use uppercase muted typography (`var(--text2)`), with `.th-sortable` where sorting is enabled.
 - Empty states use `.empty-state` with a centered icon and descriptive copy.
+
+---
+
+## App colours
+
+Each app has one colour wherever it needs to be told apart, first on the Home page: Contracts ochre, Support Desk pink, Finance teal, Payroll violet, HR blue, System slate. They use the existing area and `--id-*` tokens; the table is in [the Home page design](../platform/mocks/round-0/home.md#colours). Waiting work is always orange.

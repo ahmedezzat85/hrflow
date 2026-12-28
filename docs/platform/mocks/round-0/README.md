@@ -2,6 +2,7 @@
 
 Screens and the user stories they serve ([implementation plan](../../implementation-plan.md)). Click through them in [prototype.html](../prototype.html) ("All screens" list, id in brackets).
 
+- **Home was redesigned on December 28, 2026 (D-088):** [Home page](home.md).
 - Home is used only to choose an app. After that, apps are switched from the strip on the left, which also appears on HRFlow pages.
 - Cards: Contracts, Support Desk, Finance, Payroll, HR, System. Each says what is waiting for the person, or that it cannot be checked.
 - **Account menu** (initials, top right): light and dark, sign out, sign out everywhere. "Sign-in unavailable" keeps what was typed on the screen.
@@ -12,8 +13,9 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Home](screens/Main.webp) | `Main` | SIGN-6c |
-| [Home when Contracts is down](screens/HomeDown.webp) | `HomeDown` | SIGN-6c |
+| [Home](screens/Main.webp) | `Main` | SIGN-6c, redesigned by SIGN-6f |
+| [Home when Contracts is down](screens/HomeDown.webp) | `HomeDown` | Later, with the Contracts counts |
+| [Every other Home screen](home.md#screens) | | SIGN-6f |
 
 ## Common states
 

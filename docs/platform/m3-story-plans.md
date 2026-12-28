@@ -3,7 +3,7 @@
 **Status:** Written December 27, 2026. Changed December 28, 2026: clients and payers are separate, and cover belongs to each product (D-083). HRFlow's customers are no longer copied, Finance no longer reviews new clients (CLI-3b was removed), and CLI-6 is new. Later the same day, the search was split from its screens, so that building does not wait for design. The client search box (D-085) and the client, site, contact, product and distributor screens (D-086) are approved. No M3 code is written. The owner accepted M2 on December 28, 2026, so M3 can start.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Messages between HRFlow and the Support service", "Clients, products and payers", section 6), [implementation-plan.md](implementation-plan.md) (M3), [round 1 screens](mocks/round-1/README.md).
 
-This page splits the seven M3 stories into small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
+This page splits the seven M3 client stories into small ones, one pull request each, and adds SIGN-6f, the Home page redesign (D-088). The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
 
 ## 1. Decisions of the owner
 
@@ -31,16 +31,19 @@ This page splits the seven M3 stories into small ones, one pull request each. Th
 | LOOK-1 Same look as HRFlow | M | CLI-2 | Approved |
 | CLI-6 Products a client uses | M | LOOK-1, CLI-4 | Approved |
 | CLI-5 Distributors | S | CLI-6 | Approved |
+| SIGN-6f Home page redesign | M | M2 | [Approved](mocks/round-0/home.md) (D-088) |
 
 The number CLI-3b is not used again.
 
 **Order:** MSG-3a goes first and alone. After it is merged, four stories need only `main` and no screens: MSG-3b, MSG-3c, CLI-1a and CLI-3a. CLI-4 needs only `main` too; its screen is approved. The longest chain is five: MSG-3a, CLI-1a, CLI-1b, CLI-6, CLI-5. That is one more than the delivery rule allows, on purpose: CLI-1a was split from CLI-1b so that it can be built while the screens are drawn. LOOK-1 was added at checkpoint 3.1 (December 28, 2026) and comes before CLI-6, which makes the chain six, because every later screen copies its styles.
 
+SIGN-6f changes only HRFlow's Home page. It needs no other M3 story and can be built at any time.
+
 **Two builders** (the working rules are in `AGENTS.md`, "Delivery rules for milestones"):
 
 | Builder | Stories, in order |
 |---|---|
-| A: messages, products | MSG-3b, MSG-3c, CLI-4, MSG-3d |
+| A: messages, products, Home | MSG-3b, MSG-3c, CLI-4, MSG-3d, SIGN-6f |
 | B: clients | CLI-1a, CLI-3a, CLI-1b, CLI-3c, CLI-2, LOOK-1, CLI-6, CLI-5 |
 
 A story whose screens are not approved is skipped, and the next one in the list starts.
@@ -49,6 +52,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 
 | Checkpoint | Ready when these are on `main` |
 |---|---|
+| 3.0 Home page | SIGN-6f |
 | 3.1 Clients, sites and contacts | CLI-1a, CLI-1b, CLI-2, CLI-3a, CLI-3c. The owner looks again after LOOK-1 |
 | 3.2 Products a client uses | MSG-3b, MSG-3c, CLI-4, CLI-6 |
 | M3 demo (section 8) | All stories |
@@ -71,6 +75,33 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **The same look as HRFlow,** on every screen of Contracts and Support Desk. A person who moves between them should not notice a change. Colours alone are not enough: fonts, sizes, spacing and corners follow the table in LOOK-1. A new screen uses the shared styles and adds no sizes of its own. Where this rule and readability differ, readability wins.
 
 ## 4. Stories
+
+### SIGN-6f Home page redesign (M)
+
+**Story:** As a staff member who may use more than one app, I want Home to show my apps as large, clear cards with what waits for me, so that I see where work is and get there with one click.
+
+- **Delivers:** the [approved Home design](mocks/round-0/home.md) in HRFlow (`fe/`), replacing the look built by SIGN-6c and 6e. Sizes, colours, icons and states are on that page and are not repeated here.
+- **Changes:** `home-screen.html`, `home.js`, `home.css` and their tests. No backend change, no migration, no new token.
+
+**Acceptance points**
+
+1. Only the person's own apps show, in the order Contracts, Support Desk, Finance, Payroll, HR, System. Who gets Home, and which cards, stays as SIGN-6c decided.
+2. Each card has one target, which covers the whole card. Waiting lines are no longer separate links.
+3. 2 cards are large and in one row; 3 to 6 use the grid. Cards in a row have the same height. Six cards fit at 1440 x 860 without scrolling.
+4. Finance, Payroll, HR and System show their waiting lines, "Nothing is waiting for you", "Checking what is waiting...", or "Cannot be checked" with Try again, from `GET /api/home/waiting` as today. After a failed count the card still opens the app, and focus stays on that card.
+5. Contracts and Support Desk show no count and no empty-looking gap.
+6. A person with no app sees "No apps yet" with "Check again", which asks the server again. Sign out stays in the account menu.
+7. The account menu is today's, unchanged.
+8. The greeting uses the first name. A long name is cut with an ellipsis in the top bar and wraps in the greeting; an Arabic name reads correctly; with no name the greeting has none.
+9. Keyboard: Tab goes through the cards in order, then Try again where it shows. Focus is always visible. Reduced motion stops the movement.
+10. At 375 wide the cards are in one column with nothing cut off, and the account button is 44px.
+11. Light and dark: text contrast is 4.5 or more, and no text is smaller than 12px. A browser test measures both.
+
+**Tests:** cards for each suggested role; 2, 3, 4, 5 and 6 cards; each waiting state; both themes; keyboard; phone width; the existing Home tests updated to the new page.
+
+**Not in this story:** counts for Contracts and Support Desk, and "Cannot be reached" on their cards. HRFlow has no way to ask Support yet ([architecture-plan.md](architecture-plan.md), open questions). Also not: grey card outlines while apps load, and any change to the left strip or to where an app opens.
+
+**Note:** 4 and 5 cards are not drawn. The layout rule is on the design page; check them at checkpoint 3.0.
 
 ### MSG-3a Base for M3 (M)
 
@@ -211,7 +242,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **One cause to know:** `--radius-lg` in `tokens.css` is 18px, and Tailwind's `rounded-lg` reads the same name. So every button became almost a pill.
 - **Fonts are files in the app,** with their licences. The page policy allows only its own fonts, and it stays that way. HRFlow keeps loading its fonts as today.
 - **Sizes come from one place,** the shared styles, not from each screen. Colours keep coming only from `tokens.css`.
-- **Home page** (HRFlow): only the background and the title colour change, to those of HRFlow's other pages. Its layout stays as designed, without the strip on the left (owner, December 28, 2026).
+- **Home page** (HRFlow): only the background and the title colour change, to those of HRFlow's other pages. Its layout stays as designed, without the strip on the left (owner, December 28, 2026). SIGN-6f redesigns the layout afterwards (D-088), still without the strip.
 - **Kept:** the readability rule, `--field-outline`, visible keyboard focus, and the behaviour of every screen.
 - **Left out:** Analytics in the left strip (section 5, open points).
 - **Tests:** a browser test measures the table above on the Clients page, a client page, Supported products and a dialog, in light and dark, and fails when a value differs or a font did not load; the lint refuses font sizes and corners outside the shared set; Arabic names; phone width; the readability and existing tests still pass.

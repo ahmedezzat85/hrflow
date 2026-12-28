@@ -26,7 +26,7 @@ flowchart LR
 | D | UI/UX design | Click through every screen before it exists | see design plan | This plan approved |
 | M1 | Service skeleton | See an empty Support service pass its checks and exchange messages with HRFlow | 7 | M0, your go-ahead to code |
 | M2 | Sign-in and permissions | Sign in once and open both (empty) apps | 6 | M1, design round 0 |
-| M3 | Clients and sites | Add and find clients in seconds, with their sites and the products they use | 7 | M2, design round 1 |
+| M3 | Clients and sites | Add and find clients in seconds, with their sites and the products they use; a clearer Home page | 9 | M2, design round 1 |
 | M5 | Contracts | Enter contracts, see what is covered, renew | 13 | M3, design round 1, all work flows agreed |
 | M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 8 | M5, design round 2 |
 | M8 | Installed systems | See what runs at each site, and which version | 6 | M5, design round 3 |
@@ -57,6 +57,7 @@ A checkpoint is a short look at finished work in the middle of a milestone, so t
 
 | Checkpoint | After these stories | You check |
 |---|---|---|
+| 3.0 | SIGN-6f | You open Home on a computer and a phone, in light and dark, and it looks like the approved design |
 | 3.1 | CLI-1, CLI-2, CLI-3a, CLI-3c | You find a client by name or phone, add a new one with only its name, see a similar one first, and add a site and a contact |
 | 3.2 | MSG-3b, MSG-3c, CLI-4, CLI-6 | You mark which products we support, and give one client a cloud product through a distributor and another product bought directly |
 | **M3 demo** | CLI-5, MSG-3d | Distributors, repair of a damaged copy, and the full M3 demo |
@@ -196,6 +197,10 @@ Split into small stories, with details and the owner's decisions (D-077), in [m2
 ### M3 Clients and sites
 
 Split into small stories, with details and the owner's decisions (D-080, D-083), in [m3-story-plans.md](m3-story-plans.md).
+
+**SIGN-6f Home page redesign (M).** As a staff member, I want Home to show my apps as large, clear cards with what waits for me, so that I choose in a few seconds.
+- One click opens an app. Six apps fit on a laptop screen without scrolling.
+- It works on a phone and in light and dark. What appears, and who sees what, does not change.
 
 **MSG-3 Staff, product and holiday copies (M).** As a contracts officer, I want HRFlow's products and staff to appear without typing them again.
 - A change in HRFlow appears within a minute. "Send everything" fills an empty copy and repairs a damaged one.

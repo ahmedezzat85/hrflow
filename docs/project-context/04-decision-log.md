@@ -864,3 +864,12 @@ The following items are established architectural baseline rules or future roadm
 - **Decision:** (1) The client page shows cover grouped by site. (2) Grace given after cover has ended counts the days since it ended as covered. (3) "Where did you check it?" on confirming a cloud subscription is optional. (4) Only managers see the monthly list of decisions. (5) Only managers choose the SLA policy on a contract. (6) Officers see "Released, not paid" on the dashboard. (7) Officers may mark "Not renewing", with a written reason. (8) A duplicate client is moved in a step-by-step window. (9) The contract page shows the SLA policy.
 - **Reason:** Staff are often on the phone, so the answer is shown where the product is, and officers see what they need to answer a client. Choices that change what a client is owed stay with managers.
 - **Related References:** `docs/platform/m5-story-plans.md`, `docs/platform/mocks/round-1/m5-screens.md`.
+
+---
+
+### D-088 — Home Page Redesign
+- **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
+- **Decision:** (1) Each app is one large card with a round icon in the app's own colour, centred under the greeting; no menu on the left. (2) The whole card is the one target; waiting lines are no longer links. (3) Two apps use large cards, three to six a grid of three. (4) The account menu stays as it is. (5) The work is story SIGN-6f in M3.
+- **Reason:** Home is used for a few seconds. The first layout looked empty with one or two apps and gave no difference between apps.
+- **Consequence:** No new token. Counts for Contracts and Support Desk still wait for HRFlow to be able to ask Support.
+- **Related References:** `docs/platform/mocks/round-0/home.md`, `docs/platform/m3-story-plans.md`.
