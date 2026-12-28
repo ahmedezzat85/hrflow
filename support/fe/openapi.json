@@ -108,6 +108,84 @@
         "title": "AskRelease",
         "type": "object"
       },
+      "BoughtLine": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "client_name",
+          "city",
+          "site",
+          "product_name"
+        ],
+        "title": "BoughtLine",
+        "type": "object"
+      },
+      "BoughtThrough": {
+        "properties": {
+          "also_client": {
+            "title": "Also Client",
+            "type": "boolean"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BoughtLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients",
+          "also_client",
+          "lines"
+        ],
+        "title": "BoughtThrough",
+        "type": "object"
+      },
       "ChangedByOther": {
         "properties": {
           "detail": {
@@ -1146,6 +1224,93 @@
           "archived"
         ],
         "title": "Distributor",
+        "type": "object"
+      },
+      "DistributorList": {
+        "properties": {
+          "distributors": {
+            "items": {
+              "$ref": "#/components/schemas/DistributorRow"
+            },
+            "title": "Distributors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "distributors"
+        ],
+        "title": "DistributorList",
+        "type": "object"
+      },
+      "DistributorRow": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Ar"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "name_ar",
+          "city",
+          "contact_name",
+          "contact_phone",
+          "clients"
+        ],
+        "title": "DistributorRow",
         "type": "object"
       },
       "FirstContact": {
@@ -4764,6 +4929,111 @@
           }
         },
         "summary": "Template"
+      }
+    },
+    "/api/distributors": {
+      "get": {
+        "operationId": "read_distributors_api_distributors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributorList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Distributors"
+      }
+    },
+    "/api/distributors/{client_id}": {
+      "get": {
+        "operationId": "read_bought_through_api_distributors__client_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoughtThrough"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bought Through"
+      },
+      "post": {
+        "description": "Makes an existing company a distributor. It stays a client too. An archived one is restored first.",
+        "operationId": "add_distributor_api_distributors__client_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Distributor"
       }
     },
     "/api/health": {

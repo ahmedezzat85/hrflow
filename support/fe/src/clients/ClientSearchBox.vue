@@ -17,10 +17,10 @@ import ClientInitials from "./ClientInitials.vue";
 
 const props = withDefaults(
   // `label`: what the field is for, when it is not a client. `skip`: a client left out of "Opened last".
-  // `compact`: as high as a button, for a page's toolbar.
+  // `compact`: as high as a button, for a page's toolbar. `note`: said under every client that is found.
   defineProps<{ recent?: boolean; focus?: boolean; labelHidden?: boolean; canAdd?: boolean; label?: string; skip?: string;
-    compact?: boolean }>(),
-  { recent: true, label: undefined, skip: undefined },
+    compact?: boolean; note?: string }>(),
+  { recent: true, label: undefined, skip: undefined, note: undefined },
 );
 const emit = defineEmits<{ choose: [client: Chosen]; added: [client: ClientPage] }>();
 const text = defineModel<string>({ default: "" });
@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
             </span>
             <span class="block truncate text-sm text-ink-muted">
               <template
-                v-for="(part, i) in [client.city, client.phone, client.main_contact].filter(Boolean)"
+                v-for="(part, i) in [client.city, client.phone, client.main_contact, note].filter(Boolean)"
                 :key="i"
               ><template v-if="i > 0"> · </template><bdi>{{ part }}</bdi></template>
             </span>

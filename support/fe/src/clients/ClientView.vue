@@ -1,34 +1,30 @@
 <script setup lang="ts">
 // The page of one client, the same in both apps: products, sites (only with more than one), contacts and details.
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import { api } from "@/api/client";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
-import SaveButton from "@/shared/signin/SaveButton.vue";
 import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { isNewest, outcome, settled, track } from "./change";
 import ClientActions from "./ClientActions.vue";
-import { longDate, type ClientPage } from "./client";
+import { longDate } from "./client";
 import ClientContacts from "./ClientContacts.vue";
 import ClientProducts from "./ClientProducts.vue";
 import ClientSites from "./ClientSites.vue";
-import type { Said } from "./form";
+import { useClientPage } from "./page";
+import SaidNotes from "./SaidNotes.vue";
 
 const route = useRoute();
-const client = ref<ClientPage | null>(null);
-const state = ref<"loading" | "ready" | "missing" | "error">("loading");
 const session = useSession();
 const mayChange = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const mayChangeNow = computed(() => mayChange.value && !client.value?.archived_at); // an archived client is restored first
 const sites = ref<InstanceType<typeof ClientSites> | null>(null);
 const contacts = ref<InstanceType<typeof ClientContacts> | null>(null);
-const said = ref<Said | null>(null); // what was just changed
+const { client, state, said, outdated, load, show, readAgain } = useClientPage(() => String(route.params.id ?? ""));
 const details = computed(() => {
   const c = client.value;
   return c
@@ -55,72 +51,6 @@ const addedText = computed(() => {
   return c.added_by ? t("client.addedBy", { name: c.added_by, date }) : t("client.addedOn", { date });
 });
 
-// The question on its way. Another client, "Try again" or leaving the page drops it.
-let asked: AbortController | null = null;
-onBeforeUnmount(() => {
-  asked?.abort();
-  asked = null;
-});
-
-async function load(id: string): Promise<void> {
-  asked?.abort();
-  const mine = (asked = new AbortController());
-  state.value = "loading";
-  client.value = null;
-  said.value = null;
-  outdated.value = false;
-  const params = { path: { client_id: id } };
-  let data: ClientPage | undefined;
-  let status = 0;
-  try {
-    const answer = await track(api.GET("/api/clients/{client_id}", { params, signal: mine.signal }), mine.signal);
-    data = answer.data;
-    status = answer.response.status;
-  } catch {
-    // No answer: shown as an error below.
-  }
-  if (asked !== mine) return;
-  client.value = data ?? null;
-  state.value = data ? "ready" : status === 404 ? "missing" : "error";
-  unsure = false;
-  if (data) show(data); // a change made just before may still be on its way
-  // For "Opened last". Nothing on the page depends on it.
-  if (data) api.POST("/api/clients/{client_id}/opened", { params }).catch(() => undefined);
-}
-
-let unsure = false; // the client on the page came together with other answers and may lack one of their changes
-const outdated = ref(false); // and it could not be read again
-const reading = new Set<string>();
-
-/** A change was saved or read again. Of answers that were on their way together only the first is shown; when all are here,
- * the client is read once more. */
-function show(now: ClientPage): void {
-  if (client.value?.id !== now.id) return;
-  const newest = isNewest(now);
-  if (newest || !unsure) client.value = now;
-  unsure = !newest;
-  if (newest) outdated.value = false;
-  else void readAgain(now.id);
-}
-
-async function readAgain(id: string): Promise<void> {
-  if (reading.has(id)) return;
-  reading.add(id);
-  outdated.value = false;
-  let now: ClientPage | null = null;
-  do {
-    await settled();
-    if (client.value?.id !== id) break;
-    const again = await outcome(api.GET("/api/clients/{client_id}", { params: { path: { client_id: id } } }));
-    now = "client" in again ? again.client : null;
-  } while (now && !isNewest(now));
-  reading.delete(id);
-  if (client.value?.id !== id) return;
-  if (now) show(now);
-  else outdated.value = unsure;
-}
-
-watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immediate: true });
 </script>
 
 <template>
@@ -187,48 +117,13 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
       <AppIcon name="info" />{{ archivedText }}
     </p>
 
-    <div
-      role="status"
-      data-testid="client-said"
-    >
-      <div
-        v-if="said"
-        class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-fv-area-teal-bg p-4"
-      >
-        <div class="min-w-0 break-words">
-          <p class="font-semibold text-fv-area-teal-ink">
-            {{ said.title }}
-          </p>
-          <p
-            v-if="said.text"
-            class="text-sm text-text"
-          >
-            {{ said.text }}
-          </p>
-        </div>
-        <SaveButton
-          v-if="said.undo && mayChangeNow"
-          @click="contacts?.makeMain(said.undo)"
-        >
-          {{ t("client.undo") }}
-        </SaveButton>
-      </div>
-    </div>
-
-    <div
-      v-if="outdated"
-      role="alert"
-      class="mt-4 flex flex-wrap items-center gap-3 card p-4"
-    >
-      {{ t("client.outdated") }}
-      <button
-        type="button"
-        class="link"
-        @click="readAgain(client.id)"
-      >
-        {{ t("states.retry") }}
-      </button>
-    </div>
+    <SaidNotes
+      :said="said"
+      :may-undo="mayChangeNow"
+      :outdated="outdated"
+      @undo="contacts?.makeMain($event)"
+      @retry="readAgain(client.id)"
+    />
 
     <ClientProducts
       :client="client"

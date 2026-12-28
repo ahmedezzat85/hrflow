@@ -248,6 +248,8 @@ SIGNED_IN_ANSWERS = {
     "/api/clients/added-last": 200,
     "/api/clients/{client_id}": 200,
     "/api/contracts/import/template": 200,
+    "/api/distributors": 200,
+    "/api/distributors/{client_id}": 200,
     "/api/health": 200,
     "/api/health/ready": 200,
     "/api/products": 200,
