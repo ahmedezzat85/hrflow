@@ -46,7 +46,8 @@ def test_the_installed_package_includes_contracts_and_examples():
         patterns = tomllib.load(fh)["tool"]["setuptools"]["package-data"]["platform_kit"]
     packed = {f for pattern in patterns for f in glob.glob(pattern, root_dir=kit)}
     there = {os.path.relpath(f, kit) for f in glob.glob(f"{messages.CONTRACTS_DIR}/**/*.json", recursive=True)}
-    assert there == packed and len([f for f in there if "examples" in f]) == 3
+    assert there == packed
+    assert {f"contracts/examples/{kind}.v1.json" for kind in CONTRACTS} <= packed
 
 
 @pytest.mark.parametrize("typed, same", [
