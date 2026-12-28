@@ -1,0 +1,29 @@
+"""Cleaned text for finding clients (MSG-3a): what the models store beside the typed values. A search cleans what was typed
+with the same functions. Names are cleaned by platform_kit.names."""
+import unicodedata
+
+EGYPT = "20"
+
+
+def _plain(value: str | None) -> str:
+    return unicodedata.normalize("NFKC", value or "")
+
+
+def clean_phone(value: str | None) -> str | None:
+    """Digits only, with the country code: "+20 100 000 0001", "0020 1000000001" and "0100 000 0001" are all
+    "201000000001". A number that starts with a single 0 is taken as Egyptian. A number with neither (a short hotline
+    number) keeps its digits. None when there are no digits."""
+    digits = "".join(str(unicodedata.digit(c)) for c in _plain(value) if c.isdigit())
+    if digits.startswith("00"):
+        digits = digits[2:]
+    elif digits.startswith("0"):
+        digits = EGYPT + digits[1:]
+    if digits.startswith(EGYPT + "0"):  # "+20 (0)100 ...": the 0 is only for calls inside the country
+        digits = EGYPT + digits[3:]
+    return digits or None
+
+
+def clean_tax_number(value: str | None) -> str | None:
+    """Letters and digits only, so "100-200-300" and "100200300" are the same. None when there are none."""
+    kept = (str(unicodedata.digit(c)) if c.isdigit() else c for c in _plain(value).upper() if c.isalnum())
+    return "".join(kept) or None

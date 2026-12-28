@@ -155,7 +155,7 @@ def test_only_final_versions_reach_production():
 # ---- The migrations --------------------------------------------------------------------------------------------------
 
 # Required columns that get their value in another way when an earlier release adds a row.
-FILLED_BY_POSTGRESQL = {"users.public_id"}  # 0100_user_public_id_default
+FILLED_BY_POSTGRESQL = {"users.public_id", "finance_products.public_id"}  # migrations 0100 and 0101
 
 
 def test_an_earlier_release_can_still_add_rows(tmp_path):

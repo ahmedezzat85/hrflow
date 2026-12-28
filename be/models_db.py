@@ -17,6 +17,8 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     UniqueConstraint,
+    DDL,
+    event,
     text,
 )
 from sqlalchemy.orm import relationship
@@ -39,6 +41,8 @@ class UserDB(Base):
     # SIGN-2b. The id other services know a person by (never `id`), and a number raised when access changes.
     public_id = Column(String(36), unique=True, index=True, nullable=False, default=lambda: str(uuid.uuid4()))
     access_version = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    # MSG-3a. Raised when the name, email or active state changes; separate from access_version, which is about sign-in.
+    record_version = Column(Integer, nullable=False, default=1, server_default=text("1"))
 
     employee = relationship("EmployeeDB", back_populates="user", foreign_keys=[employee_id])
     user_roles = relationship("UserRoleDB", back_populates="user", cascade="all, delete-orphan")
@@ -353,6 +357,20 @@ class HolidayDB(Base):
     end_date = Column(String(10), nullable=False)
     created_by = Column(String(255), default="")
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class HolidayListVersionDB(Base):
+    """The version of the whole holiday list (MSG-3a): one row, id 1, which always exists. A holiday is deleted for good,
+    so its own row could not carry the version of its removal."""
+    __tablename__ = "holiday_list_version"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_holiday_list_version_one_row"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=False)
+    version = Column(Integer, nullable=False, default=1, server_default=text("1"))
+
+
+# Also when the tables are made from the models (a new SQLite file, tests); migration 0101 does the same.
+event.listen(HolidayListVersionDB.__table__, "after_create", DDL("INSERT INTO holiday_list_version (id, version) VALUES (1, 1)"))
 
 
 class SalaryPaymentDocDB(Base):

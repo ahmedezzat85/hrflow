@@ -156,6 +156,7 @@ def test_a_deleted_role_stays_deleted_after_a_restart(tmp_path, monkeypatch):
 def _check_downgrade(url, cfg):
     """The downgrade stops while a suggested role is held or changed, and then removes only its own roles."""
     from alembic import command
+    command.downgrade(cfg, REVISION)  # PostgreSQL undoes a refused downgrade as a whole, back to where it started
     engine = sa.create_engine(url)
     try:
         with engine.begin() as conn:

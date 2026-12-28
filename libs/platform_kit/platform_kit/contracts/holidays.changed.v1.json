@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "holidays.changed.v1",
+  "title": "The whole list of public holidays after a change in HRFlow (MSG-3b); it replaces the list held before and may be empty. The record id is always 'holidays', the record version holiday_list_version.version. The last day is included. Who created a holiday is never sent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["holidays"],
+  "properties": {
+    "holidays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "first_day", "last_day"],
+        "properties": {
+          "name": {"type": "string", "maxLength": 255},
+          "first_day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10},
+          "last_day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10}
+        }
+      }
+    }
+  }
+}
