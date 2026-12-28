@@ -471,3 +471,5 @@ attach_date_checks(Base.metadata)
 
 # Messages to and from other company services (MSG-1d); the tables exist even while the link is off
 from platform_link import models as _platform_link_models  # noqa: E402,F401
+# Versions of products, staff and holidays, and their messages (session hooks, MSG-3b)
+import platform_link.record_changes  # noqa: E402,F401

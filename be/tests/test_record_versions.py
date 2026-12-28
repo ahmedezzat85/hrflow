@@ -115,7 +115,11 @@ def test_with_the_link_off_products_staff_and_holidays_work_as_before(app_client
         with get_db_context() as db:
             return db.execute(text("SELECT COUNT(*) FROM platform_outbox")).scalar()
 
-    before, code = outbox(), uuid.uuid4().hex[:8]
+    def holidays_version():
+        with get_db_context() as db:
+            return db.query(HolidayListVersionDB.version).scalar()
+
+    before, holidays_before, code = outbox(), holidays_version(), uuid.uuid4().hex[:8]
     product = ok(app_client.post("/api/finance/products", cookies=admin_cookies, json={
         "name": f"Example {code}", "code": code, "product_type": "license", "default_currency": "USD"}))
     ok(app_client.patch(f"/api/finance/products/{product['id']}", cookies=admin_cookies, json={"name": f"Renamed {code}"}))
@@ -130,12 +134,13 @@ def test_with_the_link_off_products_staff_and_holidays_work_as_before(app_client
         db.commit()
         row = db.get(ProductDB, product["id"])
         assert row.name == f"Renamed {code}" and str(uuid.UUID(row.public_id)) == row.public_id
-        assert (row.record_version, user.record_version) == (1, 1)
-        assert [(r.id, r.version) for r in db.query(HolidayListVersionDB)] == [(1, 1)]
+        # The versions rise also while the link is off (MSG-3b), so the first "send everything" carries a new number.
+        assert (row.record_version, user.record_version) == (2, 2)
         db.delete(user)
         db.delete(row)
         db.commit()
     assert outbox() == before
+    assert holidays_version() == holidays_before + 2
 
 
 def test_with_the_link_off_the_new_tables_load_no_platform_code(tmp_path):

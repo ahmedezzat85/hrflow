@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "product.changed.v1",
-  "title": "A product was added, edited, archived or restored in HRFlow (MSG-3b). The record id is finance_products.public_id, the record version finance_products.record_version. Prices and accounts are never sent.",
+  "title": "A product was added, edited, archived or restored in HRFlow (MSG-3b). The record id is finance_products.public_id, the record version finance_products.record_version. The name and code are empty when HRFlow holds only spaces. Prices and accounts are never sent.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "code", "type", "active"],
   "properties": {
-    "name": {"type": "string", "minLength": 1, "maxLength": 255},
-    "code": {"type": "string", "minLength": 1, "maxLength": 50},
-    "type": {"type": "string", "minLength": 1, "maxLength": 40},
+    "name": {"type": "string", "maxLength": 255},
+    "code": {"type": "string", "maxLength": 50},
+    "type": {"type": "string", "maxLength": 40},
     "active": {"type": "boolean"}
   }
 }

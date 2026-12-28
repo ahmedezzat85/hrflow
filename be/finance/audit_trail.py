@@ -32,7 +32,8 @@ from sqlalchemy.orm import Session
 ACTOR_KEY = "actor_email"
 
 # Recomputed by the system, not decided by a person
-IGNORED_FIELDS = frozenset({"running_balance", "current_balance", "created_at", "updated_at"})
+IGNORED_FIELDS = frozenset({"running_balance", "current_balance", "created_at", "updated_at",
+                            "public_id", "record_version"})
 # Audited in full by their own services, or an audit table already
 SKIPPED_TABLES = frozenset({
     "finance_payroll_runs", "finance_payroll_lines", "finance_employee_compensation_plans", "finance_export_audits",
