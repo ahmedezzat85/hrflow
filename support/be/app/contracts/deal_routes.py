@@ -6,6 +6,7 @@ missing, "already covered" the cover that stands in the way. A save over someone
 """
 import datetime as dt
 import uuid
+from dataclasses import asdict
 from decimal import Decimal
 from typing import Literal
 
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import deals
+from app.contracts import deals, listing
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
@@ -167,6 +168,45 @@ def _save(request: Request, agreement_id: str, step):
             db.rollback()
             return _changed(db, agreement_id)
         return _deal(db, agreement_id)
+
+
+class ListWanted(Storable):
+    tab: Literal["proposed", "agreed", "active", "ended", "lost", "cancelled"] | None = None  # None: all
+    text: str = Field("", max_length=255)  # part of a contract number, or of a client's name or phone
+
+
+class Standing(BaseModel):
+    state: Literal["covered", "ending", "waiting", "none"]
+    note: str
+    on: dt.date | None
+    days: int | None
+
+
+class ListRow(BaseModel):
+    id: str
+    number: str
+    status: str
+    client_id: str
+    client_name: str
+    sites: list[str]
+    products: list[str]
+    cover: Standing
+    end_date: dt.date | None
+    total: Decimal | None
+    currency: str
+
+
+class ContractList(BaseModel):
+    counts: dict[str, int]  # per tab, of all contracts
+    total: int  # that match; `rows` holds only the first ones
+    rows: list[ListRow]
+
+
+@router.post("/search", response_model=ContractList)
+def search_agreements(wanted: ListWanted, request: Request, _who: SignedIn = Depends(READ)):
+    """The contract list. It changes nothing; a POST so that a typed name stays out of addresses and logs."""
+    with request.app.state.sessions() as db:
+        return asdict(listing.listed(db, wanted.tab, wanted.text))
 
 
 @router.get("/{agreement_id}", response_model=Deal)

@@ -113,3 +113,9 @@ def mark_opened(db: Session, person_id: str, client_id: str) -> bool:
     row = row.on_conflict_do_update(index_elements=["person_id", "client_id"],
                                     set_={"opened_at": func.greatest(RecentClient.opened_at, row.excluded.opened_at)})
     return db.execute(row).rowcount == 1
+
+
+def ids_matching(db: Session, typed: str) -> set[str]:
+    """Every client the search box would find for this text, archived ones too, for lists of what hangs on clients."""
+    found = matches(typed)
+    return set() if found is None else set(db.scalars(select(found.subquery().c.client_id)))

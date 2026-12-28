@@ -689,6 +689,35 @@
         "title": "ContactChange",
         "type": "object"
       },
+      "ContractList": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ListRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "total",
+          "rows"
+        ],
+        "title": "ContractList",
+        "type": "object"
+      },
       "Deal": {
         "properties": {
           "billed_to_id": {
@@ -1231,6 +1260,120 @@
           "product_id"
         ],
         "title": "LineTyped",
+        "type": "object"
+      },
+      "ListRow": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/Standing"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "client_id",
+          "client_name",
+          "sites",
+          "products",
+          "cover",
+          "end_date",
+          "total",
+          "currency"
+        ],
+        "title": "ListRow",
+        "type": "object"
+      },
+      "ListWanted": {
+        "properties": {
+          "tab": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proposed",
+                  "agreed",
+                  "active",
+                  "ended",
+                  "lost",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tab"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "ListWanted",
         "type": "object"
       },
       "Lost": {
@@ -2024,6 +2167,55 @@
         "title": "SiteChange",
         "type": "object"
       },
+      "Standing": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "state": {
+            "enum": [
+              "covered",
+              "ending",
+              "waiting",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "note",
+          "on",
+          "days"
+        ],
+        "title": "Standing",
+        "type": "object"
+      },
       "TimeZone": {
         "properties": {
           "id": {
@@ -2137,6 +2329,45 @@
           }
         },
         "summary": "Add Deal"
+      }
+    },
+    "/api/agreements/search": {
+      "post": {
+        "description": "The contract list. It changes nothing; a POST so that a typed name stays out of addresses and logs.",
+        "operationId": "search_agreements_api_agreements_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListWanted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Agreements"
       }
     },
     "/api/agreements/{agreement_id}": {

@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Agreements
+         * @description The contract list. It changes nothing; a POST so that a typed name stays out of addresses and logs.
+         */
+        post: operations["search_agreements_api_agreements_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreements/{agreement_id}": {
         parameters: {
             query?: never;
@@ -882,6 +902,17 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ContractList */
+        ContractList: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Rows */
+            rows: components["schemas"]["ListRow"][];
+            /** Total */
+            total: number;
+        };
         /** Deal */
         Deal: {
             /** Billed To Id */
@@ -1070,6 +1101,40 @@ export interface components {
             product_id: string;
             /** Site Id */
             site_id: string;
+        };
+        /** ListRow */
+        ListRow: {
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            cover: components["schemas"]["Standing"];
+            /** Currency */
+            currency: string;
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Products */
+            products: string[];
+            /** Sites */
+            sites: string[];
+            /** Status */
+            status: string;
+            /** Total */
+            total: string | null;
+        };
+        /** ListWanted */
+        ListWanted: {
+            /** Tab */
+            tab?: ("proposed" | "agreed" | "active" | "ended" | "lost" | "cancelled") | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /** Lost */
         Lost: {
@@ -1382,6 +1447,20 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Standing */
+        Standing: {
+            /** Days */
+            days: number | null;
+            /** Note */
+            note: string;
+            /** On */
+            on: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "covered" | "ending" | "waiting" | "none";
+        };
         /** TimeZone */
         TimeZone: {
             /** Id */
@@ -1449,6 +1528,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    search_agreements_api_agreements_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListWanted"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
