@@ -228,6 +228,9 @@ def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[st
     a manager's own import gives is a decision for each grant, with its reason and the exact cover."""
     lines = clients.cover_lines(db, {item.line_id for item in rows})
     person = context.current_actor().person_id
+    places = clients.places(db, set(lines))  # names for the decisions, as they are now
+    names = clients.client_names(db, {item.client_id for item in rows})
+    numbers = dict(db.execute(select(Agreement.id, Agreement.number).where(Agreement.id.in_(contracts))).all())
 
     def add(item: _Row, kind: str, start: dt.date, end: dt.date | None, status: str, **more) -> Entitlement:
         guard_site_id, guard_from = deals.guard_of(lines[item.line_id], end)
@@ -240,23 +243,32 @@ def _save_cover(db: Session, batch_id: str, rows: list[_Row], contracts: dict[st
         db.add(cover)
         return cover
 
-    def grant(item: _Row, kind: str, cover_id: str, start: dt.date, end: dt.date | None):
+    def grant(item: _Row, kind: str, cover_id: str, start: dt.date, end: dt.date | None, *, named: str | None = None,
+              **more):
+        """`named`: the cover the decision's line is about, where it is not the one made (a grace names its source)."""
         if item.waits:
             return nullcontext()
-        return events.decision(db, kind, item.row.reason, client_id=item.client_id,
-                               agreement_id=agreement_of.get(item.agreement_line_id),
+        agreement_id, place = agreement_of.get(item.agreement_line_id), places[item.line_id]
+        line = {"entitlement_id": named or cover_id, "site_id": place.site_id, "site_name": place.site_name,
+                "product_id": place.product_id, "product_name": place.product_name, "end_date": end}
+        if named:
+            line["grace_id"] = cover_id
+        return events.decision(db, kind, item.row.reason, client_id=item.client_id, agreement_id=agreement_id,
                                agreement_line_id=item.agreement_line_id, entitlement_id=cover_id,
-                               detail={"start_date": start, "end_date": end})
+                               detail={"start_date": start, "end_date": end, "client_name": names[item.client_id],
+                                       "number": numbers.get(agreement_id), "lines": [line]} | more)
 
     direct = []
     for item in rows:
         row = item.row
         if row.situation == "grace":
             given = "pending_approval" if item.waits else "active"
-            cover_id, start = str(uuid.uuid4()), row.end_date + dt.timedelta(days=1)
-            with grant(item, "grace_given", cover_id, start, row.grace_end_date):
+            source_id, cover_id = str(uuid.uuid4()), str(uuid.uuid4())
+            start = row.end_date + dt.timedelta(days=1)
+            with grant(item, "grace_given", cover_id, start, row.grace_end_date, named=source_id,
+                       until=row.grace_end_date):
                 item.source = add(item, "annual", row.start_date, row.end_date, given,
-                                  agreement_line_id=item.agreement_line_id)
+                                  agreement_line_id=item.agreement_line_id, id=source_id)
                 db.flush()  # the grace names its source, which must be there first
                 item.cover = add(item, "grace", start, row.grace_end_date, given, id=cover_id,
                                  grace_for_id=item.source.id)

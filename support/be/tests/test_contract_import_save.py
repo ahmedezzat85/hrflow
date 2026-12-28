@@ -136,6 +136,14 @@ def test_a_manager_imports_every_situation(db, manager, pacs):  # noqa: F811
     assert reasons == {"grace_given": "Renewal agreed", "cloud_set": "Seen on the list", "free_given": "Seen on the list"}
     granted = {e.kind: e.entitlement_id for e in _all(db, Event) if e.manager_reason}
     assert granted == {"grace_given": grace.id, "cloud_set": cloud.id, "free_given": free.id}
+    facts = {e.kind: e.detail for e in _all(db, Event) if e.manager_reason}
+    assert facts["grace_given"]["client_name"] == "Grace Hospital" and facts["grace_given"]["number"]
+    assert facts["grace_given"]["until"] == facts["grace_given"]["end_date"] == "2026-12-30"
+    assert facts["free_given"]["number"] is None
+    for kind, named in (("grace_given", source.id), ("cloud_set", cloud.id), ("free_given", free.id)):
+        line, = facts[kind]["lines"]
+        assert (line["entitlement_id"], line["site_name"], line["product_name"]) == (named, "Main site", "RadView PACS")
+        assert line["site_id"] and line["product_id"] and line["end_date"] == facts[kind]["end_date"]
     for cover, why in ((source, "Renewal agreed"), (grace, "Renewal agreed"), (cloud, "Seen on the list")):
         assert db.scalars(select(AuditLog.reason).where(AuditLog.entity_id == cover.id,
                                                         AuditLog.action == "insert")).all() == [why]
@@ -166,6 +174,9 @@ def test_a_manager_releases_a_row_early_with_its_reason(db, manager, pacs):  # n
     released, = [e for e in _all(db, Event) if e.kind == "released"]
     assert released.manager_reason == "Work has started" and released.entitlement_id == cover.id
     assert released.detail["lines"][0]["covered_from"] == "2026-12-28"
+    assert released.detail["client_name"] == "Example Hospital" and released.detail["number"]
+    assert {"entitlement_id", "site_id", "site_name", "product_id", "product_name", "end_date"} <= set(
+        released.detail["lines"][0])
 
 
 def test_a_corrected_file_replaces_the_open_request_with_one_naming_all_its_cover(db, officer, pacs, products):  # noqa: F811
