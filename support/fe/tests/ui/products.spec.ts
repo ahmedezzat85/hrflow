@@ -171,6 +171,16 @@ for (const [saved_by, minutes_ago, text] of [
   });
 }
 
+test("more than one save lies between: the values are shown without the name of who saved first", async ({ page }) => {
+  const state = await open(page);
+  await change(page, "Example Worklist").click();
+  state.saveStatus = 409; // names the person who saved version 1; version 2 is stored before the list is read again
+  state.onSave = () => { state.list[2] = { ...state.list[2], is_supported: true, version: 2 }; };
+  await settingsWindow(page).getByRole("button", { name: "Save" }).click();
+  await expect(notSaved(page)).toContainText("Other Example saved this 4 minutes ago.");
+  await expect(savedValues(page)).toHaveText(["Now saved: Yes"]);
+});
+
 test("both chose the same: that setting is not marked", async ({ page }) => {
   const state = await open(page);
   await change(page, "Example Worklist").click();

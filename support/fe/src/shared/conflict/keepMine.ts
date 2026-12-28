@@ -12,3 +12,9 @@ export function keepMine<T extends object>(before: T, now: T, mine: T): { form: 
   }
   return { form, changed };
 }
+
+// The name to show next to the changed values. The 409 names one person, but the values are read after it, and more people
+// may have saved by then. The name belongs to the values only when exactly one save lies between the two versions.
+export function savedValuesBy(saved: { saved_by?: string | null }, before: number, now: number): string | null {
+  return now === before + 1 ? saved.saved_by ?? null : null;
+}

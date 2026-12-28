@@ -8,7 +8,7 @@ import type { components } from "@/api/schema";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
-import { keepMine } from "@/shared/conflict/keepMine";
+import { keepMine, savedValuesBy } from "@/shared/conflict/keepMine";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SavedValue from "@/shared/conflict/SavedValue.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
@@ -24,6 +24,7 @@ const form = ref<Settings>({ supported: false, included: false, invoiceAs: "" })
 const busy = ref(false);
 const problem = ref(""); // why it was not saved, when nobody else saved first
 const saver = ref<components["schemas"]["ChangedByOther"] | null>(null); // who saved first
+const valuesBy = ref<string | null>(null); // whose values those are, when that is certain
 const changed = ref<(keyof Settings)[]>([]); // the settings they changed
 let opened = 0; // an answer that arrives after the window was opened again belongs to the earlier product
 
@@ -57,6 +58,7 @@ function close(): void {
 function forget(): void {
   problem.value = "";
   saver.value = null;
+  valuesBy.value = null;
   changed.value = [];
 }
 
@@ -105,7 +107,11 @@ async function save(): Promise<void> {
     if (turn !== opened) return;
     forget();
     if (response.status === 409) {
-      if (await readAgain(turn)) saver.value = error as components["schemas"]["ChangedByOther"];
+      const before = product.value.version;
+      if (await readAgain(turn)) {
+        saver.value = error as components["schemas"]["ChangedByOther"];
+        valuesBy.value = savedValuesBy(saver.value, before, product.value.version);
+      }
     } else if (response.status === 422) {
       if (await readAgain(turn)) problem.value = t("products.choiceGone");
     } else if (response.status === 404) {
@@ -209,7 +215,7 @@ defineExpose({ open });
             v-if="changed.includes(check.key)"
             :id="`${check.key}-now`"
             class="ml-7"
-            :by="saver?.saved_by"
+            :by="valuesBy"
             :value="check.now"
           />
         </div>
@@ -256,7 +262,7 @@ defineExpose({ open });
           <SavedValue
             v-if="changed.includes('invoiceAs')"
             id="invoice-as-now"
-            :by="saver?.saved_by"
+            :by="valuesBy"
             :value="invoiceAsNow"
           />
         </div>
