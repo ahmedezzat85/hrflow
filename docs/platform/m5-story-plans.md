@@ -1,15 +1,15 @@
 # M5 story plans: contracts and cover
 
-**Status:** Written December 28, 2026. The recommendations in section 1 wait for the owner's answer. No M5 code is written. Coding starts after M3 is accepted and the owner gives the go-ahead.
+**Status:** Written December 28, 2026. The owner accepted the five decisions in section 1 the same day (D-084). No M5 code is written. Coding starts after M3 is accepted and the owner gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) (section 4 and "Clients, products and payers"), [implementation-plan.md](implementation-plan.md) (M5), [round 1 screens](mocks/round-1/README.md).
 
 This page splits the 13 M5 stories into 19 small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
 
 **What M5 does not have yet:** invoices and payments arrive in M6. So in M5, cover from a contract starts only when a manager releases it early, or when the import says it was paid outside HRFlow. Payment starts cover from BIL-3 on, through the same function.
 
-## 1. Decisions for the owner
+## 1. Decisions of the owner
 
-| # | Question | Recommendation | Used in |
+| # | Question | Decision | Used in |
 |---|---|---|---|
 | 1 | Who pays by default? | The distributor the products were bought through; staff can change it to the client | CON-1d |
 | 2 | Free first year: from when, and for what? | From the installation date. For each product that is newly bought, not once per client. Staff start it with one click. Cloud products do not get one, because support is already included | CON-11 |

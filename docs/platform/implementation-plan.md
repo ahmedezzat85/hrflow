@@ -238,7 +238,7 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 ### M5 Contracts
 
-Split into small stories, with details and the decisions still open, in [m5-story-plans.md](m5-story-plans.md).
+Split into small stories, with details and the owner's decisions (D-084), in [m5-story-plans.md](m5-story-plans.md).
 
 **CON-1 Record a deal (M).** As a contracts officer, I want to record a proposed contract, so that nothing is agreed only by email.
 - It holds client, sites, products, amounts, owner, follow-up date and signed file.
@@ -291,7 +291,7 @@ Split into small stories, with details and the decisions still open, in [m5-stor
 **CON-10 Contract documents (S).** As a contracts officer, I want the signed contract kept with the deal.
 - Uses BASE-5. Only people with contract permission can open it. Replacing a file keeps the earlier version.
 
-**CON-11 Free first year (M).** As a contracts officer, I want new clients covered for a year without a contract to bill, so that support sees them as covered.
+**CON-11 Free first year (M).** As a contracts officer, I want each newly bought product covered for a year without a contract to bill, so that support sees them as covered.
 - The cover check says "free first year until ..." and no billing request is made.
 - It appears in Renewals 60 days before it ends, so a yearly contract can be offered.
 
