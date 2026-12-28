@@ -62,10 +62,7 @@ onUnmounted(() => clearTimeout(waiting));
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
-    <h2 class="sr-only">
-      {{ t("contracts.title") }}
-    </h2>
+  <div>
     <ErrorState
       v-if="failed"
       @retry="load"
