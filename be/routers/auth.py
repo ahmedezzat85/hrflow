@@ -244,8 +244,6 @@ _APP_MENUS = {
         ("", ("desk.ticket.read",), False),
         ("faults", ("desk.ticket.read",), False),
         ("decisions", ("contracts.unpaid.read", "contracts.cover.release"), False),
-        ("clients", ("contracts.client.read",), False),
-        ("distributors", ("contracts.client.read",), False),
         ("settings", ("desk.release.manage",), False),
     ),
 }

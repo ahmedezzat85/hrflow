@@ -1,0 +1,99 @@
+"""What the screens read about clients (CLI-1b): one client with its sites and contacts, and those added last."""
+import datetime as dt
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.clients.models import Client, ClientContact, ClientSite
+from app.service.models import AuditLog
+from app.service.people import names_of
+
+ADDED_LAST = 6
+CLIENT = Client.__table__.fullname
+
+
+@dataclass(frozen=True)
+class AddedClient:
+    id: str
+    name: str
+    name_ar: str | None
+    city: str | None
+    added_at: dt.datetime
+    added_by: str | None  # a name, when we know it
+
+
+@dataclass(frozen=True)
+class Site:
+    id: str
+    name: str
+    city: str | None
+    address: str | None
+    time_zone: str
+    note: str | None
+
+
+@dataclass(frozen=True)
+class Contact:
+    id: str
+    name: str
+    job_title: str | None
+    phone: str | None
+    email: str | None
+    is_main: bool
+    site: str | None  # the site's name; None: for all sites
+
+
+@dataclass(frozen=True)
+class ClientPage:
+    id: str
+    name: str
+    name_ar: str | None
+    legal_name: str | None
+    tax_number: str | None
+    address: str | None
+    city: str | None
+    phone: str | None
+    note: str | None
+    archived_at: dt.datetime | None
+    archived_by: str | None
+    sites: list[Site]
+    contacts: list[Contact]
+
+
+def added_last(db: Session) -> list[AddedClient]:
+    clients = db.scalars(select(Client).where(Client.archived_at.is_(None))
+                         .order_by(Client.created_at.desc(), Client.id).limit(ADDED_LAST)).all()
+    added = select(AuditLog.entity_id, AuditLog.actor_person_id).where(
+        AuditLog.entity == CLIENT, AuditLog.entity_id.in_([c.id for c in clients]), AuditLog.action == "insert")
+    by = {client_id: person_id for client_id, person_id in db.execute(added)}
+    names = names_of(db, by.values())
+    return [AddedClient(c.id, c.name, c.name_ar, c.city, c.created_at, names.get(by.get(c.id) or "")) for c in clients]
+
+
+def _archived_by(db: Session, client: Client) -> str | None:
+    if client.archived_at is None:
+        return None
+    person_id = db.scalar(select(AuditLog.actor_person_id).where(
+        AuditLog.entity == CLIENT, AuditLog.entity_id == client.id, AuditLog.changes.has_key("archived_at"))
+        .order_by(AuditLog.id.desc()).limit(1))
+    return names_of(db, [person_id]).get(person_id or "")
+
+
+def client_page(db: Session, client_id: str) -> ClientPage | None:
+    """An archived client can be read, so that it can be restored. Archived sites and contacts are left out."""
+    client = db.get(Client, client_id)
+    if client is None:
+        return None
+    sites = db.scalars(select(ClientSite).where(ClientSite.client_id == client_id)
+                       .order_by(ClientSite.name_clean, ClientSite.id)).all()
+    contacts = db.scalars(select(ClientContact)
+                          .where(ClientContact.client_id == client_id, ClientContact.archived_at.is_(None))
+                          .order_by(ClientContact.is_main.desc(), ClientContact.name, ClientContact.id)).all()
+    site_names = {s.id: s.name for s in sites}
+    return ClientPage(
+        client.id, client.name, client.name_ar, client.legal_name, client.tax_number, client.address, client.city,
+        client.phone, client.note, client.archived_at, _archived_by(db, client),
+        [Site(s.id, s.name, s.city, s.address, s.time_zone, s.note) for s in sites if s.archived_at is None],
+        [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, site_names.get(c.site_id or ""))
+         for c in contacts])
