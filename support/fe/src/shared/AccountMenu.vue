@@ -91,7 +91,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
     <button
       ref="button"
       type="button"
-      class="grid size-10 place-items-center rounded-xl bg-accent-soft text-sm font-bold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="grid size-10 place-items-center rounded-xl bg-accent-soft text-sm font-bold text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :aria-label="t('account.label', { name })"
       :aria-expanded="open ? 'true' : 'false'"
       aria-controls="account-menu"
@@ -111,7 +111,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
       <div class="flex items-center gap-3 border-b border-border p-4">
         <span
           aria-hidden="true"
-          class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-sm font-bold text-accent"
+          class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-sm font-bold text-accent-text"
         >{{ short }}</span>
         <p class="min-w-0 truncate font-semibold text-ink-strong">
           {{ name }}

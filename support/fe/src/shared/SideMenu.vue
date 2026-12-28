@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The app's own menu (round 0): its title, the items the person may open, grouped, and "Collapse".
 import { computed } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 
 import { t, type TextKey } from "@/i18n";
 
 import AppIcon from "./AppIcon.vue";
-import type { AppId, IconName, MenuItem } from "./nav";
+import { PAGES, type AppId, type IconName, type MenuItem } from "./nav";
 
 const props = defineProps<{ app: AppId; items: MenuItem[]; collapsed: boolean; canCollapse: boolean }>();
 defineEmits<{ toggle: [] }>();
@@ -32,6 +32,8 @@ const GROUPS: { id: MenuItem["group"]; labelKey: TextKey | null }[] = [
   { id: "setup", labelKey: "menu.setup" },
 ];
 
+const route = useRoute();
+const openItem = computed(() => PAGES[props.app].find((p) => p.name === route.name)?.menu ?? route.name);
 const primary = computed(() => props.items.filter((i) => i.primary));
 const groups = computed(() =>
   GROUPS.map((g) => ({ ...g, items: props.items.filter((i) => !i.primary && i.group === g.id) })).filter(
@@ -92,10 +94,10 @@ const groups = computed(() =>
           :href="href"
           :data-menu="item.name"
           :title="collapsed ? t(item.labelKey) : undefined"
-          :aria-current="isExactActive ? 'page' : undefined"
+          :aria-current="isExactActive ? 'page' : item.name === openItem ? 'true' : undefined"
           :class="[
             'flex items-center gap-3 rounded-lg px-2 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-accent',
-            isExactActive ? 'bg-accent-soft text-accent' : 'text-text hover:bg-bg-subtle',
+            item.name === openItem ? 'bg-accent-soft text-accent-text' : 'text-text hover:bg-bg-subtle',
           ]"
           @click="navigate"
         >

@@ -32,13 +32,13 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import"],
-    desk: ["desk-new", "desk-home", "desk-faults", "desk-clients", "desk-distributors"],
+    desk: ["desk-new", "desk-home", "desk-faults", "desk-distributors"],
   },
   manager: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import", "contracts-settings"],
-    desk: ["desk-new", "desk-home", "desk-faults", "desk-decisions", "desk-clients", "desk-distributors",
+    desk: ["desk-new", "desk-home", "desk-faults", "desk-decisions", "desk-distributors",
       "desk-settings"],
   },
   officer: {
@@ -46,13 +46,13 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import"],
-    desk: ["desk-home", "desk-faults", "desk-clients", "desk-distributors"],
+    desk: ["desk-home", "desk-faults", "desk-distributors"],
   },
   viewer: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-clients",
       "contracts-distributors"],
-    desk: ["desk-home", "desk-faults", "desk-clients", "desk-distributors"],
+    desk: ["desk-home", "desk-faults", "desk-distributors"],
   },
 };
 

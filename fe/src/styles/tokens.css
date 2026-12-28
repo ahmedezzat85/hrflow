@@ -119,6 +119,7 @@
   --fv-line-strong: rgba(32, 86, 232, .16);
   --fv-line-row: rgba(32, 86, 232, .10);
   --fv-input-border: rgba(32, 86, 232, .18);
+  --field-outline: #7f8db6; /* input outline at 3:1 or more; only Contracts and Support Desk use it until M12 */
   --fv-outline: rgba(32, 86, 232, .22);
   --brand: #2056e8;
   --brand-ink: #1a46bd;
@@ -234,6 +235,7 @@
   --fv-line-strong: #26396f;
   --fv-line-row: #26396f;
   --fv-input-border: rgba(160, 180, 230, .22);
+  --field-outline: #6a7db8;
   --fv-outline: rgba(143, 176, 255, .35);
   --brand: #3566ef;
   --brand-ink: #9db8ff;

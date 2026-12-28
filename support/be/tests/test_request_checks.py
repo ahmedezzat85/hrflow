@@ -12,6 +12,7 @@ from app import request_checks as rc
 from app.config import Settings
 from app.main import create_app
 from tests.origins import TEST_ORIGIN
+from tests.test_clients_search import _client, db, owner  # noqa: F401  (fixtures)
 from tests.test_sign_in import MONA, _browser, _settings, _sign_in, hrflow, sign_in  # noqa: F401  (fixtures)
 
 CHANGES = ["POST", "PUT", "PATCH", "DELETE"]
@@ -239,6 +240,8 @@ def _fill(path: str) -> str:
 # What each current GET route answers to a valid signed-in request, so the handler surely ran. A new GET route must
 # be added here (with a valid request) or the test fails.
 SIGNED_IN_ANSWERS = {
+    "/api/clients/added-last": 200,
+    "/api/clients/{client_id}": 200,
     "/api/health": 200,
     "/api/health/ready": 200,
     "/api/session": 200,
@@ -257,11 +260,12 @@ def built_pages(tmp_path):
     return tmp_path
 
 
-def test_no_get_route_writes_except_the_listed_sign_in_ones(app_engine, sign_in, hrflow, built_pages):  # noqa: F811
+def test_no_get_route_writes_except_the_listed_sign_in_ones(app_engine, sign_in, hrflow, built_pages, db):  # noqa: F811
+    _client(db, "Example Hospital", id=_fill("{client_id}"))
     app = create_app(_settings(), app_engine, sign_in=sign_in, pages_dir=built_pages)
     writes = _writes(app_engine)
     signed_in = _browser(app)
-    _sign_in(signed_in, hrflow, person=MONA)
+    _sign_in(signed_in, hrflow, person=dict(MONA, permissions=[*MONA["permissions"], "contracts.client.read"]))
     assert writes, "the sign-in callback writes the session: the detector must see it"
 
     routes = [r.path for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods
