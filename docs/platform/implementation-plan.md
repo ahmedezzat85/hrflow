@@ -238,6 +238,8 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 ### M5 Contracts
 
+Split into small stories, with details and the decisions still open, in [m5-story-plans.md](m5-story-plans.md).
+
 **CON-1 Record a deal (M).** As a contracts officer, I want to record a proposed contract, so that nothing is agreed only by email.
 - It holds client, sites, products, amounts, owner, follow-up date and signed file.
 - Its status moves only along the allowed steps. "Lost" needs a reason.
@@ -259,6 +261,7 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 **CON-5 Early release and grace (S).** As a support manager, I want to start cover before payment, or keep it for up to 30 days after expiry.
 - Both need a reason and appear in the monthly list. Nobody else can do it.
+- I can also end a contract, or one line of it, on a chosen date, with a reason.
 
 **CON-6 Renewals (M).** As a contracts officer, I want a reminder 60 days before cover ends, with the renewal prepared.
 - Each product and site is renewed by its own end date. Items of one client that end close together can be grouped into one renewal, and staff can align their dates on purpose.

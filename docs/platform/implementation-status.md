@@ -61,9 +61,10 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M3 | MSG-3b HRFlow sends its changes | M | - | Planned | | |
 | M3 | MSG-3c Support keeps copies | S | - | Planned | | |
 | M3 | MSG-3d Send everything and repair | M | - | Planned | | |
-| M3 | CLI-1 Find a client, and its page | M | 1 | Planned | | |
+| M3 | CLI-1a Search for clients | S | - | Planned | | |
+| M3 | CLI-1b Search box and client page | M | 1 | Planned | | |
 | M3 | CLI-2 Sites and contacts | M | 1 | Planned | | |
-| M3 | CLI-3a Similar clients | M | 1 | Planned | | |
+| M3 | CLI-3a Similar clients | S | - | Planned | | |
 | M3 | CLI-3c Add a client | M | 1 | Planned | | |
 | M3 | CLI-4 Supported products | S | 1 | Planned | | |
 | M3 | CLI-6 Products a client uses | M | 1 (not drawn) | Planned | | |
@@ -72,17 +73,23 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |
 | M4 | LAP-4 Backups and alerts | S | - | Planned | | |
-| M5 | CON-1 Record a deal | M | 1 | Planned | | |
-| M5 | CON-2 Price lines | M | 1 | Planned | | |
-| M5 | CON-3 Cover | L | 1 | Planned | | |
-| M5 | CON-4 Several contracts and mid-year additions | M | 1 | Planned | | |
-| M5 | CON-5 Early release and grace | S | 1 | Planned | | |
+| M5 | CON-1a Base for M5 | M | - | Planned | | |
+| M5 | CON-1b Deals and their rules | M | - | Planned | | |
+| M5 | CON-1c Contract list and page | M | 1 | Planned | | |
+| M5 | CON-1d New contract, step by step | M | 1 | Planned | | |
+| M5 | CON-2 Prices | S | - | Planned | | |
+| M5 | CON-3a Cover rules | M | - | Planned | | |
+| M5 | CON-3b Cover on the client's page | S | 1 (not drawn) | Planned | | |
+| M5 | CON-4 Add a site or product during the year | M | 1 | Planned | | |
+| M5 | CON-5a Early release and grace | M | 1 | Planned | | |
+| M5 | CON-5b End cover before its date | S | 1 (not drawn) | Planned | | |
 | M5 | CON-6 Renewals | M | 1 | Planned | | |
-| M5 | CON-7 SLA policies | S | 1 | Planned | | |
+| M5 | CON-7 SLA policies and support hours | M | 1 | Planned | | |
 | M5 | CON-8 Contracts dashboard | M | 1 | Planned | | |
-| M5 | CON-9 Import | M | 1 | Planned | | |
+| M5 | CON-9a Read and check the spreadsheet | M | 1 | Planned | | |
+| M5 | CON-9b Import | M | 1 | Planned | | |
 | M5 | CON-10 Contract documents | S | 1 | Planned | | |
-| M5 | CON-11 Free first year | M | 1 | Planned | | |
+| M5 | CON-11 Free first year | S | 1 | Planned | | |
 | M5 | CON-12 Move a duplicate client | M | 1 (not drawn) | Planned | | |
 | M5 | CON-13 Cover without a contract | M | 1 (not drawn) | Planned | | |
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
