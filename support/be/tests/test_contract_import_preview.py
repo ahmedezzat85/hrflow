@@ -23,9 +23,9 @@ from tests.test_clients_search import _client, _signed_in, app, db, hrflow, owne
 from tests.test_contract_import_rows import workbook
 
 OFFICER = dict(public_id="5f0c1d2e-0000-4000-8000-00000000c901", name="Officer Example",
-               permissions=["contracts.agreement.write"])
+               permissions=["contracts.agreement.write", "contracts.client.write"])
 MANAGER = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c902", name="Manager Example",
-               permissions=["contracts.agreement.write", "contracts.cover.release"])
+               permissions=["contracts.agreement.write", "contracts.client.write", "contracts.cover.release"])
 READER = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c903", permissions=["contracts.agreement.read"])
 
 
@@ -237,7 +237,8 @@ def test_a_row_imported_before_is_already_here_or_changed(db, officer, pacs):  #
 def test_a_reference_of_a_saved_contract_joins_it_when_currency_and_payer_agree(db, officer, pacs):  # noqa: F811
     client = _client(db, "Example Hospital")
     db.add(Agreement(number="AGR-2027-0001", client_id=client.id, billed_to_id=client.id, external_ref="C-1",
-                     currency="EGP", created_by="u-1001"))
+                     currency="EGP", created_by="u-1001", status="agreed", total=1000,
+                     start_date=dt.date(2027, 1, 1), end_date=dt.date(2027, 12, 31)))
     db.commit()
     assert _preview(officer, _row())["rows"][0]["notes"] == ["Joins contract AGR-2027-0001"]
     answer = _preview(officer, _row(currency="USD", billed_to="Zeta Trading"))
@@ -389,6 +390,33 @@ def test_similar_names_are_asked_for_together(db, officer, pacs, app_engine):  #
     event.listen(app_engine, "before_cursor_execute", count)
     try:
         assert queries(400) == queries(2)
+    finally:
+        event.remove(app_engine, "before_cursor_execute", count)
+
+
+def test_rows_joining_saved_contracts_are_read_together(db, officer, pacs, app_engine):  # noqa: F811
+    for i in range(40):
+        client = _client(db, f"Made-up Client {i}")
+        db.add(Agreement(id=str(uuid.uuid4()), number=f"CTR-2026-{i + 1:04d}", client_id=client.id,
+                         billed_to_id=client.id, currency="EGP", pricing="per_line", total=1000,
+                         start_date=dt.date(2026, 1, 1), end_date=dt.date(2026, 12, 31), status="agreed",
+                         external_ref=f"R-{i}", created_by="u-1001"))
+    db.commit()
+    asked = []
+
+    def count(*_args):
+        asked.append(1)
+
+    def queries(n):
+        asked.clear()
+        answer = _preview(officer, *[_row(client=f"Made-up Client {i}", contract_reference=f"R-{i}")
+                                     for i in range(n)])
+        assert all(any("Joins contract" in note for note in row["notes"]) for row in answer["rows"])
+        return len(asked)
+
+    event.listen(app_engine, "before_cursor_execute", count)
+    try:
+        assert queries(40) == queries(2)
     finally:
         event.remove(app_engine, "before_cursor_execute", count)
 

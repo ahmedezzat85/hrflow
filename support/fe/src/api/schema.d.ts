@@ -585,6 +585,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import File */
+        post: operations["import_file_api_contracts_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contracts/import/preview": {
         parameters: {
             query?: never;
@@ -1428,6 +1445,40 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImportAnswer */
+        ImportAnswer: {
+            /** Already Here */
+            already_here: number;
+            /** Changed */
+            changed: number;
+            /** Contracts Created */
+            contracts_created: number;
+            /** Covered */
+            covered: number;
+            /** Imported */
+            imported: number;
+            /** Not Covered Clients */
+            not_covered_clients: string[];
+            /** Not Covered Yet */
+            not_covered_yet: number;
+            /** Waiting For Manager */
+            waiting_for_manager: number;
+            /** Without Contract */
+            without_contract: number;
+        };
+        /** ImportRequest */
+        ImportRequest: {
+            /** Choices */
+            choices?: {
+                [key: string]: string;
+            };
+            /** File */
+            file: string;
+            /** Id */
+            id: string;
+            /** Seen */
+            seen: string;
+        };
         /** InvoiceAs */
         InvoiceAs: {
             /** Archived */
@@ -1750,6 +1801,8 @@ export interface components {
             };
             /** Rows */
             rows: components["schemas"]["Row"][];
+            /** Seen */
+            seen: string;
         };
         /** PreviewRequest */
         PreviewRequest: {
@@ -3392,6 +3445,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_file_api_contracts_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportAnswer"];
                 };
             };
             /** @description Validation Error */

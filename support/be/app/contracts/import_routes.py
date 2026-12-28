@@ -1,16 +1,22 @@
-"""The browser API of the spreadsheet import (CON-9a): the blank template and the preview. Nothing is saved.
+"""The browser API of the spreadsheet import (CON-9a, 9b): the blank template, the preview, which saves nothing, and the
+import.
 
 The file travels inside the JSON body, so that no file name or client name is ever part of an address. Its content is
 never logged.
 """
 import base64
 import datetime as dt
+import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.contracts.import_file import MAX_BYTES, ImportFileError, read_sheet
-from app.contracts.import_preview import UnknownChoice, preview
+from app.clients import api as clients
+from app.contracts import import_save
+from app.contracts.import_preview import UnknownChoice, preview, seen_token
 from app.contracts.import_rows import check_rows
 from app.contracts.import_template import SITUATIONS, build_template
 from app.contracts.money import CURRENCIES
@@ -18,6 +24,7 @@ from app.service.sign_in import SignedIn, require_permission
 
 WRITE = require_permission("contracts.agreement.write")
 RELEASE = "contracts.cover.release"
+EDIT_CLIENTS = "contracts.client.write"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 router = APIRouter(prefix="/api/contracts/import")
@@ -67,6 +74,24 @@ class PreviewAnswer(BaseModel):
     rows: list[Row]
     choices: list[Choice]
     counts: dict[str, int]  # how many rows have each status
+    seen: str  # sent back to import what was shown
+
+
+class ImportRequest(PreviewRequest):
+    id: str = Field(pattern=r"^[0-9a-f-]{36}$")  # made by the browser: a second press finds the first
+    seen: str = Field(max_length=64)
+
+
+class ImportAnswer(BaseModel):
+    imported: int
+    covered: int
+    waiting_for_manager: int
+    not_covered_yet: int
+    not_covered_clients: list[str]
+    already_here: int
+    changed: int
+    contracts_created: int
+    without_contract: int
 
 
 @router.get("/template", response_class=Response, responses={200: {"content": {XLSX: {}}}})
@@ -75,16 +100,24 @@ def template(_who: SignedIn = Depends(WRITE)):
                     headers={"Content-Disposition": 'attachment; filename="contracts-import.xlsx"'})
 
 
-@router.post("/preview", response_model=PreviewAnswer)
-def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(WRITE)):
+def _data(body: PreviewRequest) -> bytes:
     try:
-        data = base64.b64decode(body.file, validate=True)
+        return base64.b64decode(body.file, validate=True)
     except ValueError:  # binascii.Error, and text that is not ASCII
         raise HTTPException(status_code=422, detail="This is not an Excel file (.xlsx).")
+
+
+def _sheet(data: bytes) -> list:
     try:
-        rows = check_rows(read_sheet(data), CURRENCIES, together=False)
+        return read_sheet(data)
     except ImportFileError as problem:
         raise HTTPException(status_code=422, detail=str(problem))
+
+
+@router.post("/preview", response_model=PreviewAnswer)
+def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(WRITE)):
+    data = _data(body)
+    rows = check_rows(_sheet(data), CURRENCIES, together=False)
     with request.app.state.sessions() as db:  # never committed
         try:
             found = preview(db, rows, body.choices, can_release=RELEASE in who.permissions)
@@ -101,7 +134,29 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
     for row in answer:
         counts[row.status] = counts.get(row.status, 0) + 1
     return PreviewAnswer(
-        rows=answer, counts=counts,
+        rows=answer, counts=counts, seen=seen_token(found, hashlib.sha256(data).hexdigest(), body.choices),
         choices=[Choice(key=c.key, name=c.name, rows=c.rows, chosen=c.chosen,
                         options=[Option(id=o.id, name=o.name, city=o.city) for o in c.options])
                  for c in found.choices])
+
+
+@router.post("", response_model=ImportAnswer)
+def import_file(body: ImportRequest, request: Request, who: SignedIn = Depends(WRITE)):
+    data = _data(body)
+    sheet = _sheet(data)
+    with request.app.state.sessions() as db:
+        try:
+            result = import_save.run(db, body.id, hashlib.sha256(data).hexdigest(),
+                            lambda: check_rows(sheet, CURRENCIES, together=False), body.choices, body.seen,
+                            can_release=RELEASE in who.permissions,
+                            can_edit_clients=EDIT_CLIENTS in who.permissions)
+            db.commit()
+        except (import_save.OutOfDate, UnknownChoice, clients.RecordChanged, clients.ProductRefused, StaleDataError,
+                IntegrityError):
+            raise HTTPException(status_code=409, detail="check again")
+        except import_save.MayNotEditClients:
+            raise HTTPException(status_code=403, detail="This file adds or fills in clients, sites or products, which "
+                                                        "you may not do. Ask someone who can.")
+        except import_save.HasErrors:
+            raise HTTPException(status_code=422, detail="Some rows still have a problem.")
+        return ImportAnswer(**result)

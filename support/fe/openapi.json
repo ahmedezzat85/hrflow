@@ -1628,6 +1628,96 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ImportAnswer": {
+        "properties": {
+          "already_here": {
+            "title": "Already Here",
+            "type": "integer"
+          },
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "contracts_created": {
+            "title": "Contracts Created",
+            "type": "integer"
+          },
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "not_covered_clients": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Covered Clients",
+            "type": "array"
+          },
+          "not_covered_yet": {
+            "title": "Not Covered Yet",
+            "type": "integer"
+          },
+          "waiting_for_manager": {
+            "title": "Waiting For Manager",
+            "type": "integer"
+          },
+          "without_contract": {
+            "title": "Without Contract",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported",
+          "covered",
+          "waiting_for_manager",
+          "not_covered_yet",
+          "not_covered_clients",
+          "already_here",
+          "changed",
+          "contracts_created",
+          "without_contract"
+        ],
+        "title": "ImportAnswer",
+        "type": "object"
+      },
+      "ImportRequest": {
+        "properties": {
+          "choices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 6000,
+            "title": "Choices",
+            "type": "object"
+          },
+          "file": {
+            "maxLength": 6990508,
+            "title": "File",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[0-9a-f-]{36}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "seen": {
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "id",
+          "seen"
+        ],
+        "title": "ImportRequest",
+        "type": "object"
+      },
       "InvoiceAs": {
         "properties": {
           "archived": {
@@ -2448,12 +2538,17 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "string"
           }
         },
         "required": [
           "rows",
           "choices",
-          "counts"
+          "counts",
+          "seen"
         ],
         "title": "PreviewAnswer",
         "type": "object"
@@ -5234,6 +5329,44 @@
           }
         },
         "summary": "Archive Site"
+      }
+    },
+    "/api/contracts/import": {
+      "post": {
+        "operationId": "import_file_api_contracts_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import File"
       }
     },
     "/api/contracts/import/preview": {

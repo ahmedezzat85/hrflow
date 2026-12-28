@@ -133,8 +133,9 @@ def _answer(request: ManagerRequest, status: str, why: str) -> None:
     request.answered_at = dt.datetime.now(dt.timezone.utc)
 
 
-def _facts(db: Session, agreement: Agreement, covers: list[Entitlement]) -> dict:
-    """The contract and these covers as they are now, names included, for the history and the list of decisions."""
+def release_facts(db: Session, agreement: Agreement, covers: list[Entitlement]) -> dict:
+    """The contract and these covers as they are now, names included, for the history and the list of decisions.
+    Also for the releases and requests of an import (CON-9b)."""
     places = {line.id: place for line, place in deals.lines_of(db, agreement.id)}
     return {"number": agreement.number, "client_name": clients.client_names(db, [agreement.client_id])[agreement.client_id],
             "lines": [{"line_id": cover.agreement_line_id, "entitlement_id": cover.id,
@@ -178,7 +179,7 @@ def release(db: Session, agreement_id: str, version: int, reason: str, request_i
             _answer(request, "accepted" if accepted else "closed", why)
             if accepted:
                 detail["request_id"] = request.id
-        detail.update(_facts(db, agreement, [cover for cover in covers if cover.id in started]))
+        detail.update(release_facts(db, agreement, [cover for cover in covers if cover.id in started]))
 
 
 def ask(db: Session, agreement_id: str, version: int, reason: str) -> None:
@@ -206,7 +207,7 @@ def ask(db: Session, agreement_id: str, version: int, reason: str) -> None:
     db.add_all(ManagerRequestTarget(request_id=request.id, entitlement_id=cover.id, entitlement_version=cover.version)
                for cover in waiting)
     events.record(db, "release_asked", note=why, client_id=agreement.client_id, agreement_id=agreement_id,
-                  detail=_facts(db, agreement, waiting) | {"request_id": request.id})
+                  detail=release_facts(db, agreement, waiting) | {"request_id": request.id})
 
 
 def keep_waiting(db: Session, agreement_id: str, version: int, reason: str, request_id: str) -> None:
@@ -218,7 +219,7 @@ def keep_waiting(db: Session, agreement_id: str, version: int, reason: str, requ
         raise deals.Refused("already answered")
     targets = _targets(db, request)
     named = [cover for cover in _covers(db, agreement_id) if cover.id in targets]
-    detail = _facts(db, agreement, named) | {"request_id": request.id}
+    detail = release_facts(db, agreement, named) | {"request_id": request.id}
     with events.decision(db, "release_kept_waiting", why, detail=detail, client_id=agreement.client_id,
                          agreement_id=agreement_id):
         changes.touch_agreement(db, agreement_id, version)

@@ -3,6 +3,9 @@ from app.clients.changing import UnknownClient
 from app.clients.cover_lines import CoverLine, cover_lines, lines_in_use
 from app.clients.distributor_routes import router as distributor_router
 from app.clients.guard import Line, set_guard, site_time_zones
+from app.clients.import_save import add_client as import_client
+from app.clients.import_save import add_product as import_product
+from app.clients.import_save import add_site as import_site
 from app.clients.guard import Refused as ProductRefused
 from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, NamedClient, clients_by_id, clients_named,
                                        line_clients, lines_at, products_named, sites_of)
@@ -18,7 +21,8 @@ from app.clients.similar import find_similar, find_similar_names
 
 __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "NamedClient", "Place", "ProductRefused",
            "RecordChanged", "UnknownClient", "client_names", "clients_by_id", "clients_named", "cover_lines",
-           "distributor_router", "find_clients", "find_similar", "find_similar_names", "ids_matching", "line_clients",
-           "line_for", "lines_at", "lines_in_use", "lock_client", "mark_opened", "places", "product_router", "products_named",
+           "distributor_router", "find_clients", "find_similar", "find_similar_names", "ids_matching", "import_client",
+           "import_product", "import_site", "line_clients", "line_for", "lines_at", "lines_in_use", "lock_client",
+           "mark_opened", "places", "product_router", "products_named",
            "record_router",
            "router", "set_guard", "site_time_zones", "sites_of"]
