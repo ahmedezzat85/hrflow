@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, useId } from "vue";
 
 import { t } from "@/i18n";
+import SelectField from "@/shared/SelectField.vue";
 import AppDialog from "@/shared/AppDialog.vue";
 import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
@@ -160,23 +161,16 @@ defineExpose({ open });
               :typed="form"
               :set="(value: string) => (form[field.key] = value)"
             />
-            <select
+            <SelectField
               v-else-if="field.kind === 'select'"
               :id="`${id}-${field.key}`"
-              v-model="form[field.key]"
+              :model-value="form[field.key] ?? ''"
+              :options="field.options ?? []"
               :name="field.key"
               :required="field.required"
               :aria-describedby="`${id}-${field.key}-saved ${id}-${field.key}-hint`"
-              :class="CONTROL"
-            >
-              <option
-                v-for="option in field.options"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-            </select>
+              @update:model-value="form[field.key] = $event"
+            />
             <component
               :is="field.kind === 'area' ? 'textarea' : 'input'"
               v-else

@@ -11,6 +11,7 @@ import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
 import { keepMine, savedValuesBy } from "@/shared/conflict/keepMine";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SavedValue from "@/shared/conflict/SavedValue.vue";
+import SelectField from "@/shared/SelectField.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import { nameOf, settingsOf, yesNo, type Product, type Settings } from "./product";
@@ -31,6 +32,12 @@ let opened = 0; // an answer that arrives after the window was opened again belo
 const archived = computed(() => (product.value?.invoice_as?.archived ? product.value.invoice_as : null));
 const others = computed(() => props.products.filter((p) => p.id !== product.value?.id));
 const archivedChosen = computed(() => archived.value !== null && form.value.invoiceAs === archived.value.id);
+// "Itself", the archived product it names now (shown, and not to be chosen), then the others.
+const invoiceChoices = computed(() => [
+  { value: "", label: t("products.itself") },
+  ...(archived.value ? [{ value: archived.value.id, label: t("products.archivedChoice", { name: nameOf(archived.value) }), disabled: true }] : []),
+  ...others.value.map((other) => ({ value: other.id, label: nameOf(other) })),
+]);
 const checks = computed(() => [
   { key: "supported", label: t("products.supported"), hint: t("products.supportedHint"),
     now: yesNo(product.value?.is_supported ?? false) },
@@ -228,30 +235,13 @@ defineExpose({ open });
             {{ t("products.invoiceAs") }}
             <span class="field-note">{{ t("products.optional") }}</span>
           </label>
-          <select
+          <SelectField
             id="invoice-as"
             v-model="form.invoiceAs"
+            name="invoice_as"
+            :options="invoiceChoices"
             aria-describedby="invoice-as-warning invoice-as-now"
-            class="field"
-          >
-            <option value="">
-              {{ t("products.itself") }}
-            </option>
-            <option
-              v-if="archived"
-              :value="archived.id"
-              disabled
-            >
-              {{ t("products.archivedChoice", { name: nameOf(archived) }) }}
-            </option>
-            <option
-              v-for="other in others"
-              :key="other.id"
-              :value="other.id"
-            >
-              {{ nameOf(other) }}
-            </option>
-          </select>
+          />
           <p
             v-if="archivedChosen"
             id="invoice-as-warning"

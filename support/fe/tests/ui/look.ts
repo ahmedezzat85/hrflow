@@ -23,7 +23,7 @@ export async function unlike(page: Page): Promise<string[]> {
     const windows = document.querySelectorAll("dialog:modal");
     const root = windows[windows.length - 1] ?? document.body;
     for (const el of [root as HTMLElement, ...Array.from(root.querySelectorAll<HTMLElement>("*"))]) {
-      if (el instanceof SVGElement || el.matches("script, style, option") || !el.checkVisibility()) continue;
+      if (el instanceof SVGElement || el.matches("script, style, option, select[aria-hidden]") || !el.checkVisibility()) continue;
       const style = getComputedStyle(el);
       const name = `<${el.tagName.toLowerCase()}> ${JSON.stringify((el.textContent ?? "").trim().slice(0, 40))}`;
       const font = style.fontFamily.split(",")[0]!.replace(/"/g, "");

@@ -185,7 +185,7 @@ for (const theme of THEMES) {
       const window = page.getByRole("dialog");
       expect(await font(window.locator("h2"))).toBe("Sora 17px 700");
       await buttons(window);
-      for (const field of await window.locator("input, textarea, select").all()) {
+      for (const field of await window.locator("input, textarea, button[role=combobox]").all()) {
         expect(await style(field, "border-radius")).toBe("8px");
         expect(await font(field)).toMatch(/^Inter 13.5px /);
         expect(await style(field, "border-top-color")).toBe(await token(page, "--field-outline"));
@@ -248,7 +248,7 @@ test("the measurement sees a wrong window, a title in the wrong font or weight, 
 const tooLow = (page: Page) => page.evaluate(() => {
   const windows = document.querySelectorAll("dialog:modal");
   const root = windows[windows.length - 1] ?? document.body;
-  return Array.from(root.querySelectorAll<HTMLElement>("button, a.btn, a[data-menu], select, textarea, input:not([type=checkbox], [type=radio])"))
+  return Array.from(root.querySelectorAll<HTMLElement>("button, a.btn, a[data-menu], select:not([aria-hidden]), textarea, input:not([type=checkbox], [type=radio])"))
     .filter((el) => el.checkVisibility() && !el.closest("[inert]") && el.getBoundingClientRect().height > 1 && el.getBoundingClientRect().height < 44)
     .map((el) => `${el.getBoundingClientRect().height}px: ${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`);
 });
