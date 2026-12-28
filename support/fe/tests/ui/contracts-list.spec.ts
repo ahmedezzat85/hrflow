@@ -102,6 +102,44 @@ test("without the permission there is no list and nothing is asked", async ({ pa
   expect(asked).toEqual([]);
 });
 
+test("the last two days of cover, and an agreement never released", async ({ page }) => {
+  await answer(page, { rows: [
+    row(3, "active", "Cedar Example Hospital", { state: "ending", note: "ends_in", on: "2027-01-02", days: 0 }),
+    row(2, "active", "Olive Example Clinic", { state: "ending", note: "ends_in", on: "2027-01-03", days: 1 }),
+    row(1, "agreed", "Sample Scan Center", { state: "none", note: "never_started", on: "2026-11-30" }),
+  ] });
+  await page.goto("/contracts/contracts");
+  await expect(lines(page).nth(0)).toContainText("ends today, 2 January 2027");
+  await expect(lines(page).nth(1)).toContainText("ends tomorrow, on 3 January 2027");
+  await expect(lines(page).nth(2)).toContainText("never released, ended on 30 November 2026");
+});
+
+// The widest amount the server takes must show whole at every width; a clipped price reads as another price.
+for (const width of [390, 768, 1024, 1280, 1440]) {
+  test(`the largest total is not cut off at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await answer(page, { rows: ROWS.map((r) => ({ ...r, total: "999999999999.99" })) });
+    await page.goto("/contracts/contracts");
+    await expect(lines(page)).toHaveCount(7);
+    const cut = await page.locator("tbody tr").evaluateAll((all) => all.filter((tr) => {
+      const walker = document.createTreeWalker(tr, NodeFilter.SHOW_TEXT);
+      const card = tr.closest(".card")!.getBoundingClientRect();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.textContent!.indexOf("999.99");
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, at + 5);
+        range.setEnd(node, at + 6);
+        const last = range.getBoundingClientRect();
+        return !(last.width > 0 && last.right <= card.right && last.left >= card.left);
+      }
+      return true; // the amount is not there at all
+    }).length);
+    expect(cut).toBe(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-${width}.png`, fullPage: true });
+  });
+}
+
 for (const theme of THEMES) {
   for (const [size, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]] as const) {
     test(`readable and inside the window, ${theme}, ${size}`, async ({ page }) => {

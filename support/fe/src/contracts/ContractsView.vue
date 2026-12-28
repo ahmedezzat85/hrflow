@@ -143,13 +143,13 @@ onUnmounted(() => clearTimeout(waiting));
       </EmptyState>
       <template v-else>
         <div class="card overflow-hidden">
-          <table class="w-full text-left text-text md:table-fixed">
-            <thead class="max-md:sr-only">
+          <table class="w-full text-left text-text xl:table-fixed">
+            <thead class="max-xl:sr-only">
               <tr class="border-b border-fv-line">
-                <th class="table-head w-[31%] pl-4">
+                <th class="table-head w-[30%] pl-4">
                   {{ t("contractList.contract") }}
                 </th>
-                <th class="table-head w-[21%]">
+                <th class="table-head w-[19%]">
                   {{ t("contractList.products") }}
                 </th>
                 <th class="table-head w-[21%]">
@@ -158,7 +158,7 @@ onUnmounted(() => clearTimeout(waiting));
                 <th class="table-head">
                   {{ t("contractList.ends") }}
                 </th>
-                <th class="table-head w-[15%]">
+                <th class="table-head w-[18%]">
                   {{ t("contractList.total") }}
                 </th>
               </tr>
@@ -167,9 +167,9 @@ onUnmounted(() => clearTimeout(waiting));
               <tr
                 v-for="row in listed.rows"
                 :key="row.id"
-                class="border-b border-fv-line align-top last:border-b-0 max-md:block max-md:px-4 max-md:py-3"
+                class="border-b border-fv-line align-top last:border-b-0 max-xl:block max-xl:px-4 max-xl:py-3"
               >
-                <td class="px-3 py-3 pl-4 max-md:block max-md:p-0">
+                <td class="px-3 py-3 pl-4 max-xl:block max-xl:p-0">
                   <span class="flex items-start gap-3">
                     <ClientInitials
                       :id="row.client_id"
@@ -177,8 +177,8 @@ onUnmounted(() => clearTimeout(waiting));
                       class="max-md:hidden"
                     />
                     <span class="min-w-0 flex-1 wrap-break-word">
-                      <bdi class="mr-2 font-semibold text-ink-strong md:block">{{ row.client_name }}</bdi>
-                      <span class="block text-sm text-ink-muted max-md:order-last">
+                      <bdi class="mr-2 font-semibold text-ink-strong xl:block">{{ row.client_name }}</bdi>
+                      <span class="block text-sm text-ink-muted max-xl:order-last">
                         <span class="font-semibold">{{ row.number }}</span> · <bdi>{{ siteSummary(row.sites) }}</bdi>
                       </span>
                       <span :class="['pill mt-1 inline-block', STATUS_CHIP[row.status as Status]]">
@@ -187,7 +187,7 @@ onUnmounted(() => clearTimeout(waiting));
                     </span>
                   </span>
                 </td>
-                <td class="px-3 py-3 wrap-break-word max-md:hidden">
+                <td class="px-3 py-3 wrap-break-word max-xl:hidden">
                   <template v-if="row.products.length">
                     <bdi class="line-clamp-2">{{ row.products[0] }}</bdi>
                     <span
@@ -200,23 +200,23 @@ onUnmounted(() => clearTimeout(waiting));
                     class="text-ink-muted"
                   >{{ t("contractList.noProducts") }}</span>
                 </td>
-                <td class="px-3 py-3 max-md:block max-md:px-0 max-md:py-1">
+                <td class="px-3 py-3 max-xl:block max-xl:px-0 max-xl:py-1">
                   <CoverState :cover="row.cover" />
                 </td>
-                <td class="px-3 py-3 max-md:inline max-md:p-0 max-md:text-sm max-md:text-ink-muted">
+                <td class="px-3 py-3 max-xl:inline max-xl:p-0 max-xl:text-sm max-xl:text-ink-muted">
                   <template v-if="row.end_date">
-                    <span class="md:hidden">{{ t("contractList.endsOn", { date: dateText(row.end_date) }) }}</span>
-                    <span class="max-md:hidden">{{ dateText(row.end_date) }}</span>
+                    <span class="xl:hidden">{{ t("contractList.endsOn", { date: dateText(row.end_date) }) }}</span>
+                    <span class="max-xl:hidden">{{ dateText(row.end_date) }}</span>
                   </template>
                   <template v-else>
                     {{ t("contractList.noDate") }}
                   </template>
                 </td>
-                <td class="px-3 py-3 max-md:inline max-md:p-0 max-md:text-sm max-md:text-ink-muted">
-                  <span class="md:hidden"> · </span>
+                <td class="px-3 py-3 max-xl:inline max-xl:p-0 max-xl:text-sm max-xl:text-ink-muted">
+                  <span class="xl:hidden"> · </span>
                   <template v-if="row.total !== null">
-                    <span class="whitespace-nowrap">{{ moneyText(row.total, row.currency) }}</span>
-                    <span class="text-ink-muted md:block md:text-sm">{{ t("contractList.beforeTax") }}</span>
+                    <span class="wrap-anywhere">{{ moneyText(row.total, row.currency) }}</span>{{ " " }}
+                    <span class="text-ink-muted xl:block md:text-sm">{{ t("contractList.beforeTax") }}</span>
                   </template>
                   <span
                     v-else

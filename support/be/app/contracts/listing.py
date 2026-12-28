@@ -62,22 +62,60 @@ def _standing(agreement: Agreement, has_lines: bool, answers: list[tuple[cover.C
         return Standing("none", "lost")
     if agreement.status == "cancelled":
         return Standing("none", "cancelled", on=agreement.closed_at.astimezone(CAIRO).date())
+    # Nothing here may depend on the order of the lines, which the database does not promise.
     covered = [(a.covered_until, today) for a, today in answers if a.result == cover.COVERED]
     if covered:
-        until, today = max(covered, key=lambda c: c[0] or dt.date.max)
+        # The latest end; where two sites share it, the site whose day is furthest on, so the fewest days left.
+        until, today = max(covered, key=lambda c: (c[0] or dt.date.max, c[1]))
         if until is not None and (until - today).days <= ENDING_DAYS:
             return Standing("ending", "ends_in", on=until, days=(until - today).days)
         return Standing("covered", "until" if until else "no_end", on=until)
-    reasons = {a.reason_code: a for a, _ in answers}
+    reasons = {a.reason_code for a, _ in answers}
     if cover.WAITS_RELEASE in reasons:
         return Standing("waiting", "waits_release")
-    for code, note in ((cover.NOT_YET, "starts_on"), (cover.STARTS_LATER, "starts_on")):
-        if code in reasons:
-            return Standing("waiting", note, on=reasons[code].starts_on)
-    ended = [a.ended_on for a, _ in answers if a.ended_on]
+    starts = [a.starts_on for a, _ in answers if a.reason_code in (cover.NOT_YET, cover.STARTS_LATER)]
+    if starts:
+        return Standing("waiting", "starts_on", on=min(starts))
+    ended = [(a.ended_on, a.reason_code != cover.NEVER_STARTED) for a, _ in answers if a.ended_on]
     if ended:
-        return Standing("none", "ended", on=max(ended))
+        on, ran = max(ended)
+        return Standing("none", "ended" if ran else "never_started", on=on)
     return Standing("none", "none")
+
+
+def _lines(db: Session, agreements: list[Agreement]) -> dict[str, list[AgreementLine]]:
+    """The lines of these contracts. A lost or cancelled one shows what it was about: its lines are set aside."""
+    status = {agreement.id: agreement.status for agreement in agreements}
+    lines: dict[str, list[AgreementLine]] = {agreement_id: [] for agreement_id in status}
+    for line in db.scalars(select(AgreementLine).where(AgreementLine.agreement_id.in_(status),
+                                                       AgreementLine.state.in_(("live", "void")))):
+        if line.state == "live" or status[line.agreement_id] in ("lost", "cancelled"):
+            lines[line.agreement_id].append(line)
+    return lines
+
+
+def _answers(db: Session, lines: dict[str, list[AgreementLine]],
+             agreements: list[Agreement]) -> dict[str, list[tuple[cover.CoverAnswer, dt.date]]]:
+    """What the rules say today of each place (a product at the site that counts) of each of these contracts."""
+    joined = clients.cover_lines(db, {line.client_product_id for a in agreements for line in lines[a.id]})
+    families = {(at.counts_at, at.product_id): at.family for at in joined.values()}
+    found: dict[tuple[str, str], list[cover.Cover]] = {}
+    for one in cover.covers(db, {member for family in families.values() for member in family}):
+        if one.agreement_id:
+            found.setdefault((one.agreement_id, one.row.client_product_id), []).append(one)
+
+    answers = {}
+    for agreement in agreements:
+        here = {}  # lines at joined sites are one place and get one answer
+        for line in lines[agreement.id]:
+            at = joined[line.client_product_id]
+            here[at.counts_at, at.product_id] = at
+        answers[agreement.id] = []
+        for at in here.values():
+            today = cover.today_in(at.time_zone)
+            own = [one for member in at.family for one in found.get((agreement.id, member), ())]
+            answers[agreement.id].append((cover.judge(at, own, today, "problem", {}), today))
+    return answers
 
 
 def _matches(number: str, client_id: str, typed: str, found: set[str]) -> bool:
@@ -85,51 +123,39 @@ def _matches(number: str, client_id: str, typed: str, found: set[str]) -> bool:
 
 
 def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
-    """Every contract is judged, because the counts of the tabs need it; the number of queries does not grow."""
+    """The counts need only the active contracts judged (active or ended?); everything else is read and judged only for
+    the rows that are shown. The number of queries does not grow with the number of contracts."""
     agreements = db.scalars(select(Agreement)).all()
-    lines: dict[str, list[AgreementLine]] = {}
-    for line in db.scalars(select(AgreementLine).where(AgreementLine.state.in_(("live", "void")))):
-        lines.setdefault(line.agreement_id, []).append(line)
-    for agreement in agreements:
-        # A lost or cancelled contract shows what it was about: its lines are set aside, not removed.
-        wanted = ("live", "void") if agreement.status in ("lost", "cancelled") else ("live",)
-        lines[agreement.id] = [line for line in lines.get(agreement.id, ()) if line.state in wanted]
-    product_lines = {line.client_product_id for found in lines.values() for line in found}
-    places = clients.places(db, product_lines)
-    joined = clients.cover_lines(db, product_lines)
-    found_cover: dict[tuple[str, str], list[cover.Cover]] = {}
-    for one in cover.covers(db, {member for line in joined.values() for member in line.family}):
-        if one.agreement_id:
-            found_cover.setdefault((one.agreement_id, one.row.client_product_id), []).append(one)
+    active = [agreement for agreement in agreements if agreement.status == "active"]
+    lines = _lines(db, active)
+    answers = _answers(db, lines, active)
+    standings = {a.id: _standing(a, bool(lines[a.id]), answers[a.id]) for a in active}
+    status = {a.id: a.status for a in agreements}
+    status.update({key: "ended" for key, one in standings.items() if one.note in ("ended", "never_started")})
 
-    judged = []
-    for agreement in agreements:
-        answers = []
-        if agreement.status in ("agreed", "active"):
-            for line in lines[agreement.id]:
-                at = joined[line.client_product_id]
-                today = cover.today_in(at.time_zone)
-                own = [one for member in at.family for one in found_cover.get((agreement.id, member), ())]
-                answers.append((cover.judge(at, own, today, "problem", {}), today))
-        standing = _standing(agreement, bool(lines[agreement.id]), answers)
-        status = "ended" if agreement.status == "active" and standing.note == "ended" else agreement.status
-        judged.append((agreement, status, standing))
-
-    counts = {name: sum(1 for _, status, _ in judged if status == name) for name in TABS}
-    shown = [row for row in judged if tab is None or row[1] == tab]
+    counts = {name: sum(1 for found in status.values() if found == name) for name in TABS}
+    matching = [a for a in agreements if tab is None or status[a.id] == tab]
     if typed.strip():
-        matching = clients.ids_matching(db, typed)
-        shown = [row for row in shown if _matches(row[0].number, row[0].client_id, typed, matching)]
-    shown.sort(key=lambda row: row[0].number, reverse=True)
-    shown.sort(key=lambda row: TABS.index(row[1]))
-    names = clients.client_names(db, [agreement.client_id for agreement, _, _ in shown[:MOST_SHOWN]])
+        ids = clients.ids_matching(db, typed)
+        matching = [a for a in matching if _matches(a.number, a.client_id, typed, ids)]
+    matching.sort(key=lambda a: a.number, reverse=True)
+    matching.sort(key=lambda a: TABS.index(status[a.id]))
+    shown = matching[:MOST_SHOWN]
+
+    lines.update(_lines(db, [a for a in shown if a.id not in lines]))
+    agreed = [a for a in shown if a.status == "agreed"]
+    answers.update(_answers(db, lines, agreed))
+    places = clients.places(db, {line.client_product_id for a in shown for line in lines[a.id]})
+    names = clients.client_names(db, [a.client_id for a in shown])
 
     rows = []
-    for agreement, status, standing in shown[:MOST_SHOWN]:
+    for agreement in shown:
         own = [places[line.client_product_id] for line in lines[agreement.id]]
         ends = [line.end_date for line in lines[agreement.id] if line.end_date] + [agreement.end_date]
+        standing = standings.get(agreement.id) or _standing(
+            agreement, bool(lines[agreement.id]), answers.get(agreement.id, []))
         rows.append(Row(
-            agreement.id, agreement.number, status, agreement.client_id, names[agreement.client_id],
+            agreement.id, agreement.number, status[agreement.id], agreement.client_id, names[agreement.client_id],
             tuple(sorted({place.site_name for place in own})), tuple(sorted({place.product_name for place in own})),
             standing, max(filter(None, ends), default=None), agreement.total, agreement.currency))
-    return Listed(counts, len(shown), rows)
+    return Listed(counts, len(matching), rows)

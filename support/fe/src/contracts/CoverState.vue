@@ -20,8 +20,10 @@ const LOOKS = {
 const look = computed(() =>
   LOOKS[["not_agreed", "no_products"].includes(props.cover.note) ? "open" : props.cover.state],
 );
+// "in 1 days" is not English: the last two days have their own words.
+const NEAR: Record<number, string> = { 0: "ends_today", 1: "ends_tomorrow" };
 const note = computed(() =>
-  t(`contractList.note.${props.cover.note}` as TextKey, {
+  t(`contractList.note.${(props.cover.note === "ends_in" && NEAR[props.cover.days ?? -1]) || props.cover.note}` as TextKey, {
     days: String(props.cover.days ?? ""),
     date: props.cover.on ? dateText(props.cover.on, "long") : "",
   }),

@@ -3,7 +3,7 @@ its time zone and every line that holds the same product there, also at sites jo
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import Date, cast, null, select, tuple_
+from sqlalchemy import Date, cast, null, select
 from sqlalchemy.orm import Session
 
 from app.clients.models import ClientProduct, ClientSite, ProductSetting
@@ -51,15 +51,19 @@ def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
     zones = dict(db.execute(select(ClientSite.id, ClientSite.time_zone)
                             .where(ClientSite.id.in_(set(counts_at.values())))).all())
 
-    wanted = {(site, row.product_id) for row in lines for at, site in sites if at == counts_at[row.site_id]}
+    # Everything is looked up by key: a client may have thousands of sites, so no list is gone through per line.
+    wanted = {(counts_at[row.site_id], row.product_id) for row in lines}
+    ats, products = {at for at, _ in wanted}, {product_id for _, product_id in wanted}
     families: dict[tuple[str, str], list[str]] = {}
     for line_id, site_id, product_id in db.execute(
             select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id)
-            .where(tuple_(ClientProduct.site_id, ClientProduct.product_id).in_(wanted))):
-        families.setdefault((at_of[site_id], product_id), []).append(line_id)
+            .where(ClientProduct.site_id.in_([site for at, site in sites if at in ats]),
+                   ClientProduct.product_id.in_(products))):
+        if (at_of[site_id], product_id) in wanted:
+            families.setdefault((at_of[site_id], product_id), []).append(line_id)
+    family = {key: tuple(sorted(members)) for key, members in families.items()}  # one tuple, shared by its lines
 
     return {row.id: CoverLine(row.id, row.client_id, row.site_id, counts_at[row.site_id], row.product_id,
-                              zones[counts_at[row.site_id]],
-                              tuple(sorted(families[counts_at[row.site_id], row.product_id])),
+                              zones[counts_at[row.site_id]], family[counts_at[row.site_id], row.product_id],
                               row.installed_on, bool(row.included_in_subscription), joined_from[row.site_id])
             for row in lines}

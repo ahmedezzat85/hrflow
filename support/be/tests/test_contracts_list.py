@@ -1,8 +1,12 @@
 """CON-1c: the contract list. Made-up clients, products and amounts only."""
 import datetime as dt
+import itertools
+from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
+from app.contracts import cover, listing
 from app.contracts.models import Agreement, AgreementLine, Entitlement
 from app.service import audit
 from tests.test_clients_editing import editor  # noqa: F401
@@ -13,6 +17,12 @@ from tests.test_contracts_deals import LOOKER, _new, _ok, _step, officer  # noqa
 
 TODAY = dt.datetime.now(dt.timezone.utc).date()
 DAY = dt.timedelta(days=1)
+
+
+@pytest.fixture(autouse=True)
+def pinned_today(monkeypatch):
+    """Every site's day is the day the tests count from, also around midnight."""
+    monkeypatch.setattr(cover, "today_in", lambda _zone: TODAY)
 
 
 def _search(browser, **wanted) -> dict:
@@ -114,3 +124,40 @@ def test_thirty_lines_are_one_row(officer, client, products):
 def test_the_list_needs_the_permission_to_read_contracts(app, hrflow, db, staff):  # noqa: F811
     assert _search(_signed_in(app, hrflow, LOOKER))["total"] == 0
     assert _signed_in(app, hrflow, READER).post("/api/agreements/search", json={}).status_code == 403
+
+
+def _in_every_order(status, answers):
+    agreement = SimpleNamespace(status=status)
+    told = {listing._standing(agreement, True, list(order)) for order in itertools.permutations(answers)}
+    assert len(told) == 1
+    return told.pop()
+
+
+def _answer(result, reason, today=TODAY, **more):
+    return cover.CoverAnswer(result, reason, **more), today
+
+
+def test_the_cover_column_does_not_depend_on_the_order_of_lines():
+    later = [_answer("not_covered", cover.STARTS_LATER, starts_on=TODAY + days * DAY) for days in (19, 5)]
+    assert _in_every_order("agreed", later).on == TODAY + 5 * DAY
+    # One last day, two sites whose days differ: the fewest days left, so amber wherever one site is within 30 days.
+    until = TODAY + 31 * DAY
+    two_sites = [_answer("covered", cover.ACTIVE, day, covered_until=until) for day in (TODAY, TODAY + DAY)]
+    assert _in_every_order("active", two_sites) == listing.Standing("ending", "ends_in", until, 30)
+
+
+def test_an_agreement_never_released_says_so(db, officer, client, products):  # noqa: F811
+    _contract(officer, client, products("A"), end=-1, agreed=True)
+    row, = _search(officer)["rows"]
+    assert (row["status"], row["cover"]["note"], row["cover"]["on"]) == ("agreed", "never_started", str(TODAY - DAY))
+
+
+def test_only_active_contracts_are_judged_for_rows_not_shown(db, officer, client, products, monkeypatch):  # noqa: F811
+    active = _contract(officer, client, products("A"), agreed=True)
+    _activate(db, active)
+    _contract(officer, client, products("B"), agreed=True)
+    _ok(_new(officer, client, products("C")))
+    judged, judge = [], cover.judge
+    monkeypatch.setattr(cover, "judge", lambda *args: judged.append(args[0].product_id) or judge(*args))
+    assert _search(officer, tab="proposed")["total"] == 1 and len(judged) == 1
+    assert _search(officer)["total"] == 3 and len(judged) == 3  # the active one and the agreed one
