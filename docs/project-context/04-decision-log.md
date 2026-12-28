@@ -833,3 +833,10 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** Customers in Finance often have no contract, many supported clients are never billed, and one client can have a cloud product beside one under annual support or without cover. One shared list made every app heavier.
 - **Consequence:** M3 no longer copies customers from HRFlow, and Finance no longer reviews new clients. Fast adding can create duplicates, which are hinted at while typing and corrected with CON-12. A manager must enter when a cloud subscription ends.
 - **Related References:** `docs/platform/architecture-plan.md` ("Clients, products and payers", "Why a product is covered"), `docs/platform/m3-story-plans.md`, `docs/platform/implementation-plan.md`.
+
+### D-084 — Client Search Box: One List
+- **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
+- **Decision:** (1) A client is chosen everywhere with one search box: a single list under the field, one row per client. A list with a preview panel was drawn and not chosen. (2) "Add as new" is the last line; a similar client is a hint above it and never blocks. (3) The site is asked after the client, only when there are several. (4) A newly added client is chosen at once, with optional phone and contact name in the same place.
+- **Reason:** The box is used while someone is talking, so speed matters most, and one layout works in a window, a side panel and on a phone.
+- **Consequence:** The separate "New client" form is not built. In the New ticket window this replaces the "Who is it?" list of site and client pairs, and its "Client not registered" line is offered only to a person who cannot add clients. A ticket for an unregistered site is still to be designed (TKT-1).
+- **Related References:** `docs/platform/m3-story-plans.md` (CLI-1, CLI-3a, CLI-3c), `docs/platform/mocks/round-1/README.md`.

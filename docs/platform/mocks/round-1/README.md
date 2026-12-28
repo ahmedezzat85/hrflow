@@ -5,10 +5,35 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - **Changed by D-083, and the plan wins:** clients are found with one search box, and the Clients page in Contracts lists only those with a contract or a deal. The tabs "No contract" and "Cover ended" and the Clients page in Support Desk's menu are not built. Cover and "bought through" are shown on each product, not on the client.
 - Clients and distributors are the same records in both apps. In Support Desk their pages show no money and no contract actions, to keep them short. It is not a restriction: support staff see the amounts and work on contracts in Contracts (D-079).
 - **Differs from the plan, and the plan wins:** the Supported products screen lets you add a product. Products are added in HRFlow; the built screen has "we support this" and "invoice its support as" and "support is included in the subscription" instead (CLI-4).
-- **New client is not a separate form any more:** a client is added from the search box with only a name (CLI-3c). Similar names appear there (CLI-3a).
+- **New client is not a separate form any more:** a client is added from the [search box](#client-search-box) with only a name (CLI-3c, D-084). Similar names appear there (CLI-3a). The `NewClient` screen is not built.
 - **All screens still to draw for M3** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5.
 - **Missing from the SLA screen:** the "not confirmed" mark on targets (CON-7).
 - **Not drawn:** a proposed deal with owner, follow-up date and "lost" with a reason (CON-1); adding or editing a site or contact outside a new contract (CLI-2); a special SLA policy on one contract (CON-7); replacing a signed file (CON-10); instalments (BIL-4); moving a duplicate client (CON-12); the products a client uses (CLI-6); cloud and free cover (CON-13).
+
+## Client search box
+
+Approved December 28, 2026 (D-084). One component, used in a new ticket, a new contract, "bought through" and the Clients page. It is drawn inside the New ticket window; the other three places use the same field and list and are not drawn yet. Behaviour: [m3-story-plans.md](../../m3-story-plans.md) (CLI-1, CLI-3a, CLI-3c).
+
+- **"What is wrong?" under a chosen client** shows that the ticket carries on. The ticket's later fields belong to TKT-1 and are not redrawn here; do not ask the same thing twice.
+- **Older screens** that show "site and client" in one field (the new contract step `New1`, `NewCovered`, `NewNot`, `NewFree`, `NewUnknown`) are replaced by this box for choosing the client.
+- **Still open (TKT-1):** a ticket for a site that is not registered, and whether someone who can add clients may also open a ticket with no client.
+
+| Screen | Id | Stories |
+|---|---|---|
+| [Before typing: recent clients](../round-4/screens/NewCall.webp) | `NewCall` | CLI-1, TKT-1 |
+| [By name](screens/SearchName.webp) | `SearchName` | CLI-1 |
+| [By Arabic name](screens/SearchArabic.webp) | `SearchArabic` | CLI-1 |
+| [By phone number](screens/SearchPhone.webp) | `SearchPhone` | CLI-1 |
+| [No exact match: add as new](screens/SearchNoMatch.webp) | `SearchNoMatch` | CLI-3c |
+| [Similar client](screens/SearchSimilar.webp) | `SearchSimilar` | CLI-3a |
+| [Similar client chosen](screens/SearchSimilarOpened.webp) | `SearchSimilarOpened` | CLI-3a |
+| [Client added](screens/SearchAdded.webp) | `SearchAdded` | CLI-3c |
+| [Chosen: which site](screens/SearchSites.webp) | `SearchSites` | CLI-1, TKT-1 |
+| [Loading](screens/SearchLoading.webp) | `SearchLoading` | CLI-1 |
+| [No permission to add](screens/SearchNoAccess.webp) | `SearchNoAccess` | CLI-3c, TKT-1 |
+| [On a phone: recent clients](screens/PhoneSearch.webp) | `PhoneSearch` | CLI-1 |
+| [On a phone: similar client](screens/PhoneSearchSimilar.webp) | `PhoneSearchSimilar` | CLI-3a |
+| [On a phone: client added](screens/PhoneSearchAdded.webp) | `PhoneSearchAdded` | CLI-3c |
 
 ## Start: home, app switching and menus
 
