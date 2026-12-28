@@ -3,7 +3,7 @@
 Screens and the user stories they serve ([implementation plan](../../implementation-plan.md)). Click through them in [prototype.html](../prototype.html) ("All screens" list, id in brackets).
 
 - A ticket opens full screen. Statuses: New, Open, Waiting, Resolved, Closed.
-- **Not drawn:** a manager permanently deleting a file (TKT-6); "who contacted us" and cloud cover on a new ticket (TKT-1, TKT-2). The first step, choosing the client, is now the [search box](../round-1/README.md#client-search-box) (D-084); offering annual support beside paid hours (PAY-1).
+- **Not drawn:** a manager permanently deleting a file (TKT-6); "who contacted us" and cloud cover on a new ticket (TKT-1, TKT-2). The first step, choosing the client, is now the [search box](../round-1/README.md#client-search-box) (D-085); offering annual support beside paid hours (PAY-1).
 
 ## Support Desk · The queue
 
@@ -23,7 +23,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 | Screen | Id | Stories |
 |---|---|---|
-| [Who is calling](screens/NewCall.webp) (changed by D-084) | `NewCall` | CLI-1, TKT-1, TKT-2 |
+| [Who is calling](screens/NewCall.webp) (changed by D-085) | `NewCall` | CLI-1, TKT-1, TKT-2 |
 | [Covered: start](screens/NewCovered.webp) | `NewCovered` | TKT-1, TKT-2 |
 | [Not covered](screens/NewNot.webp) | `NewNot` | TKT-1, TKT-2 |
 | [Unknown site](screens/NewUnknown.webp) | `NewUnknown` | TKT-1, TKT-2 |

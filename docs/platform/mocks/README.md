@@ -1,13 +1,13 @@
 # Contracts and Support Desk: design
 
-**Initial design accepted by the owner, December 27, 2026. Client search box added December 28, 2026 (D-084).** Design mock-ups only: nothing here is product code. All names, numbers and clients are invented.
+**Initial design accepted by the owner, December 27, 2026. Client search box added December 28, 2026 (D-085), and the client screens with it (D-086).** Design mock-ups only: nothing here is product code. All names, numbers and clients are invented.
 
 Open [prototype.html](prototype.html) in a browser (download it first; GitHub shows only its source). The bar above the dashed line is for review and is not part of the design: view as a person, try a scenario, jump to a screen, light or dark.
 
 | Round | Screens | State |
 |---|---|---|
 | [0: Foundations](round-0/README.md) | 19 | Accepted |
-| [1: Clients and Contracts](round-1/README.md) | 66 | Accepted |
+| [1: Clients and Contracts](round-1/README.md) | 92 | Accepted |
 | [2: Finance side, in HRFlow](round-2/README.md) | 7 | Accepted in part |
 | [3: Installed systems](round-3/README.md) | 49 | Accepted |
 | [4: Support Desk](round-4/README.md) | 87 | Accepted |
@@ -21,10 +21,11 @@ Open [prototype.html](prototype.html) in a browser (download it first; GitHub sh
 
 ## Scenarios
 
-An automated browser check clicked through all 17 paths in the prototype. That shows the links work, not that the design is easy to use. **The try-out by the owner and one support engineer is still to do,** as is an accessibility check.
+An automated browser check clicked through all 20 paths in the prototype. That shows the links work, not that the design is easy to use. **The try-out by the owner and one support engineer is still to do,** as is an accessibility check.
 
 | # | Scenario ([design plan](../ux-design-phase.md), section 4) | Difference in the prototype |
 |---|---|---|
 | 5 | One contract for three sites and two products, one total | Shows two sites and three products |
-| 1-4, 6-15 | | As planned |
-| 16-17 | A known clinic is found by phone; an unknown clinic is added with its name | Added with the search box |
+| 1, 3-4, 6-7, 9-15 | | As planned |
+| 2, 8 | Is a product covered; which sites are behind | Start from "Find a client" and from the sites list, as the Directory pages are gone |
+| 16-20 | Client found by phone; unknown clinic added; distributor's client gets a cloud product; second site; two people edit one site | Added with the client screens |
