@@ -18,6 +18,31 @@ Run from Git Bash, WSL or Linux, from the repository root:
 2. `deploy/test/check.sh` checks again at any time.
 3. `deploy/test/down.sh` stops it; `deploy/test/down.sh --wipe` also deletes the test database.
 
+## Try any branch on demand (Windows)
+
+`deploy/local/test-env.ps1` starts a clean copy of this stack for a branch you choose, to check a feature or a
+milestone. It needs only Git and Docker Desktop, and can be copied and run from any folder.
+
+    .\deploy\local\test-env.ps1                                      # asks for the branch; Enter = main
+    .\deploy\local\test-env.ps1 start -Branch feat/x                 # a pushed branch
+    .\deploy\local\test-env.ps1 start -Branch feat/x -Source Local   # commits of this checkout, not pushed yet
+    .\deploy\local\test-env.ps1 stop | status | remove
+
+- HRFlow opens at `https://hrflow.demo.localhost:28443`, Support at `https://support.demo.localhost:28443`. Sign in as
+  `test.admin@example.test` or `test.agent@example.test`.
+- It is a separate stack: project and images `hrflow-verify`, ports `127.0.0.1:28080-28082` and `28443`, everything in
+  `D:/services/hrflow-verify` (`-Root` changes it). It can run beside the stack above when memory allows. Browser
+  cookies do not know ports, so use a private window if you sign in to both.
+- Each start uses an empty database; `-KeepData` keeps the last one. `-Fresh` downloads the code again.
+- Test passwords are made once in `test.env` in that folder. It never reads a `.env` of production or development. A
+  new `TEST_*` setting in a branch is filled in by itself; a new host port must be added to `$Ports` in the script.
+- Your own test settings go in `settings.env` in that folder, one `NAME=value` per line (for example `LOG_LEVEL=DEBUG`).
+  `SUPPORT_*` names go to Support, all others to HRFlow. Settings that the stack sets itself win, and database
+  addresses and keys are refused, so the test copy cannot reach another database.
+- Python and Node packages are not copied from your PC, because Windows packages do not run in Linux containers.
+  Docker keeps them and installs them again only when a package list changes. Downloads are kept too, for all
+  branches: the script adds a cache to the Dockerfiles of its own copy. The production Dockerfiles are unchanged.
+
 ## How migrations run
 
 `support-migrate` runs `python -m app.migrate` with the owner login and exits. The `support` container starts only after it succeeds, and uses a login that can read and write rows but cannot change the schema. If the code is newer than the database, `/api/health/ready` answers 503 "migrations pending".

@@ -121,7 +121,7 @@ python scripts/export_sheets_cold_storage.py
 
 ```bash
 pip install -r requirements-dev.txt   # the app's packages plus pytest; production installs requirements.txt only
-cp ../.env.example ../.env   # repo-root .env; fill in values as needed
+python ../tools/envreg.py init local   # makes the repo-root .env with its own secrets (Python 3.11+)
 alembic upgrade head   # ensure schema is up-to-date
 uvicorn main:app --reload --host 0.0.0.0 --port 5000
 ```

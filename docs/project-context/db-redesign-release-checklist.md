@@ -1,7 +1,7 @@
 # Releasing the database redesign (migrations 0050 to 0069, init_db change)
 
 Read `db-redesign-plan.md` first. This is the checklist for putting Stages 1 to 5a into production. Production is
-PostgreSQL in Docker (`deploy/prod/RUNBOOK.md`); the app container runs `alembic upgrade head` on every start.
+PostgreSQL in Docker (`deploy/prod/RUNBOOK.md`); the deploy runs `alembic upgrade head` as its own step (since DEP-1; the app itself never migrates).
 
 ## Why this release is different
 

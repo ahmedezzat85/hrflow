@@ -827,6 +827,12 @@ The following items are established architectural baseline rules or future roadm
 - **Consequence:** No real use of the new apps before M10 is accepted. HRFlow's own releases and backups are not part of this delay.
 - **Related References:** `docs/platform/implementation-plan.md` (sections 1 and 2a), `docs/platform/deployment-and-cloud-plan.md` (section 7), `AGENTS.md` (delivery rules).
 
+### D-082 — Two Deployment Phases With Mandatory Gates
+- **Status:** Phases chosen by the owner, December 27, 2026. Not implemented.
+- **Decision:** (1) Phase 1 makes HRFlow's releases, backups, settings and tests safe on the current setup, beside the development milestones. Phase 2 is the live cloud and comes after M10, as D-081 says. (2) Each phase has a gate that only the owner marks as passed, and no live data enters the cloud before gate 2. (3) The environments are a local test copy on demand, BETA and PROD. BETA is created in the cloud with the same setup as PROD. (4) PostgreSQL becomes the only database; SQLite is retired in phase 1. (5) One registry in the repository names every setting. TEST keeps its values in a local `.env`; the secrets of BETA and PROD go to Google Secret Manager (owner, December 28, 2026).
+- **Open:** whether BETA replaces the laptop in M4 (proposed); cloud provider, layout, region and budget (CLOUD-1).
+- **Related References:** `docs/platform/deployment-phases.md`, `docs/platform/implementation-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.
+
 ### D-083 — Clients and Payers Are Separate, and Cover Belongs to Each Product
 - **Status:** Accepted by the owner, December 28, 2026. Not implemented. Replaces points 1 and 2 of D-080.
 - **Decision:** (1) A client (who we serve) belongs to the Support service; a customer (who we invoice) belongs to HRFlow Finance. Neither list is copied to the other. (2) Finance matches a payer to a customer once, at its first billing request. (3) Hospitals, clinics and distributors are one client list. (4) Cover belongs to each product at a site, not to the client. Its reason is annual support, on-demand work, free first year, cloud subscription, free by our decision, or grace. (5) "Bought through" is recorded on each product a client uses. (6) Contracts opens on clients with a contract or deal, Support Desk on tickets, and other clients are found by search. A new client needs only a name.
@@ -834,9 +840,21 @@ The following items are established architectural baseline rules or future roadm
 - **Consequence:** M3 no longer copies customers from HRFlow, and Finance no longer reviews new clients. Fast adding can create duplicates, which are hinted at while typing and corrected with CON-12. A manager must enter when a cloud subscription ends.
 - **Related References:** `docs/platform/architecture-plan.md` ("Clients, products and payers", "Why a product is covered"), `docs/platform/m3-story-plans.md`, `docs/platform/implementation-plan.md`.
 
-### D-084 — Client Search Box: One List
+### D-084 — Contract, Free Year and Grace Rules for M5
+- **Status:** Accepted by the owner, December 28, 2026. Not implemented.
+- **Decision:** (1) A contract is billed to the distributor by default; staff can change it to the client. (2) The free first year starts on the installation date and is given for each newly bought product, not once per client; staff start it, and a cloud product gets none. (3) A manager may give grace before cover ends. (4) A contract is one year by default, and staff may change the end date. (5) If payment comes after the start date, the agreed dates do not move and cover runs from the day of payment.
+- **Reason:** Cover belongs to each product (D-083), and end dates must stay stable so that renewals and aligned contracts are predictable.
+- **Related References:** `docs/platform/m5-story-plans.md` (section 1), `docs/platform/architecture-plan.md` (section 4).
+
+### D-085 — Client Search Box: One List
 - **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
 - **Decision:** (1) A client is chosen everywhere with one search box: a single list under the field, one row per client. A list with a preview panel was drawn and not chosen. (2) "Add as new" is the last line; a similar client is a hint above it and never blocks. (3) The site is asked after the client, only when there are several. (4) A newly added client is chosen at once, with optional phone and contact name in the same place.
 - **Reason:** The box is used while someone is talking, so speed matters most, and one layout works in a window, a side panel and on a phone.
-- **Consequence:** The separate "New client" form is not built. In the New ticket window this replaces the "Who is it?" list of site and client pairs, and its "Client not registered" line becomes "Open without a client", offered to everyone. No separate path is designed for a site that is not registered.
+- **Consequence:** The long "New client" form is not built; see D-086 for adding on purpose. In the New ticket window this replaces the "Who is it?" list of site and client pairs, and its "Client not registered" line becomes "Open without a client", offered to everyone. No separate path is designed for a site that is not registered.
 - **Related References:** `docs/platform/m3-story-plans.md` (CLI-1, CLI-3a, CLI-3c), `docs/platform/mocks/round-1/README.md`.
+
+### D-086 — Client, Site, Contact, Product and Distributor Screens
+- **Status:** Accepted by the owner, December 28, 2026. Design only; not implemented.
+- **Decision:** (1) A client is added in two ways: "Add as new" in the search box, and a "New client" button that opens a window with only the name and shows similar clients while typing. (2) Support Desk has no Clients or Distributors menu pages; "Find a client" is in the top bar. (3) Cover and "bought through" are shown on each product. (4) A save that would overwrite another person's change is refused, shows what they changed and keeps the typed text. (5) Products are not added here; each has "we support this", "support is included in the subscription" and "invoice its support as".
+- **Reason:** Adding on purpose, or into an empty list, must not depend on searching first. The rest follows D-083.
+- **Related References:** `docs/platform/m3-story-plans.md`, `docs/platform/mocks/round-1/README.md`.

@@ -1,6 +1,6 @@
 # M3 story plans: clients and sites
 
-**Status:** Written December 27, 2026. Changed December 28, 2026: clients and payers are separate, and cover belongs to each product (D-083). HRFlow's customers are no longer copied, Finance no longer reviews new clients (CLI-3b was removed), and CLI-6 is new. The client search box is designed and approved (D-084). No M3 code is written. Coding starts after M2 is accepted and the owner gives the go-ahead.
+**Status:** Written December 27, 2026. Changed December 28, 2026: clients and payers are separate, and cover belongs to each product (D-083). HRFlow's customers are no longer copied, Finance no longer reviews new clients (CLI-3b was removed), and CLI-6 is new. Later the same day, the search was split from its screens, so that building does not wait for design. The client search box (D-085) and the client, site, contact, product and distributor screens (D-086) are approved. No M3 code is written. The owner accepted M2 on December 28, 2026, so M3 can start.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Messages between HRFlow and the Support service", "Clients, products and payers", section 6), [implementation-plan.md](implementation-plan.md) (M3), [round 1 screens](mocks/round-1/README.md).
 
 This page splits the seven M3 stories into small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
@@ -22,24 +22,25 @@ This page splits the seven M3 stories into small ones, one pull request each. Th
 | MSG-3b HRFlow sends its changes | M | 3a | No |
 | MSG-3c Support keeps copies | S | 3a | No |
 | MSG-3d Send everything and repair | M | 3b, 3c | No |
-| CLI-1 Find a client, and its page | M | MSG-3a | Drawn, differs |
-| CLI-2 Sites and contacts | M | CLI-1 | **Not drawn** |
-| CLI-3a Similar clients | M | MSG-3a | Drawn |
-| CLI-3c Add a client | M | CLI-1, 3a | Drawn |
-| CLI-4 Supported products | S | MSG-3a | Drawn, differs |
-| CLI-6 Products a client uses | M | CLI-3c, CLI-4 | **Not drawn** |
-| CLI-5 Distributors | S | CLI-6 | Drawn in part |
+| CLI-1a Search for clients | S | MSG-3a | No screen |
+| CLI-1b Search box and client page | M | CLI-1a | Approved |
+| CLI-2 Sites and contacts | M | CLI-1b | Approved |
+| CLI-3a Similar clients | S | MSG-3a | No screen |
+| CLI-3c Add a client | M | CLI-1b, 3a | Approved |
+| CLI-4 Supported products | S | MSG-3a | Approved |
+| CLI-6 Products a client uses | M | CLI-1b, CLI-4 | Approved |
+| CLI-5 Distributors | S | CLI-6 | Approved |
 
 The number CLI-3b is not used again.
 
-**Order:** MSG-3a goes first and alone. After it is merged, five stories need only `main`: MSG-3b, MSG-3c, CLI-1, CLI-3a and CLI-4. The longest chain is five: MSG-3a, CLI-1, CLI-3c, CLI-6, CLI-5.
+**Order:** MSG-3a goes first and alone. After it is merged, four stories need only `main` and no screens: MSG-3b, MSG-3c, CLI-1a and CLI-3a. CLI-4 needs only `main` too; its screen is approved. The longest chain is five: MSG-3a, CLI-1a, CLI-1b, CLI-6, CLI-5. That is one more than the delivery rule allows, on purpose: CLI-1a was split from CLI-1b so that it can be built while the screens are drawn.
 
 **Two builders** (the working rules are in `AGENTS.md`, "Delivery rules for milestones"):
 
 | Builder | Stories, in order |
 |---|---|
-| A: similar names, messages, products | CLI-3a, MSG-3b, MSG-3c, CLI-4, MSG-3d |
-| B: client pages | CLI-1, CLI-3c, CLI-2, CLI-6, CLI-5 |
+| A: messages, products | MSG-3b, MSG-3c, CLI-4, MSG-3d |
+| B: clients | CLI-1a, CLI-3a, CLI-1b, CLI-3c, CLI-2, CLI-6, CLI-5 |
 
 A story whose screens are not approved is skipped, and the next one in the list starts.
 
@@ -47,7 +48,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 
 | Checkpoint | Ready when these are on `main` |
 |---|---|
-| 3.1 Clients, sites and contacts | CLI-1, CLI-2, CLI-3a, CLI-3c |
+| 3.1 Clients, sites and contacts | CLI-1a, CLI-1b, CLI-2, CLI-3a, CLI-3c |
 | 3.2 Products a client uses | MSG-3b, MSG-3c, CLI-4, CLI-6 |
 | M3 demo (section 8) | All stories |
 
@@ -61,6 +62,11 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **The same pages serve both apps.** Contracts opens them from its Directory group, Support Desk from its search box.
 - **Nothing is deleted.** Clients, sites and contacts are archived.
 - **No patient information.** Free-text fields say so under the field.
+- **Readable from the start,** on every screen of Contracts and Support Desk, in light and dark, so that M12 does not have to repair them:
+  - Normal text has a contrast of 4.5 or more against what is behind it. `--ink-faint` does not reach this (2.5 to 4.0), so it is never used for text; use `--ink-muted`.
+  - Input outlines have a contrast of 3 or more. Today's `--fv-input-border` has about 1.3 in light and 1.6 in dark, so CLI-1b adds one new token, `--field-outline`, to `tokens.css`: `#7f8db6` in light, `#6a7db8` in dark. Only the new apps use it for now; HRFlow's own screens change in M12.
+  - No text is smaller than 12px, except on the left strip.
+  - A browser test measures all three on each new screen, in both themes.
 
 ## 4. Stories
 
@@ -76,6 +82,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 | `clients.client_site` | Client, name, city, address, time zone, note, archived, version |
 | `clients.client_contact` | Client, optional site, name, job title, phone, email, main contact, archived, version |
 | `clients.client_product` | Client, site, product, how it was bought (through a distributor, direct, not set), that distributor, optional installation date, archived, version. One active row per site and product |
+| `clients.recent_client` | Person, client, last opened. For the search box; it is not audited |
 | `clients.product_ref` | Copy from HRFlow, with the version received |
 | `clients.product_setting` | "We support this", "support is included in the subscription" and "invoice its support as" |
 | `service.staff_ref`, `service.holiday_ref` | Copies from HRFlow, with the version received |
@@ -119,23 +126,30 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Records Support has and HRFlow does not** are listed for a person to check. They are never deleted.
 - **Tests:** a change in HRFlow appears in Support within a minute on the test stack; an empty copy is filled; a copy damaged by hand is repaired; a change made during the run is not lost; an interrupted run can be started again; after a simulated HRFlow restore, new changes arrive again; only Support may call it.
 
-### CLI-1 Find a client, and its page (M)
+### CLI-1a Search for clients (S)
+
+- **Delivers:** the API behind the search box. No screen.
+- **Finds** by name, Arabic name, legal name and phone (the client's or a contact's), on the cleaned text of MSG-3a. With no text it returns the clients this person opened last.
+- **Tests:** Arabic spelling variants find the same client; a phone number finds its client, with and without the country code; an archived client is hidden unless asked for; an answer within half a second with 5,000 made-up clients; one person never sees another's last-opened list; a person without the permission is refused.
+
+### CLI-1b Search box and client page (M)
 
 - **Delivers:** one search box used everywhere a client is chosen, and one page per client with its details, sites and contacts.
-- **Search box:** finds by name, Arabic name, legal name and phone (the client's or a contact's), on the cleaned text of MSG-3a. Before typing it shows the clients this person opened last. It works from the keyboard alone, and shows results within half a second with 5,000 made-up clients.
-- **Approved design (D-084):** one list under the field, on the [round 1 page](mocks/round-1/README.md#client-search-box). It is one shared component, with these rules:
+- **Search box:** uses CLI-1a and works from the keyboard alone.
+- **Approved design (D-085):** one list under the field, on the [round 1 page](mocks/round-1/README.md#client-search-box). It is one shared component, with these rules:
   - **One row per client:** initials, name, Arabic name, then city, phone and main contact. The list is headed "Opened last" before typing, then the number of clients found.
   - **Keyboard:** the first client found is highlighted, or "Add as new" when there is none. Up and down move, Enter chooses, Escape clears the text. The keys are shown under the list, except on a phone.
   - **Site:** asked after the client is chosen, and only when the client has several.
   - **A phone number that finds nobody:** the box asks for the name, and fills the number into the new client's optional phone.
   - **Phone width:** the window fills the screen and the list is the same. Long rows are cut with an ellipsis.
   - **Accessibility:** the field is a combobox and the list a listbox, so a screen reader hears the highlighted row. The mock-up is a picture of each state and does not show this.
-- **Clients page in Contracts:** search, and the clients added last. **From CON-1 it opens on clients with a contract or a proposed deal**; all others are found by search. Support Desk has no Clients page in its menu.
+- **Readability base:** the token `--field-outline` and the browser test of section 3, which later stories reuse. HRFlow looks the same as before.
+- **Clients page in Contracts:** search, and the clients added last. **From CON-1c it opens on clients with a contract or a proposed deal**; all others are found by search. A **New client** button opens the name-only window (D-086). Support Desk has no Clients page in its menu; it has "Find a client" in the top bar.
 - **Left out until M5 and M6 (decision 3):** cover, contracts and "Open balance".
 - **Client page:** every field can be edited here. Tickets, contracts and cover are added by their own milestones; no empty boxes are shown for them. The site is shown only when the client has more than one.
 - **Two people editing,** used by every form after this: the second save is refused, and the screen shows what the other person changed. Their own text is kept, so they can save again.
 - **States:** no clients yet, nothing found, loading.
-- **Tests:** Arabic spelling variants find the same client; a phone number finds its client; an archived client is hidden unless asked for; the speed above; a person without the permission is refused by the API; both apps open the same page; it works while HRFlow is stopped; the editing conflict; keyboard, light and dark, phone width.
+- **Tests:** a slow answer never replaces a newer one; a person without the permission is refused by the API; both apps open the same page; it works while HRFlow is stopped; the editing conflict; keyboard, light and dark, phone width.
 
 ### CLI-2 Sites and contacts (M)
 
@@ -145,19 +159,19 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Archiving** asks for confirmation and keeps the history. M5 and M9 add their own checks: no archiving with active cover or open tickets.
 - **Tests:** the editing conflict; an invalid time zone refused; an archived site stays on old records; always at most one main contact, also when two people change it at once; phone numbers from other countries; the audit holds old and new values.
 
-### CLI-3a Similar clients (M)
+### CLI-3a Similar clients (S)
 
-- **Delivers:** while typing a new client, the existing ones that look the same.
+- **Delivers:** the API that finds existing clients that look like a new one. CLI-3c shows them.
 - **Search:** all clients, including archived ones. It compares the cleaned name (MSG-3a), close spellings (PostgreSQL `pg_trgm`), the legal name, the tax number and the phone.
 - **Limit:** the same hospital written once in Arabic and once in English is not found by name. The tax number or phone finds it, when it was entered.
-- **Design (D-084):** a marked row above "Add as new", reading "Similar: name, city" with "Open this client". "Add as new" stays highlighted, so Enter still adds; the hint is reached with the up arrow.
+- **Design (D-085):** a marked row above "Add as new", reading "Similar: name, city" with "Open this client". "Add as new" stays highlighted, so Enter still adds; the hint is reached with the up arrow.
 - **Rules:** it is a hint with "Open this client" beside "Add as new", and it never blocks adding. The same phone or tax number is shown first. Duplicates that slip through are corrected with CON-12.
 - **Tests:** spelling variants in both languages; `pg_trgm` finds Arabic on the PostgreSQL image we use (it depends on the database's language setting); different clients with a common word such as "Hospital" do not flood the list.
 
 ### CLI-3c Add a client (M)
 
 - **Delivers:** "Add Al Noor Clinic" as the last line of the search box. The client can be used at once.
-- **Design (D-084):** "Add as new" is offered when at least two letters are typed and no client has exactly that name, also below partial matches. It is not offered for a phone number. After adding, the client shows as chosen with "Added", and the optional Phone and Contact name sit under it. A person who cannot add sees a short note instead. In a new ticket everyone can open it without a client: "Open without a client" sits at the bottom left of the window, outside the search box (for a person who cannot add, it is a line in the list).
+- **Design (D-085):** "Add as new" is offered when at least two letters are typed and no client has exactly that name, also below partial matches. It is not offered for a phone number. After adding, the client shows as chosen with "Added", and the optional Phone and Contact name sit under it. A person who cannot add sees a short note instead. In a new ticket everyone can open it without a client: "Open without a client" sits at the bottom left of the window, outside the search box (for a person who cannot add, it is a line in the list).
 - **Rules:** only the name is needed; phone and contact can be typed in the same place, and the rest is filled in later on the client's page. The client and its first site ("Main site", Cairo time) are saved in one transaction. Pressing "Add" twice creates one client.
 - **Nothing is sent to HRFlow.** Finance first sees the company when it is billed (BIL-7).
 - **Used by:** a new contract, a new ticket, and "bought through" (CLI-6).
@@ -168,13 +182,13 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Delivers:** the products from HRFlow with three settings: "we support this", "support is included in the subscription" (cloud products) and "invoice its support as" (another HRFlow product).
 - **Changes:** the settings live in `clients.product_setting`, apart from the copied fields, so a message never overwrites them.
 - **Rules:** nothing is supported until someone says so. "Included in the subscription" gives no cover by itself; it is used by CON-13. "Invoice its support as" offers active products only. If the chosen product is archived later, the page shows a warning. Products are added in HRFlow, and the page says so.
-- **Differs from the accepted screen, and this plan wins:** no "Add product", and HRFlow's product type instead of "Family". Versions come with SYS-1.
+- **Screen (D-086):** `Products` and `ProductSettings`. No "Add product", no family or type column, no lines of cover. Versions come with SYS-1.
 - **Tests:** a renamed product keeps its settings; an archived product cannot be chosen; the change is audited.
 
 ### CLI-6 Products a client uses (M)
 
 - **Delivers:** on the client's page, one line per product and site: product, bought through, installation date. In M5 the same line shows the cover.
-- **Bought through:** a distributor, direct from us, or "not set", which is not the same as direct. The distributor is chosen with the search box of CLI-1 and can be added there. A client cannot buy through itself.
+- **Bought through:** a distributor, direct from us, or "not set", which is not the same as direct. The distributor is chosen with the search box of CLI-1b, and can be added there once CLI-3c is on `main`. A client cannot buy through itself.
 - **Why per product:** one client can buy a cloud product through a distributor and another product directly from us (D-083).
 - **Choices:** only products marked "we support this". The site is asked only when the client has several.
 - **Installation date:** it starts nothing in M3; the free first year is CON-11.
@@ -187,19 +201,39 @@ A story whose screens are not approved is skipped, and the next one in the list 
 - **Left out until M6 (decision 3):** "They owe us".
 - **Tests:** a company appears after the first product bought through it; one company as both; the number of clients counts each client once; an archived distributor stays on its old lines.
 
-## 5. Screens still to draw
+## 5. Screens
 
-The [round 1 screens](mocks/round-1/README.md) cover the lists, the client page and the "New" forms. The client search box was approved on December 28, 2026 (D-084). These are missing, and a story marked "Not drawn" waits for the owner's approval of its screens:
+All M3 screens were approved on December 28, 2026 (D-085, D-086). The ids are those of the [prototype](mocks/prototype.html); the pictures are on the [round 1 page](mocks/round-1/README.md).
 
-| Screen | Story |
+| Screen | Ids | Story |
+|---|---|---|
+| The search box | `NewCall`, `Search...` | CLI-1b, CLI-3c |
+| Clients page in Contracts; later with a contract or deal | `Clients`, `ClientsSearch`, `ClientsEmpty`, `ClientsDeals` | CLI-1b, CON-1c |
+| New client from the button | `ClientAdd`, `ClientAddTyped` | CLI-3c |
+| Find a client from Support Desk | `FindClient`, `FindClientAdd` | CLI-1b |
+| Client page, edit details, archive | `ClientOne`, `ClientSites`, `EditDetails`, `ClientArchive`, `ClientArchived`, `ClientNewEmpty`, `DClientOne`, `PhoneClient` | CLI-1b |
+| Products a client uses | `ProductAdd`, `ProductChange`, `ProductArchive`, `ProductAddPick` | CLI-6 |
+| Client page with cover | `Client`, `ClientToConfirm`, `DClient` | CON-3b |
+| Sites | `SiteNew`, `SiteSecond`, `SiteChange`, `SiteArchive` | CLI-2 |
+| Contacts | `ContactNew`, `ContactChange`, `ContactArchive`, `ContactMain` | CLI-2 |
+| "Someone else changed this" | `SiteConflict`, `DetailsConflict`, `ProductConflict`, `ContactConflict`, `SiteSaved` | CLI-1b |
+| Supported products | `Products`, `ProductSettings` | CLI-4 |
+| Distributors | `Distributors`, `Distributor`, `DistNew`, `DistNewChosen`, `DistNewAdded`, `PhoneDistributors` | CLI-5 |
+
+**Where the screens and the rules differ, the rules win:**
+
+- **Readability (section 3):** the mock-ups still use the older field outline and some text under 12px. The built screens follow the readability rule.
+- **Free first year:** `Client`, `ClientToConfirm` and `DClient` show "Free first year" once, above the products. D-084 gives it to each product, so CON-3b shows it on the product line.
+
+**Open points on the screens.** None of them blocks M3.
+
+| Point | Decide before |
 |---|---|
-| Clients page in Contracts: search and last added; later "with a contract or deal" | CLI-1, CON-1 |
-| Client page: edit details; products it uses with "bought through" | CLI-1, CLI-6 |
-| Add and edit a site; archive a site; a client with one site and with several | CLI-2 |
-| "Someone else changed this" warning, used by every form | CLI-1 |
-| Add and edit a contact; choose the main contact | CLI-2 |
-| Supported products with the three settings | CLI-4 |
-| Distributor list and page without money columns | CLI-5 |
+| Ticket screens show "Bought through" for the whole client; it belongs to the product on the ticket | M6 |
+| The old Sites list (versions behind) and the product version pages have no way in | SYS-1 |
+| Refusals not drawn: the same product twice at one site, and a client buying through itself | Built with the form's usual field message (CLI-6) |
+| Archiving a site is drawn as archiving its product lines too | CLI-2 |
+| No screen imports a list of clients; the spreadsheet import is for running contracts | CON-9a |
 
 ## 6. Do the stories cover what was approved?
 
@@ -208,8 +242,8 @@ The [round 1 screens](mocks/round-1/README.md) cover the lists, the client page 
 | MSG-3: a change appears within a minute | MSG-3b, 3c, 3d |
 | MSG-3: "Send everything" fills an empty copy and repairs a damaged one | MSG-3d |
 | MSG-3: only name, email and active state for staff | MSG-3b |
-| CLI-1: search by name, including Arabic | CLI-1 |
-| CLI-2: time zone, warning for two editors, archiving keeps history | CLI-1, CLI-2 |
+| CLI-1: search by name, including Arabic | CLI-1a, CLI-1b |
+| CLI-2: time zone, warning for two editors, archiving keeps history | CLI-1b, CLI-2 |
 | CLI-3: similar names are hinted while typing; only a name is needed | CLI-3a, CLI-3c |
 | Changed by D-083: Finance matches the payer before the first invoice | Later: BIL-7 in M6 |
 | CLI-4: "we support this", "included in the subscription" and "invoice its support as" | CLI-4 |

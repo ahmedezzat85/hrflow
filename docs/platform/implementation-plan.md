@@ -13,6 +13,7 @@ flowchart LR
   C --> S[Support Desk: M8 to M10]
   S --> F{You accept the whole system on the test stack}
   F --> L[Deployment: M4 laptop test, M7 cloud and Contracts go-live, M11 Support Desk go-live]
+  L --> U[UI enhancements: M12]
 ```
 
 **No screen is built before its design is approved.** M0 runs beside the design phase. Coding starts with M1, after a separate go-ahead from you. **The work flows of all five design rounds must be agreed before M5,** because ticket rules shape the contract tables.
@@ -34,6 +35,7 @@ flowchart LR
 | M4 | Laptop test | Use it from your phone, outside the office | 4 | M10 |
 | M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M10 |
 | M11 | Support Desk go-live | Run support from the system every day | 4 | M7 |
+| M12 | UI enhancements | Read every screen easily, and choose between three dark themes | 7 | M11 |
 
 No deployment work (M4, M7, M11) starts before you accept M10.
 
@@ -223,6 +225,8 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 ### M4 Laptop test (deployment, after M10)
 
+**Proposed (D-082), for the owner to confirm:** do these tests on the cloud BETA environment, not on a laptop. M4, M7 and M11 are phase 2 of [deployment-phases.md](deployment-phases.md) and also need its gate 1, which covers the rest of PREP-3.
+
 **LAP-1 Laptop installation (M).** As the owner, I want the system on the old laptop with written steps.
 - A fresh laptop reaches a working system using only the document. It holds made-up data and its own secrets.
 
@@ -237,6 +241,8 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 - Nightly encrypted backups are restored on another machine. Switching the laptop off sends an alert to a phone.
 
 ### M5 Contracts
+
+Split into small stories, with details and the owner's decisions (D-084), in [m5-story-plans.md](m5-story-plans.md).
 
 **CON-1 Record a deal (M).** As a contracts officer, I want to record a proposed contract, so that nothing is agreed only by email.
 - It holds client, sites, products, amounts, owner, follow-up date and signed file.
@@ -259,6 +265,7 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 **CON-5 Early release and grace (S).** As a support manager, I want to start cover before payment, or keep it for up to 30 days after expiry.
 - Both need a reason and appear in the monthly list. Nobody else can do it.
+- I can also end a contract, or one line of it, on a chosen date, with a reason.
 
 **CON-6 Renewals (M).** As a contracts officer, I want a reminder 60 days before cover ends, with the renewal prepared.
 - Each product and site is renewed by its own end date. Items of one client that end close together can be grouped into one renewal, and staff can align their dates on purpose.
@@ -288,7 +295,7 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 **CON-10 Contract documents (S).** As a contracts officer, I want the signed contract kept with the deal.
 - Uses BASE-5. Only people with contract permission can open it. Replacing a file keeps the earlier version.
 
-**CON-11 Free first year (M).** As a contracts officer, I want new clients covered for a year without a contract to bill, so that support sees them as covered.
+**CON-11 Free first year (M).** As a contracts officer, I want each newly bought product covered for a year without a contract to bill, so that support sees them as covered.
 - The cover check says "free first year until ..." and no billing request is made.
 - It appears in Renewals 60 days before it ends, so a yearly contract can be offered.
 
@@ -463,6 +470,28 @@ Split into small stories, with details and the owner's decisions (D-080, D-083),
 
 **LIVE-4 Switch (S).** As the owner, I want the switch to be deliberate.
 - Open tickets match on both sides, charges from the trial are billed once, and the old method is closed.
+
+### M12 UI enhancements
+
+The owner placed this last, after all development is done (December 27, 2026). It covers HRFlow, Contracts and Support Desk. Details, decisions and colours: [m12-ui-enhancements.md](m12-ui-enhancements.md).
+
+**UI-1 Readable text in HRFlow (M).** As a user, I want to read every word, in light and dark.
+- Normal text has a contrast of 4.5 or more on every page and popup, checked by a test.
+
+**UI-2 Outlines, small text and dark popups in HRFlow (M).** As a user, I want to see at once where to type and what is in front.
+- Input outlines have a contrast of 3 or more. Text is 12px or bigger, except the left strip. Dark popups are lighter than the page.
+
+**UI-3 The same in Contracts and Support Desk (M).** As a user, I want all apps to look the same.
+- The rules of UI-1 and UI-2 hold there too. On a ticket, only problems have a coloured background.
+
+**UI-4 Colours from tokens, and the theme choice (L).** As a user, I want to choose my dark theme.
+- No fixed colours remain that should follow the theme. Navy is the first dark theme. There is no "Same as device".
+
+**UI-5 Midnight (M)** and **UI-6 Graphite (S).** As a user who does not like navy, I want another dark theme.
+- Each new theme passes the same contrast test. No status shares the main action colour.
+
+**UI-7 Repairs from the UI review (L).** As the owner, I want to choose which review findings are fixed.
+- I approve the list before work starts.
 
 ## 4. Later, not planned in detail
 

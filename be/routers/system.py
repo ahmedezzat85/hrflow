@@ -8,8 +8,10 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import JSONResponse
 
 from core.permissions import require_permission
+from db import database_problem
 from repositories.interfaces import AuditRepository
 from repositories.deps import get_audit_repo
 
@@ -38,4 +40,8 @@ def get_audit_log(
 
 @router.get("/health")
 def health():
+    """Public, so it says only that something is wrong. The deploy rolls back while this is not 200."""
+    problem = database_problem()
+    if problem:
+        return JSONResponse({"status": problem}, status_code=503)
     return {"status": "ok", "time": datetime.utcnow().isoformat()}
