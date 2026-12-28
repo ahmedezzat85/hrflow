@@ -16,7 +16,7 @@ Approved December 28, 2026 (D-084). One component, used in a new ticket, a new c
 
 - **"What is wrong?" under a chosen client** shows that the ticket carries on. The ticket's later fields belong to TKT-1 and are not redrawn here; do not ask the same thing twice.
 - **Older screens** that show "site and client" in one field (the new contract step `New1`, `NewCovered`, `NewNot`, `NewFree`, `NewUnknown`) are replaced by this box for choosing the client.
-- **Still open (TKT-1):** a ticket for a site that is not registered, and whether someone who can add clients may also open a ticket with no client.
+- **A ticket with no client** can be opened by everyone (TKT-1): the button at the bottom left of the New ticket window, or the line in the list for a person who cannot add clients. It belongs to the window, not to the search box. A site that is not registered gets no separate path (owner, December 28, 2026).
 
 | Screen | Id | Stories |
 |---|---|---|

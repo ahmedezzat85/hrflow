@@ -157,7 +157,7 @@ A story whose screens are not approved is skipped, and the next one in the list 
 ### CLI-3c Add a client (M)
 
 - **Delivers:** "Add Al Noor Clinic" as the last line of the search box. The client can be used at once.
-- **Design (D-084):** "Add as new" is offered when at least two letters are typed and no client has exactly that name, also below partial matches. It is not offered for a phone number. After adding, the client shows as chosen with "Added", and the optional Phone and Contact name sit under it. A person who cannot add sees a short note instead; in a new ticket they can still open it without a client.
+- **Design (D-084):** "Add as new" is offered when at least two letters are typed and no client has exactly that name, also below partial matches. It is not offered for a phone number. After adding, the client shows as chosen with "Added", and the optional Phone and Contact name sit under it. A person who cannot add sees a short note instead. In a new ticket everyone can open it without a client: "Open without a client" sits at the bottom left of the window, outside the search box (for a person who cannot add, it is a line in the list).
 - **Rules:** only the name is needed; phone and contact can be typed in the same place, and the rest is filled in later on the client's page. The client and its first site ("Main site", Cairo time) are saved in one transaction. Pressing "Add" twice creates one client.
 - **Nothing is sent to HRFlow.** Finance first sees the company when it is billed (BIL-7).
 - **Used by:** a new contract, a new ticket, and "bought through" (CLI-6).
