@@ -1,17 +1,18 @@
 """CON-1d: what the new contract form reads, and what saving from it may add to a client. Made-up data only."""
 import datetime as dt
+import uuid
 
 import pytest
 
 from app.clients.models import ClientProduct
-from app.contracts.models import Agreement
+from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
-from tests.test_clients_products import client, products, seller  # noqa: F401
+from tests.test_clients_products import _new_client, client, products, seller  # noqa: F401
 from tests.test_clients_search import app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_clients_search import _signed_in
 from tests.test_contracts_deals import (END, LOOKER, OFFICER, OWNER, START, WRITE, _count, _new, _ok, _put,
-                                        _why, officer)  # noqa: F401
+                                        _terms, _why, officer)  # noqa: F401
 
 DEALS_ONLY = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c1d1",
                   permissions=["contracts.agreement.read", WRITE])
@@ -49,16 +50,49 @@ def test_a_product_the_client_lacks_is_added_as_it_was_bought(officer, db, clien
     assert (line.bought, line.distributor_id) == ("distributor", seller.id)
 
 
-def test_a_new_product_needs_the_right_to_change_clients(deals_only, officer, db, client, products):  # noqa: F811
-    product, other = products("A"), products("B")
-    refused = _new(deals_only, client, product)
+@pytest.mark.parametrize("agreed", [False, True])
+def test_a_save_sent_again_must_say_the_same_about_buying(officer, db, client, seller, products,  # noqa: F811
+                                                          agreed):
+    line = {"site_id": client.main_site, "product_id": products(), "bought": "distributor", "distributor_id": seller.id}
+    body = {"id": str(uuid.uuid4()), "client_id": client.id, "agreed": agreed} | _terms(client) | {"lines": [line]}
+    saved = _ok(officer.post("/api/agreements", json=body))
+    assert _ok(officer.post("/api/agreements", json=body)) == saved
+    for changed in ({"bought": "direct"}, {"bought": "not_set"}, {"distributor_id": _new_client(db, "Other Seller").id}):
+        again = officer.post("/api/agreements", json=body | {"lines": [line | changed]})
+        assert again.status_code == 409, (changed, again.text)
+    assert _count(db, Agreement) == 1
+    assert [(row.bought, row.distributor_id) for row in db.query(ClientProduct)] == [("distributor", seller.id)]
+    # What is said about a product the client already had counts for nothing, also sent again.
+    other = body | {"id": str(uuid.uuid4()), "agreed": False, "lines": [line | {"bought": "direct"}]}
+    _ok(officer.post("/api/agreements", json=other))
+    _ok(officer.post("/api/agreements", json=other | {"lines": [line | {"bought": "not_set"}]}))
+
+
+def _snapshot(browser, db, deal):  # noqa: F811
+    db.rollback()
+    return (_ok(browser.get(f"/api/agreements/{deal['id']}")),
+            [(event.kind, event.detail) for event in db.query(Event).order_by(Event.at)],
+            sorted((row.id, row.status) for row in db.query(Entitlement)),
+            sorted((row.id, row.state) for row in db.query(AgreementLine)),
+            sorted(row.id for row in db.query(ClientProduct)))
+
+
+@pytest.mark.parametrize("agreed", [False, True])
+def test_a_new_product_needs_the_right_to_change_clients(deals_only, db, client, products, agreed):  # noqa: F811
+    refused = _new(deals_only, client, products(), agreed=agreed)
     assert refused.status_code == 403, refused.text
-    assert _count(db, ClientProduct) == 0 and _count(db, Agreement) == 0
+    assert [_count(db, model) for model in (ClientProduct, Agreement, AgreementLine, Entitlement, Event)] == [0] * 5
+
+
+def test_a_refused_change_leaves_the_deal_as_it_was(deals_only, officer, db, client, products):  # noqa: F811
+    product, other = products("A"), products("B")
     deal = _ok(_new(officer, client, product))
     # What the client already has can be ticked; adding another product to the deal cannot.
     _ok(_new(deals_only, client, product))
-    assert _put(deals_only, deal, client, product, other).status_code == 403
-    assert _count(db, ClientProduct) == 1
+    before = _snapshot(officer, db, deal)
+    refused = _put(deals_only, deal, client, product, other, total="2000.00", end_date="2028-06-30")
+    assert refused.status_code == 403, refused.text
+    assert _snapshot(officer, db, deal) == before
 
 
 def test_who_can_follow_a_deal(officer, deals_only, app, hrflow):  # noqa: F811
