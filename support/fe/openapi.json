@@ -94,6 +94,70 @@
         "title": "ChangedByOther",
         "type": "object"
       },
+      "ClientDetails": {
+        "description": "Every detail of the client, not only the changed ones. Only the name is required.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "city": {
+            "default": "",
+            "maxLength": 100,
+            "title": "City",
+            "type": "string"
+          },
+          "legal_name": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Legal Name",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Name Ar",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Phone",
+            "type": "string"
+          },
+          "tax_number": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Tax Number",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name"
+        ],
+        "title": "ClientDetails",
+        "type": "object"
+      },
       "ClientPage": {
         "properties": {
           "address": {
@@ -217,6 +281,10 @@
               }
             ],
             "title": "Tax Number"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -231,6 +299,7 @@
           "note",
           "archived_at",
           "archived_by",
+          "version",
           "sites",
           "contacts"
         ],
@@ -597,6 +666,21 @@
         "title": "ProductSettings",
         "type": "object"
       },
+      "SeenVersion": {
+        "properties": {
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "SeenVersion",
+        "type": "object"
+      },
       "SessionInfo": {
         "properties": {
           "hrflow_areas": {
@@ -953,6 +1037,123 @@
           }
         },
         "summary": "Read Client"
+      },
+      "put": {
+        "operationId": "save_client_api_clients__client_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Client"
+      }
+    },
+    "/api/clients/{client_id}/archive": {
+      "post": {
+        "description": "Hides the client from the search. Nothing is deleted.",
+        "operationId": "archive_client_api_clients__client_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Client"
       }
     },
     "/api/clients/{client_id}/opened": {
@@ -986,6 +1187,65 @@
           }
         },
         "summary": "Client Opened"
+      }
+    },
+    "/api/clients/{client_id}/restore": {
+      "post": {
+        "operationId": "restore_client_api_clients__client_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Client"
       }
     },
     "/api/health": {

@@ -78,8 +78,29 @@ export interface paths {
          * @description One client with its sites and contacts, for the client page of both apps.
          */
         get: operations["read_client_api_clients__client_id__get"];
-        put?: never;
+        /** Save Client */
+        put: operations["save_client_api_clients__client_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Client
+         * @description Hides the client from the search. Nothing is deleted.
+         */
+        post: operations["archive_client_api_clients__client_id__archive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -101,6 +122,23 @@ export interface paths {
          *     never writes (app/request_checks.py).
          */
         post: operations["client_opened_api_clients__client_id__opened_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Client */
+        post: operations["restore_client_api_clients__client_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -285,6 +323,51 @@ export interface components {
             /** Saved By */
             saved_by?: string | null;
         };
+        /**
+         * ClientDetails
+         * @description Every detail of the client, not only the changed ones. Only the name is required.
+         */
+        ClientDetails: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * Legal Name
+             * @default
+             */
+            legal_name: string;
+            /** Name */
+            name: string;
+            /**
+             * Name Ar
+             * @default
+             */
+            name_ar: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Tax Number
+             * @default
+             */
+            tax_number: string;
+            /** Version */
+            version: number;
+        };
         /** ClientPage */
         ClientPage: {
             /** Address */
@@ -313,6 +396,8 @@ export interface components {
             sites: components["schemas"]["Site"][];
             /** Tax Number */
             tax_number: string | null;
+            /** Version */
+            version: number;
         };
         /** ClientRow */
         ClientRow: {
@@ -444,6 +529,11 @@ export interface components {
             invoice_as_product_id?: string | null;
             /** Is Supported */
             is_supported: boolean;
+            /** Version */
+            version: number;
+        };
+        /** SeenVersion */
+        SeenVersion: {
             /** Version */
             version: number;
         };
@@ -636,6 +726,94 @@ export interface operations {
             };
         };
     };
+    save_client_api_clients__client_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientDetails"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_client_api_clients__client_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     client_opened_api_clients__client_id__opened_post: {
         parameters: {
             query?: never;
@@ -653,6 +831,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_client_api_clients__client_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
             };
             /** @description Validation Error */
             422: {

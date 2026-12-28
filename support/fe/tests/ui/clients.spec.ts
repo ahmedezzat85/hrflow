@@ -402,7 +402,7 @@ test.describe("the client page", () => {
     await page.route(`**/api/clients/${OLIVE.id}`, (route) =>
       json(route, pageOf(OLIVE, { archived_at: "2026-12-28T10:00:00Z", archived_by: "Omar Example", contacts: [] })));
     await page.reload();
-    await expect(page.getByTestId("client-archived")).toHaveText("By Omar Example on 28 December 2026. It is hidden from search.");
+    await expect(page.getByTestId("client-archived")).toHaveText("By Omar Example on 28 December 2026. It is hidden from search and nothing can be changed until it is restored.");
     await expect(page.getByTestId("client-page")).toContainText("No contacts yet");
     await expect.poll(() => seen.opened.length).toBe(2);
     await page.goto("/contracts/clients/unknown");

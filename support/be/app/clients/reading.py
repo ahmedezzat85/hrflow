@@ -57,6 +57,7 @@ class ClientPage:
     note: str | None
     archived_at: dt.datetime | None
     archived_by: str | None
+    version: int  # sent back with a change
     sites: list[Site]
     contacts: list[Contact]
 
@@ -94,6 +95,7 @@ def client_page(db: Session, client_id: str) -> ClientPage | None:
     return ClientPage(
         client.id, client.name, client.name_ar, client.legal_name, client.tax_number, client.address, client.city,
         client.phone, client.note, client.archived_at, _archived_by(db, client),
+        client.version,
         [Site(s.id, s.name, s.city, s.address, s.time_zone, s.note) for s in sites if s.archived_at is None],
         [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, site_names.get(c.site_id or ""))
          for c in contacts])

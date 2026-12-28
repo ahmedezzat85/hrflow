@@ -8,8 +8,14 @@ import { t } from "@/i18n";
 
 import AppIcon from "./AppIcon.vue";
 
-defineProps<{ title: string; text: string; icon: "search" }>();
+defineProps<{ title: string; text: string; icon: "search" | "edit" | "warning" }>();
 const emit = defineEmits<{ closed: [] }>();
+
+const COLOURS = {
+  search: "bg-fv-area-blue-bg text-fv-area-blue-ink",
+  edit: "bg-fv-area-teal-bg text-fv-area-teal-ink",
+  warning: "bg-fv-area-ochre-bg text-fv-area-ochre-ink",
+};
 
 const id = useId();
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -49,7 +55,7 @@ defineExpose({ open, close });
       <div class="flex items-start gap-3 border-b border-border p-5">
         <span
           aria-hidden="true"
-          class="grid size-10 shrink-0 place-items-center rounded-lg bg-fv-area-blue-bg text-fv-area-blue-ink"
+          :class="['grid size-10 shrink-0 place-items-center rounded-lg', COLOURS[icon]]"
         >
           <AppIcon :name="icon" />
         </span>

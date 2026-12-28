@@ -10,6 +10,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import ClientActions from "./ClientActions.vue";
 import { longDate, type ClientPage } from "./client";
 
 const route = useRoute();
@@ -95,6 +96,10 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
       </RouterLink>
       <span aria-hidden="true"> › </span><bdi>{{ client.name }}</bdi>
     </nav>
+    <ClientActions
+      :client="client"
+      @changed="client = $event"
+    />
     <h2 class="break-words text-xl font-bold text-ink-strong">
       <bdi>{{ client.name }}</bdi>
       <bdi
