@@ -1,7 +1,9 @@
 """Receiving messages from HRFlow: POST /internal/v1/messages (MSG-1b).
 
-Each message type has one handler. A handler changes only the tables of the module that owns that data, through
-that module's api; the audit records the calling service and the person behind the change.
+Each message type has one handler. A module registers its own in its `handlers.py`, which
+app.registry.load_message_handlers imports, so this module knows no other. A handler changes only the tables of the
+module that owns that data, through that module's api; the audit records the calling service and the person behind the
+change.
 """
 import logging
 
@@ -27,6 +29,20 @@ HANDLERS = {
     ("platform.ping", 1): _ping,
     ("access.changed", 1): apply_access_change,  # SIGN-4a
 }
+
+
+class CannotStore(ValueError):
+    """The message follows its contract, but Support cannot hold what it says. It is refused and changes nothing; the
+    sender parks it. The text is logged: a position and a rule, never a value from the message."""
+
+
+def register(message_type: str, schema_version: int):
+    """Makes the function the handler of one message type: `handler(session, envelope)`, in the inbox transaction."""
+    def add(handler):
+        if HANDLERS.setdefault((message_type, schema_version), handler) is not handler:
+            raise RuntimeError(f"{message_type} v{schema_version} has two handlers")
+        return handler
+    return add
 
 
 @router.post("/messages")
@@ -57,5 +73,10 @@ async def receive_message(request: Request, caller: CallerIdentity = Depends(ser
             log.info("message %s %s", envelope.type, outcome, extra={"event": "message_received"})
             return outcome
 
-    outcome = await run_in_threadpool(store)
+    try:
+        outcome = await run_in_threadpool(store)
+    except CannotStore as bad:
+        log.error("message not stored: %s %s version %d: %s", envelope.type, envelope.id, envelope.record_version, bad,
+                  extra={"event": "message_not_stored"})
+        raise HTTPException(status_code=422, detail="message cannot be stored")
     return {"id": envelope.id, "outcome": outcome}

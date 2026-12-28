@@ -16,6 +16,7 @@ from app.clients import api as clients
 from app.config import Settings, load_settings
 from app.migrate import head_revision
 from app.pages import add_pages
+from app.registry import load_message_handlers
 from app.request_checks import RequestChecks, public_origin
 from app.service import inbox as _inbox  # noqa: F401  (adds POST /internal/v1/messages)
 from app.service import internal, sign_in as sign_in_module
@@ -55,6 +56,7 @@ def create_app(
     app.state.sessions = make_session_factory(engine)
     app.state.service_verifier = verifier or build_verifier(settings)
     app.state.sign_in = sign_in or sign_in_module.build_sign_in(settings)
+    load_message_handlers()
     app.include_router(internal.router)
     app.include_router(sign_in_module.router)
     app.include_router(clients.router)
