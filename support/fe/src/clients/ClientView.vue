@@ -13,11 +13,16 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 import ClientActions from "./ClientActions.vue";
 import { longDate } from "./client";
 import ClientContacts from "./ClientContacts.vue";
+import ClientContracts from "./ClientContracts.vue";
 import ClientProducts from "./ClientProducts.vue";
 import ClientSites from "./ClientSites.vue";
+import type { CoverFilter } from "./cover";
+import CoverSummary from "./CoverSummary.vue";
 import { justMoved } from "./moving";
 import { useClientPage } from "./page";
+import { dateText } from "./products";
 import SaidNotes from "./SaidNotes.vue";
+import { useCover } from "./useCover";
 
 const route = useRoute();
 const session = useSession();
@@ -63,6 +68,17 @@ const addedText = computed(() => {
   return c.added_by ? t("client.addedBy", { name: c.added_by, date }) : t("client.addedOn", { date });
 });
 
+const filter = ref<CoverFilter>("all");
+const { cover, lines: coverLines, state: coverState, read: readCover } = useCover(client, () => {
+  filter.value = "all"; // a changed line is never left hidden behind a tab
+});
+const mainContact = computed(() => client.value?.contacts.find((c) => c.is_main)?.name);
+// The label stays outside the name, so that an Arabic name keeps its own direction.
+const headLine = computed(() => [
+  { label: "", value: client.value?.city },
+  { label: t("cover.contact"), value: mainContact.value },
+  { label: "", value: client.value?.phone },
+].filter((part): part is { label: string; value: string } => !!part.value));
 </script>
 
 <template>
@@ -133,21 +149,36 @@ const addedText = computed(() => {
       <bdi>{{ client.name }}</bdi>
       <bdi
         v-if="client.name_ar"
-        class="ml-2 text-base font-normal text-ink-muted"
+        class="ml-2 inline-block text-base font-normal text-ink-muted"
       >{{ client.name_ar }}</bdi>
       <span
         v-if="client.archived_at"
         class="ml-2 rounded-full bg-bg-subtle px-2.5 py-1 align-middle text-xs font-semibold text-ink-muted"
       >{{ t("client.archived") }}</span>
     </h2>
-    <p class="text-ink-muted">
+    <p class="text-ink-muted max-md:hidden">
       <template
-        v-for="(part, i) in [client.city, client.phone].filter(Boolean)"
+        v-for="(part, i) in headLine"
         :key="i"
       >
         <template v-if="i > 0">
           ·
-        </template><bdi>{{ part }}</bdi>
+        </template>
+        <template v-if="part.label">
+          {{ `${part.label} ` }}
+        </template>
+        <bdi>{{ part.value }}</bdi>
+      </template>
+      {{ addedText }}
+    </p>
+    <!-- On a phone: the city and the day the cover is of (PhoneCover). -->
+    <p class="text-ink-muted md:hidden">
+      <bdi v-if="client.city">{{ client.city }}</bdi>
+      <template v-if="client.city && cover?.day">
+        ·
+      </template>
+      <template v-if="cover?.day">
+        {{ t("cover.onShort", { date: dateText(cover.day) }) }}
       </template>{{ addedText }}
     </p>
     <p
@@ -178,11 +209,40 @@ const addedText = computed(() => {
       @retry="readAgain(client.id)"
     />
 
+    <div
+      v-if="coverState === 'error'"
+      role="alert"
+      class="mt-4 flex flex-wrap items-center gap-3 card p-4"
+    >
+      {{ t("cover.failed") }}
+      <button
+        type="button"
+        class="link"
+        @click="readCover()"
+      >
+        {{ t("states.retry") }}
+      </button>
+    </div>
+    <CoverSummary
+      v-if="cover"
+      v-model="filter"
+      :client="client"
+      :cover="cover"
+      :billed="route.name === 'contracts-client'"
+    />
+
     <ClientProducts
       :client="client"
       :may-change="mayChangeNow"
+      :cover="coverLines"
+      :reading="coverState === 'loading'"
+      :filter="filter"
       @changed="show"
       @said="said = $event"
+    />
+    <ClientContracts
+      v-if="cover"
+      :contracts="cover.contracts"
     />
     <ClientSites
       ref="sites"

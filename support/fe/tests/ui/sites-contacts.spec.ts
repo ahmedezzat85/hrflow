@@ -2,6 +2,7 @@
 // here with made-up data.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { answerCover } from "./cover-mock";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
 
@@ -49,6 +50,7 @@ async function answer(page: Page, options: { client?: Partial<Client>; permissio
   };
   const session = sessionFor("agent");
   page.on("request", (r) => state.urls.push(r.url()));
+  await answerCover(page);
   await page.route("**/api/session", (r) => json(r, { ...session, permissions: options.permissions ?? [...session.permissions, "contracts.client.write"] }));
   await page.route("**/api/time-zones", (r) => (state.zones
     ? json(r, [{ id: "Africa/Cairo", offset_minutes: 120 }, { id: "America/St_Johns", offset_minutes: -210 }, { id: "Asia/Riyadh", offset_minutes: 180 }])

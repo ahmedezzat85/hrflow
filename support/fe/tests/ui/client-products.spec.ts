@@ -1,6 +1,7 @@
 // The products a client uses (CLI-6) in a real browser. The API is answered here with made-up data.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { answerCover } from "./cover-mock";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
 
@@ -33,6 +34,7 @@ async function answer(page: Page, options: { sites?: ReturnType<typeof site>[]; 
     calls: [] as Call[], refuse: "",
   };
   const session = sessionFor("agent");
+  await answerCover(page);
   await page.route("**/api/session", (r) => json(r, options.permissions ? { ...session, permissions: options.permissions } : session));
   await page.route("**/api/products", (r) => json(r, { products: PRODUCTS }));
   await page.route("**/api/clients/search", (r) => json(r, { total: 1, exact: false,
@@ -141,7 +143,7 @@ test("several sites: a block for each, and its button starts the line there", as
   await expect(field(page, "site_id")).toHaveValue("s2");
   await field(page, "product_id").selectOption("p1");
   await send(page, "Add product");
-  await expect(rows(page, "East wing")).toContainText(["Not set"]);
+  await expect(rows(page, "East wing")).toContainText(["Bought through: not set"]);
   expect(state.calls[0]?.body).toMatchObject({ site_id: "s2", bought: "not_set", distributor_id: "", installed_on: null });
 });
 

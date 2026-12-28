@@ -1,6 +1,7 @@
 // Editing, archiving and restoring a client (CLI-1b) in a real browser. The API is answered here with made-up data.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { answerCover } from "./cover-mock";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
 
@@ -26,6 +27,7 @@ async function answer(page: Page, options: { client?: Partial<Client>; permissio
     first(change: Partial<Client>) { this.client = { ...this.client, ...change, version: this.client.version + 1 }; } };
   const session = sessionFor("agent");
   page.on("request", (r) => state.urls.push(r.url()));
+  await answerCover(page);
   await page.route("**/api/session", (r) => json(r, { ...session, permissions: options.permissions ?? [...session.permissions, "contracts.client.write"] }));
   await page.route(`**/api/clients/${ID}**`, async (route) => {
     const request = route.request();

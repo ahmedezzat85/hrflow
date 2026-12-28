@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // The products a client uses (CLI-6): one line for each product and site. With several sites, one block for each.
+// Each line says its cover today (CON-3b).
 import { computed, nextTick, ref } from "vue";
 
 import { api } from "@/api/client";
@@ -10,25 +11,51 @@ import NotSaved from "@/shared/conflict/NotSaved.vue";
 import ArchiveQuestion from "./ArchiveQuestion.vue";
 import { useArchiving } from "./archiving";
 import type { ClientPage } from "./client";
+import { coverGroup, type CoverFilter, type LineCover } from "./cover";
+import CoverStatus from "./CoverStatus.vue";
 import type { Said } from "./form";
 import ProductLineForm from "./ProductLineForm.vue";
-import { boughtText, dateText } from "./products";
+import { dateText } from "./products";
 
 type Line = ClientPage["products"][number] & { name: string };
 
-const props = defineProps<{ client: ClientPage; mayChange: boolean }>();
+const props = defineProps<{
+  client: ClientPage;
+  mayChange: boolean;
+  /** By line id; empty while it is read, or when it could not be. */
+  cover: ReadonlyMap<string, LineCover>;
+  reading: boolean;
+  filter: CoverFilter;
+}>();
 const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said] }>();
 
 const ROW_BUTTON = "btn btn-outline btn-row";
 const CELL = "block min-w-0 py-1 break-words md:table-cell md:border-t md:border-fv-line md:px-3 md:py-2.5 md:align-middle md:first:pl-4 md:last:pr-4";
 const HEAD = "table-head first:pl-4 last:pr-4";
-const LABEL = "block text-xs font-semibold text-ink-muted md:hidden";
 
 const severalSites = computed(() => props.client.sites.length > 1);
 const lines = (client: ClientPage): Line[] => client.products.map((line) => ({ ...line, name: line.product_name }));
+const shown = computed(() => lines(props.client).filter((line) => {
+  const cover = props.cover.get(line.id);
+  return props.filter === "all" || (cover !== undefined && coverGroup(cover) === props.filter);
+}));
 const blocks = computed(() => (severalSites.value
-  ? props.client.sites.map((site) => ({ site: site.id, title: site.name, lines: lines(props.client).filter((l) => l.site_id === site.id) }))
-  : [{ site: props.client.sites[0]?.id ?? "", title: t("client.products"), lines: lines(props.client) }]));
+  ? props.client.sites.map((site) => ({ site: site.id, title: site.name, lines: shown.value.filter((l) => l.site_id === site.id) }))
+  : [{ site: props.client.sites[0]?.id ?? "", title: t("client.products"), lines: shown.value }])
+  // A tab shows only the sites that have something to show.
+  .filter((block) => props.filter === "all" || block.lines.length > 0));
+
+/** "Bought through Atlas · installed 12 March 2024". */
+function boughtLine(line: Line): string {
+  const bought = line.distributor
+    ? t("client.boughtThroughName", { name: line.distributor.name })
+    : line.bought === "distributor" ? t("client.boughtADistributor") : line.bought === "direct" ? t("client.direct") : t("client.boughtNotSet");
+  const by = line.distributor?.archived ? `${bought} (${t("client.archived")})` : bought;
+  const installed = line.installed_on
+    ? t("client.installedLine", { date: dateText(line.installed_on) })
+    : t("client.installedNotSet");
+  return `${by} · ${installed}`;
+}
 
 const form = ref<InstanceType<typeof ProductLineForm> | null>(null);
 const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
@@ -66,6 +93,12 @@ function askFor(line: Line): void {
   >
     {{ t("client.productsBySite") }}
   </h3>
+  <p
+    v-if="blocks.length === 0 || (filter !== 'all' && shown.length === 0)"
+    class="mt-5 card p-4 text-ink-muted"
+  >
+    {{ t("cover.nothingHere") }}
+  </p>
   <section
     v-for="block in blocks"
     :key="block.site"
@@ -74,13 +107,19 @@ function askFor(line: Line): void {
     data-testid="client-products"
   >
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <component
-        :is="severalSites ? 'h4' : 'h3'"
-        :id="`products-${block.site}`"
-        class="card-title min-w-0 break-words font-head font-bold text-ink-strong"
-      >
-        <bdi>{{ block.title }}</bdi>
-      </component>
+      <div class="flex min-w-0 items-center gap-2.5">
+        <span
+          v-if="severalSites"
+          class="tile bg-fv-area-teal-bg text-fv-area-teal-ink"
+        ><AppIcon name="clients" /></span>
+        <component
+          :is="severalSites ? 'h4' : 'h3'"
+          :id="`products-${block.site}`"
+          class="card-title min-w-0 break-words font-head font-bold text-ink-strong"
+        >
+          <bdi>{{ block.title }}</bdi>
+        </component>
+      </div>
       <button
         v-if="mayChange"
         :id="addButton(block.site)"
@@ -125,16 +164,9 @@ function askFor(line: Line): void {
           <th
             role="columnheader"
             scope="col"
-            :class="[HEAD, 'md:w-1/4']"
+            :class="[HEAD, 'md:w-2/5']"
           >
-            {{ t("client.boughtThrough") }}
-          </th>
-          <th
-            role="columnheader"
-            scope="col"
-            :class="[HEAD, 'md:w-40']"
-          >
-            {{ t("client.installed") }}
+            {{ t("cover.today") }}
           </th>
           <th
             v-if="mayChange"
@@ -162,6 +194,7 @@ function askFor(line: Line): void {
             :class="[CELL, 'text-left font-semibold text-ink-strong']"
           >
             <bdi>{{ line.product_name }}</bdi>
+            <span class="block text-sm font-normal text-ink-muted"><bdi>{{ boughtLine(line) }}</bdi></span>
             <span
               v-if="line.product_archived"
               class="block text-xs font-normal text-fv-area-ochre-ink"
@@ -169,32 +202,20 @@ function askFor(line: Line): void {
           </th>
           <td
             role="cell"
-            :class="[CELL, line.bought === 'not_set' ? 'text-ink-muted' : '']"
+            :class="CELL"
           >
+            <CoverStatus
+              v-if="cover.get(line.id)"
+              :cover="cover.get(line.id)!"
+            />
             <span
-              aria-hidden="true"
-              :class="LABEL"
-            >{{ t("client.boughtThrough") }}</span>
-            <template v-if="line.distributor">
-              <bdi>{{ line.distributor.name }}</bdi>
-              <span
-                v-if="line.distributor.archived"
-                class="block text-xs text-ink-muted"
-              >{{ t("client.archived") }}</span>
-            </template>
-            <template v-else>
-              {{ boughtText(line.bought) }}
-            </template>
-          </td>
-          <td
-            role="cell"
-            :class="[CELL, line.installed_on ? '' : 'text-ink-muted']"
-          >
+              v-else-if="reading"
+              class="text-sm text-ink-muted"
+            >{{ t("cover.reading") }}</span>
             <span
-              aria-hidden="true"
-              :class="LABEL"
-            >{{ t("client.installed") }}</span>
-            {{ line.installed_on ? dateText(line.installed_on) : t("client.notSet") }}
+              v-else
+              class="text-sm text-ink-muted"
+            >{{ t("cover.failed") }}</span>
           </td>
           <td
             v-if="mayChange"

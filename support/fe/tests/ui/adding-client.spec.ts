@@ -2,6 +2,7 @@
 // "New client" button. The API is answered here with made-up data.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { answerCover } from "./cover-mock";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
 
@@ -38,6 +39,7 @@ async function answer(page: Page, options: { permissions?: string[]; similar?: u
   };
   page.on("request", (r) => state.urls.push(r.url()));
   const session = sessionFor("agent");
+  await answerCover(page);
   await page.route("**/api/session", (r) => json(r, { ...session, permissions: options.permissions ?? session.permissions }));
   const finish = (route: Route, client: Client) => {
     if (!state.lose) return json(route, client);

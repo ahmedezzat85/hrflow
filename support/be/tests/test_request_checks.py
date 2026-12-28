@@ -254,6 +254,7 @@ SIGNED_IN_ANSWERS = {
     "/api/grace": 403,  # these two need the release right, which the person here lacks
     "/api/manager-decisions": 403,
     "/api/clients/{client_id}": 200,
+    "/api/contracts/clients/{client_id}/cover": 200,
     "/api/contracts/import/template": 200,
     "/api/distributors": 200,
     "/api/distributors/{client_id}": 200,

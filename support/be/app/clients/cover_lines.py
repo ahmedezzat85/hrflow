@@ -88,3 +88,11 @@ def bought_through(db: Session, line_ids) -> dict[str, tuple[str, str | None]]:
                        .outerjoin(Client, Client.id == ClientProduct.distributor_id)
                        .where(ClientProduct.id.in_(set(line_ids))))
     return {line_id: (bought, name) for line_id, bought, name in found}
+
+
+def client_line_ids(db: Session, client_id: str) -> list[str] | None:
+    """The product lines the client page shows (not archived); None when there is no such client."""
+    if db.scalar(select(Client.id).where(Client.id == client_id)) is None:
+        return None
+    return list(db.scalars(select(ClientProduct.id)
+                           .where(ClientProduct.client_id == client_id, ClientProduct.archived_at.is_(None))))

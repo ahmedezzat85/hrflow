@@ -2,6 +2,7 @@
 // made-up clients; nothing talks to a backend.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { answerCover } from "./cover-mock";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
 
@@ -38,6 +39,7 @@ async function answer(page: Page, options: { added?: unknown[]; permissions?: st
   const seen: Seen = { searches: [], opened: [], urls: [] };
   const session = sessionFor("agent");
   page.on("request", (r) => seen.urls.push(r.url()));
+  await answerCover(page);
   await page.route("**/api/session", (r) => json(r, { ...session, permissions: options.permissions ?? session.permissions }));
   await page.route("**/api/clients/**", (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/clients/", "");
