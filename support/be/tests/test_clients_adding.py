@@ -193,6 +193,23 @@ def test_someone_else_changed_the_client_first(db, editor, second):  # noqa: F81
     assert _more(editor, now, contact_id, phone=PHONE, contact_name="Dr. Example").json()["phone"] == PHONE
 
 
+def test_a_number_someone_gave_the_contact_stays(db, editor, second):  # noqa: F811
+    contact_id = str(uuid.uuid4())
+    page = _more(editor, _add(editor).json(), contact_id, phone=PHONE, contact_name="Dr. Example").json()
+    contact, = page["contacts"]
+    other = second.put(f"/api/clients/{page['id']}/contacts/{contact_id}", json={
+        "name": "Dr. Example", "phone": "+20 100 000 0888", "version": contact["version"]})
+    assert other.status_code == 200
+    r = _more(editor, page, contact_id, phone=PHONE, contact_name="Dr. Example Two")
+    assert r.status_code == 409 and r.json()["saved_by"] == "Other Example", "the one who changed the contact"
+    now = editor.get(f"/api/clients/{page['id']}").json()
+    # After "Discard my changes": only the name is changed. The form does not show the other number.
+    page = _more(editor, now, contact_id, phone=PHONE, contact_name="Dr. Example Three").json()
+    assert (page["phone"], page["contacts"][0]["name"], page["contacts"][0]["phone"]) == (PHONE, "Dr. Example Three", "+20 100 000 0888")
+    page = _more(editor, page, contact_id, phone="+20 100 000 0999", contact_name="Dr. Example Three").json()
+    assert (page["phone"], page["contacts"][0]["phone"]) == ("+20 100 000 0999", "+20 100 000 0888")
+
+
 def test_the_same_save_twice_makes_one_contact(db, editor):  # noqa: F811
     page, contact_id = _add(editor).json(), str(uuid.uuid4())
     answers = [_more(editor, page, contact_id, contact_name="Dr. Example").status_code for _ in range(2)]

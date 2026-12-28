@@ -24,6 +24,12 @@ type Call = { what: string; body: Record<string, unknown> };
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
+const gate = () => {
+  let open = () => {};
+  const wait = new Promise<void>((done) => (open = done));
+  return { wait, open };
+};
+
 /** An API that checks the versions and the main contact, as the real one does. */
 async function answer(page: Page, options: { client?: Partial<Client>; permissions?: string[] } = {}) {
   const state = {
@@ -33,6 +39,7 @@ async function answer(page: Page, options: { client?: Partial<Client>; permissio
     wait: null as Promise<void> | null,
     /** The change is stored, but its answer is lost. */
     lose: false,
+    reads: 0, readFails: false,
     /** What another person does before the next change arrives. */
     first(list: "sites" | "contacts", id: string, change: Record<string, unknown>) {
       const record = this.client[list].find((one) => one.id === id)!;
@@ -48,7 +55,10 @@ async function answer(page: Page, options: { client?: Partial<Client>; permissio
   await page.route(`**/api/clients/${ID}**`, async (route) => {
     const request = route.request();
     const [list, id, action] = new URL(request.url()).pathname.replace(`/api/clients/${ID}`, "").slice(1).split("/") as ["sites" | "contacts", string?, string?];
-    if (request.method() === "GET") return json(route, state.client);
+    if (request.method() === "GET") {
+      state.reads += 1;
+      return state.readFails ? json(route, { detail: "x" }, 500) : json(route, state.client);
+    }
     if ((list as string) === "opened") return route.fulfill({ status: 204 });
     const body = request.postDataJSON() as Record<string, unknown>;
     state.calls.push({ what: [request.method(), list, id, action].filter(Boolean).join(" "), body });
@@ -79,6 +89,7 @@ async function answer(page: Page, options: { client?: Partial<Client>; permissio
       }
     }
     for (const one of state.client.contacts) one.site = state.client.sites.find((s) => s.id === one.site_id)?.name ?? one.site;
+    state.client.sites.sort((a, b) => a.name.localeCompare(b.name)); // as the real one
     const now = structuredClone(state.client);
     if (state.wait) await state.wait;
     if (state.lose) return route.abort();
@@ -122,6 +133,16 @@ test.describe("sites", () => {
     expect(state.urls.join(" ")).not.toMatch(/canal/i);
   });
 
+  test("the first site is named also when the new one comes before it in the list; the time zone starts as Cairo", async ({ page }) => {
+    await answer(page, { client: { sites: [site("s1", "Main site", { time_zone: "Asia/Riyadh" })] } });
+    await open(page);
+    await button(page, "Add a site").click();
+    await expect(field(page, "time_zone")).toHaveValue("Africa/Cairo");
+    await field(page, "name").fill("Canal branch");
+    await send(page, "Add site");
+    await expect(said(page)).toContainText("The first one is “Main site”.");
+  });
+
   test("edit: every field goes with the version of the site", async ({ page }) => {
     const state = await answer(page, { client: TWO });
     await open(page, "desk");
@@ -130,7 +151,7 @@ test.describe("sites", () => {
     await field(page, "time_zone").selectOption("Asia/Riyadh");
     await send(page, "Save");
     await expect(said(page)).toHaveText("East wing was saved");
-    await expect(part(page, "Sites").getByRole("listitem").nth(1)).toContainText("Riyadh");
+    await expect(part(page, "Sites").getByRole("listitem").filter({ hasText: "East wing" })).toContainText("Riyadh");
     expect(state.calls).toEqual([{ what: "PUT sites s2", body: { version: 3, name: "East wing", city: "Mansoura", address: "",
       time_zone: "Asia/Riyadh", note: "Use the side door" } }]);
   });
@@ -166,6 +187,51 @@ test.describe("sites", () => {
 });
 
 test.describe("contacts", () => {
+  for (const [what, id, change, name, text] of [
+    ["sites", "s2", { name: "West wing" }, "East wing", "West wing"],
+    ["contacts", "c2", { name: "Eng. New Example", is_main: true }, "Eng. Tarek Example", "Eng. New Example"],
+  ] as const) {
+    test(`archive ${what}: changed while the question was open, so it is asked again with the new name`, async ({ page }) => {
+      const state = await answer(page, { client: { ...TWO, contacts: [contact("c2", "Eng. Tarek Example")] } });
+      await open(page);
+      await button(page, `Archive ${name}`).click();
+      state.first(what, id, change);
+      await dialog(page).getByRole("button", { name: /^Archive/ }).dblclick();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByRole("alert")).toContainText("Someone else changed this client meanwhile.");
+      await expect(page.getByRole("alert")).toBeFocused();
+      expect(state.calls).toHaveLength(1);
+      expect(state.client[what].some((one) => one.id === id)).toBe(true);
+      await button(page, `Archive ${text}`).click();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(dialog(page)).toContainText(`Archive ${text}?`);
+      if (what === "contacts") await expect(dialog(page)).toContainText("There is no main contact until you choose one.");
+      await dialog(page).getByRole("button", { name: /^Archive/ }).click();
+      await expect(said(page)).toHaveText(`${text} was archived`);
+      expect(state.calls[1]!.body).toEqual({ version: state.calls[0]!.body.version as number + 1 });
+    });
+  }
+
+  test("archive: only the version in the question is sent, also when the page has a newer one by then", async ({ page }) => {
+    const state = await answer(page);
+    await open(page);
+    const held = gate();
+    state.wait = held.wait;
+    await button(page, "Edit Eng. Tarek Example").click();
+    await field(page, "name").fill("Eng. Renamed Example");
+    await send(page, "Save");
+    await expect.poll(() => state.calls.length).toBe(1);
+    await page.keyboard.press("Escape");
+    await button(page, "Archive Eng. Tarek Example").click();
+    held.open();
+    await expect(part(page, "Contacts")).toContainText("Eng. Renamed Example");
+    await expect(dialog(page)).toContainText("Archive Eng. Tarek Example?");
+    await send(page, "Archive contact");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(state.calls[1]!.body).toEqual({ version: 1 });
+    expect(state.client.contacts).toHaveLength(2);
+  });
+
   test("add: name and phone are needed; without another site no site is asked", async ({ page }) => {
     const state = await answer(page);
     await open(page);
@@ -325,6 +391,46 @@ test.describe("saving", () => {
     expect(state.calls[1]!.body.id).toBe(state.calls[0]!.body.id);
   });
 
+  for (const [what, add, first, cleared] of [
+    ["sites", "Add a site", { name: "East wing", city: "Tanta" }, "city"],
+    ["contacts", "Add contact", { name: "Ms. Hoda Example", phone: "+20 100 000 0044", email: "hoda@example.com" }, "email"],
+  ] as const) {
+    test(`the answer to Add was lost, then a field is cleared: it stays cleared (${what})`, async ({ page }) => {
+      const state = await answer(page);
+      await open(page);
+      await button(page, add).click();
+      for (const [name, value] of Object.entries(first)) await field(page, name).fill(value);
+      state.lose = true;
+      await dialog(page).getByRole("button", { name: /^Add/ }).click();
+      await expect(page.getByRole("alert")).toContainText("Check your connection");
+      state.lose = false;
+      await field(page, cleared).fill("");
+      await dialog(page).getByRole("button", { name: /^Add/ }).click();
+      await expect(button(page, "Save again")).toBeVisible();
+      await expect(field(page, cleared)).toHaveValue("");
+      await send(page, "Save again");
+      await expect(dialog(page)).toHaveCount(0);
+      expect(state.calls.map((call) => call.body[cleared])).toEqual([first[cleared as keyof typeof first], "", ""]);
+    });
+  }
+
+  test("the answer to a change was lost, then a field is set back: it stays as the person left it", async ({ page }) => {
+    const state = await answer(page, { client: TWO });
+    await open(page);
+    await button(page, "Edit East wing").click();
+    await field(page, "city").fill("Tanta");
+    state.lose = true;
+    await send(page, "Save");
+    await expect(page.getByRole("alert")).toContainText("Check your connection");
+    state.lose = false;
+    await field(page, "city").fill("Giza");
+    await send(page, "Save");
+    await expect(button(page, "Save again")).toBeVisible();
+    await expect(field(page, "city")).toHaveValue("Giza");
+    await send(page, "Save again");
+    await expect.poll(() => state.client.sites[1]!.city).toBe("Giza");
+  });
+
   test("a double press adds one; the next Add has a new id", async ({ page }) => {
     const state = await answer(page);
     await open(page);
@@ -346,24 +452,62 @@ test.describe("saving", () => {
     expect(state.calls[1]!.body.id).not.toBe(state.calls[0]!.body.id);
   });
 
-  test("an answer that arrives late does not take a newer change off the page", async ({ page }) => {
+  // Two changes on their way together. Each case: which one the server handles first, and whose answer arrives first.
+  for (const [stored, arrives] of [["site", "contact"], ["contact", "site"], ["site", "site"], ["contact", "contact"]] as const) {
+    test(`two changes at once: the ${stored} is stored first and the answer of the ${arrives} comes first`, async ({ page }) => {
+      const state = await answer(page);
+      const [siteStored, contactStored, siteAnswer, contactAnswer] = [gate(), gate(), gate(), gate()];
+      await page.route(/\/(sites|contacts\/c2\/main)$/, async (route) => {
+        const isSite = route.request().url().endsWith("/sites");
+        await (isSite ? siteStored : contactStored).wait;
+        state.wait = (isSite ? siteAnswer : contactAnswer).wait;
+        return route.fallback();
+      });
+      await open(page);
+      const before = state.reads;
+      await button(page, "Add a site").click();
+      await field(page, "name").fill("East wing");
+      await send(page, "Add site");
+      await page.keyboard.press("Escape");
+      await button(page, "Make main contact: Eng. Tarek Example").click();
+      const order = stored === "site" ? [siteStored, contactStored] : [contactStored, siteStored];
+      order[0]!.open();
+      await expect.poll(() => state.calls.length).toBe(1);
+      order[1]!.open();
+      await expect.poll(() => state.calls.length).toBe(2);
+      const ends = (site: boolean) => page.waitForResponse((r) => r.url().endsWith(site ? "/sites" : "/main"));
+      const first = ends(arrives === "site");
+      (arrives === "site" ? siteAnswer : contactAnswer).open();
+      await first;
+      const second = ends(arrives !== "site");
+      (arrives === "site" ? contactAnswer : siteAnswer).open();
+      await second;
+      await expect.poll(() => state.reads).toBe(before + 1);
+      await expect(part(page, "Sites").getByRole("listitem")).toHaveCount(2);
+      await expect(part(page, "Contacts").getByRole("listitem").filter({ hasText: "Eng. Tarek" }).getByText("Main contact", { exact: true })).toBeVisible();
+    });
+  }
+
+  test("two changes at once and the page cannot be read again: it says so, and Try again repairs it", async ({ page }) => {
     const state = await answer(page);
     await open(page);
-    let go = () => {};
-    state.wait = new Promise((done) => (go = done));
+    const held = gate();
+    state.wait = held.wait;
     await button(page, "Add a site").click();
     await field(page, "name").fill("East wing");
     await send(page, "Add site");
     await expect.poll(() => state.calls.length).toBe(1);
     await page.keyboard.press("Escape");
-    state.wait = null;
     await button(page, "Make main contact: Eng. Tarek Example").click();
-    await expect(said(page)).toContainText("Eng. Tarek Example is now the main contact");
-    const late = page.waitForResponse((r) => r.url().endsWith("/sites"));
-    go();
-    await late;
+    await expect.poll(() => state.calls.length).toBe(2);
+    state.readFails = true;
+    held.open();
+    await expect(page.getByText("this page may not show the last changes")).toBeVisible();
+    state.readFails = false;
+    await button(page, "Try again").click();
+    await expect(page.getByText("this page may not show the last changes")).toHaveCount(0);
     await expect(part(page, "Sites").getByRole("listitem")).toHaveCount(2);
-    await expect(part(page, "Contacts").getByRole("listitem").nth(1).getByText("Main contact", { exact: true })).toBeVisible();
+    await expect(part(page, "Contacts").getByRole("listitem").filter({ hasText: "Eng. Tarek" }).getByText("Main contact", { exact: true })).toBeVisible();
   });
 
   for (const [detail, text] of [["site name is used", "already has a site with this name"], ["name is needed", "Type the name of the site."],

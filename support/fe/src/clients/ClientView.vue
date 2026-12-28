@@ -12,7 +12,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { askNow, outcome, whenAsked } from "./change";
+import { isNewest, outcome, settled, track } from "./change";
 import ClientActions from "./ClientActions.vue";
 import { longDate, type ClientPage } from "./client";
 import ClientContacts from "./ClientContacts.vue";
@@ -67,12 +67,12 @@ async function load(id: string): Promise<void> {
   state.value = "loading";
   client.value = null;
   said.value = null;
-  shownAt = askNow();
+  outdated.value = false;
   const params = { path: { client_id: id } };
   let data: ClientPage | undefined;
   let status = 0;
   try {
-    const answer = await api.GET("/api/clients/{client_id}", { params, signal: mine.signal });
+    const answer = await track(api.GET("/api/clients/{client_id}", { params, signal: mine.signal }), mine.signal);
     data = answer.data;
     status = answer.response.status;
   } catch {
@@ -81,25 +81,42 @@ async function load(id: string): Promise<void> {
   if (asked !== mine) return;
   client.value = data ?? null;
   state.value = data ? "ready" : status === 404 ? "missing" : "error";
+  unsure = false;
+  if (data) show(data); // a change made just before may still be on its way
   // For "Opened last". Nothing on the page depends on it.
   if (data) api.POST("/api/clients/{client_id}/opened", { params }).catch(() => undefined);
 }
 
-let shownAt = 0; // when the client on the page was asked for
+let unsure = false; // the client on the page came together with other answers and may lack one of their changes
+const outdated = ref(false); // and it could not be read again
+const reading = new Set<string>();
 
-/** A change was saved or read again. Answers may arrive out of order: then an older one may lack a change that the page
- * shows, and a newer one a change that came after it. So the client is read once more. */
-async function show(now: ClientPage): Promise<void> {
+/** A change was saved or read again. Of answers that were on their way together only the first is shown; when all are here,
+ * the client is read once more. */
+function show(now: ClientPage): void {
   if (client.value?.id !== now.id) return;
-  if (whenAsked(now) > shownAt && now.version >= client.value.version) {
-    shownAt = whenAsked(now);
-    client.value = now;
-    return;
-  }
-  const again = await outcome(api.GET("/api/clients/{client_id}", { params: { path: { client_id: now.id } } }));
-  if (!("client" in again) || client.value?.id !== now.id || whenAsked(again.client) < shownAt || again.client.version < client.value.version) return;
-  shownAt = whenAsked(again.client);
-  client.value = again.client;
+  const newest = isNewest(now);
+  if (newest || !unsure) client.value = now;
+  unsure = !newest;
+  if (newest) outdated.value = false;
+  else void readAgain(now.id);
+}
+
+async function readAgain(id: string): Promise<void> {
+  if (reading.has(id)) return;
+  reading.add(id);
+  outdated.value = false;
+  let now: ClientPage | null = null;
+  do {
+    await settled();
+    if (client.value?.id !== id) break;
+    const again = await outcome(api.GET("/api/clients/{client_id}", { params: { path: { client_id: id } } }));
+    now = "client" in again ? again.client : null;
+  } while (now && !isNewest(now));
+  reading.delete(id);
+  if (client.value?.id !== id) return;
+  if (now) show(now);
+  else outdated.value = unsure;
 }
 
 watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immediate: true });
@@ -195,6 +212,21 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
           {{ t("client.undo") }}
         </SaveButton>
       </div>
+    </div>
+
+    <div
+      v-if="outdated"
+      role="alert"
+      class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4"
+    >
+      {{ t("client.outdated") }}
+      <button
+        type="button"
+        class="font-semibold text-accent-text underline focus-visible:outline-2 focus-visible:outline-accent"
+        @click="readAgain(client.id)"
+      >
+        {{ t("states.retry") }}
+      </button>
     </div>
 
     <ClientSites

@@ -41,6 +41,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
   const session = useSession();
   let turn = 0; // which opening of the form
   let waiting = 0; // saves of this opening that are not finished
+  let tried: F[] = []; // sent since the form last knew what is stored; their answers may be lost
   let last: Promise<unknown> = Promise.resolve();
 
   const holds = (now: F, typed: F) => Object.keys(now).every((key) => now[key] === typed[key]?.trim());
@@ -67,6 +68,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
   function start(client: ClientPage): void {
     leave();
     base.value = client;
+    tried = [];
     form.value = { ...stored.value };
     stopped.value = false;
     forget();
@@ -75,6 +77,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
   /** The form now starts from `client`. What was typed after sending stays. */
   function saved(client: ClientPage, typed: F): true {
     base.value = client;
+    tried = [];
     const now = { ...stored.value };
     for (const key of Object.keys(now) as (keyof F)[]) if (form.value[key] !== typed[key]) now[key] = form.value[key];
     form.value = now;
@@ -94,6 +97,7 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
     }
     const typed = { ...form.value };
     const from = base.value;
+    tried.push(typed);
     const done = await options.send(typed, from);
     const now = "other" in done ? await options.read(from) : done;
     if ("client" in now) options.changed(now.client);
@@ -116,6 +120,11 @@ export function useSaving<F extends Typed>(first: ClientPage, options: SavingOpt
     // Refused, but it holds what was sent: an earlier try was saved and only its answer was lost, or both chose the same.
     if (holds(theirs, typed)) return saved(now.client, typed);
     const kept = keepMine(stored.value, theirs, form.value);
+    // A field that was sent with another text and then set back is the person's choice too: the first text may be stored.
+    for (const key of Object.keys(typed) as (keyof F)[]) {
+      if (tried.some((one) => one[key] !== form.value[key])) kept.form[key] = form.value[key];
+    }
+    tried = [];
     form.value = kept.form;
     changed.value = kept.changed;
     valuesBy.value = savedValuesBy(done.other, options.versionOf(from), options.versionOf(now.client));

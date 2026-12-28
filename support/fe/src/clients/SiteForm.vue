@@ -18,12 +18,12 @@ const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said] }>(
 const form = ref<InstanceType<typeof EditForm> | null>(null);
 const target = ref(""); // the site in the form; a new one has an id that is not stored yet
 const adding = ref(false);
+const only = ref<{ id: string; name: string } | null>(null); // the one site there was; the list is sorted by name
 const zones = ref<TimeZone[]>([]);
 const zonesFailed = ref(false);
 
 const siteOf = (client: ClientPage) => client.sites.find((site) => site.id === target.value);
 const text = computed(() => (adding.value ? props.client.name : `${siteOf(props.client)?.name ?? ""} · ${props.client.name}`));
-const second = computed(() => adding.value && props.client.sites.length === 1);
 
 const saving: SavingOptions<Typed> = {
   fieldsOf,
@@ -41,11 +41,10 @@ const saving: SavingOptions<Typed> = {
   stop: (client) => (client.archived_at ? t("client.archivedMeanwhile") : siteOf(client) ? "" : t("client.siteArchivedMeanwhile")),
 };
 
-/** A new site starts with the time zone of the first one. */
 function fieldsOf(client: ClientPage) {
   const site = siteOf(client);
   return { name: site?.name ?? "", city: site?.city ?? "", address: site?.address ?? "",
-    time_zone: site?.time_zone ?? client.sites[0]?.time_zone ?? "Africa/Cairo", note: site?.note ?? "" };
+    time_zone: site?.time_zone ?? "Africa/Cairo", note: site?.note ?? "" };
 }
 
 function groups(client: ClientPage): FieldGroup[] {
@@ -70,13 +69,15 @@ async function loadZones(): Promise<void> {
 /** Without a site: add one. */
 function open(siteId?: string): void {
   adding.value = !siteId;
+  const [first, ...more] = props.client.sites;
+  only.value = !siteId && first && more.length === 0 ? { id: first.id, name: first.name } : null;
   target.value = siteId ?? crypto.randomUUID();
   void loadZones();
   void form.value?.open();
 }
 
 function saved({ name, replaced }: Saved): void {
-  const [first] = props.client.sites;
+  const first = only.value && props.client.sites.find((site) => site.id === only.value?.id);
   if (adding.value) {
     emit("said", { title: t("client.wasAdded", { name }),
       text: props.client.sites.length === 2 && first ? t("client.nowTwoSites", { name: first.name }) : undefined });
@@ -101,10 +102,10 @@ defineExpose({ open });
     @saved="saved"
   >
     <p
-      v-if="second"
+      v-if="only"
       class="mb-5"
     >
-      {{ t("client.secondSite", { name: client.sites[0]?.name ?? "" }) }}
+      {{ t("client.secondSite", { name: only.name }) }}
     </p>
   </EditForm>
 </template>

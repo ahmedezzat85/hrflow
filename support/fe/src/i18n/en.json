@@ -263,6 +263,7 @@
     "makeMainOf": "Make main contact: {name}",
     "isMain": "{name} is now the main contact",
     "undo": "Undo",
+    "outdated": "Your change is saved, but this page may not show the last changes.",
     "wasAdded": "{name} was added",
     "wasSaved": "{name} was saved",
     "wasArchived": "{name} was archived",

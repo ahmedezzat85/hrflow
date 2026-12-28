@@ -8,6 +8,7 @@ import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import ArchiveQuestion from "./ArchiveQuestion.vue";
+import { useArchiving } from "./archiving";
 import { useAction } from "./change";
 import type { ClientPage } from "./client";
 import ContactForm from "./ContactForm.vue";
@@ -25,32 +26,25 @@ const columns = computed(() => (severalSites.value
   ? props.mayChange ? "md:grid-cols-[2fr_1.5fr_2fr_1fr_auto]" : "md:grid-cols-4"
   : props.mayChange ? "md:grid-cols-[2fr_1.5fr_2fr_auto]" : "md:grid-cols-3"));
 const form = ref<InstanceType<typeof ContactForm> | null>(null);
-const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
-const asked = ref<Contact | null>(null);
-const { busy, problem, run } = useAction((client) => emit("changed", client));
 const { busy: mainBusy, problem: mainProblem, run: runMain } = useAction((client) => emit("changed", client));
 
-function ask(contact: Contact): void {
-  asked.value = contact;
-  problem.value = "";
-  void question.value?.open();
-}
-
-async function archive(): Promise<void> {
-  const { id, name, version } = props.client.contacts.find((contact) => contact.id === asked.value?.id) ?? asked.value ?? {};
-  if (!id || !name || version === undefined) return;
-  const done = await run(props.client.id, () => api.POST("/api/clients/{client_id}/contacts/{contact_id}/archive",
-    { params: { path: { client_id: props.client.id, contact_id: id } }, body: { version } }),
-  (now) => !now.contacts.some((contact) => contact.id === id));
-  if (!done) return;
-  question.value?.close();
-  emit("said", { title: t("client.wasArchived", { name }) });
-  await nextTick(); // its row is gone
-  document.getElementById("client-contacts-add")?.focus();
-}
+const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
+const { asked, notice, busy, problem, ask, archive } = useArchiving<Contact>({
+  question,
+  client: () => props.client,
+  listOf: (client) => client.contacts,
+  send: (client, contact) => api.POST("/api/clients/{client_id}/contacts/{contact_id}/archive",
+    { params: { path: { client_id: client.id, contact_id: contact.id } }, body: { version: contact.version } }),
+  changed: (client) => emit("changed", client),
+  archived: (name) => {
+    emit("said", { title: t("client.wasArchived", { name }) });
+    void nextTick(() => document.getElementById("client-contacts-add")?.focus());
+  },
+});
 
 /** Also "Undo": the mark goes back to the contact that had it. */
 async function makeMain(id: string): Promise<void> {
+  notice.value = "";
   const contact = props.client.contacts.find((one) => one.id === id);
   const before = props.client.contacts.find((one) => one.is_main);
   if (!contact) {
@@ -69,6 +63,12 @@ defineExpose({ makeMain });
 </script>
 
 <template>
+  <NotSaved
+    v-if="notice"
+    class="mt-5"
+    :title="t('client.notSaved')"
+    :text="notice"
+  />
   <section
     class="mt-5 rounded-xl border border-border bg-surface p-4"
     aria-labelledby="client-contacts"

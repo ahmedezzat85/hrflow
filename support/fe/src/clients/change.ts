@@ -11,14 +11,38 @@ export type SavedByOther = components["schemas"]["ChangedByOther"];
 /** `client`: saved, and as it is now. `other`: someone else was first. `problem`: why it was not saved. */
 export type Outcome = { client: ClientPage } | { other: SavedByOther } | { problem: string };
 
-interface Answer { data?: ClientPage; error?: unknown; response: Response }
+export interface Answer { data?: ClientPage; error?: unknown; response: Response }
 
-// When each answer was asked for. A site or contact change does not raise the version of the client, so this tells the page
-// whether an answer may be older than what it shows.
-const askedAt = new WeakMap<ClientPage, number>();
-let asks = 0;
-export const askNow = (): number => (asks += 1);
-export const whenAsked = (client: ClientPage): number => askedAt.get(client) ?? 0;
+// Which questions were on their way together. Their answers may arrive in any order, and the server may handle them in
+// another one, so nothing in them says which is the newest: a site or contact change does not raise the client's version.
+const running = new Set<{ together: boolean }>();
+let quiet: (() => void)[] = [];
+const alone = new WeakSet<ClientPage>();
+/** No other question was on its way with this one, so it is newer than every answer before it. */
+export const isNewest = (client: ClientPage): boolean => alone.has(client);
+/** Resolves when no question is on its way. */
+export const settled = (): Promise<void> => (running.size === 0 ? Promise.resolve() : new Promise((done) => quiet.push(done)));
+
+/** Every question about a client goes through here. With `signal`: a dropped question counts no more. */
+export async function track(asked: Promise<Answer>, signal?: AbortSignal): Promise<Answer> {
+  const mine = { together: running.size > 0 };
+  for (const one of running) one.together = true;
+  running.add(mine);
+  const ends = () => {
+    running.delete(mine);
+    if (running.size > 0) return;
+    for (const done of quiet) done();
+    quiet = [];
+  };
+  signal?.addEventListener("abort", ends);
+  try {
+    const answer = await asked;
+    if (answer.data && !mine.together) alone.add(answer.data);
+    return answer;
+  } finally {
+    ends();
+  }
+}
 
 // Why a site or contact was refused (Refused in be/app/clients/records.py).
 const REASONS: Record<string, () => string> = {
@@ -31,13 +55,9 @@ const REASONS: Record<string, () => string> = {
 
 /** `nameNeeded`: what to say when the name is empty. */
 export async function outcome(asked: Promise<Answer>, nameNeeded = t("client.nameNeeded")): Promise<Outcome> {
-  const at = askNow();
   try {
-    const { data, error, response } = await asked;
-    if (data) {
-      askedAt.set(data, at);
-      return { client: data };
-    }
+    const { data, error, response } = await track(asked);
+    if (data) return { client: data };
     if (response.status === 409) return { other: error as SavedByOther };
     if (response.status === 422) {
       const why = (error as { detail?: unknown } | undefined)?.detail;

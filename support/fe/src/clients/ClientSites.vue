@@ -4,9 +4,10 @@ import { computed, nextTick, ref } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
+import NotSaved from "@/shared/conflict/NotSaved.vue";
 
 import ArchiveQuestion from "./ArchiveQuestion.vue";
-import { useAction } from "./change";
+import { useArchiving } from "./archiving";
 import type { ClientPage } from "./client";
 import type { Said } from "./form";
 import SiteForm from "./SiteForm.vue";
@@ -21,33 +22,31 @@ const ROW_BUTTON = "rounded-lg border border-field-outline bg-surface px-3 py-1.
 
 const severalSites = computed(() => props.client.sites.length > 1);
 const form = ref<InstanceType<typeof SiteForm> | null>(null);
+
 const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
-const asked = ref<Site | null>(null);
-const { busy, problem, run } = useAction((client) => emit("changed", client));
-
-function ask(site: Site): void {
-  asked.value = site;
-  problem.value = "";
-  void question.value?.open();
-}
-
-async function archive(): Promise<void> {
-  const { id, name, version } = props.client.sites.find((site) => site.id === asked.value?.id) ?? asked.value ?? {};
-  if (!id || !name || version === undefined) return;
-  const done = await run(props.client.id, () => api.POST("/api/clients/{client_id}/sites/{site_id}/archive",
-    { params: { path: { client_id: props.client.id, site_id: id } }, body: { version } }),
-  (now) => !now.sites.some((site) => site.id === id));
-  if (!done) return;
-  question.value?.close();
-  emit("said", { title: t("client.wasArchived", { name }) });
-  await nextTick(); // its row is gone, and with one site left the whole list
-  (document.getElementById("client-sites-add") ?? document.getElementById("client-add-site"))?.focus();
-}
+const { asked, notice, busy, problem, ask, archive } = useArchiving<Site>({
+  question,
+  client: () => props.client,
+  listOf: (client) => client.sites,
+  send: (client, site) => api.POST("/api/clients/{client_id}/sites/{site_id}/archive",
+    { params: { path: { client_id: client.id, site_id: site.id } }, body: { version: site.version } }),
+  changed: (client) => emit("changed", client),
+  archived: (name) => {
+    emit("said", { title: t("client.wasArchived", { name }) });
+    void nextTick(() => (document.getElementById("client-sites-add") ?? document.getElementById("client-add-site"))?.focus());
+  },
+});
 
 defineExpose({ add: () => form.value?.open() });
 </script>
 
 <template>
+  <NotSaved
+    v-if="notice"
+    class="mt-5"
+    :title="t('client.notSaved')"
+    :text="notice"
+  />
   <section
     v-if="severalSites"
     class="mt-5 rounded-xl border border-border bg-surface p-4"
