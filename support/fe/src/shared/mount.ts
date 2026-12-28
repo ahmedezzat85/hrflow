@@ -1,5 +1,6 @@
 // Starts one of the two apps. Both share this set-up: the shell, router, Pinia store, styles and screen text.
-// Each menu item is a route; its screen comes in later stories (PlannedPage until then).
+// Each menu item is a route. SCREENS holds the screens that both apps can open, and an app passes its own ones, by
+// route name. The others show PlannedPage.
 import { createPinia } from "pinia";
 import { createApp, type Component } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
@@ -21,7 +22,7 @@ const SCREENS: Record<string, Component> = {
   "desk-client": ClientView,
 };
 
-export function mountApp(app: AppId): void {
+export function mountApp(app: AppId, screens: Record<string, Component> = {}): void {
   startTheme();
   const router = createRouter({
     history: createWebHistory(`/${app}/`),
@@ -29,7 +30,7 @@ export function mountApp(app: AppId): void {
       ...[...MENUS[app], ...PAGES[app]].map((item) => ({
         path: `/${item.path}`,
         name: item.name,
-        component: SCREENS[item.name] ?? PlannedPage,
+        component: screens[item.name] ?? SCREENS[item.name] ?? PlannedPage,
       })),
       { path: "/:pathMatch(.*)*", name: "not-found", component: NotFoundView },
     ],

@@ -148,6 +148,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Products
+         * @description HRFlow's active products by name, each with our settings.
+         */
+        get: operations["list_products_api_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{product_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Product Settings
+         * @description 409 when someone else saved them first: nothing is changed, and the page reads the list again.
+         */
+        put: operations["save_product_settings_api_products__product_id__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -232,6 +272,18 @@ export interface components {
             name: string;
             /** Name Ar */
             name_ar: string | null;
+        };
+        /** ChangedByOther */
+        ChangedByOther: {
+            /**
+             * Detail
+             * @default changed by someone else
+             */
+            detail: string;
+            /** Minutes Ago */
+            minutes_ago?: number | null;
+            /** Saved By */
+            saved_by?: string | null;
         };
         /** ClientPage */
         ClientPage: {
@@ -321,6 +373,17 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InvoiceAs */
+        InvoiceAs: {
+            /** Archived */
+            archived: boolean;
+            /** Code */
+            code: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * NewClient
          * @description What is typed so far; every field may be empty. As long as the columns of the client.
@@ -351,6 +414,38 @@ export interface components {
              * @default
              */
             tax_number: string;
+        };
+        /** Product */
+        Product: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: string;
+            /** Included In Subscription */
+            included_in_subscription: boolean;
+            invoice_as: components["schemas"]["InvoiceAs"] | null;
+            /** Is Supported */
+            is_supported: boolean;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** ProductList */
+        ProductList: {
+            /** Products */
+            products: components["schemas"]["Product"][];
+        };
+        /** ProductSettings */
+        ProductSettings: {
+            /** Included In Subscription */
+            included_in_subscription: boolean;
+            /** Invoice As Product Id */
+            invoice_as_product_id?: string | null;
+            /** Is Supported */
+            is_supported: boolean;
+            /** Version */
+            version: number;
         };
         /** SessionInfo */
         SessionInfo: {
@@ -608,6 +703,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_products_api_products_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+        };
+    };
+    save_product_settings_api_products__product_id__settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

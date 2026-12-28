@@ -1,4 +1,6 @@
 // The Contracts app (base /contracts/).
 import { mountApp } from "@/shared/mount";
 
-mountApp("contracts");
+import SettingsPage from "./SettingsPage.vue";
+
+mountApp("contracts", { "contracts-settings": SettingsPage });
