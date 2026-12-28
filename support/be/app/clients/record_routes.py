@@ -1,12 +1,13 @@
-"""The browser API for the sites and contacts of a client (CLI-2). Every answer is the whole client page as it is now."""
+"""The browser API for the sites, contacts (CLI-2) and product lines (CLI-6) of a client. Every answer is the whole client page as it is now."""
 import datetime as dt
 import uuid
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.clients import contacts, reading, sites
+from app.clients import contacts, product_lines, reading, sites
 from app.clients.changing import UnknownClient
 from app.clients.records import RecordChanged, Refused
 from app.clients.routes import CHANGED, WRITE, SeenVersion, Storable
@@ -127,3 +128,41 @@ def choose_main_contact(client_id: str, contact_id: str, seen: MainSeen, request
 def archive_contact(client_id: str, contact_id: str, seen: SeenVersion, request: Request,
                     _who: SignedIn = Depends(WRITE)):
     return _change(request, client_id, lambda db, *ids: contacts.archive_contact(db, *ids, seen.version), contact_id)
+
+
+class LineFields(Storable):
+    site_id: str = Field(max_length=36)
+    product_id: str = Field(max_length=36)
+    bought: Literal["not_set", "direct", "distributor"]
+    distributor_id: str = Field("", max_length=36)  # only with "distributor"
+    installed_on: dt.date | None = None
+
+
+class NewLine(LineFields):
+    id: uuid.UUID  # made by the browser, one for each line it wants to add
+
+
+class LineChange(LineFields, SeenVersion):
+    """Every field, not only the changed ones."""
+
+
+LINES = "/clients/{client_id}/products"
+
+
+@router.post(LINES, response_model=reading.ClientPage, responses=CHANGED)
+def add_product_line(client_id: str, new: NewLine, request: Request, _who: SignedIn = Depends(WRITE)):
+    """The same id again answers with the line already added."""
+    typed = new.model_dump(exclude={"id"})
+    return _change(request, client_id, lambda db, *ids: product_lines.add_line(db, *ids, **typed), str(new.id))
+
+
+@router.put(LINES + "/{line_id}", response_model=reading.ClientPage, responses=CHANGED)
+def save_product_line(client_id: str, line_id: str, new: LineChange, request: Request,
+                      _who: SignedIn = Depends(WRITE)):
+    return _change(request, client_id, lambda db, *ids: product_lines.save_line(db, *ids, **new.model_dump()), line_id)
+
+
+@router.post(LINES + "/{line_id}/archive", response_model=reading.ClientPage, responses=CHANGED)
+def archive_product_line(client_id: str, line_id: str, seen: SeenVersion, request: Request,
+                         _who: SignedIn = Depends(WRITE)):
+    return _change(request, client_id, lambda db, *ids: product_lines.archive_line(db, *ids, seen.version), line_id)

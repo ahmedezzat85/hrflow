@@ -1,11 +1,11 @@
-"""What the screens read about clients (CLI-1b): one client with its sites and contacts, and those added last."""
+"""What the screens read about clients (CLI-1b): one client with its sites, contacts and products, and those added last."""
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, aliased
 
-from app.clients.models import Client, ClientContact, ClientSite
+from app.clients.models import Client, ClientContact, ClientProduct, ClientSite, ProductRef
 from app.service.models import AuditLog
 from app.service.people import names_of
 
@@ -48,6 +48,27 @@ class Contact:
 
 
 @dataclass(frozen=True)
+class Distributor:
+    id: str
+    name: str
+    city: str | None
+    archived: bool
+
+
+@dataclass(frozen=True)
+class ProductLine:
+    id: str
+    site_id: str
+    product_id: str
+    product_name: str  # its code when HRFlow has no name for it
+    product_archived: bool
+    bought: str  # "not_set", "direct" or "distributor"
+    distributor: Distributor | None
+    installed_on: dt.date | None
+    version: int  # sent back with a change
+
+
+@dataclass(frozen=True)
 class ClientPage:
     id: str
     name: str
@@ -65,6 +86,7 @@ class ClientPage:
     version: int  # sent back with a change
     sites: list[Site]
     contacts: list[Contact]
+    products: list[ProductLine]
 
 
 def added_last(db: Session) -> list[AddedClient]:
@@ -92,8 +114,24 @@ def _added_by(db: Session, client_id: str) -> str | None:
     return names_of(db, [person_id]).get(person_id or "")
 
 
+def _product_lines(db: Session, client_id: str) -> list[ProductLine]:
+    """By product name. The screen groups them by site."""
+    seller = aliased(Client)
+    rows = db.execute(select(ClientProduct, ProductRef, seller)
+                      .join(ProductRef, ProductRef.id == ClientProduct.product_id)
+                      .outerjoin(seller, seller.id == ClientProduct.distributor_id)
+                      .where(ClientProduct.client_id == client_id, ClientProduct.archived_at.is_(None))
+                      .order_by(func.lower(ProductRef.name), ClientProduct.id))
+    return [ProductLine(line.id, line.site_id, line.product_id, product.name.strip() or product.code,
+                        not product.is_active, line.bought,
+                        Distributor(by.id, by.name, by.city, by.archived_at is not None) if by else None,
+                        line.installed_on, line.version)
+            for line, product, by in rows]
+
+
 def client_page(db: Session, client_id: str) -> ClientPage | None:
-    """An archived client can be read, so that it can be restored. Archived sites and contacts are left out."""
+    """An archived client can be read, so that it can be restored. Archived sites, contacts and product lines are left
+    out."""
     client = db.get(Client, client_id)
     if client is None:
         return None
@@ -110,4 +148,5 @@ def client_page(db: Session, client_id: str) -> ClientPage | None:
         [Site(s.id, s.name, s.city, s.address, s.time_zone, s.note, s.version) for s in sites if s.archived_at is None],
         [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, c.site_id,
                  site_names.get(c.site_id or ""), c.version)
-         for c in contacts])
+         for c in contacts],
+        _product_lines(db, client_id))

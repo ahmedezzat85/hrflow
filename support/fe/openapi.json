@@ -306,6 +306,13 @@
             ],
             "title": "Phone"
           },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductLine"
+            },
+            "title": "Products",
+            "type": "array"
+          },
           "sites": {
             "items": {
               "$ref": "#/components/schemas/Site"
@@ -345,7 +352,8 @@
           "added_by",
           "version",
           "sites",
-          "contacts"
+          "contacts",
+          "products"
         ],
         "title": "ClientPage",
         "type": "object"
@@ -615,6 +623,41 @@
         "title": "ContactChange",
         "type": "object"
       },
+      "Distributor": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "archived"
+        ],
+        "title": "Distributor",
+        "type": "object"
+      },
       "FirstContact": {
         "description": "The whole of both fields, not only what changed.",
         "properties": {
@@ -695,6 +738,62 @@
           "archived"
         ],
         "title": "InvoiceAs",
+        "type": "object"
+      },
+      "LineChange": {
+        "description": "Every field, not only the changed ones.",
+        "properties": {
+          "bought": {
+            "enum": [
+              "not_set",
+              "direct",
+              "distributor"
+            ],
+            "title": "Bought",
+            "type": "string"
+          },
+          "distributor_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Distributor Id",
+            "type": "string"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "product_id": {
+            "maxLength": 36,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "maxLength": 36,
+            "title": "Site Id",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "site_id",
+          "product_id",
+          "bought"
+        ],
+        "title": "LineChange",
         "type": "object"
       },
       "MainSeen": {
@@ -805,6 +904,60 @@
         "title": "NewContact",
         "type": "object"
       },
+      "NewLine": {
+        "properties": {
+          "bought": {
+            "enum": [
+              "not_set",
+              "direct",
+              "distributor"
+            ],
+            "title": "Bought",
+            "type": "string"
+          },
+          "distributor_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Distributor Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "product_id": {
+            "maxLength": 36,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "maxLength": 36,
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "product_id",
+          "bought",
+          "id"
+        ],
+        "title": "NewLine",
+        "type": "object"
+      },
       "NewSite": {
         "properties": {
           "address": {
@@ -896,6 +1049,73 @@
           "version"
         ],
         "title": "Product",
+        "type": "object"
+      },
+      "ProductLine": {
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "string"
+          },
+          "distributor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Distributor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "product_archived": {
+            "title": "Product Archived",
+            "type": "boolean"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "product_id",
+          "product_name",
+          "product_archived",
+          "bought",
+          "distributor",
+          "installed_on",
+          "version"
+        ],
+        "title": "ProductLine",
         "type": "object"
       },
       "ProductList": {
@@ -1904,6 +2124,202 @@
           }
         },
         "summary": "Client Opened"
+      }
+    },
+    "/api/clients/{client_id}/products": {
+      "post": {
+        "description": "The same id again answers with the line already added.",
+        "operationId": "add_product_line_api_clients__client_id__products_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Product Line"
+      }
+    },
+    "/api/clients/{client_id}/products/{line_id}": {
+      "put": {
+        "operationId": "save_product_line_api_clients__client_id__products__line_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Product Line"
+      }
+    },
+    "/api/clients/{client_id}/products/{line_id}/archive": {
+      "post": {
+        "operationId": "archive_product_line_api_clients__client_id__products__line_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Product Line"
       }
     },
     "/api/clients/{client_id}/restore": {

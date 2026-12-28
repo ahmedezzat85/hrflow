@@ -10,7 +10,7 @@ const STORED = {
   id: ID, name: "Cedar Example Hospital", name_ar: null as string | null, legal_name: null as string | null,
   tax_number: "000-000-001" as string | null, address: "3 Example Road" as string | null, city: "Giza" as string | null,
   phone: "+20 100 000 0001" as string | null, note: null as string | null, archived_at: null as string | null,
-  archived_by: null as string | null, version: 4, sites: [], contacts: [],
+  archived_by: null as string | null, version: 4, sites: [], contacts: [], products: [],
 };
 type Client = typeof STORED;
 type Call = { what: string; body: Record<string, unknown> };

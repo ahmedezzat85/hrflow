@@ -15,6 +15,8 @@ const CLIENT = {
   sites: ["Main site", "East wing"].map((name, n) => ({ id: `s${n}`, name, city: "Giza", address: null, time_zone: "Africa/Cairo", note: null, version: 1 })),
   contacts: [{ id: "c1", name: "د. منى المثال", job_title: "Director", phone: "+20 100 000 0009", email: null, is_main: true, site_id: null, site: null, version: 1 },
     { id: "c2", name: "Sami Example", job_title: null, phone: null, email: null, is_main: false, site_id: null, site: null, version: 1 }],
+  products: [{ id: "l1", site_id: "s0", product_id: "1", product_name: "Example Cloud", product_archived: false, bought: "distributor",
+    distributor: { id: "d1", name: "Sample Trade", city: "Giza", archived: false }, installed_on: "2026-03-14", version: 1 }],
 };
 const PRODUCTS = [
   { id: "1", name: "Example Cloud", code: "EX-1", is_supported: true, included_in_subscription: true, invoice_as: null, version: 1 },
@@ -130,15 +132,16 @@ for (const theme of THEMES) {
     test("a client page", async ({ page }) => {
       await open(page, theme, `/contracts/clients/${ID}`);
       const main = page.getByTestId("client-page");
-      await main.getByText("East wing").waitFor();
+      await main.getByText("East wing").first().waitFor();
       await frame(page);
       await buttons(main);
+      await table(main.locator("section").first());
       await arabic(main.getByText(ARABIC));
       await arabic(main.getByText("د. منى المثال"));
       expect(await font(main.locator("h2 > bdi"))).toBe("Sora 17px 700");
-      expect(await main.locator("section").count()).toBe(3);
+      expect(await main.locator("section").count()).toBe(5);
       for (const section of await main.locator("section").all()) await card(section);
-      for (const title of await main.locator("h3").all()) expect(await font(title)).toBe("Sora 16px 700");
+      for (const title of await main.locator("h3, h4").all()) expect(await font(title)).toBe("Sora 16px 700");
       expect(await font(main.locator("li > span").nth(1))).toMatch(/^Inter 13.5px /);
       await wholePage(page);
     });

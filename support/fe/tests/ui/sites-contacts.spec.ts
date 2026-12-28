@@ -16,6 +16,7 @@ const ONE = {
   phone: "+20 100 000 0001", note: null, archived_at: null as string | null, archived_by: null as string | null,
   added_at: "2027-01-04T08:12:00Z", added_by: "Omar Example", version: 4, sites: [site("s1", "Main site")],
   contacts: [contact("c1", "Dr. Mona Example", { is_main: true }), contact("c2", "Eng. Tarek Example")],
+  products: [] as never[],
 };
 const TWO = { sites: [site("s1", "Main site"), site("s2", "East wing", { note: "Use the side door", version: 3 })] };
 type Client = typeof ONE;

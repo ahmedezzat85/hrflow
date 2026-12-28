@@ -2,12 +2,15 @@
 export interface FormField {
   key: string;
   label: string;
-  kind?: "text" | "area" | "select" | "check"; // "check" holds "yes" or ""
+  // "check" holds "yes" or ""; "segments" is one of its options, shown side by side; "date" holds "2026-03-14" or "";
+  // "custom" is drawn by the form that uses the window.
+  kind?: "text" | "area" | "select" | "check" | "segments" | "date" | "custom";
   max?: number; // as long as the column
   required?: boolean;
   wide?: boolean;
   hint?: string;
   options?: { value: string; label: string }[];
+  savedText?: (value: string) => string; // what another person saved, in words
 }
 export interface FieldGroup { title?: string; fields: FormField[] }
 

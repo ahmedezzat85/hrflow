@@ -1,0 +1,88 @@
+"""The products a client uses (CLI-6): one line for each product and site, with how it was bought.
+
+- **Choices:** an active product marked "we support this". A line keeps its product when that is archived or no longer
+  supported later; it only cannot be chosen again.
+- **Bought through:** a distributor, direct from us, or "not set", which is not the same as direct. A distributor is a
+  client record like any other; a client cannot buy through itself, and an archived one stays only on its old lines.
+- **One line per product and site** among those not archived; the same product is allowed at another site.
+- **The installation date** starts nothing yet (the free first year is CON-11).
+"""
+import datetime as dt
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.clients.models import (DIRECT, NOT_SET, THROUGH_DISTRIBUTOR, Client, ClientProduct, ClientSite, ProductRef,
+                                ProductSetting)
+from app.clients.records import Refused, added_before, lock, read
+
+BOUGHT = (NOT_SET, DIRECT, THROUGH_DISTRIBUTOR)
+
+
+def _fields(site_id: str, product_id: str, bought: str, distributor_id: str, installed_on: dt.date | None) -> dict:
+    """As stored. A distributor counts only when the line was bought through one."""
+    return {"site_id": site_id, "product_id": product_id, "bought": bought,
+            "distributor_id": (distributor_id or None) if bought == THROUGH_DISTRIBUTOR else None,
+            "installed_on": installed_on}
+
+
+def _check(db: Session, client_id: str, line: ClientProduct | None, fields: dict) -> None:
+    """Only what changes is checked, so that an old line can be saved again after its product was archived."""
+    def changed(name: str) -> bool:
+        return line is None or fields[name] != getattr(line, name)
+
+    if fields["bought"] not in BOUGHT:
+        raise Refused("unknown way of buying")
+    if changed("site_id"):
+        site = db.get(ClientSite, fields["site_id"])
+        if site is None or site.client_id != client_id or site.archived_at is not None:
+            raise Refused("unknown site")
+    if changed("product_id"):
+        # Locked until the commit, so that a message cannot archive it in between.
+        product = db.get(ProductRef, fields["product_id"], with_for_update={"read": True}, populate_existing=True)
+        setting = db.get(ProductSetting, fields["product_id"])
+        if product is None or not product.is_active or setting is None or not setting.is_supported:
+            raise Refused("product cannot be chosen")
+    if fields["bought"] == THROUGH_DISTRIBUTOR:
+        if fields["distributor_id"] is None:
+            raise Refused("distributor is needed")
+        if fields["distributor_id"] == client_id:
+            raise Refused("own distributor")
+        if changed("distributor_id"):
+            distributor = db.get(Client, fields["distributor_id"])
+            if distributor is None or distributor.archived_at is not None:
+                raise Refused("distributor cannot be chosen")
+    if changed("site_id") or changed("product_id"):
+        same = select(ClientProduct.id).where(
+            ClientProduct.site_id == fields["site_id"], ClientProduct.product_id == fields["product_id"],
+            ClientProduct.archived_at.is_(None))
+        if line is not None:
+            same = same.where(ClientProduct.id != line.id)
+        if db.scalar(same.limit(1)):
+            raise Refused("product is at this site")
+
+
+def add_line(db: Session, client_id: str, line_id: str, **typed) -> None:
+    lock(db, client_id)
+    fields = _fields(**typed)
+    if added_before(db, ClientProduct, client_id, line_id, fields):
+        return
+    _check(db, client_id, None, fields)
+    db.add(ClientProduct(id=line_id, client_id=client_id, **fields))
+    db.flush()
+
+
+def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) -> None:
+    lock(db, client_id)
+    line = read(db, ClientProduct, client_id, line_id, version)
+    fields = _fields(**typed)
+    _check(db, client_id, line, fields)
+    for field, value in fields.items():
+        setattr(line, field, value)
+    db.flush()
+
+
+def archive_line(db: Session, client_id: str, line_id: str, version: int) -> None:
+    lock(db, client_id)
+    read(db, ClientProduct, client_id, line_id, version).archived_at = dt.datetime.now(dt.timezone.utc)
+    db.flush()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The page of one client, the same in both apps: sites (only with more than one), contacts and details.
+// The page of one client, the same in both apps: products, sites (only with more than one), contacts and details.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
@@ -16,6 +16,7 @@ import { isNewest, outcome, settled, track } from "./change";
 import ClientActions from "./ClientActions.vue";
 import { longDate, type ClientPage } from "./client";
 import ClientContacts from "./ClientContacts.vue";
+import ClientProducts from "./ClientProducts.vue";
 import ClientSites from "./ClientSites.vue";
 import type { Said } from "./form";
 
@@ -229,6 +230,12 @@ watch(() => String(route.params.id ?? ""), (id) => id && void load(id), { immedi
       </button>
     </div>
 
+    <ClientProducts
+      :client="client"
+      :may-change="mayChangeNow"
+      @changed="show"
+      @said="said = $event"
+    />
     <ClientSites
       ref="sites"
       :client="client"

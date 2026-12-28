@@ -239,6 +239,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clients/{client_id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Product Line
+         * @description The same id again answers with the line already added.
+         */
+        post: operations["add_product_line_api_clients__client_id__products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}/products/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Product Line */
+        put: operations["save_product_line_api_clients__client_id__products__line_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}/products/{line_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Product Line */
+        post: operations["archive_product_line_api_clients__client_id__products__line_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients/{client_id}/restore": {
         parameters: {
             query?: never;
@@ -599,6 +653,8 @@ export interface components {
             note: string | null;
             /** Phone */
             phone: string | null;
+            /** Products */
+            products: components["schemas"]["ProductLine"][];
             /** Sites */
             sites: components["schemas"]["Site"][];
             /** Tax Number */
@@ -700,6 +756,17 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Distributor */
+        Distributor: {
+            /** Archived */
+            archived: boolean;
+            /** City */
+            city: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * FirstContact
          * @description The whole of both fields, not only what changed.
@@ -743,6 +810,30 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * LineChange
+         * @description Every field, not only the changed ones.
+         */
+        LineChange: {
+            /**
+             * Bought
+             * @enum {string}
+             */
+            bought: "not_set" | "direct" | "distributor";
+            /**
+             * Distributor Id
+             * @default
+             */
+            distributor_id: string;
+            /** Installed On */
+            installed_on?: string | null;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+            /** Version */
+            version: number;
         };
         /** MainSeen */
         MainSeen: {
@@ -809,6 +900,30 @@ export interface components {
              */
             site_id: string;
         };
+        /** NewLine */
+        NewLine: {
+            /**
+             * Bought
+             * @enum {string}
+             */
+            bought: "not_set" | "direct" | "distributor";
+            /**
+             * Distributor Id
+             * @default
+             */
+            distributor_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installed On */
+            installed_on?: string | null;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+        };
         /** NewSite */
         NewSite: {
             /**
@@ -849,6 +964,26 @@ export interface components {
             is_supported: boolean;
             /** Name */
             name: string;
+            /** Version */
+            version: number;
+        };
+        /** ProductLine */
+        ProductLine: {
+            /** Bought */
+            bought: string;
+            distributor: components["schemas"]["Distributor"] | null;
+            /** Id */
+            id: string;
+            /** Installed On */
+            installed_on: string | null;
+            /** Product Archived */
+            product_archived: boolean;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Id */
+            site_id: string;
             /** Version */
             version: number;
         };
@@ -1459,6 +1594,140 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_product_line_api_clients__client_id__products_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLine"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_product_line_api_clients__client_id__products__line_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_product_line_api_clients__client_id__products__line_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
             };
             /** @description Validation Error */
             422: {

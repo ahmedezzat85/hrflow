@@ -18,6 +18,7 @@ const saved = (id: string, name: string, phone: string | null = null) => ({
   archived_at: null as string | null, archived_by: null, added_at: "2027-01-05T09:00:00Z", added_by: "Mona Example", version: 1,
   sites: [{ id: `${id}-site`, name: "Main site", city: null, address: null, time_zone: "Africa/Cairo", note: null }],
   contacts: [] as (Contact & { job_title: null; email: null; is_main: boolean; site: null })[],
+  products: [] as never[],
 });
 type Client = ReturnType<typeof saved>;
 type Body = Record<string, string | number>;

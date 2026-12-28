@@ -16,8 +16,9 @@ import { isName, isPhone, matchParts, type Chosen, type ClientPage, type ClientR
 import ClientInitials from "./ClientInitials.vue";
 
 const props = withDefaults(
-  defineProps<{ recent?: boolean; focus?: boolean; labelHidden?: boolean; canAdd?: boolean }>(),
-  { recent: true },
+  // `label`: what the field is for, when it is not a client. `skip`: a client left out of "Opened last".
+  defineProps<{ recent?: boolean; focus?: boolean; labelHidden?: boolean; canAdd?: boolean; label?: string; skip?: string }>(),
+  { recent: true, label: undefined, skip: undefined },
 );
 const emit = defineEmits<{ choose: [client: Chosen]; added: [client: ClientPage] }>();
 const text = defineModel<string>({ default: "" });
@@ -56,7 +57,7 @@ const rows = computed(() => addAt.value + (addRow.value && mayAdd.value ? 1 : 0)
 /** A row keeps its id when others come above it, so a screen reader does not read it again. */
 const activeId = computed(() =>
   `${id}-${(clients.value[active.value] ?? similar.value[active.value - clients.value.length])?.id ?? "add"}`);
-const label = computed(() => t(phone.value ? "clientSearch.nameLabel" : "clientSearch.label"));
+const shownLabel = computed(() => (phone.value ? t("clientSearch.nameLabel") : props.label ?? t("clientSearch.label")));
 const heading = computed(() => {
   if (state.value === "searching") return t("clientSearch.searching");
   if (state.value === "failed") return t("clientSearch.failed");
@@ -89,7 +90,7 @@ async function ask(): Promise<void> {
     // No answer: shown as failed below.
   }
   if (asked !== mine) return;
-  clients.value = found?.clients ?? [];
+  clients.value = (found?.clients ?? []).filter((client) => typed.value || client.id !== props.skip);
   total.value = found?.total ?? 0;
   exact.value = found?.exact ?? false;
   active.value = 0;
@@ -184,7 +185,7 @@ onBeforeUnmount(() => {
     <label
       :for="id"
       :class="labelHidden && !phone ? 'sr-only' : 'field-label'"
-    >{{ label }}</label>
+    >{{ shownLabel }}</label>
     <div class="relative">
       <AppIcon
         name="search"
