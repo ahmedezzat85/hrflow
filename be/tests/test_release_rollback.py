@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 import db as db_module
 
@@ -150,3 +150,31 @@ def test_only_final_versions_reach_production():
         assert re.match(rule, "v1.4.18")
         assert not re.match(rule, "v1.4.18-rc.1")
         assert not re.match(rule, "v1.4.18.1")
+
+
+# ---- The migrations --------------------------------------------------------------------------------------------------
+
+# Required columns that get their value in another way when an earlier release adds a row.
+FILLED_BY_POSTGRESQL = {"users.public_id"}  # 0100_user_public_id_default
+
+
+def test_an_earlier_release_can_still_add_rows(tmp_path):
+    """After a rollback the old code leaves out every column it does not know, so each needs a default or NULL."""
+    url = f"sqlite:///{(tmp_path / 'columns.db').as_posix()}"
+
+    def columns_at(revision):
+        done = subprocess.run([sys.executable, "-m", "alembic", "upgrade", revision], cwd=ROOT / "be",
+                              env=dict(os.environ, DATABASE_URL=url), capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr[-1500:]
+        engine = create_engine(url)
+        try:
+            found = inspect(engine)
+            return {t: {c["name"]: c for c in found.get_columns(t)} for t in found.get_table_names()}
+        finally:
+            engine.dispose()
+
+    before = columns_at("0093_vendor_default_taxable")  # v1.4.17, the last release that migrated at start
+    after = columns_at("head")
+    blocking = {f"{table}.{name}" for table in before.keys() & after.keys() for name, c in after[table].items()
+                if name not in before[table] and not c["nullable"] and c["default"] is None}
+    assert blocking <= FILLED_BY_POSTGRESQL, "Give these columns a server_default, or make them required in a later release"
