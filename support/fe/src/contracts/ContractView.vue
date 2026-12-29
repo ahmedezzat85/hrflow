@@ -14,6 +14,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 import AddLines from "./AddLines.vue";
 import AskInvoice from "./billing/AskInvoice.vue";
 import { useDue } from "./billing/due";
+import SendAgain from "./billing/SendAgain.vue";
 import { contractFacts, dateText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
@@ -141,23 +142,32 @@ async function graceTried(saved: boolean): Promise<void> {
   const mine = asked + 1;
   if (!(await refresh()) && mine === asked) state.value = "error";
 }
-// "Ask for invoice" (BIL-1b): there while an agreed or active contract has a line that was not asked for.
+// "Ask for invoice" (BIL-1b): there while an agreed or active contract has a line that was not asked for. A refused
+// request (BIL-2b) is said above the page to everyone who sees it.
 const askForm = ref<InstanceType<typeof AskInvoice> | null>(null);
 const mayAsk = computed(() => session.person?.permissions.has("contracts.billing.request") ?? false);
-const billing = useDue(() => (mayAsk.value && contract.value && ["agreed", "active", "ended"].includes(contract.value.status)
+const billing = useDue(() => (contract.value && ["agreed", "active", "ended"].includes(contract.value.status)
   ? { id: contract.value.id, stamp: `${contract.value.id}:${contract.value.version}` } : null));
-const invoiceAsked = ref(false);
-watch(() => route.params.id, () => (invoiceAsked.value = false));
+const invoiceAsked = ref<"asked" | "again" | null>(null);
+watch(() => route.params.id, () => (invoiceAsked.value = null));
 const askedBanner = ref<HTMLElement | null>(null);
 // The button that was pressed goes away: the focus moves to what was done.
-async function invoiceDone(): Promise<void> {
-  invoiceAsked.value = true;
+async function invoiceDone(how: "asked" | "again" = "asked"): Promise<void> {
+  invoiceAsked.value = how;
   await nextTick();
   askedBanner.value?.focus();
 }
-const endedLines = computed(() => billing.due.value?.lines.filter((line) => line.ended_on) ?? []);
+const endedLines = computed(() => (mayAsk.value
+  ? billing.due.value?.lines.filter((line) => line.ended_on) ?? [] : []));
+const refusals = computed(() => billing.due.value?.refused ?? []);
+const refusal = ref<InstanceType<typeof SendAgain> | null>(null);
+function seeWhy(requestId: string): void {
+  invoiceAsked.value = null;
+  if (contract.value) void refusal.value?.open({ id: contract.value.id, number: contract.value.number,
+    client: contract.value.client_name, requestId });
+}
 function askInvoice(): void {
-  invoiceAsked.value = false;
+  invoiceAsked.value = null;
   if (contract.value) void askForm.value?.open({ id: contract.value.id, number: contract.value.number,
     client: contract.value.client_name });
 }
@@ -286,7 +296,7 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             {{ release.headerAction.label }}
           </button>
           <button
-            v-if="billing.due.value?.lines.length"
+            v-if="mayAsk && billing.due.value?.lines.length"
             type="button"
             class="btn btn-fill"
             @click="askInvoice"
@@ -337,6 +347,22 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t("states.retry") }}
         </button>
       </div>
+      <div
+        v-for="each in refusals"
+        :key="each.request_id"
+        class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-fv-area-ochre-bg p-4 text-fv-area-ochre-ink"
+      >
+        <p class="font-semibold">
+          {{ t("billing.refusedOn", { day: dateText(each.on, "long") }) }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-outline"
+          @click="seeWhy(each.request_id)"
+        >
+          {{ t("billing.seeWhy") }}
+        </button>
+      </div>
       <ul
         v-if="endedLines.length"
         class="mt-4 rounded-lg bg-fv-area-ochre-bg p-4 text-sm text-fv-area-ochre-ink wrap-anywhere"
@@ -368,8 +394,13 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         tabindex="-1"
         class="mt-4 rounded-lg bg-fv-area-green-bg p-4 font-semibold text-fv-area-green-ink"
       >
-        {{ t("billing.done") }}
+        {{ t(invoiceAsked === "again" ? "billing.sentAgain" : "billing.done") }}
       </div>
+      <SendAgain
+        ref="refusal"
+        @tried="askTried"
+        @sent-again="invoiceDone('again')"
+      />
       <AskInvoice
         v-if="mayAsk"
         ref="askForm"

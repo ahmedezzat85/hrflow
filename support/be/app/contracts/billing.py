@@ -1,7 +1,13 @@
-"""Asking Finance for an invoice (BIL-1b). **What can be asked for is decided here.**
+"""Asking Finance for an invoice (BIL-1b, BIL-2b). **What can be asked for is decided here.**
 
-- An agreed or active contract. A line is asked for once: not while it is in a request that is open or was refused
-  (a refused one is sent again by BIL-2b). The first request is the contract's; a later one holds added lines.
+- An agreed or active contract. A line is asked for once: not while it is in an open request. The first request is
+  the contract's; a later one holds added lines.
+- A refused request is answered by "Send again" only (BIL-2b): a new request, linked to it, with the lines and amounts
+  as they are now. Its lines are not offered by "Ask for invoice". A refused request of the contract itself also takes
+  the lines of the contract's terms that were never asked for (terms changed after the refusal). Lines added later are
+  still asked on their own. A refused request is sent again once; what replaces it can be refused and sent again.
+- Ending a whole contract (CON-5b) tells Finance about each open request (`billing.cancelled`). Nothing is closed
+  here: Finance answers with `billing.state`.
 - A line without a price has nothing to invoice. An imported line is asked for only if the spreadsheet said it was not
   invoiced yet: one with an invoice in HRFlow is linked instead (BIL-3d), one settled outside is never offered. That
   holds too when a later import of the same row says so, although the import changes nothing else.
@@ -17,7 +23,7 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal
 
 from sqlalchemy import exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from platform_kit import context
 
@@ -33,6 +39,11 @@ BILLABLE = ("agreed", "active")
 MOST_SHOWN = 200  # of each of the two groups of the page
 MOST_ASKED = 500  # `lines.maxItems` of billing.requested.v1
 NOTHING = "nothing to invoice"  # fixed text the screens know
+SENT_ALREADY = "already sent again"
+
+
+class UnknownRequest(Exception):
+    """No refused request has this id."""
 
 
 @dataclass(frozen=True)
@@ -59,6 +70,39 @@ class Due:
     total: Decimal
     lines: list[Askable]  # what one request takes; empty: nothing to ask for
     later: int  # lines left for a later request
+    refused: "list[Refusal]"  # refused requests that wait to be sent again
+
+
+@dataclass(frozen=True)
+class Refusal:
+    request_id: str
+    by: str | None  # the person of Finance, as its message names them
+    on: dt.date
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class Payable:
+    id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Refused:
+    """One refused request, and what "Send again" would send now."""
+
+    refusal: Refusal
+    agreement_id: str
+    number: str
+    client_id: str
+    client_name: str
+    version: int  # of the contract: sent back with the request
+    currency: str
+    billed_to_id: str | None  # chosen at first: who the contract bills now, if still a choice
+    payers: list[Payable]
+    total: Decimal
+    lines: list[Askable]  # empty: nothing waits to be sent (sent already, or the lines are gone)
+    later: int
 
 
 @dataclass(frozen=True)
@@ -76,6 +120,7 @@ class Row:
     request_id: str | None  # None: not asked for yet
     asked_on: dt.date | None
     ended_on: list[dt.date]  # not asked for yet: the days cover of its lines was ended early
+    refused: bool = False  # Finance refused `request_id`, and it was not sent again
 
 
 @dataclass(frozen=True)
@@ -87,7 +132,7 @@ class Listed:
 def _askable(*where):
     """Lines that can be asked for, with their contracts."""
     asked = exists().where(BillingRequestLine.agreement_line_id == AgreementLine.id,
-                           BillingRequest.id == BillingRequestLine.request_id, BillingRequest.state != "withdrawn")
+                           BillingRequest.id == BillingRequestLine.request_id, BillingRequest.state == "open")
     settled = exists().where(ImportRow.agreement_line_id == AgreementLine.id, or_(
         ImportRow.settlement.is_not(None),
         ImportRow.result.in_(("created", "waiting", "changed")) & (ImportRow.situation != "not_invoiced")))
@@ -103,9 +148,44 @@ def _ended(db: Session, line_ids: Collection[str]) -> dict[str, dt.date]:
         Entitlement.ended_early_at.is_not(None))).all())
 
 
-def _lines(db: Session, agreement: Agreement) -> list[Askable]:
-    """Every line that can be asked for, in the order requests take them."""
+def _waiting_again(db: Session, agreement_ids: Collection[str]) -> dict[str, list[tuple[BillingRequest, set[str]]]]:
+    """Contract id to its refused requests that were not sent again, the oldest first, each with its lines. A refused
+    link to an existing invoice is not one of them: it is asked to be linked again (BIL-3d)."""
+    later = aliased(BillingRequest)
+    rows = db.execute(
+        select(BillingRequest, BillingRequestLine.agreement_line_id)
+        .join(BillingRequestLine, BillingRequestLine.request_id == BillingRequest.id)
+        .where(BillingRequest.agreement_id.in_(agreement_ids), BillingRequest.state == "refused",
+               BillingRequest.kind != "existing_invoice", ~exists().where(later.replaces_id == BillingRequest.id))
+        .order_by(BillingRequest.asked_at, BillingRequest.id)).all()
+    found: dict[str, dict[str, tuple[BillingRequest, set[str]]]] = {}
+    for request, line_id in rows:
+        found.setdefault(request.agreement_id, {}).setdefault(request.id, (request, set()))[1].add(line_id)
+    return {agreement_id: list(requests.values()) for agreement_id, requests in found.items()}
+
+
+def _split(lines: list[AgreementLine], refused: list[tuple[BillingRequest, set[str]]]
+           ) -> tuple[list[AgreementLine], list[tuple[BillingRequest, list[AgreementLine]]]]:
+    """The lines that can be asked for, parted: those "Ask for invoice" offers, and those each refused request sends
+    again. A refused request with nothing left is left out."""
+    owner = {line_id: request.id for request, line_ids in refused for line_id in line_ids}
+    of_contract = next((request.id for request, _ in reversed(refused) if request.kind == "contract"), None)
+    fresh, again = [], {}
+    for line in lines:
+        request_id = owner.get(line.id) or (None if line.added_later else of_contract)
+        (fresh if request_id is None else again.setdefault(request_id, [])).append(line)
+    return fresh, [(request, again[request.id]) for request, _ in refused if request.id in again]
+
+
+def _parted(db: Session, agreement: Agreement):
     found = [line for line, _ in db.execute(_askable(Agreement.id == agreement.id))]
+    return _split(found, _waiting_again(db, [agreement.id]).get(agreement.id, []))
+
+
+def _lines(db: Session, agreement: Agreement, found: list[AgreementLine] | None = None) -> list[Askable]:
+    """The lines "Ask for invoice" offers, or those of `found`, in the order requests take them."""
+    if found is None:
+        found = _parted(db, agreement)[0]
     ended = _ended(db, [line.id for line in found])
     booked = {line.client_product_id for line in found}
     places, counting = clients.places(db, booked), clients.cover_lines(db, booked)
@@ -127,11 +207,53 @@ def due(db: Session, agreement_id: str) -> Due:
     agreement = db.get(Agreement, agreement_id)
     if agreement is None:
         raise deals.UnknownAgreement
-    every = _lines(db, agreement)
+    fresh, again = _parted(db, agreement)
+    every = _lines(db, agreement, fresh)
     lines = every[:MOST_ASKED]
     names = clients.client_names(db, [agreement.billed_to_id])
     return Due(agreement.version, names.get(agreement.billed_to_id or ""), agreement.currency,
-               _total([line.amount for line in lines]), lines, len(every) - len(lines))
+               _total([line.amount for line in lines]), lines, len(every) - len(lines),
+               [_refusal(request) for request, _ in again])
+
+
+def _refusal(request: BillingRequest) -> Refusal:
+    return Refusal(request.id, request.closed_by_name, request.closed_at.astimezone(CAIRO).date(),
+                   request.closed_reason)
+
+
+def _payers(db: Session, agreement: Agreement, request: BillingRequest, lines: list[AgreementLine]) -> list[Payable]:
+    """Who can be billed: the client, who is billed now or was on the refused request, and the distributors these
+    products were bought through. Never an archived client."""
+    ids = [agreement.client_id, agreement.billed_to_id, request.billed_to_id,
+           *sorted(clients.distributors_of(db, [line.client_product_id for line in lines]))]
+    ids = list(dict.fromkeys(one for one in ids if one))
+    archived, names = clients.archived_ids(db, ids), clients.client_names(db, ids)
+    return [Payable(one, names[one]) for one in ids if one not in archived]
+
+
+def agreement_of(db: Session, request_id: str) -> str:
+    return db.scalar(select(BillingRequest.agreement_id).where(BillingRequest.id == request_id))
+
+
+def _request(db: Session, request_id: str) -> tuple[BillingRequest, Agreement]:
+    request = db.get(BillingRequest, request_id)
+    if request is None or request.state != "refused":
+        raise UnknownRequest
+    return request, db.get(Agreement, request.agreement_id)
+
+
+def refused(db: Session, request_id: str) -> Refused:
+    """What Finance refused, and what can be sent again now."""
+    request, agreement = _request(db, request_id)
+    found = next((lines for one, lines in _parted(db, agreement)[1] if one.id == request.id), [])
+    every = _lines(db, agreement, found)
+    lines = every[:MOST_ASKED]
+    payers = _payers(db, agreement, request, found)
+    names = clients.client_names(db, [agreement.client_id])
+    chosen = agreement.billed_to_id if any(one.id == agreement.billed_to_id for one in payers) else None
+    return Refused(_refusal(request), agreement.id, agreement.number, agreement.client_id, names[agreement.client_id],
+                   agreement.version, agreement.currency, chosen, payers,
+                   _total([line.amount for line in lines]), lines, len(every) - len(lines))
 
 
 def _date(day: dt.date) -> str:
@@ -189,6 +311,75 @@ def ask(db: Session, request_id: str, agreement_id: str, version: int, asked_by_
         kind="added_lines" if earlier or all(line.added_later for line in lines) else "contract",
         billed_to_id=agreement.billed_to_id, currency=agreement.currency, asked_by=person_id,
         asked_at=dt.datetime.now(dt.timezone.utc))
+    _save(db, request, agreement, lines, asked_by_name)
+    return request
+
+
+def send_again(db: Session, request_id: str, replaced_id: str, version: int, billed_to_id: str, note: str | None,
+               asked_by_name: str) -> BillingRequest:
+    """A new request in place of a refused one, with what `refused` shows. Who is billed may be changed: the contract
+    bills them from then on. The browser makes the id, so a second press finds the first one."""
+    agreement_id = db.scalar(select(BillingRequest.agreement_id).where(BillingRequest.id == replaced_id,
+                                                                       BillingRequest.state == "refused"))
+    if agreement_id is None:
+        raise UnknownRequest
+    client_id = db.scalar(select(Agreement.client_id).where(Agreement.id == agreement_id))
+    deals.lock_clients(db, client_id, billed_to_id)
+    note = (note or "").strip() or None
+    person_id = context.current_actor().person_id
+    saved = db.get(BillingRequest, request_id)
+    if saved is not None:
+        if (saved.replaces_id, saved.asked_by, saved.billed_to_id, saved.note) != (
+                replaced_id, person_id, billed_to_id, note):
+            raise deals.SavedOtherwise
+        return saved
+    agreement = changes.touch_agreement(db, agreement_id, version)
+    if agreement.status not in BILLABLE:
+        raise deals.Refused("wrong status")
+    before = db.get(BillingRequest, replaced_id)
+    if db.scalar(select(BillingRequest.id).where(BillingRequest.replaces_id == replaced_id)) is not None:
+        raise deals.Refused(SENT_ALREADY)
+    found = next((lines for one, lines in _parted(db, agreement)[1] if one.id == replaced_id), [])
+    lines = _lines(db, agreement, found)[:MOST_ASKED]
+    if not lines:
+        raise deals.Refused(NOTHING)
+    if billed_to_id not in {one.id for one in _payers(db, agreement, before, found)}:
+        raise deals.Refused("payer cannot be chosen")
+    agreement.billed_to_id = billed_to_id
+    request = BillingRequest(
+        id=request_id, agreement_id=agreement.id, kind=before.kind, billed_to_id=billed_to_id,
+        currency=agreement.currency, note=note, replaces_id=replaced_id, asked_by=person_id,
+        asked_at=dt.datetime.now(dt.timezone.utc))
+    _save(db, request, agreement, lines, asked_by_name)
+    return request
+
+
+def tell_cancelled(db: Session, agreement: Agreement, reason: str, by_name: str = "") -> None:
+    """The whole contract was ended or cancelled: Finance is told of each request that is still out, once. The request
+    stays open until Finance answers. The caller holds the contract's lock and commits."""
+    person_id = context.current_actor().person_id
+    out = db.scalars(select(BillingRequest).where(
+        BillingRequest.agreement_id == agreement.id, BillingRequest.state == "open",
+        BillingRequest.cancel_asked_at.is_(None)).order_by(BillingRequest.asked_at, BillingRequest.id)
+        .with_for_update().execution_options(populate_existing=True)).all()
+    if not out:
+        return
+    name = names_of(db, [person_id]).get(person_id, by_name)[:255]
+    for request in out:
+        request.cancel_asked_by, request.cancel_reason = person_id, reason[:2000]
+        request.cancel_asked_at = dt.datetime.now(dt.timezone.utc)
+        db.flush()  # moves the request to its next version, which the message carries
+        events.record(db, "billing_cancel_asked", client_id=agreement.client_id, agreement_id=agreement.id,
+                      detail={"number": agreement.number, "request_id": request.id})
+        messages.send(db, type="billing.cancelled", schema_version=1, record_id=request.id,
+                      record_version=request.version,
+                      payload={"reason": reason[:2000], "cancelled_by": {"id": person_id, "name": name}})
+
+
+def _save(db: Session, request: BillingRequest, agreement: Agreement, lines: list[Askable],
+          asked_by_name: str) -> None:
+    """The request, its lines, the history and the message to HRFlow, in the caller's transaction."""
+    person_id = request.asked_by
     db.add(request)
     db.flush()
     names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
@@ -203,38 +394,49 @@ def ask(db: Session, request_id: str, agreement_id: str, version: int, asked_by_
         "number": agreement.number, "request_id": request.id, "kind": request.kind, "currency": request.currency,
         "total": _total([line.amount for line in lines]), "billed_to_id": request.billed_to_id,
         "billed_to_name": names[agreement.billed_to_id], "client_name": client_name,
+        **({"replaces": request.replaces_id, "note": request.note} if request.replaces_id else {}),
         "lines": [{"line_id": line.line_id, "site_name": line.site_name, "product_name": line.product_name,
                    "amount": line.amount} for line in lines]})
     messages.send(db, type="billing.requested", schema_version=1, record_id=request.id,
                   record_version=request.version, payload=_payload(
                       request, agreement, client_name, clients.payer(db, request.billed_to_id), rows,
                       {"id": person_id, "name": names_of(db, [person_id]).get(person_id, asked_by_name)[:255]}))
-    return request
 
 
 def listed(db: Session) -> Listed:
-    """Contracts not asked for first, the newest number first; then the open requests, the newest first. Each group is
-    cut on its own, so that neither hides the other."""
+    """Refused requests first, the newest refusal first; then contracts not asked for, the newest number first; then
+    the open requests, the newest first. Each group is cut on its own, so that none hides another."""
     waiting: dict[str, tuple[Agreement, list[AgreementLine]]] = {}
     for line, agreement in db.execute(_askable()):
         waiting.setdefault(agreement.id, (agreement, []))[1].append(line)
-    to_ask = sorted(waiting.values(), key=lambda one: one[0].number, reverse=True)[:MOST_SHOWN]
+    refused_of = _waiting_again(db, list(waiting))
+    fresh, again = [], []
+    for agreement, lines in waiting.values():
+        new, refused_ones = _split(lines, refused_of.get(agreement.id, []))
+        if new:
+            fresh.append((agreement, new))
+        again += [(agreement, request, mine) for request, mine in refused_ones]
+    to_ask = sorted(fresh, key=lambda one: one[0].number, reverse=True)[:MOST_SHOWN]
+    shown = sorted(again, key=lambda one: (one[1].closed_at, one[1].id), reverse=True)[:MOST_SHOWN]
     is_open = BillingRequest.state == "open"
     sent = db.execute(
         select(BillingRequest, Agreement).join(Agreement, Agreement.id == BillingRequest.agreement_id)
         .where(is_open).order_by(BillingRequest.asked_at.desc(), BillingRequest.id).limit(MOST_SHOWN)).all()
-    total = len(waiting) + db.scalar(select(func.count()).select_from(BillingRequest).where(is_open))
+    total = len(again) + len(fresh) + db.scalar(select(func.count()).select_from(BillingRequest).where(is_open))
     ended = _ended(db, [line.id for _, lines in to_ask for line in lines])
     asked: dict[str, list[Decimal]] = {}
     for request_id, amount in db.execute(select(BillingRequestLine.request_id, BillingRequestLine.amount).where(
             BillingRequestLine.request_id.in_([request.id for request, _ in sent]))):
         asked.setdefault(request_id, []).append(amount)
-    found = [(agreement, None, agreement.billed_to_id, agreement.currency, [line.amount for line in lines],
-              sorted({ended[line.id] for line in lines if line.id in ended})) for agreement, lines in to_ask]
+    found = [(agreement, request, request.billed_to_id, agreement.currency, [line.amount for line in lines], [], True)
+             for agreement, request, lines in shown]
+    found += [(agreement, None, agreement.billed_to_id, agreement.currency, [line.amount for line in lines],
+               sorted({ended[line.id] for line in lines if line.id in ended}), False) for agreement, lines in to_ask]
     found += [(agreement, request, request.billed_to_id, request.currency,
-               [a for a in asked.get(request.id, ()) if a is not None], []) for request, agreement in sent]
+               [a for a in asked.get(request.id, ()) if a is not None], [], False) for request, agreement in sent]
     names = clients.client_names(db, [who for agreement, _, payer, *_ in found for who in (agreement.client_id, payer)])
     return Listed(total, [Row(
         agreement.id, agreement.number, agreement.client_id, names[agreement.client_id], payer, names[payer], currency,
-        _total(amounts), request and request.id, request and request.asked_at.astimezone(CAIRO).date(), days)
-        for agreement, request, payer, currency, amounts, days in found])
+        _total(amounts), request and request.id,
+        None if request is None or was_refused else request.asked_at.astimezone(CAIRO).date(), days, was_refused)
+        for agreement, request, payer, currency, amounts, days, was_refused in found])

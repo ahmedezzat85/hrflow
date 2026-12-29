@@ -466,6 +466,13 @@
             "title": "Lines",
             "type": "array"
           },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/Refusal"
+            },
+            "title": "Refused",
+            "type": "array"
+          },
           "total": {
             "title": "Total",
             "type": "string"
@@ -481,7 +488,8 @@
           "currency",
           "total",
           "lines",
-          "later"
+          "later",
+          "refused"
         ],
         "title": "BillingDue",
         "type": "object"
@@ -557,6 +565,10 @@
             "title": "Number",
             "type": "string"
           },
+          "refused": {
+            "title": "Refused",
+            "type": "boolean"
+          },
           "request_id": {
             "anyOf": [
               {
@@ -584,7 +596,8 @@
           "total",
           "request_id",
           "asked_on",
-          "ended_on"
+          "ended_on",
+          "refused"
         ],
         "title": "BillingRow",
         "type": "object"
@@ -3664,6 +3677,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "on": {
             "format": "date",
             "title": "On",
@@ -3673,7 +3697,8 @@
         "required": [
           "on",
           "kind",
-          "by"
+          "by",
+          "note"
         ],
         "title": "HistoryEntry",
         "type": "object"
@@ -5812,6 +5837,24 @@
         "title": "Party",
         "type": "object"
       },
+      "Payable": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Payable",
+        "type": "object"
+      },
       "Policy": {
         "properties": {
           "confirmed": {
@@ -6429,6 +6472,49 @@
         "title": "ProductVersions",
         "type": "object"
       },
+      "Refusal": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "by",
+          "on",
+          "reason"
+        ],
+        "title": "Refusal",
+        "type": "object"
+      },
       "Refuse": {
         "properties": {
           "reason": {
@@ -6448,6 +6534,86 @@
           "reason"
         ],
         "title": "Refuse",
+        "type": "object"
+      },
+      "RefusedRequest": {
+        "properties": {
+          "agreement_id": {
+            "title": "Agreement Id",
+            "type": "string"
+          },
+          "billed_to_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed To Id"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "later": {
+            "title": "Later",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AskableLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "payers": {
+            "items": {
+              "$ref": "#/components/schemas/Payable"
+            },
+            "title": "Payers",
+            "type": "array"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/Refusal"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "refusal",
+          "agreement_id",
+          "number",
+          "client_id",
+          "client_name",
+          "version",
+          "currency",
+          "billed_to_id",
+          "payers",
+          "total",
+          "lines",
+          "later"
+        ],
+        "title": "RefusedRequest",
         "type": "object"
       },
       "Release": {
@@ -7381,6 +7547,45 @@
           "version"
         ],
         "title": "SeenVersion",
+        "type": "object"
+      },
+      "SendAgain": {
+        "properties": {
+          "billed_to_id": {
+            "format": "uuid",
+            "title": "Billed To Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "billed_to_id"
+        ],
+        "title": "SendAgain",
         "type": "object"
       },
       "SessionInfo": {
@@ -10085,6 +10290,106 @@
           }
         },
         "summary": "Ask For Invoice"
+      }
+    },
+    "/api/billing/requests/{request_id}": {
+      "get": {
+        "description": "Who refused a request, when and why, and what can be sent again.",
+        "operationId": "read_refused_api_billing_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Refused"
+      }
+    },
+    "/api/billing/requests/{request_id}/send-again": {
+      "post": {
+        "description": "The same id again answers as the first time did. A `note` with a null character is left out of it.",
+        "operationId": "send_again_api_billing_requests__request_id__send_again_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendAgain"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Send Again"
       }
     },
     "/api/clients": {

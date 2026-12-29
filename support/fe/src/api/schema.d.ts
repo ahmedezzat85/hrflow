@@ -434,6 +434,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Refused
+         * @description Who refused a request, when and why, and what can be sent again.
+         */
+        get: operations["read_refused_api_billing_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/requests/{request_id}/send-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Again
+         * @description The same id again answers as the first time did. A `note` with a null character is left out of it.
+         */
+        post: operations["send_again_api_billing_requests__request_id__send_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients": {
         parameters: {
             query?: never;
@@ -1859,6 +1899,8 @@ export interface components {
             later: number;
             /** Lines */
             lines: components["schemas"]["AskableLine"][];
+            /** Refused */
+            refused: components["schemas"]["Refusal"][];
             /** Total */
             total: string;
             /** Version */
@@ -1891,6 +1933,8 @@ export interface components {
             ended_on: string[];
             /** Number */
             number: string;
+            /** Refused */
+            refused: boolean;
             /** Request Id */
             request_id: string | null;
             /** Total */
@@ -2911,6 +2955,8 @@ export interface components {
             by: string | null;
             /** Kind */
             kind: string;
+            /** Note */
+            note: string | null;
             /**
              * On
              * Format: date
@@ -3726,6 +3772,13 @@ export interface components {
             /** Sites */
             sites: number;
         };
+        /** Payable */
+        Payable: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** Policy */
         Policy: {
             confirmed: components["schemas"]["Confirmed"] | null;
@@ -3923,10 +3976,50 @@ export interface components {
             /** Unrecorded Sites */
             unrecorded_sites: number;
         };
+        /** Refusal */
+        Refusal: {
+            /** By */
+            by: string | null;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Reason */
+            reason: string | null;
+            /** Request Id */
+            request_id: string;
+        };
         /** Refuse */
         Refuse: {
             /** Reason */
             reason: string;
+            /** Version */
+            version: number;
+        };
+        /** RefusedRequest */
+        RefusedRequest: {
+            /** Agreement Id */
+            agreement_id: string;
+            /** Billed To Id */
+            billed_to_id: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Later */
+            later: number;
+            /** Lines */
+            lines: components["schemas"]["AskableLine"][];
+            /** Number */
+            number: string;
+            /** Payers */
+            payers: components["schemas"]["Payable"][];
+            refusal: components["schemas"]["Refusal"];
+            /** Total */
+            total: string;
             /** Version */
             version: number;
         };
@@ -4221,6 +4314,23 @@ export interface components {
         };
         /** SeenVersion */
         SeenVersion: {
+            /** Version */
+            version: number;
+        };
+        /** SendAgain */
+        SendAgain: {
+            /**
+             * Billed To Id
+             * Format: uuid
+             */
+            billed_to_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note?: string | null;
             /** Version */
             version: number;
         };
@@ -5673,6 +5783,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingDue"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_refused_api_billing_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_again_api_billing_requests__request_id__send_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendAgain"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedRequest"];
                 };
             };
             /** @description Conflict */
