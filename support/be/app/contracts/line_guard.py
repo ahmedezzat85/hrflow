@@ -44,12 +44,12 @@ def _names_in_force(db: Session, client_id: str) -> bool:
     if db.scalar(select(Agreement.id).where(named, Agreement.status.in_(OPEN_DEAL)).limit(1)):
         return True
     cover = db.execute(
-        select(Entitlement.guard_site_id, func.least(Entitlement.end_date, Entitlement.capped_on))
+        select(Entitlement.client_product_id, func.least(Entitlement.end_date, Entitlement.capped_on))
         .join(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .join(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(named, Agreement.status == "active", Entitlement.status != "cancelled")).all()
-    zones = clients.site_time_zones(db, {site_id for site_id, _ in cover})
-    return any(last_day is None or last_day >= _today(zones[site_id]) for site_id, last_day in cover)
+    places = clients.cover_lines(db, {line_id for line_id, _ in cover})  # today at the site that counts, also if joined
+    return any(last_day is None or last_day >= _today(places[line_id].time_zone) for line_id, last_day in cover)
 
 
 class LineGuard:

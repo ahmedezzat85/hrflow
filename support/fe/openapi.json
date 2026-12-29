@@ -805,6 +805,16 @@
             ],
             "title": "Legal Name"
           },
+          "moved_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovedTo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -2418,6 +2428,27 @@
         "title": "InvoiceAs",
         "type": "object"
       },
+      "Join": {
+        "description": "\"It is the same place as ...\": a site of the duplicate and one of the right client.",
+        "properties": {
+          "same_as": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Same As",
+            "type": "string"
+          },
+          "site_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "same_as"
+        ],
+        "title": "Join",
+        "type": "object"
+      },
       "KeepWaiting": {
         "properties": {
           "reason": {
@@ -2862,6 +2893,203 @@
         "title": "ManagerDecision",
         "type": "object"
       },
+      "Move": {
+        "properties": {
+          "duplicate_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Duplicate Id",
+            "type": "string"
+          },
+          "joins": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Join"
+            },
+            "maxItems": 2000,
+            "title": "Joins",
+            "type": "array"
+          },
+          "right_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Right Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duplicate_id",
+          "right_id"
+        ],
+        "title": "Move",
+        "type": "object"
+      },
+      "MovePreview": {
+        "properties": {
+          "billed_to": {
+            "title": "Billed To",
+            "type": "integer"
+          },
+          "bought_through": {
+            "title": "Bought Through",
+            "type": "integer"
+          },
+          "contracts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contracts",
+            "type": "array"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "$ref": "#/components/schemas/Party"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/Overlap"
+            },
+            "title": "Overlaps",
+            "type": "array"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "right": {
+            "$ref": "#/components/schemas/Party"
+          },
+          "right_contracts": {
+            "title": "Right Contracts",
+            "type": "integer"
+          },
+          "right_sites": {
+            "items": {
+              "$ref": "#/components/schemas/TargetSite"
+            },
+            "title": "Right Sites",
+            "type": "array"
+          },
+          "seen": {
+            "items": {
+              "$ref": "#/components/schemas/Seen-Output"
+            },
+            "title": "Seen",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/MoveSite"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "duplicate",
+          "right",
+          "sites",
+          "right_sites",
+          "contracts",
+          "right_contracts",
+          "bought_through",
+          "billed_to",
+          "overlaps",
+          "seen",
+          "preview_id",
+          "done"
+        ],
+        "title": "MovePreview",
+        "type": "object"
+      },
+      "MoveRefused": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "overlaps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Overlap"
+            },
+            "title": "Overlaps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "MoveRefused",
+        "type": "object"
+      },
+      "MoveSite": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "products": {
+            "title": "Products",
+            "type": "integer"
+          },
+          "same_name_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Name As"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "products",
+          "same_name_as"
+        ],
+        "title": "MoveSite",
+        "type": "object"
+      },
+      "Moved": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "Moved",
+        "type": "object"
+      },
+      "MovedTo": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MovedTo",
+        "type": "object"
+      },
       "NewClient": {
         "description": "What is typed so far; every field may be empty. As long as the columns of the client.",
         "properties": {
@@ -3285,6 +3513,98 @@
         "title": "Option",
         "type": "object"
       },
+      "Overlap": {
+        "properties": {
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/OverlapCover"
+            },
+            "title": "Covers",
+            "type": "array"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_name",
+          "product_name",
+          "covers"
+        ],
+        "title": "Overlap",
+        "type": "object"
+      },
+      "OverlapCover": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_name",
+          "line_id",
+          "agreement_id",
+          "agreement_number",
+          "kind",
+          "start_date",
+          "end_date"
+        ],
+        "title": "OverlapCover",
+        "type": "object"
+      },
       "OwnerChoice": {
         "properties": {
           "id": {
@@ -3322,6 +3642,51 @@
           "people"
         ],
         "title": "OwnerChoices",
+        "type": "object"
+      },
+      "Party": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "contacts": {
+            "title": "Contacts",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_lines": {
+            "title": "Product Lines",
+            "type": "integer"
+          },
+          "sites": {
+            "title": "Sites",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "sites",
+          "contacts",
+          "product_lines"
+        ],
+        "title": "Party",
         "type": "object"
       },
       "Policy": {
@@ -4250,23 +4615,77 @@
         "title": "Row",
         "type": "object"
       },
-      "Seen": {
+      "Save": {
         "properties": {
+          "duplicate_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Duplicate Id",
+            "type": "string"
+          },
+          "joins": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Join"
+            },
+            "maxItems": 2000,
+            "title": "Joins",
+            "type": "array"
+          },
+          "preview_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
           "reason": {
             "maxLength": 2000,
             "title": "Reason",
             "type": "string"
           },
+          "right_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Right Id",
+            "type": "string"
+          },
+          "seen": {
+            "items": {
+              "$ref": "#/components/schemas/app__contracts__move_routes__Seen"
+            },
+            "maxItems": 100000,
+            "title": "Seen",
+            "type": "array"
+          }
+        },
+        "required": [
+          "duplicate_id",
+          "right_id",
+          "seen",
+          "preview_id",
+          "reason"
+        ],
+        "title": "Save",
+        "type": "object"
+      },
+      "Seen-Output": {
+        "properties": {
+          "id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "pattern": "^(client|site|contact|line|agreement|cover)$",
+            "title": "Kind",
+            "type": "string"
+          },
           "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
             "title": "Version",
             "type": "integer"
           }
         },
         "required": [
-          "version",
-          "reason"
+          "kind",
+          "id",
+          "version"
         ],
         "title": "Seen",
         "type": "object"
@@ -4717,6 +5136,24 @@
         "title": "Target",
         "type": "object"
       },
+      "TargetSite": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TargetSite",
+        "type": "object"
+      },
       "Targets": {
         "properties": {
           "critical": {
@@ -4828,6 +5265,52 @@
           "asked"
         ],
         "title": "WaitingLine",
+        "type": "object"
+      },
+      "app__contracts__move_routes__Seen": {
+        "properties": {
+          "id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "pattern": "^(client|site|contact|line|agreement|cover)$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "version"
+        ],
+        "title": "Seen",
+        "type": "object"
+      },
+      "app__contracts__sla_routes__Seen": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "Seen",
         "type": "object"
       }
     }
@@ -7210,6 +7693,93 @@
         "summary": "Template"
       }
     },
+    "/api/contracts/move-client": {
+      "post": {
+        "operationId": "move_client_api_contracts_move_client_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Save"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Move Client"
+      }
+    },
+    "/api/contracts/move-client/preview": {
+      "post": {
+        "description": "What moving would do. Saves nothing.",
+        "operationId": "preview_move_api_contracts_move_client_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Move"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Preview Move"
+      }
+    },
     "/api/dashboard": {
       "get": {
         "operationId": "read_dashboard_api_dashboard_get",
@@ -7838,7 +8408,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Seen"
+                "$ref": "#/components/schemas/app__contracts__sla_routes__Seen"
               }
             }
           },
@@ -8005,7 +8575,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Seen"
+                "$ref": "#/components/schemas/app__contracts__sla_routes__Seen"
               }
             }
           },
@@ -8064,7 +8634,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Seen"
+                "$ref": "#/components/schemas/app__contracts__sla_routes__Seen"
               }
             }
           },

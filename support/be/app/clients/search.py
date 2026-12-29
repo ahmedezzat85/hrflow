@@ -76,7 +76,12 @@ def matches(typed: str) -> Select | None:
         parts.append(_by_phone(Client.id, Client.phone_clean, phones))
         parts.append(_by_phone(ClientContact.client_id, ClientContact.phone_clean, phones)
                      .where(ClientContact.archived_at.is_(None)))
-    return union_all(*parts) if parts else None
+    if not parts:
+        return None
+    found = union_all(*parts).subquery()
+    # A moved duplicate (CON-12) is found as the client it was moved to.
+    return select(func.coalesce(Client.moved_to_id, Client.id).label("client_id"), found.c.rank).join(
+        Client, Client.id == found.c.client_id)
 
 
 def find_clients(db: Session, person_id: str, typed: str = "", include_archived: bool = False) -> Found:

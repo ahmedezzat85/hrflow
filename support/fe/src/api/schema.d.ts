@@ -753,6 +753,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/move-client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Client */
+        post: operations["move_client_api_contracts_move_client_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/move-client/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Move
+         * @description What moving would do. Saves nothing.
+         */
+        post: operations["preview_move_api_contracts_move_client_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard": {
         parameters: {
             query?: never;
@@ -1481,6 +1518,7 @@ export interface components {
             id: string;
             /** Legal Name */
             legal_name: string | null;
+            moved_to?: components["schemas"]["MovedTo"] | null;
             /** Name */
             name: string;
             /** Name Ar */
@@ -2044,6 +2082,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * Join
+         * @description "It is the same place as ...": a site of the duplicate and one of the right client.
+         */
+        Join: {
+            /** Same As */
+            same_as: string;
+            /** Site Id */
+            site_id: string;
+        };
         /** KeepWaiting */
         KeepWaiting: {
             /** Reason */
@@ -2191,6 +2239,76 @@ export interface components {
             lines: components["schemas"]["DecisionLine"][];
             /** Reason */
             reason: string;
+        };
+        /** Move */
+        Move: {
+            /** Duplicate Id */
+            duplicate_id: string;
+            /**
+             * Joins
+             * @default []
+             */
+            joins: components["schemas"]["Join"][];
+            /** Right Id */
+            right_id: string;
+        };
+        /** MovePreview */
+        MovePreview: {
+            /** Billed To */
+            billed_to: number;
+            /** Bought Through */
+            bought_through: number;
+            /** Contracts */
+            contracts: string[];
+            /** Done */
+            done: boolean;
+            duplicate: components["schemas"]["Party"];
+            /** Overlaps */
+            overlaps: components["schemas"]["Overlap"][];
+            /** Preview Id */
+            preview_id: string;
+            right: components["schemas"]["Party"];
+            /** Right Contracts */
+            right_contracts: number;
+            /** Right Sites */
+            right_sites: components["schemas"]["TargetSite"][];
+            /** Seen */
+            seen: components["schemas"]["Seen-Output"][];
+            /** Sites */
+            sites: components["schemas"]["MoveSite"][];
+        };
+        /** MoveRefused */
+        MoveRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Overlaps
+             * @default []
+             */
+            overlaps: components["schemas"]["Overlap"][];
+        };
+        /** MoveSite */
+        MoveSite: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Products */
+            products: number;
+            /** Same Name As */
+            same_name_as: string | null;
+        };
+        /** Moved */
+        Moved: {
+            /** Client Id */
+            client_id: string;
+        };
+        /** MovedTo */
+        MovedTo: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * NewClient
@@ -2384,6 +2502,35 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Overlap */
+        Overlap: {
+            /** Covers */
+            covers: components["schemas"]["OverlapCover"][];
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+        };
+        /** OverlapCover */
+        OverlapCover: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Client Name */
+            client_name: string;
+            /** End Date */
+            end_date: string | null;
+            /** Kind */
+            kind: string;
+            /** Line Id */
+            line_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
         /** OwnerChoice */
         OwnerChoice: {
             /** Id */
@@ -2397,6 +2544,21 @@ export interface components {
             me: string;
             /** People */
             people: components["schemas"]["OwnerChoice"][];
+        };
+        /** Party */
+        Party: {
+            /** City */
+            city: string | null;
+            /** Contacts */
+            contacts: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Product Lines */
+            product_lines: number;
+            /** Sites */
+            sites: number;
         };
         /** Policy */
         Policy: {
@@ -2670,10 +2832,30 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** Seen */
-        Seen: {
+        /** Save */
+        Save: {
+            /** Duplicate Id */
+            duplicate_id: string;
+            /**
+             * Joins
+             * @default []
+             */
+            joins: components["schemas"]["Join"][];
+            /** Preview Id */
+            preview_id: string;
             /** Reason */
             reason: string;
+            /** Right Id */
+            right_id: string;
+            /** Seen */
+            seen: components["schemas"]["app__contracts__move_routes__Seen"][];
+        };
+        /** Seen */
+        "Seen-Output": {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
             /** Version */
             version: number;
         };
@@ -2830,6 +3012,13 @@ export interface components {
             /** Solution Minutes */
             solution_minutes: number;
         };
+        /** TargetSite */
+        TargetSite: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** Targets */
         Targets: {
             critical: components["schemas"]["Target"];
@@ -2874,6 +3063,22 @@ export interface components {
              * Format: date
              */
             starts_on: string;
+        };
+        /** Seen */
+        app__contracts__move_routes__Seen: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Version */
+            version: number;
+        };
+        /** Seen */
+        app__contracts__sla_routes__Seen: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
         };
     };
     responses: never;
@@ -4630,6 +4835,81 @@ export interface operations {
             };
         };
     };
+    move_client_api_contracts_move_client_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Save"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moved"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefused"];
+                };
+            };
+        };
+    };
+    preview_move_api_contracts_move_client_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Move"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovePreview"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRefused"];
+                };
+            };
+        };
+    };
     read_dashboard_api_dashboard_get: {
         parameters: {
             query?: never;
@@ -5175,7 +5455,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Seen"];
+                "application/json": components["schemas"]["app__contracts__sla_routes__Seen"];
             };
         };
         responses: {
@@ -5305,7 +5585,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Seen"];
+                "application/json": components["schemas"]["app__contracts__sla_routes__Seen"];
             };
         };
         responses: {
@@ -5349,7 +5629,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Seen"];
+                "application/json": components["schemas"]["app__contracts__sla_routes__Seen"];
             };
         };
         responses: {

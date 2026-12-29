@@ -68,6 +68,8 @@ def set_archived(db: Session, client_id: str, version: int, archived: bool) -> N
     """Archives or restores. Its sites and contacts stay as they are. Already so: nothing changes."""
     client = _read(db, client_id, version, lock=archived)
     if (client.archived_at is not None) != archived:
+        if client.moved_to_id:  # CON-12: what was here is at the other client now
+            raise guard.Refused("client was moved")
         if archived:
             guard.check("client_archive", db, client_id, guard.lines_where(db, ClientProduct.client_id == client_id))
         client.archived_at = dt.datetime.now(dt.timezone.utc) if archived else None
