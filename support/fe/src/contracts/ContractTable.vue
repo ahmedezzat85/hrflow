@@ -8,7 +8,11 @@ import { t } from "@/i18n";
 import { dateText, moneyText, siteSummary, STATUS_CHIP, type ListRow, type Status } from "./contract";
 import CoverState from "./CoverState.vue";
 
-defineProps<{ rows: ListRow[] }>();
+// `peek`: what a click on the client's name does instead of going to the contract's page (the list's quick view).
+withDefaults(defineProps<{
+  rows: ListRow[];
+  peek?: (event: MouseEvent, row: ListRow, go: (event: MouseEvent) => unknown) => void;
+}>(), { peek: (event: MouseEvent, _row: ListRow, go: (event: MouseEvent) => unknown) => void go(event) });
 </script>
 
 <template>
@@ -48,11 +52,18 @@ defineProps<{ rows: ListRow[] }>();
               />
               <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-break-word xl:block">
                 <RouterLink
+                  v-slot="{ href, navigate }"
                   :to="{ name: 'contracts-contract', params: { id: row.id } }"
-                  class="link font-semibold xl:block"
-                  :aria-describedby="`number-${row.id}`"
+                  custom
                 >
-                  <bdi>{{ row.client_name }}</bdi>
+                  <a
+                    :href="href"
+                    class="link font-semibold xl:block"
+                    :aria-describedby="`number-${row.id}`"
+                    @click="peek($event, row, navigate)"
+                  >
+                    <bdi>{{ row.client_name }}</bdi>
+                  </a>
                 </RouterLink>
                 <span class="order-last block w-full text-sm text-ink-muted">
                   <span

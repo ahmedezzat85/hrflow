@@ -13,9 +13,10 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { TABS, type ContractList, type Status } from "./contract";
+import { TABS, type ContractList, type ListRow, type Status } from "./contract";
 import ContractTable from "./ContractTable.vue";
 import NewContract from "./NewContract.vue";
+import QuickView from "./QuickView.vue";
 
 const WAIT_MS = 250;
 const router = useRouter();
@@ -23,6 +24,17 @@ const session = useSession();
 const mayAdd = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const mayContract = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
 const newContract = ref<InstanceType<typeof NewContract> | null>(null);
+const quick = ref<InstanceType<typeof QuickView> | null>(null);
+/** A plain click on a wider screen opens the quick view; a phone, a new tab or window go to the page. */
+function peek(event: MouseEvent, row: ListRow, go: (event: MouseEvent) => unknown): void {
+  const plain = event.button === 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+  if (!plain || !window.matchMedia("(min-width: 48rem)").matches) {
+    void go(event);
+    return;
+  }
+  event.preventDefault();
+  quick.value?.open(row);
+}
 const tab = ref<Status | "">("");
 const text = ref("");
 const listed = ref<ContractList | null>(null);
@@ -69,6 +81,10 @@ onUnmounted(() => clearTimeout(waiting));
     <NewContract
       v-if="mayContract"
       ref="newContract"
+    />
+    <QuickView
+      ref="quick"
+      @changed="load"
     />
     <ErrorState
       v-if="failed"
@@ -165,7 +181,10 @@ onUnmounted(() => clearTimeout(waiting));
         </button>
       </EmptyState>
       <template v-else>
-        <ContractTable :rows="listed.rows" />
+        <ContractTable
+          :rows="listed.rows"
+          :peek="peek"
+        />
         <p
           class="mt-2 text-sm text-ink-muted"
           role="status"

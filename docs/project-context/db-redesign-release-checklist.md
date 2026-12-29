@@ -30,7 +30,7 @@ On 2026-10-29 the whole chain (0050 to 0069) was run on a restore of the 2026-10
 3. On the same copy, run `alembic upgrade head` and read the log: every `WARNING` line is a row a migration
    changed or could not match (see "Logged, not stopped"). Decide whether each one needs a follow-up.
 4. Check the pre-flight on the copy afterwards: `python scripts/audit_db_integrity.py` again, and start the app against it.
-5. Release deliberately (`gh workflow run release.yml`), not alongside unrelated changes.
+5. Release deliberately (`gh workflow run release.yml -f type=release -f bump=minor`), not alongside unrelated changes.
 
 ## What stops the upgrade (fix first)
 
