@@ -264,16 +264,18 @@ for (const [status, body, words] of [[500, {}, "the file was not added"],
 }
 
 test("the window cannot be closed while saving or uploading, so the file is not dropped", async ({ page }) => {
-  let release = () => {};
-  const held = () => new Promise<void>((done) => { release = done; });
+  // Two holds, made up front: on a slow machine a request can arrive after the next step of the test.
+  let saveNow = () => {};
+  let uploadNow = () => {};
+  const saveHeld = new Promise<void>((done) => { saveNow = done; });
+  const uploadHeld = new Promise<void>((done) => { uploadNow = done; });
   const { api, uploads } = await toFile(page, { status: 200, body: { files: [] } });
-  let gate = held();
   await page.route("**/api/agreements", async (r) => {
-    await gate;
+    await saveHeld;
     await r.fallback();
   });
   await page.route("**/api/agreements/*/files?*", async (r) => {
-    await gate;
+    await uploadHeld;
     await r.fallback();
   });
   await form(page).locator("input[type=file]").setInputFiles(PDF);
@@ -288,12 +290,10 @@ test("the window cannot be closed while saving or uploading, so the file is not 
     await expect(window).toBeVisible();
   };
   await stays();
-  const saving = release;
-  gate = held();
-  saving();
+  saveNow();
   await expect(window).toContainText("Uploading the file");
   await stays();
-  release();
+  uploadNow();
   await expect(page).toHaveURL(new RegExp(`/contracts/contracts/${SAVED}$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect([api.sent.length, uploads.length]).toEqual([1, 1]);
