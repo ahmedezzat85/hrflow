@@ -7,7 +7,7 @@ import { t, type TextKey } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
 
-import { listed, type Saved } from "./preview";
+import type { Saved } from "./preview";
 
 const props = defineProps<{ result: Saved; file: string }>();
 defineEmits<{ another: [] }>();
@@ -20,14 +20,10 @@ const said = (key: Said, n: number) => t(`import.done.${key}${n === 1 ? "One" : 
 
 const text = computed(() => {
   const r = props.result;
-  const names = r.not_covered_clients;
   const parts = [said("covered", r.covered)];
   if (r.waiting_for_manager) parts.push(said("waits", r.waiting_for_manager));
-  if (r.not_covered_yet) {
-    parts.push(names.length
-      ? t(names.length === 1 ? "import.done.notCoveredOne" : "import.done.notCoveredMany", { names: listed(names) })
-      : said("uncovered", r.not_covered_yet));
-  }
+  // Rows, not clients: another row of the same client, or of the same product, may give cover today.
+  if (r.not_covered_yet) parts.push(said("uncovered", r.not_covered_yet));
   if (r.already_here) parts.push(said("here", r.already_here));
   if (r.changed) parts.push(said("changed", r.changed));
   parts.push(t("import.done.noMoney"));
@@ -42,9 +38,11 @@ const cards = computed(() => {
       note: "import.done.contractsNote" as const },
     { icon: "box" as const, count: r.without_contract, label: "import.done.without" as const,
       note: "import.done.withoutNote" as const },
-    { icon: "clock" as const, count: forManager ? r.waiting_for_manager : r.not_covered_yet,
-      label: "import.done.waiting" as const,
-      note: forManager ? "import.done.forManager" as const : "import.done.forInvoice" as const },
+    forManager
+      ? { icon: "clock" as const, count: r.waiting_for_manager, label: "import.done.waiting" as const,
+        note: "import.done.forManager" as const }
+      : { icon: "clock" as const, count: r.not_covered_yet, note: null,
+        label: r.not_covered_yet === 1 ? "import.done.noCoverOne" as const : "import.done.noCoverMany" as const },
   ];
 });
 </script>
@@ -105,7 +103,10 @@ const cards = computed(() => {
         <p class="font-semibold">
           {{ t(card.label) }}
         </p>
-        <p class="text-sm text-ink-muted">
+        <p
+          v-if="card.note"
+          class="text-sm text-ink-muted"
+        >
           {{ t(card.note) }}
         </p>
       </div>

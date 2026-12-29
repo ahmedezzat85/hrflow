@@ -598,10 +598,8 @@
       "coveredMany": "{count} rows are covered.",
       "waitsOne": "1 waits for a manager.",
       "waitsMany": "{count} wait for a manager.",
-      "notCoveredOne": "{names} is not covered yet.",
-      "notCoveredMany": "{names} are not covered yet.",
-      "uncoveredOne": "1 row is not covered yet.",
-      "uncoveredMany": "{count} rows are not covered yet.",
+      "uncoveredOne": "1 imported row does not provide cover today.",
+      "uncoveredMany": "{count} imported rows do not provide cover today.",
       "hereOne": "1 was already here.",
       "hereMany": "{count} were already here.",
       "changedOne": "1 changed row was not touched.",
@@ -616,7 +614,8 @@
       "withoutNote": "cloud, free year, free",
       "waiting": "waiting",
       "forManager": "for a manager",
-      "forInvoice": "for invoice or release"
+      "noCoverOne": "imported row does not provide cover today",
+      "noCoverMany": "imported rows do not provide cover today"
     }
   },
   "move": {

@@ -74,12 +74,7 @@ export function optionNote(o: Choice["options"][number]): string {
 
 /** "2", "2 and 3", "2, 3 and 7". */
 export function rowList(rows: number[]): string {
-  return listed(rows.map(String));
-}
-
-/** "A", "A and B", "A, B and C". */
-export function listed(items: string[]): string {
-  const all = [...items];
+  const all = rows.map(String);
   const last = all.pop() ?? "";
   return all.length ? t("import.and", { first: all.join(", "), last }) : last;
 }

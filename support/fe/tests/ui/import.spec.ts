@@ -299,8 +299,8 @@ for (const theme of THEMES) {
     await page.getByRole("button", { name: "Import 2 rows" }).click();
     const done = page.getByTestId("import-done");
     await expect(done).toContainText("5 rows imported");
-    await expect(done).toContainText("2 rows are covered. 2 wait for a manager. Example Hospital is not covered yet. " +
-      "1 was already here. No invoice or payment was created.");
+    await expect(done).toContainText("2 rows are covered. 2 wait for a manager. " +
+      "1 imported row does not provide cover today. 1 was already here. No invoice or payment was created.");
     await expect(page.getByRole("link", { name: "Open contracts" })).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: "contracts created" })).toContainText("2");
     await expect(page.getByRole("listitem").filter({ hasText: "waiting" })).toContainText("for a manager");
@@ -353,4 +353,16 @@ test("rows with errors offer no import", async ({ page }) => {
   await saving(page, [{ body: answer(bad()) }], []);
   await expect(page.getByTestId("errors-banner")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
+});
+
+test("a row without cover today says nothing about its client or why", async ({ page }) => {
+  // Two paid terms of one client, site and product: the current one covers, the future one does not yet.
+  const terms = { ...saved, imported: 2, covered: 1, waiting_for_manager: 0, not_covered_yet: 1, already_here: 0 };
+  await saving(page, [{ body: answer(good()) }], [{ status: 200, body: terms }]);
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByTestId("import-done"))
+    .toContainText("1 row is covered. 1 imported row does not provide cover today. No invoice");
+  await expect(page.getByRole("listitem").filter({ hasText: "imported row does not provide cover today" }))
+    .toContainText("1");
+  await expect(page.getByRole("main")).not.toContainText(/Example Hospital|not covered yet|waiting|for invoice/);
 });
