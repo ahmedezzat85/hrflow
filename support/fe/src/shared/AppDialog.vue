@@ -10,7 +10,7 @@ import AppIcon from "./AppIcon.vue";
 
 // `locked`: something is being saved. The person cannot close the window until the answer is shown in it.
 const props = defineProps<{ title: string; text: string; locked?: boolean;
-  icon: "search" | "edit" | "warning" | "clients" | "box" | "distributors" | "move" }>();
+  icon: "search" | "edit" | "warning" | "clients" | "box" | "distributors" | "move" | "lock" }>();
 const emit = defineEmits<{ closed: [] }>();
 
 const COLOURS = {
@@ -21,6 +21,7 @@ const COLOURS = {
   box: "bg-fv-area-blue-bg text-fv-area-blue-ink",
   distributors: "bg-fv-area-blue-bg text-fv-area-blue-ink",
   move: "bg-fv-area-ochre-bg text-fv-area-ochre-ink",
+  lock: "bg-fv-area-ochre-bg text-fv-area-ochre-ink",
 };
 
 const id = useId();

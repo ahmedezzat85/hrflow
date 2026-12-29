@@ -1226,6 +1226,58 @@
     "period": "Period",
     "mixed": "The cover is not the same on every line. Each line says its own.",
     "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
+    },
+  "release": {
+    "releases": "Releases",
+    "whole": "The whole contract",
+    "oneLine": "1 line",
+    "someLines": "{count} lines",
+    "where": "Lines and sites",
+    "starts": "Cover starts",
+    "ownDays": "Each line has its own day",
+    "lineFrom": "{site} · {product}: from {date}",
+    "needed": "Write the reason.",
+    "hint": "Saved in the history with your name. Do not write patient information.",
+    "now": {
+      "button": "Release cover early",
+      "added": "Release the added lines",
+      "title": "Release cover early",
+      "why": "Why release before payment?",
+      "next": "Each of these lines is covered from its day above. Payment is still expected.",
+      "send": "Release cover"
+    },
+    "ask": {
+      "button": "Ask for early release",
+      "title": "Ask for early release",
+      "why": "Why should cover start before payment?",
+      "next": "A manager answers, and you see the answer on this page. The lines asked for are not covered until then.",
+      "send": "Send request"
+    },
+    "answer": {
+      "button": "Answer",
+      "title": "Answer the request",
+      "why": "Reason for your answer",
+      "next": "Release: each of these lines is covered from its day above, and payment is still expected. Keep waiting: nothing changes, and your reason is shown.",
+      "send": "Release",
+      "keep": "Keep waiting"
+    },
+    "asked": "{name} asks for early release",
+    "managerAnswers": "A manager answers.",
+    "kept": "Not released yet",
+    "oneWaits": "1 line added later is not covered yet",
+    "waits": "{count} lines added later are not covered yet",
+    "outOfDate": "What was asked for has changed since. Releasing now releases all that waits today, and closes the request.",
+    "done": "Released",
+    "doneText": "Cover starts: {date}. Payment is still expected.",
+    "doneEach": "Each line is covered from its own day. Payment is still expected.",
+    "unread": "What waits for release could not be read.",
+    "again": "Try again",
+    "refused": {
+      "already_answered": "This request has already been answered.",
+      "request_is_out_of_date": "What was asked for has changed. Close this window and look again.",
+      "nothing_to_release": "Nothing waits for release any more.",
+      "already_asked": "Someone has already asked. Close this window to see it."
+    }
   },
   "freeYear": {
     "title": "Start the free year",
