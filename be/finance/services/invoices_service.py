@@ -429,6 +429,16 @@ class InvoicesService:
             target = inv_status.next_status("send", invoice.status)
         except inv_status.InvalidInvoiceTransition as e:
             raise HTTPException(status_code=409, detail=e.detail())
+        # Sending is the only way out of Draft: receipts and statement matching take issued invoices only
+        if inv_status.is_draft_number(invoice.invoice_number):
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "draft_number",
+                    "message": "Give the invoice its own number before you send it: a DRAFT- number cannot be issued.",
+                    "current_status": invoice.status,
+                },
+            )
 
         updated = self.repo.set_status(invoice_id, target, {"sent_by": actor, "sent_at": datetime.utcnow()})
         self._audit("invoice.sent", actor, invoice_id, f"invoice {updated.invoice_number}")

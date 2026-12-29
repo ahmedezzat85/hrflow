@@ -21,7 +21,6 @@ from models_db import UserDB
 from platform_link import save_notes
 from platform_link.models import PlatformRecordVersion
 
-DRAFT_PREFIX = "DRAFT-"
 ACTOR = "Contracts"  # who the draft was entered by
 _AUDIT = "billing.draft"
 
@@ -87,7 +86,7 @@ def make_draft(session: Session, row: BillingRequestDB, customer) -> SalesInvoic
     # DRAFT-<n>, n from the request's own id, past any number already taken (also one typed by hand)
     n, clashes = row.id, 0
     while True:
-        number = f"{DRAFT_PREFIX}{n}"
+        number = f"{inv_status.DRAFT_NUMBER_PREFIX}{n}"
         if repo.get_by_number(number) is None:
             try:
                 with session.begin_nested():

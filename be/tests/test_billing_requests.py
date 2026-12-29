@@ -355,3 +355,68 @@ def test_a_number_taken_at_the_same_moment_is_passed_over(make, monkeypatch):
     assert _receive(make, message) == "applied"
     row, invoice = _stored(make, message)
     assert invoice.invoice_number == f"DRAFT-{row.id + 1}" and row.state == "drafted"
+
+
+# ---- a DRAFT- number is never issued ---------------------------------------------------------------------------------
+
+def _client():
+    from fastapi.testclient import TestClient
+
+    import main
+
+    return TestClient(main.app)
+
+
+def test_a_draft_from_a_request_is_issued_only_under_its_own_number(make, link_on, admin_cookies):  # noqa: F811
+    payer, _customer = _matched(make)
+    message = _message(payer)
+    _receive(make, message)
+    _row, invoice = _stored(make, message)
+    client, url = _client(), f"/api/finance/invoices/{invoice.id}"
+
+    refused = client.post(f"{url}/send", cookies=admin_cookies)
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "draft_number"
+    assert _stored(make, message)[1].status == "draft"
+
+    number = f"INV-EXAMPLE-{uuid.uuid4().hex[:8]}"
+    assert client.put(url, cookies=admin_cookies, json={"invoice_number": number}).status_code == 200
+    sent = client.post(f"{url}/send", cookies=admin_cookies)
+    assert sent.status_code == 200 and sent.json()["status"] == "sent"
+
+
+@pytest.mark.parametrize("number", ["draft-{}", "  Draft-{}", "\tDRAFT-{}"])
+def test_a_draft_number_is_refused_in_any_case_and_with_leading_spaces(make, link_on, admin_cookies, number):  # noqa: F811
+    from finance.models import SalesInvoiceDB
+
+    _payer, customer = _matched(make)
+    with make() as db:  # written directly: the screen and the importer trim what is typed
+        invoice = SalesInvoiceDB(customer_id=customer, invoice_number=number.format(uuid.uuid4().hex[:8]),
+                                 issue_date="2027-01-01", due_date="2027-01-31")
+        db.add(invoice)
+        db.commit()
+        invoice_id = invoice.id
+    refused = _client().post(f"/api/finance/invoices/{invoice_id}/send", cookies=admin_cookies)
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "draft_number"
+
+
+def test_money_cannot_move_a_draft_on(make, link_on, admin_cookies):  # noqa: F811
+    """Receipts and ledger entries linked to an invoice (also statement matching) share one settlement path."""
+    from finance.models import FinanceBankAccountDB
+    from finance.services.settlement_service import SettlementService
+    from finance import invoice_status
+
+    payer, _customer = _matched(make)
+    message = _message(payer)
+    _receive(make, message)
+    _row, invoice = _stored(make, message)
+    with make() as db:
+        account = db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.currency == "USD").first()
+        account_id = account.id if account else 0
+        with pytest.raises(invoice_status.InvalidInvoiceTransition):
+            SettlementService(db).settle_invoice(invoice_id=invoice.id, amount=10, payment_date="2027-01-02",
+                                                 bank_account_id=account_id)
+    paid = _client().post(f"/api/finance/invoices/{invoice.id}/payments", cookies=admin_cookies, json={
+        "direction": "incoming", "amount": 10, "currency": "USD", "payment_date": "2027-01-02",
+        "bank_account_id": account_id or 1, "method": "bank_transfer"})
+    assert paid.status_code in (400, 409), paid.text
+    assert _stored(make, message)[1].status == "draft"
