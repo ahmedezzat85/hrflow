@@ -29,6 +29,11 @@ def places(db: Session, line_ids: Collection[str]) -> dict[str, Place]:
     return {row[0]: Place(*row) for row in found}
 
 
+def archived_ids(db: Session, client_ids: Collection[str]) -> set[str]:
+    """Which of these clients are archived."""
+    return set(db.scalars(select(Client.id).where(Client.id.in_(set(client_ids)), Client.archived_at.is_not(None))))
+
+
 def client_names(db: Session, client_ids: Collection[str | None]) -> dict[str, str]:
     wanted = {c for c in client_ids if c}
     return dict(db.execute(select(Client.id, Client.name).where(Client.id.in_(wanted))).all())

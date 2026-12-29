@@ -71,6 +71,7 @@ def create_app(
     app.include_router(contracts.free_year_router)
     app.include_router(contracts.sla_router)
     app.include_router(contracts.dashboard_router)
+    app.include_router(contracts.renewal_router)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     expected = head_revision()
 

@@ -7,9 +7,10 @@ from app.contracts.free_year_routes import router as free_year_router
 from app.contracts.grace_routes import router as grace_router
 from app.contracts.import_routes import router as import_router
 from app.contracts.line_guard import LineGuard
+from app.contracts.renewal_routes import router as renewal_router
 from app.contracts.sla_routes import router as sla_router
 from app.contracts.starting import CannotStart, Started, start_cover
 
 __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", "UnknownLine", "check_cover",
            "check_cover_many", "dashboard_router", "decide_cover", "ending_soon", "explain", "free_year_router",
-           "grace_router", "import_router", "router", "sla_router", "start_cover"]
+           "grace_router", "import_router", "renewal_router", "router", "sla_router", "start_cover"]

@@ -24,6 +24,8 @@ class EndingCover:
     days_left: int  # 0: today is the last day; below 0: ended
     followed: bool  # a renewal is booked, or other standing cover runs on after it
     not_renewing: bool
+    renewal_id: str | None = None  # the contract a renewal of it is booked in
+    replaced: bool = False  # standing cover that was given already runs on after it
 
 
 def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = False,
@@ -31,7 +33,7 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
     """Standing cover that was given and whose last day is at most `within_days` away, soonest first. `include_ended`
     adds what already ended. `today` empty: today at each site, at the
     instant `at` or now. Grace is not listed: the cover it follows is."""
-    utc_today = today or (at or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).date()
+    utc_today = today or (today_in("UTC", at) if at else today_in("UTC"))
     day = dt.timedelta(days=1)  # a site's today is at most one day from UTC's
     query = select(Entitlement.client_product_id).where(
         Entitlement.status == "active", Entitlement.kind.in_(STANDING_KINDS),
@@ -43,8 +45,8 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
     by_line: dict[str, list] = {}
     for cover in found:
         by_line.setdefault(cover.row.client_product_id, []).append(cover)
-    booked = set(db.scalars(select(AgreementLine.renews_entitlement_id).where(
-        AgreementLine.state == "live", AgreementLine.renews_entitlement_id.in_([c.row.id for c in found]))))
+    booked = dict(db.execute(select(AgreementLine.renews_entitlement_id, AgreementLine.agreement_id).where(
+        AgreementLine.state == "live", AgreementLine.renews_entitlement_id.in_([c.row.id for c in found]))).all())
 
     listed = []
     for line in lines.values():
@@ -56,11 +58,11 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
             left = (row.end_date - now).days
             if left > within_days or (left < 0 and not include_ended):
                 continue
-            runs_on = any(other.row.id != row.id and other.row.status != "cancelled"
-                          and other.row.kind in STANDING_KINDS and other.last_day > row.end_date
-                          for member in line.family for other in by_line.get(member, ()))
+            runs_on = [other.row.status for member in line.family for other in by_line.get(member, ())
+                       if other.row.id != row.id and other.row.status != "cancelled"
+                       and other.row.kind in STANDING_KINDS and other.last_day > row.end_date]
             listed.append(EndingCover(
                 row.id, line.client_id, line.id, line.counts_at, line.product_id, row.kind, cover.agreement_id,
-                cover.agreement_number, row.end_date, left, row.id in booked or runs_on,
-                row.not_renewing_at is not None))
+                cover.agreement_number, row.end_date, left, row.id in booked or bool(runs_on),
+                row.not_renewing_at is not None, booked.get(row.id), "active" in runs_on))
     return sorted(listed, key=lambda e: (e.ends_on, e.entitlement_id))
