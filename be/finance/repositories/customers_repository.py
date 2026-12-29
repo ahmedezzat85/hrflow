@@ -9,7 +9,7 @@ from sqlalchemy import func, or_
 from finance.models import CustomerDB, SalesInvoiceDB
 from finance import company_defaults as cd
 from finance import invoice_status as inv_status
-from finance.name_match import name_key, number_key
+from finance.name_match import name_keys, number_key
 
 
 class CustomersRepository:
@@ -123,8 +123,8 @@ class CustomersRepository:
         contact_email: Optional[str] = None,
         exclude_id: Optional[int] = None,
     ) -> List[dict]:
-        norm_name = name_key(name)
-        norm_legal = name_key(legal_name)
+        norm_name = name_keys(name)
+        norm_legal = name_keys(legal_name)
         norm_tax = number_key(tax_id)
         norm_email = (contact_email or "").lower().strip()
 
@@ -136,15 +136,15 @@ class CustomersRepository:
             if exclude_id and c.id == exclude_id:
                 continue
 
-            c_name = name_key(c.name)
-            c_legal = name_key(c.legal_name)
+            c_name = name_keys(c.name)
+            c_legal = name_keys(c.legal_name)
             c_tax = number_key(c.tax_id)
             c_email = (c.contact_email or "").lower().strip()
 
             matched_field = None
-            if norm_name and (norm_name == c_name or (c_legal and norm_name == c_legal)):
+            if norm_name & (c_name | c_legal):
                 matched_field = "name"
-            elif norm_legal and ((c_legal and norm_legal == c_legal) or norm_legal == c_name):
+            elif norm_legal & (c_legal | c_name):
                 matched_field = "legal_name"
             elif norm_tax and c_tax and norm_tax == c_tax:
                 matched_field = "tax_id"

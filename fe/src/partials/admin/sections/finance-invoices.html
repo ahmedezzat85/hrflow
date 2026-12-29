@@ -20,7 +20,8 @@
 
           <!-- 1. Invoices Sub-View -->
           <div id="financeInvoicesContainer">
-            <!-- Payers of Contracts that wait for a customer (BIL-7; platform link only) -->
+            <!-- Payers of Contracts that wait for a customer (BIL-7). Put into the page only with the platform link on. -->
+            <template id="financeWaitingTemplate">
             <div class="fv-waiting" id="financeWaitingPayers" style="display:none;">
               <div class="fv-callout fv-callout--warn" role="status"><span class="fv-strong" id="financeWaitingCount"></span> No invoice exists until the payer is matched.</div>
               <div class="fv-table-card">
@@ -34,6 +35,7 @@
                 </div>
               </div>
             </div>
+            </template>
             <div class="fv-pills-row">
               <div class="fv-pills" id="financeInvoiceWorkQueueTabs" role="tablist" aria-label="Invoice status">
                 <button type="button" class="filter-tab fv-pill active" id="tabQueueAll" data-queue="all" role="tab" aria-selected="true" onclick="setInvoiceWorkQueue('all')">All <span class="fv-pill__count" id="badgeQueueAll">0</span></button>

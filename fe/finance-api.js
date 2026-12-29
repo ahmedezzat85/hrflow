@@ -641,10 +641,11 @@ if (typeof window !== "undefined") window._withBook = _withBook;
   async checkDuplicateCustomers(payload) {
     if (_isMock()) {
       // Arabic names and spelling variants count as the same, as on the server (billing-api.js)
-      const cleanStr = (v) => root.FinanceNameKey(v);
+      const keys = (v) => root.FinanceNameKeys(v);
+      const shares = (a, b) => a.some((k) => b.includes(k));
       const cleanTax = (v) => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-      const normName = cleanStr(payload.name);
-      const normLegal = cleanStr(payload.legal_name);
+      const normName = keys(payload.name);
+      const normLegal = keys(payload.legal_name);
       const normTax = cleanTax(payload.tax_id);
       const normEmail = (payload.contact_email || "").toLowerCase().trim();
 
@@ -652,14 +653,14 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       const seen = new Set();
       for (const c of FinanceMockState.customers) {
         if (payload.exclude_id && c.id === parseInt(payload.exclude_id, 10)) continue;
-        const cName = cleanStr(c.name);
-        const cLegal = cleanStr(c.legal_name);
+        const cName = keys(c.name);
+        const cLegal = keys(c.legal_name);
         const cTax = cleanTax(c.tax_id);
         const cEmail = (c.contact_email || "").toLowerCase().trim();
 
         let matched_field = null;
-        if (normName && (normName === cName || (cLegal && normName === cLegal))) matched_field = "name";
-        else if (normLegal && ((cLegal && normLegal === cLegal) || normLegal === cName)) matched_field = "legal_name";
+        if (shares(normName, [...cName, ...cLegal])) matched_field = "name";
+        else if (shares(normLegal, [...cLegal, ...cName])) matched_field = "legal_name";
         else if (normTax && cTax && normTax === cTax) matched_field = "tax_id";
         else if (normEmail && cEmail && normEmail === cEmail) matched_field = "contact_email";
 
@@ -10124,7 +10125,14 @@ async getEntityActivity(entityType, entityId) {
   const _letters = (text) => text.replace(/[^\p{L}\p{N}]/gu, "");
   const _nameKey = (name) => _letters(_fold(name).replace(/\b(inc|llc|corp|corporation|ltd|limited|co|partners)\b/g, ""));
   const _similar = (a, b) => Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a));
-  root.FinanceNameKey = _nameKey; // the duplicate check's mock uses it too
+  // Whole, Latin part alone and Arabic part alone: a bilingual name is found by either half
+  const _nameKeys = (name) => {
+    const folded = _fold(name).replace(/\b(inc|llc|corp|corporation|ltd|limited|co|partners)\b/g, "");
+    const latin = folded.replace(/[^a-z0-9]/g, "");
+    const arabic = folded.replace(/[^\u0621-\u064a\u0671-\u06d3]/g, "");
+    return [_letters(folded), /^\d*$/.test(latin) ? "" : latin, arabic].filter(Boolean);
+  };
+  root.FinanceNameKeys = _nameKeys; // the duplicate check's mock uses it too
 
   const _seed = () => {
     if (FinanceMockState.billingRequests) return;
@@ -10171,22 +10179,27 @@ async getEntityActivity(entityType, entityId) {
   });
   const _matched = (payerId) => {
     const match = FinanceMockState.payerMatches[payerId];
-    return match ? { id: match.customer_id, name: _customer(match.customer_id).name } : null;
+    if (!match) return null;
+    const customer = _customer(match.customer_id);
+    return { id: customer.id, name: customer.name, is_active: customer.is_active !== false };
   };
 
   const _candidates = (payer, include) => {
     const order = ["tax_number", "arabic_name", "name", "similar_name", null];
     const tax = _letters(_fold(payer.tax_number));
-    const names = [payer.name, payer.name_ar, payer.legal_name].filter(Boolean)
-      .map((v) => ({ key: _nameKey(v), arabic: /[\u0600-\u06ff]/.test(v) })).filter((n) => n.key);
+    const values = [payer.name, payer.name_ar, payer.legal_name].filter(Boolean);
+    const keys = values.flatMap(_nameKeys);
+    const names = values.map(_nameKey).filter(Boolean);
     const found = [];
     FinanceMockState.customers.forEach((c) => {
       const theirs = [_nameKey(c.name), _nameKey(c.legal_name)].filter(Boolean);
-      const same = names.filter((n) => theirs.includes(n.key));
+      const same = names.filter((n) => theirs.includes(n)); // whole names
       let reason;
       if (tax && tax === _letters(_fold(c.tax_id))) reason = "tax_number";
-      else if (same.length) reason = same.some((n) => n.arabic) ? "arabic_name" : "name";
-      else if (names.some((n) => theirs.some((t) => _similar(n.key, t)))) reason = "similar_name";
+      else if (same.length) reason = same.some((k) => /[\u0600-\u06ff]/.test(k)) ? "arabic_name" : "name";
+      // one half of a bilingual name, or a near one: a guess
+      else if ([c.name, c.legal_name].flatMap(_nameKeys).some((k) => keys.includes(k))
+        || names.some((n) => theirs.some((t) => _similar(n, t)))) reason = "similar_name";
       else if (c.id === include) reason = null;
       else return;
       const issued = (FinanceMockState.invoices || []).filter((i) => i.customer_id === c.id && !["draft", "void"].includes(i.status));
@@ -10195,7 +10208,9 @@ async getEntityActivity(entityType, entityId) {
     return found.sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason));
   };
 
+  // FinanceMockState.failDraftFor: request ids whose draft fails, so the "draft was not made" states can be seen
   const _draft = (r, customer) => {
+    if ((FinanceMockState.failDraftFor || []).includes(r.id)) throw new Error("Draft not made");
     const id = Math.max(0, ...FinanceMockState.invoices.map((i) => i.id)) + 1;
     const issued = new Date().toISOString().slice(0, 10);
     const amount = Number(r.amount);
@@ -10270,12 +10285,15 @@ async getEntityActivity(entityType, entityId) {
         } else {
           customer = _customer(body.customer_id);
           if (!customer) throw new Error("Customer not found");
-          if (customer.is_active === false && !repeat) throw new Error(`Customer '${customer.name}' is inactive. Activate it first.`);
+          if (customer.is_active === false) throw new Error(`Customer '${customer.name}' is inactive. Activate it first.`);
         }
         FinanceMockState.payerMatches[r.payer.id] = { customer_id: customer.id, matched_by: "Sami Fathy", matched_at: new Date().toISOString() };
-        const drafted = FinanceMockState.billingRequests
-          .filter((x) => x.payer.id === r.payer.id && x.state === "waiting_payer").map((x) => _draft(x, customer));
-        return { customer_id: customer.id, customer_name: customer.name, drafted, failed: 0 };
+        const drafted = [];
+        let failed = 0;
+        FinanceMockState.billingRequests.filter((x) => x.payer.id === r.payer.id && x.state === "waiting_payer").forEach((x) => {
+          try { drafted.push(_draft(x, customer)); } catch (_) { failed += 1; }
+        });
+        return { customer_id: customer.id, customer_name: customer.name, drafted, failed };
       }
       return apiRequest("POST", `/api/finance/billing/requests/${requestId}/match`, body);
     },

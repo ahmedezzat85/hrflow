@@ -29,7 +29,7 @@ test.afterEach(async ({ page }) => {
 
 test('with Contracts off nothing of it shows', async ({ page }) => {
   await open(page, { query: '/?mock=admin' });
-  await expect(page.locator('#financeWaitingPayers')).toBeHidden();
+  await expect(page.locator('#financeWaitingPayers')).toHaveCount(0);
   await expect(page.locator('#financeMatchedPayersBtn')).toBeHidden();
 });
 
@@ -119,6 +119,57 @@ test('someone else matched first: the choice is refused', async ({ page }) => {
   await page.evaluate(() => FinanceApi.matchPayer(2, { customer_id: 102, expected_customer_id: null }));
   await modal(page).locator('#payerMatchSaveBtn').click();
   await expect(page.locator('#payerMatchError')).toContainText("already matched to 'Al Nour Imaging'");
+  await expect(pick(page, 'Al Nour Imaging')).toContainText('Current match'); // the window shows it as it is now
+  await expect(rows(page)).toHaveCount(1);
+});
+
+test('only a clear first candidate is chosen already', async ({ page }) => {
+  await open(page);
+  const none = async () => {
+    await expect(modal(page).locator('input[name="payerChoice"]:checked')).toHaveCount(0);
+    await expect(modal(page).locator('#payerMatchSaveBtn')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(modal(page)).toBeHidden();
+  };
+  // only a similar name
+  await page.evaluate(() => { FinanceMockState.customers.find((c) => c.id === 101).name = 'Unrelated Trading'; });
+  await match(page, 'AGR-2026-0326');
+  await expect(pick(page, 'Al Nour Imaging')).toContainText('Similar name');
+  await none();
+  // two with one tax number
+  await page.evaluate(() => { [101, 102].forEach((id) => { FinanceMockState.customers.find((c) => c.id === id).tax_id = '300-112-455'; }); });
+  await match(page, 'AGR-2026-0323');
+  await expect(modal(page).locator('.fv-pick', { hasText: 'Same tax number' })).toHaveCount(2);
+  await none();
+});
+
+test('a bilingual name is warned as a duplicate', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { FinanceMockState.customers.find((c) => c.id === 102).name = 'Acme Trading (شركة أكمي)'; });
+  await match(page, 'AGR-2026-0323');
+  await pick(page, 'Create a new customer').click();
+  await page.fill('#payerNewName', 'Acme Trading');
+  await expect(page.locator('#payerNewDuplicate')).toContainText('Acme Trading (');
+});
+
+test('a draft that was not made stays listed and can be made again', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { FinanceMockState.failDraftFor = [3]; });
+  await match(page, 'AGR-2026-0326');
+  await modal(page).locator('#payerMatchSaveBtn').click();
+  await expect(rows(page)).toHaveCount(2);
+  const left = rows(page).filter({ hasText: 'AGR-2026-0329' });
+  await expect(left).toContainText('the draft was not made');
+  // the customer is deactivated meanwhile: refused, and the list shows why
+  await page.evaluate(() => { FinanceMockState.failDraftFor = []; FinanceMockState.customers.find((c) => c.id === 101).is_active = false; });
+  await left.locator('.btn-match-payer', { hasText: 'Make draft' }).click();
+  await expect(left).toContainText('which is inactive');
+  await expect(left.locator('.btn-match-payer')).toHaveText('Match');
+  await page.evaluate(() => { FinanceMockState.customers.find((c) => c.id === 101).is_active = true; });
+  await page.evaluate(() => FinancePayers.load());
+  await left.locator('.btn-match-payer', { hasText: 'Make draft' }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.locator('#financeInvoicesTableBody')).toContainText('DRAFT-3');
 });
 
 test('without permission to change customers the window is read only', async ({ page }) => {

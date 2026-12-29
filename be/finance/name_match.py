@@ -41,6 +41,15 @@ def name_key(name) -> str:
     return _letters_and_digits(_COMPANY_WORDS.sub("", fold(name)))
 
 
+def name_keys(name) -> set[str]:
+    """Every way a name may be found again: whole, its Latin part alone and its Arabic part alone, so a bilingual name
+    is found by either of its halves. A Latin part of digits only is not a name."""
+    folded = _COMPANY_WORDS.sub("", fold(name))
+    latin = "".join(c for c in folded if c.isascii() and c.isalnum())
+    arabic = "".join(c for c in folded if c.isalpha() and is_arabic(c))
+    return {key for key in (name_key(name), latin if not latin.isdecimal() else "", arabic) if key}
+
+
 def number_key(number) -> str:
     """A tax number as compared."""
     return _letters_and_digits(fold(number))
@@ -54,4 +63,9 @@ def similar(first: str, second: str) -> bool:
     """Two name keys that are not the same but near: one holds the other, or they differ by a few letters."""
     if min(len(first), len(second)) < _SIMILAR_LENGTH:
         return False
-    return first in second or second in first or SequenceMatcher(None, first, second).ratio() >= _SIMILAR_RATIO
+    if first in second or second in first:
+        return True
+    matcher = SequenceMatcher(None, first, second)
+    # the two cheap upper bounds first: most pairs stop here
+    return (matcher.real_quick_ratio() >= _SIMILAR_RATIO and matcher.quick_ratio() >= _SIMILAR_RATIO
+            and matcher.ratio() >= _SIMILAR_RATIO)

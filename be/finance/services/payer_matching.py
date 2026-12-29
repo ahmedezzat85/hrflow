@@ -17,11 +17,12 @@ from sqlalchemy.orm import Session
 
 from finance import invoice_status as inv_status
 from finance.models import BillingRequestDB, CustomerDB, PayerMatchDB, SalesInvoiceDB
-from finance.name_match import is_arabic, name_key, number_key, similar
+from finance.name_match import is_arabic, name_key, name_keys, number_key, similar
 from finance.repositories.customers_repository import CustomersRepository
 from finance.schemas import CustomerCreate
 from finance.services import billing_requests
 from finance.services.customers_service import CustomersService
+from models_db import AuditLogDB
 
 log = logging.getLogger("hrflow.billing")
 
@@ -78,21 +79,23 @@ def likely_customers(db: Session, source: str, payer: dict, include: int | None 
         before = {customer_id for (customer_id,) in db.query(PayerMatchDB.customer_id)
                   .filter(PayerMatchDB.source == source, PayerMatchDB.payer_id.in_(merged)).all()}
     tax = number_key(payer.get("tax_number"))
-    names = [(name_key(value), is_arabic(value))
-             for value in (payer.get("name"), payer.get("name_ar"), payer.get("legal_name")) if value]
+    values = [value for value in (payer.get("name"), payer.get("name_ar"), payer.get("legal_name")) if value]
+    keys = set().union(*map(name_keys, values))
+    names = [(name_key(value), is_arabic(value)) for value in values]
     names = [(key, arabic) for key, arabic in names if key]
 
     found = []
     for customer in db.query(CustomerDB).all():
         theirs = [key for key in (name_key(customer.name), name_key(customer.legal_name)) if key]
-        same = [arabic for key, arabic in names if key in theirs]
+        same = [arabic for key, arabic in names if key in theirs]  # whole names
         if customer.id in before:
             reason = "matched_before"
         elif tax and tax == number_key(customer.tax_id):
             reason = "tax_number"
         elif same:
             reason = "arabic_name" if any(same) else "name"
-        elif any(similar(key, other) for key, _ in names for other in theirs):
+        elif (keys & (name_keys(customer.name) | name_keys(customer.legal_name))  # one half of a bilingual name
+              or any(similar(key, other) for key, _ in names for other in theirs)):
             reason = "similar_name"
         elif customer.id == include:
             reason = None  # the present match, shown also when nothing is alike any more
@@ -136,11 +139,13 @@ def match_payer(db: Session, request_row_id: int, *, actor: str, customer_id: in
     customer = db.get(CustomerDB, customer_id)
     if customer is None:
         raise HTTPException(status_code=404, detail="Customer not found")
-    if not customer.is_active and not repeat:
+    if not customer.is_active:  # also a match made before the customer was deactivated
         raise HTTPException(status_code=400, detail=f"Customer '{customer.name}' is inactive. Activate it first.")
 
+    old_customer_id = current
     if match is None:
-        db.add(PayerMatchDB(source=source, payer_id=payer_id, customer_id=customer.id, matched_by=actor))
+        match = PayerMatchDB(source=source, payer_id=payer_id, customer_id=customer.id, matched_by=actor)
+        db.add(match)
     elif match.customer_id != customer.id:
         match.customer_id, match.matched_by, match.matched_at = customer.id, actor, datetime.utcnow()
         match.customer = customer
@@ -162,9 +167,22 @@ def match_payer(db: Session, request_row_id: int, *, actor: str, customer_id: in
         except Exception as error:  # one request must not stop the others; it stays in the waiting list
             failed += 1
             log.error("draft of billing request #%s not made: %s", row_id, type(error).__name__)
+    if old_customer_id != customer.id or drafted:
+        _record(db, match, actor, old_customer_id, customer.id, drafted)
     result = {"customer_id": customer.id, "customer_name": customer.name, "drafted": drafted, "failed": failed}
     db.commit()
     return result
+
+
+def _record(db: Session, match: PayerMatchDB, actor: str, old: int | None, new: int, drafted: list[str]) -> None:
+    """The activity entry, in the same transaction as the match. Ids and draft numbers only, no names."""
+    changed = old is not None and old != new
+    db.add(AuditLogDB(
+        timestamp=datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"), actor_email=actor,
+        action="payer.match_changed" if changed else "payer.matched", target_type="payer_match",
+        target_id=str(match.id),
+        details=f"old customer {old or '-'}; new customer {new}; drafts {', '.join(drafted) or '-'}",
+    ))
 
 
 def _request(db: Session, request_row_id: int) -> BillingRequestDB:
@@ -184,7 +202,7 @@ def _matched_customers(db: Session, rows) -> dict:
     payers = {row.payer_id for row in rows}
     if not payers:
         return {}
-    return {(m.source, m.payer_id): {"id": m.customer_id, "name": m.customer.name}
+    return {(m.source, m.payer_id): {"id": m.customer_id, "name": m.customer.name, "is_active": bool(m.customer.is_active)}
             for m in db.query(PayerMatchDB).filter(PayerMatchDB.payer_id.in_(payers)).all()}
 
 

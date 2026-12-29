@@ -12,6 +12,7 @@ const FinancePayers = (() => {
     similar_name: "Similar name",
   };
   const NEW = "new";
+  const SURE = ["matched_before", "tax_number", "arabic_name", "name"];
   let matches = [];
   let view = null; // the open window: what the server sent, and the other customers searched in
   let saving = false;
@@ -33,14 +34,15 @@ const FinancePayers = (() => {
   const who = (row) => [row.asked_by, row.asked_at ? FinanceUI.formatDate(row.asked_at.slice(0, 10)) : ""].filter(Boolean).join(", ");
 
   async function load() {
-    const box = el("financeWaitingPayers");
     const button = el("financeMatchedPayersBtn");
-    if (!box || !button) return;
+    const template = el("financeWaitingTemplate");
+    if (!button || !template) return;
     if (!isOn()) {
-      box.style.display = "none";
+      el("financeWaitingPayers")?.remove();
       button.style.display = "none";
       return;
     }
+    if (!el("financeWaitingPayers")) template.before(template.content.cloneNode(true));
     try {
       const [waiting, found] = await Promise.all([FinanceApi.getWaitingPayers(), FinanceApi.getPayerMatches()]);
       matches = found || [];
@@ -61,18 +63,20 @@ const FinancePayers = (() => {
     const write = can("finance.customer.write");
     el("financeWaitingTableBody").innerHTML = rows.map((row) => {
       const matched = row.matched_customer;
+      const inactive = matched && !matched.is_active;
       const sub = matched
-        ? `<span class="fv-note fv-note--warn">Matched to ${esc(matched.name)}; the draft was not made</span>`
+        ? `<span class="fv-note fv-note--warn">Matched to ${esc(matched.name)}${inactive ? ", which is inactive" : ""}; the draft was not made</span>`
         : `<span class="fv-sub">${row.tax_number ? `Tax number ${esc(row.tax_number)}` : "No tax number"}</span>`;
-      const label = !write ? "View" : matched ? "Make draft" : "Match";
-      const action = write && matched ? `FinancePayers.retry(${row.request_id}, ${matched.id}, this)` : `FinancePayers.open(${row.request_id})`;
+      const again = write && matched && !inactive; // an inactive match opens the window, to choose another
+      const label = !write ? "View" : again ? "Make draft" : "Match";
+      const action = again ? `FinancePayers.retry(${row.request_id}, ${matched.id}, this)` : `FinancePayers.open(${row.request_id})`;
       return `
       <tr data-request-id="${row.request_id}">
         <td data-label="Payer"><div class="fv-cell-main__text"><span class="fv-strong"><bdi>${esc(row.payer_name)}</bdi></span>${sub}</div></td>
         <td data-label="Contract">${esc(row.agreement_number)}</td>
         <td data-label="Asked">${esc(who(row))}</td>
         <td data-label="Amount before tax" class="cell-money fv-num">${esc(money(row))}</td>
-        <td><button type="button" class="btn ${write ? "btn-fill" : "btn-outline"} btn-match-payer" onclick="${action}" aria-label="${label} ${esc(row.payer_name)}, ${esc(row.agreement_number)}">${label}</button></td>
+        <td><button type="button" class="btn ${write ? "btn-fill" : "btn-outline"} btn-match-payer" onclick="${action}" aria-label="${esc(label)} ${esc(row.payer_name)}, ${esc(row.agreement_number)}">${esc(label)}</button></td>
       </tr>`;
     }).join("");
   }
@@ -94,6 +98,7 @@ const FinancePayers = (() => {
     } catch (err) {
       showToast(err.message || "The draft was not made.", "error");
       button.disabled = false;
+      loadFinanceInvoices(); // the match or the customer may have changed
     }
   }
 
@@ -114,7 +119,7 @@ const FinancePayers = (() => {
     el("payerMatchSent").innerHTML = [
       ["Name", payer.name], ["Arabic name", payer.name_ar], ["Legal name", payer.legal_name],
       ["Tax number", payer.tax_number], ["Address", [payer.address, payer.city].filter(Boolean).join(", ")],
-    ].filter(([, value]) => value).map(([label, value]) => `<dt>${label}</dt><dd><bdi>${esc(value)}</bdi></dd>`).join("");
+    ].filter(([, value]) => value).map(([label, value]) => `<dt>${esc(label)}</dt><dd><bdi>${esc(value)}</bdi></dd>`).join("");
     el("payerMatchError").style.display = "none";
     el("payerMatchReadOnly").style.display = write ? "none" : "";
     el("payerMatchRemember").style.display = write ? "" : "none";
@@ -128,9 +133,20 @@ const FinancePayers = (() => {
     el("payerNewTaxId").value = payer.tax_number || "";
     el("payerNewAddress").value = [payer.address, payer.city].filter(Boolean).join(", ");
     el("payerNewDuplicate").style.display = "none";
-    const usable = view.candidates.filter((c) => c.is_active);
-    renderChoices(String(view.match ? view.match.customer_id : usable.length ? usable[0].id : ""));
+    renderChoices(preselected());
     openModal("payerMatchModal");
+  }
+
+  // The present match, or the one candidate that is clearly first. A similar name is a guess and two equal candidates
+  // are a choice: both are left to the accountant.
+  function preselected() {
+    const [top, next] = view.candidates;
+    if (view.match) {
+      const current = view.candidates.find((c) => c.id === view.match.customer_id);
+      return current && current.is_active ? String(current.id) : "";
+    }
+    const sure = top && top.is_active && SURE.includes(top.reason) && !(next && next.reason === top.reason);
+    return sure ? String(top.id) : "";
   }
 
   function choiceHtml(value, title, sub, tag, selected, disabled) {
@@ -152,7 +168,8 @@ const FinancePayers = (() => {
         c.is_active ? "" : "inactive, activate it under Customers",
       ].filter(Boolean).join(" · ");
       const label = c.id === current ? "Current match" : REASONS[c.reason];
-      const tag = label ? `<span class="badge-pill ${c.reason === "similar_name" && c.id !== current ? "pill-warning" : "pill-info"}">${label}</span>` : "";
+      const tone = c.reason === "similar_name" && c.id !== current ? "pill-warning" : "pill-info";
+      const tag = label ? `<span class="badge-pill ${esc(tone)}">${esc(label)}</span>` : "";
       return choiceHtml(c.id, c.name, about, tag, String(c.id) === selected, !write || !c.is_active);
     });
     if (write) {
@@ -245,9 +262,13 @@ const FinancePayers = (() => {
       closeModal("payerMatchModal");
       done(result);
     } catch (err) {
+      if (err.status === 409) { // someone else matched it: show the list and the window as they are now
+        loadFinanceInvoices();
+        await open(view.request_id);
+      } else {
+        el("payerMatchSaveBtn").disabled = false;
+      }
       showError(err.message || "The payer was not matched.");
-      el("payerMatchSaveBtn").disabled = false;
-      if (err.status === 409) loadFinanceInvoices(); // someone else matched it
     } finally {
       saving = false;
     }

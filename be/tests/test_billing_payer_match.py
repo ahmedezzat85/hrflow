@@ -14,7 +14,7 @@ from test_billing_requests import (  # noqa: E402
 from test_sign_in_access_race import pg  # noqa: E402,F401
 from test_sign_in_codes import link_on, support  # noqa: E402,F401
 
-from finance.name_match import name_key, similar  # noqa: E402
+from finance.name_match import name_key, name_keys, similar  # noqa: E402
 
 API = "/api/finance/billing"
 ARABIC = "مركز النور للأشعة"
@@ -101,6 +101,74 @@ def test_the_duplicate_check_compares_arabic_names(make, api, admin_cookies):  #
         assert [(c["id"], c["matched_field"]) for c in found] == [(customer, "name")]
         assert [c["id"] for c in check(legal_name="مستشفي الامل")] == [other]
         assert check(name="مركز لا يشبه أي اسم") == []
+
+
+@pytest.mark.parametrize("first,second", [
+    ("Acme Trading {tag}", "Acme Trading {tag} (شركة أكمي)"),
+    ("شركة أكمي {tag}", "Acme {tag} - شركة أكمي"),
+])
+def test_a_bilingual_name_is_found_by_either_half(make, api, admin_cookies, first, second):  # noqa: F811
+    from finance.repositories.customers_repository import CustomersRepository
+
+    tag = uuid.uuid4().hex[:6]
+    customer = _customer(make, second.format(tag=tag))
+    with make() as db:
+        check = CustomersRepository(db).find_duplicate_candidates
+        assert [c["id"] for c in check(name=first.format(tag=tag))] == [customer]
+    _m, request_id = _waiting_request(make, name=first.format(tag=tag))
+    # listed for the accountant as a guess: one half is not the whole name
+    found = _payer_view(api, admin_cookies, request_id)["candidates"]
+    assert [(c["id"], c["reason"]) for c in found] == [(customer, "similar_name")]
+
+
+def test_digits_alone_are_not_a_name():
+    assert not name_keys("مركز النور 24") & name_keys("مستشفى الأمل 24")
+
+
+def _activity(payer_id, make):  # noqa: F811
+    from finance.models import PayerMatchDB
+    from models_db import AuditLogDB
+
+    with make() as db:
+        match = db.query(PayerMatchDB).filter(PayerMatchDB.payer_id == payer_id).one()
+        rows = db.query(AuditLogDB).filter(AuditLogDB.target_type == "payer_match",
+                                           AuditLogDB.target_id == str(match.id)).order_by(AuditLogDB.id).all()
+        return [(r.action, r.actor_email, r.details) for r in rows]
+
+
+def test_matching_and_changing_a_match_are_recorded(make, api, admin_cookies):  # noqa: F811
+    message, request_id = _waiting_request(make)
+    payer = message["payload"]["payer"]["id"]
+    wrong, right = _customer(make), _customer(make)
+    _match(api, admin_cookies, request_id, customer_id=wrong)
+    number = _stored(make, message)[1].invoice_number
+    _match(api, admin_cookies, request_id, customer_id=right, expected_customer_id=wrong)
+    _match(api, admin_cookies, request_id, customer_id=right, expected_customer_id=right)  # nothing new to record
+    assert _activity(payer, make) == [
+        ("payer.matched", "admin@hrflow.test", f"old customer -; new customer {wrong}; drafts {number}"),
+        ("payer.match_changed", "admin@hrflow.test", f"old customer {wrong}; new customer {right}; drafts -"),
+    ]
+
+
+def test_a_customer_deactivated_since_gets_no_draft(make, api, admin_cookies):  # noqa: F811
+    from finance.models import CustomerDB
+
+    payer, customer = _matched(make)
+    with make() as db:
+        db.get(CustomerDB, customer).is_active = False
+        db.commit()
+    message = _message(payer)
+    assert _receive(make, message) == "applied"
+    row, invoice = _stored(make, message)
+    assert row.state == "waiting_payer" and invoice is None
+    listed = [r for r in api.get(f"{API}/waiting", cookies=admin_cookies).json() if r["request_id"] == row.id]
+    assert listed[0]["matched_customer"]["is_active"] is False
+    refused = _match(api, admin_cookies, row.id, customer_id=customer, expected_customer_id=customer)
+    assert refused.status_code == 400 and "inactive" in refused.json()["detail"]
+    assert _invoices_of(make, customer) == 0
+    other = _customer(make)
+    assert _match(api, admin_cookies, row.id, customer_id=other, expected_customer_id=customer).status_code == 200
+    assert _stored(make, message)[1].customer_id == other
 
 
 # ---- the waiting list and the window ---------------------------------------------------------------------------------

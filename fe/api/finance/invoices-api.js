@@ -472,10 +472,11 @@
   async checkDuplicateCustomers(payload) {
     if (_isMock()) {
       // Arabic names and spelling variants count as the same, as on the server (billing-api.js)
-      const cleanStr = (v) => root.FinanceNameKey(v);
+      const keys = (v) => root.FinanceNameKeys(v);
+      const shares = (a, b) => a.some((k) => b.includes(k));
       const cleanTax = (v) => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-      const normName = cleanStr(payload.name);
-      const normLegal = cleanStr(payload.legal_name);
+      const normName = keys(payload.name);
+      const normLegal = keys(payload.legal_name);
       const normTax = cleanTax(payload.tax_id);
       const normEmail = (payload.contact_email || "").toLowerCase().trim();
 
@@ -483,14 +484,14 @@
       const seen = new Set();
       for (const c of FinanceMockState.customers) {
         if (payload.exclude_id && c.id === parseInt(payload.exclude_id, 10)) continue;
-        const cName = cleanStr(c.name);
-        const cLegal = cleanStr(c.legal_name);
+        const cName = keys(c.name);
+        const cLegal = keys(c.legal_name);
         const cTax = cleanTax(c.tax_id);
         const cEmail = (c.contact_email || "").toLowerCase().trim();
 
         let matched_field = null;
-        if (normName && (normName === cName || (cLegal && normName === cLegal))) matched_field = "name";
-        else if (normLegal && ((cLegal && normLegal === cLegal) || normLegal === cName)) matched_field = "legal_name";
+        if (shares(normName, [...cName, ...cLegal])) matched_field = "name";
+        else if (shares(normLegal, [...cLegal, ...cName])) matched_field = "legal_name";
         else if (normTax && cTax && normTax === cTax) matched_field = "tax_id";
         else if (normEmail && cEmail && normEmail === cEmail) matched_field = "contact_email";
 
