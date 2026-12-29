@@ -168,7 +168,7 @@ for (const theme of THEMES) {
       const api = await open(page, deal(TWO));
       const shot = async (name: string) => {
         expect(await unreadable(page)).toEqual([]);
-        expect(await page.evaluate(() => [...document.querySelectorAll("dialog[open] *, html")]
+        expect(await page.evaluate(() => Array.from(document.querySelectorAll("dialog[open] *, html"))
           .filter((e) => getComputedStyle(e).overflowX !== "visible" && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
           .map((e) => `${e.tagName} ${e.className} ${e.scrollWidth}>${e.clientWidth}`))).toEqual([]);
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/edit-${name}-${theme}-${width}.png` });
