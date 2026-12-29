@@ -22,6 +22,7 @@ const cloud = (number: number, status = "ready") => row(number, {
 const answer = (rows: Row[], chosen?: string): Answer => ({
   rows,
   counts: rows.reduce<Record<string, number>>((all, r) => ({ ...all, [r.status]: (all[r.status] ?? 0) + 1 }), {}),
+  seen: "0".repeat(64),
   choices: chosen === undefined ? [] : [{
     key: "example hosp", name: "Example Hosp.", rows: [2, 3], chosen,
     options: [{ id: "c1", name: "Example Hospital", city: "Mansoura" }],
@@ -112,6 +113,41 @@ for (const theme of THEMES) {
     await expect(line(page, 7).getByText("Unknown product", { exact: true })).toBeVisible();
     await expect(line(page, 7)).toContainText("Products come from HRFlow");
     await expect(line(page, 7)).toContainText("Start date · Type it as 2026-07-01 or 01/07/2026");
+    expect(await unreadable(page)).toEqual([]);
+    expect(await unlike(page)).toEqual([]);
+  });
+}
+
+for (const theme of THEMES) {
+  test(`on a phone each row is a card in one column (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await useTheme(page, theme);
+    await open(page, [{ body: answer(good(), "c1") }, { body: answer(bad()) }]);
+    const sideways = () => page.evaluate(() => [document.documentElement, ...Array.from(document.querySelectorAll("main, main .card"))]
+      .filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.tagName));
+    expect(await sideways()).toEqual([]);
+
+    await pick(page);
+    await expect(line(page, 2)).toContainText("Row 2");
+    for (const label of ["Product", "Situation", "Dates and price"]) {
+      await expect(line(page, 2).getByText(label, { exact: true })).toBeVisible();
+    }
+    // One under the other, all starting at the same edge.
+    const cells = await line(page, 2).locator("th, td").evaluateAll((all) =>
+      all.map((cell) => cell.getBoundingClientRect()).map((box) => ({ x: box.x, top: box.top, bottom: box.bottom })));
+    expect(new Set(cells.map((cell) => cell.x)).size).toBe(1);
+    cells.slice(1).forEach((cell, i) => expect(cell.top).toBeGreaterThanOrEqual(cells[i]!.bottom));
+    // Still a table to a screen reader.
+    await expect(page.getByRole("table", { name: "Check before importing" }).getByRole("row")).toHaveCount(5);
+    await expect(page.getByRole("columnheader", { name: "Result" })).toHaveCount(1);
+    expect(await sideways()).toEqual([]);
+    expect(await unreadable(page)).toEqual([]);
+    expect(await unlike(page)).toEqual([]);
+
+    await pick(page);
+    await expect(page.getByTestId("errors-banner")).toBeVisible();
+    await expect(line(page, 7)).toContainText("Unknown product");
+    expect(await sideways()).toEqual([]);
     expect(await unreadable(page)).toEqual([]);
     expect(await unlike(page)).toEqual([]);
   });
