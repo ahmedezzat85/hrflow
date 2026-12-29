@@ -246,6 +246,7 @@ SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}": 200,
     "/api/agreements/{agreement_id}/end": 403,  # needs the release right
     "/api/agreements/{agreement_id}/release": 200,
+    "/api/agreements/{agreement_id}/sla": 200,
     "/api/clients/added-last": 200,
     "/api/grace": 403,  # these two need the release right, which the person here lacks
     "/api/manager-decisions": 403,
@@ -258,6 +259,7 @@ SIGNED_IN_ANSWERS = {
     "/api/products": 200,
     "/api/session": 200,
     "/api/session/start": 302,
+    "/api/sla": 200,
     "/api/time-zones": 200,
     "/contracts": 200,
     "/contracts/{path:path}": 200,

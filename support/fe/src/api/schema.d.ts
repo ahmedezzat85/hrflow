@@ -263,6 +263,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/{agreement_id}/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Contract Policy */
+        get: operations["read_contract_policy_api_agreements__agreement_id__sla_get"];
+        /** Choose Contract Policy */
+        put: operations["choose_contract_policy_api_agreements__agreement_id__sla_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients": {
         parameters: {
             query?: never;
@@ -921,6 +939,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Sla */
+        get: operations["read_sla_api_sla_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Hours */
+        put: operations["change_hours_api_sla_hours_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/hours/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Hours */
+        post: operations["confirm_hours_api_sla_hours_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Policy
+         * @description The same id again, with the same contents, saves nothing more.
+         */
+        post: operations["add_policy_api_sla_policies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/policies/{policy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Policy */
+        put: operations["change_policy_api_sla_policies__policy_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/policies/{policy_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Policy */
+        post: operations["archive_policy_api_sla_policies__policy_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/policies/{policy_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Policy */
+        post: operations["confirm_policy_api_sla_policies__policy_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/time-zones": {
         parameters: {
             query?: never;
@@ -1192,6 +1332,16 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Confirmed */
+        Confirmed: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+        };
         /** Contact */
         Contact: {
             /** Email */
@@ -1257,6 +1407,19 @@ export interface components {
             rows: components["schemas"]["ListRow"][];
             /** Total */
             total: number;
+        };
+        /** ContractPolicy */
+        ContractPolicy: {
+            /** Archived */
+            archived: boolean;
+            /** Choices */
+            choices: components["schemas"]["Policy"][];
+            /** Name */
+            name: string;
+            /** Policy Id */
+            policy_id: string;
+            /** Version */
+            version: number;
         };
         /** CoveredProducts */
         CoveredProducts: {
@@ -1576,6 +1739,45 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Hours */
+        Hours: {
+            confirmed: components["schemas"]["Confirmed"] | null;
+            /**
+             * Day End
+             * Format: time
+             */
+            day_end: string;
+            /**
+             * Day Start
+             * Format: time
+             */
+            day_start: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Version */
+            version: number;
+            /** Working Days */
+            working_days: number[];
+        };
+        /** HoursChange */
+        HoursChange: {
+            /**
+             * Day End
+             * Format: time
+             */
+            day_end: string;
+            /**
+             * Day Start
+             * Format: time
+             */
+            day_start: string;
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+            /** Working Days */
+            working_days: number[];
+        };
         /** ImportAnswer */
         ImportAnswer: {
             /** Already Here */
@@ -1886,6 +2088,19 @@ export interface components {
             /** Site Id */
             site_id: string;
         };
+        /** NewPolicy */
+        NewPolicy: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            targets: components["schemas"]["Targets"];
+        };
         /** NewSite */
         NewSite: {
             /**
@@ -1935,6 +2150,42 @@ export interface components {
             me: string;
             /** People */
             people: components["schemas"]["OwnerChoice"][];
+        };
+        /** Policy */
+        Policy: {
+            confirmed: components["schemas"]["Confirmed"] | null;
+            /** Id */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            targets: components["schemas"]["Targets"];
+            /** Used By */
+            used_by: number;
+            /** Version */
+            version: number;
+        };
+        /** PolicyChange */
+        PolicyChange: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            targets: components["schemas"]["Targets"];
+            /** Version */
+            version: number;
+        };
+        /** PolicyChoice */
+        PolicyChoice: {
+            /** Policy Id */
+            policy_id: string;
+            /** Policy Version */
+            policy_version: number;
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
         };
         /** PreviewAnswer */
         PreviewAnswer: {
@@ -2106,6 +2357,13 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Seen */
+        Seen: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
         /** SeenCover */
         SeenCover: {
             /** Entitlement Id */
@@ -2197,6 +2455,21 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Sla */
+        Sla: {
+            /** Archived Names */
+            archived_names: string[];
+            hours: components["schemas"]["Hours"];
+            /** Policies */
+            policies: components["schemas"]["Policy"][];
+        };
+        /** SlaRefused */
+        SlaRefused: {
+            /** Detail */
+            detail: string;
+            /** Priority */
+            priority?: string | null;
+        };
         /** Standing */
         Standing: {
             /** Days */
@@ -2210,6 +2483,19 @@ export interface components {
              * @enum {string}
              */
             state: "covered" | "ending" | "waiting" | "none";
+        };
+        /** Target */
+        Target: {
+            /** First Reply Minutes */
+            first_reply_minutes: number;
+            /** Solution Minutes */
+            solution_minutes: number;
+        };
+        /** Targets */
+        Targets: {
+            critical: components["schemas"]["Target"];
+            high: components["schemas"]["Target"];
+            normal: components["schemas"]["Target"];
         };
         /** TimeZone */
         TimeZone: {
@@ -2916,6 +3202,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_contract_policy_api_agreements__agreement_id__sla_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractPolicy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_contract_policy_api_agreements__agreement_id__sla_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractPolicy"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
                 };
             };
         };
@@ -4205,6 +4566,284 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+        };
+    };
+    read_sla_api_sla_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+        };
+    };
+    change_hours_api_sla_hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoursChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
+                };
+            };
+        };
+    };
+    confirm_hours_api_sla_hours_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
+                };
+            };
+        };
+    };
+    add_policy_api_sla_policies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPolicy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
+                };
+            };
+        };
+    };
+    change_policy_api_sla_policies__policy_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
+                };
+            };
+        };
+    };
+    archive_policy_api_sla_policies__policy_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
+                };
+            };
+        };
+    };
+    confirm_policy_api_sla_policies__policy_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sla"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRefused"];
                 };
             };
         };
