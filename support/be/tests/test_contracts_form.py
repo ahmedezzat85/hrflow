@@ -68,6 +68,30 @@ def test_a_save_sent_again_must_say_the_same_about_buying(officer, db, client, s
     _ok(officer.post("/api/agreements", json=other | {"lines": [line | {"bought": "not_set"}]}))
 
 
+def test_a_line_that_changed_since_the_form_read_it_saves_nothing(officer, db, client, seller, products):  # noqa: F811
+    product = products()
+    line = {"site_id": client.main_site, "product_id": product}
+    _ok(_new(officer, client, lines=[line | {"bought": "distributor", "distributor_id": seller.id}]))
+    db.rollback()
+    [had] = db.query(ClientProduct).filter_by(client_id=client.id).all()
+    seen = {"id": had.id, "version": had.version}
+
+    def save(read, **more):
+        return officer.post("/api/agreements", json={"id": str(uuid.uuid4()), "client_id": client.id, "agreed": True}
+                            | _terms(client) | {"lines": [line | {"had": read}]} | more)
+
+    for stale in ({"id": had.id, "version": had.version + 1}, {"id": None, "version": None}):
+        assert _why(save(stale)) == "client products changed"
+    had.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    assert _why(save(seen)) == "client products changed"  # not added again, without its distributor
+    assert (_count(db, Agreement), _count(db, ClientProduct)) == (1, 1)
+    # Sent again after it was stored, the same save answers with it, though the product is there by now.
+    body = {"id": str(uuid.uuid4())}
+    saved = _ok(save({"id": None, "version": None}, **body))
+    assert _ok(save({"id": None, "version": None}, **body)) == saved
+
+
 def _snapshot(browser, db, deal):  # noqa: F811
     db.rollback()
     return (_ok(browser.get(f"/api/agreements/{deal['id']}")),

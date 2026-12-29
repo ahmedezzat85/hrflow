@@ -1758,6 +1758,16 @@ export interface components {
             /** Longest Days */
             longest_days: number;
         };
+        /**
+         * ClientLineSeen
+         * @description The client's product line as the form read it. No id: the client did not have the product there.
+         */
+        ClientLineSeen: {
+            /** Id */
+            id?: string | null;
+            /** Version */
+            version?: number | null;
+        };
         /** ClientPage */
         ClientPage: {
             /**
@@ -2988,7 +2998,7 @@ export interface components {
              */
             id: string;
             /** Lines */
-            lines?: components["schemas"]["LineTyped"][];
+            lines?: components["schemas"]["NewDealLine"][];
             /** Owner Id */
             owner_id?: string | null;
             /**
@@ -3001,6 +3011,24 @@ export interface components {
             start_date?: string | null;
             /** Total */
             total?: string | null;
+        };
+        /** NewDealLine */
+        NewDealLine: {
+            /** Amount */
+            amount?: string | null;
+            /**
+             * Bought
+             * @default not_set
+             * @enum {string}
+             */
+            bought: "not_set" | "direct" | "distributor";
+            /** Distributor Id */
+            distributor_id?: string | null;
+            had?: components["schemas"]["ClientLineSeen"] | null;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
         };
         /** NewFreeYear */
         NewFreeYear: {
