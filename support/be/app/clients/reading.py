@@ -69,6 +69,12 @@ class ProductLine:
 
 
 @dataclass(frozen=True)
+class MovedTo:
+    id: str
+    name: str
+
+
+@dataclass(frozen=True)
 class ClientPage:
     id: str
     name: str
@@ -87,6 +93,7 @@ class ClientPage:
     sites: list[Site]
     contacts: list[Contact]
     products: list[ProductLine]
+    moved_to: MovedTo | None = None  # CON-12: this was a duplicate; everything is at that client now
 
 
 def added_last(db: Session) -> list[AddedClient]:
@@ -129,6 +136,12 @@ def _product_lines(db: Session, client_id: str) -> list[ProductLine]:
             for line, product, by in rows]
 
 
+def _moved_to(db: Session, client: Client) -> MovedTo | None:
+    if client.moved_to_id is None:
+        return None
+    return MovedTo(client.moved_to_id, db.get(Client, client.moved_to_id).name)
+
+
 def client_page(db: Session, client_id: str) -> ClientPage | None:
     """An archived client can be read, so that it can be restored. Archived sites, contacts and product lines are left
     out."""
@@ -149,4 +162,4 @@ def client_page(db: Session, client_id: str) -> ClientPage | None:
         [Contact(c.id, c.name, c.job_title, c.phone, c.email, c.is_main, c.site_id,
                  site_names.get(c.site_id or ""), c.version)
          for c in contacts],
-        _product_lines(db, client_id))
+        _product_lines(db, client_id), _moved_to(db, client))

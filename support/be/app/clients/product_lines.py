@@ -51,7 +51,9 @@ def _check(db: Session, client_id: str, line: ClientProduct | None, fields: dict
         if fields["distributor_id"] == client_id:
             raise Refused("own distributor")
         if changed("distributor_id"):
-            distributor = db.get(Client, fields["distributor_id"])
+            # Waits for a move of that client (CON-12) and then sees it archived.
+            distributor = db.get(Client, fields["distributor_id"], with_for_update={"read": True, "key_share": True},
+                                 populate_existing=True)
             if distributor is None or distributor.archived_at is not None:
                 raise Refused("distributor cannot be chosen")
     if changed("site_id") or changed("product_id"):
