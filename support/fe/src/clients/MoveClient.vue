@@ -154,6 +154,7 @@ async function ask(then: 1 | 2 | 3, joined: boolean): Promise<void> {
   }
   preview.value = found;
   choices(found); // keeps what was chosen; a site added meanwhile gets its own
+  if (then === 3 && unchosen.value) return; // a choice no longer works: stay on the sites
   if (step.value !== then) {
     step.value = then;
     await nextTick();
