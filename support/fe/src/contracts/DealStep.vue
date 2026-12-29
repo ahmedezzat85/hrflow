@@ -17,9 +17,10 @@ import { liveLines, refusedText, sent, type SavedByOther } from "./dealSteps";
 
 export type Step = "agree" | "lost" | "back";
 
-const props = defineProps<{ contract: ContractPage; refresh: () => Promise<ContractPage | null> }>();
+// `mayFill`: what is missing can be added from here.
+const props = defineProps<{ contract: ContractPage; refresh: () => Promise<ContractPage | null>; mayFill?: boolean }>();
 // `unread`: it is saved, but the page could not be read again, so what is on the screen is old.
-const emit = defineEmits<{ done: [step: Step]; unread: [] }>();
+const emit = defineEmits<{ done: [step: Step]; unread: []; fill: [] }>();
 
 const id = useId();
 const session = useSession();
@@ -257,6 +258,14 @@ defineExpose({ open });
         @click="dialog?.close()"
       >
         {{ step === "agree" && !ready ? t("dealStep.close") : t("client.cancel") }}
+      </button>
+      <button
+        v-if="step === 'agree' && !ready && mayFill && !stopped"
+        type="button"
+        class="btn btn-fill"
+        @click="dialog?.close(); emit('fill')"
+      >
+        {{ t("editDeal.missing") }}
       </button>
       <SaveButton
         v-if="step !== 'agree' || ready"

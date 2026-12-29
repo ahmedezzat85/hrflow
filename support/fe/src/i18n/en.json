@@ -361,6 +361,21 @@
     "installedLine": "installed {date}",
     "installedNotSet": "installation date not set"
   },
+  "contractPolicy": {
+    "title": "SLA policy for this contract",
+    "change": "change",
+    "changeLabel": "Change the SLA policy",
+    "reading": "Reading the policies…",
+    "archived": "{name} is archived. This contract keeps it until you choose another.",
+    "next": "New tickets use these times. Open tickets keep theirs.",
+    "saved": "Saved",
+    "savedText": "This contract now uses {name}.",
+    "problem": {
+      "notRead": "The policies could not be read. Close the window and try again.",
+      "changed": "This changed while you were choosing. Check it and save again.",
+      "closed": "This contract is closed. Its policy stays."
+    }
+  },
   "sla": {
     "part": "SLA and support hours",
     "intro": "Times count support hours only.",
@@ -1394,5 +1409,22 @@
       "ended": "The contract was ended early.",
       "changed": "The cover has changed. Close this window and look again."
     }
+  },
+  "editDeal": {
+    "title": "Products and price",
+    "button": "Change products and price",
+    "add": "Add products and price",
+    "missing": "Add what is missing",
+    "step": "Step {step} of 4",
+    "save": "Save changes",
+    "saved": "Deal saved",
+    "unread": "The deal could not be read. Close this window and try again.",
+    "changed": "Not saved. Someone else changed this deal. Close this window, check the page and open it again.",
+    "renewalStarts": "A renewed line starts the day after what it renews. Choose dates that hold those days.",
+    "next": "The deal stays proposed. Nothing is held or covered until it is agreed.",
+    "standing": "Cover already stands on these dates. Check it before agreeing.",
+    "ownStarts": "These lines start on their own day:",
+    "onDeal": "Already on this deal",
+    "stale": "This deal was changed meanwhile. Close this window, check the page and open it again."
   }
 }

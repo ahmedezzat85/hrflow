@@ -18,12 +18,16 @@ import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
 import { dateText } from "./contract";
-import { coveredText, lineKey, purchase, type Bought, type Clash, type Draft } from "./newContract";
+import { coveredText, lineKey, purchase, withKept, type Bought, type Clash, type Draft, type Kept } from "./newContract";
 
 type Product = components["schemas"]["Product"];
 interface Row { key: string; name: string; note: string; covered: Clash[]; added: boolean }
 
+// `kept`: the lines a deal already has. They stay ticked whatever covers them: a renewal's lines are covered until it
+// starts. The server has the last word when the deal is agreed.
+const props = defineProps<{ kept?: Kept[] }>();
 const draft = defineModel<Draft>("draft", { required: true });
+const keptKeys = computed(() => (props.kept ?? []).map((line) => lineKey(line.site_id, line.product_id)));
 const page = defineModel<ClientPage | null>("page", { required: true });
 
 const id = useId();
@@ -62,23 +66,25 @@ async function load(): Promise<boolean> {
       shown.value = null;
     }
     else {
+      const found = withKept(client.data, props.kept);
       products.value = offered.data.products.filter((product) => product.is_supported);
       covered.value = taken.data.covered;
       // A tick stays only for a line that can still be chosen and is still what was ticked: not covered, at a site
       // that is there, and the same purchase of the client's (or still a product to be added). Otherwise it is taken
-      // away, and staff tick again what they see now.
+      // away, and staff tick again what they see now. A line the deal already has is only ever unticked by the person:
+      // saving the deal keeps its product line at the client, whatever is read about it now.
       const blocked = new Set(taken.data.covered.map((one) => lineKey(one.site_id, one.product_id)));
-      const open = new Set(client.data.products.map((line) => lineKey(line.site_id, line.product_id)));
+      const open = new Set(found.products.map((line) => lineKey(line.site_id, line.product_id)));
       for (const site of mayChange.value ? client.data.sites : []) {
         for (const product of products.value) open.add(lineKey(site.id, product.id));
       }
-      const there = new Set(client.data.sites.map((site) => site.id));
-      const kept = draft.value.ticked.filter((key) => open.has(key) && !blocked.has(key)
-        && there.has(key.split("|")[0]!) && draft.value.seen[key] === purchase(client.data, key));
+      const there = new Set(found.sites.map((site) => site.id));
+      const kept = draft.value.ticked.filter((key) => keptKeys.value.includes(key) || (open.has(key) && !blocked.has(key)
+        && there.has(key.split("|")[0]!) && draft.value.seen[key] === purchase(found, key)));
       dropped.value = kept.length < draft.value.ticked.length;
       draft.value.ticked = kept;
-      page.value = shown.value = client.data;
-      stands = !dropped.value && !client.data.archived_at;
+      page.value = shown.value = found;
+      stands = !dropped.value && !found.archived_at;
     }
   } catch {
     if (mine !== turn) return false;
@@ -102,7 +108,7 @@ function rows(siteId: string): Row[] {
   const found: Row[] = used.map((line) => {
     const key = lineKey(siteId, line.product_id);
     return { key, name: line.product_name, added: false,
-      note: line.distributor ? t("newContract.through", { name: line.distributor.name }) : boughtText(line.bought),
+      note: !line.id ? t("editDeal.onDeal") : line.distributor ? t("newContract.through", { name: line.distributor.name }) : boughtText(line.bought),
       covered: coverOf(key) };
   });
   for (const product of mayChange.value ? products.value : []) {
@@ -117,7 +123,7 @@ function rows(siteId: string): Row[] {
 }
 const sites = computed(() => (shown.value?.sites ?? []).map((site) => ({
   ...site, rows: rows(site.id), used: shown.value!.products.some((line) => line.site_id === site.id),
-  others: mayChange.value && !empty.value && !more.value.includes(site.id)
+  others: site.version !== undefined && mayChange.value && !empty.value && !more.value.includes(site.id)
     && products.value.some((product) => !rows(site.id).some((row) => row.key === lineKey(site.id, product.id))),
 })));
 
@@ -183,13 +189,13 @@ const count = computed(() => draft.value.ticked.length);
           :key="row.key"
           :class="['mb-1.5 flex items-start gap-3 rounded-lg border p-3',
                    draft.ticked.includes(row.key) ? 'border-accent bg-brand-wash' : 'border-fv-line',
-                   row.covered.length ? 'text-ink-muted' : 'cursor-pointer']"
+                   row.covered.length && !keptKeys.includes(row.key) ? 'text-ink-muted' : 'cursor-pointer']"
         >
           <input
             type="checkbox"
             class="mt-0.5 size-4 shrink-0 accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             :checked="draft.ticked.includes(row.key)"
-            :disabled="row.covered.length > 0"
+            :disabled="row.covered.length > 0 && !keptKeys.includes(row.key)"
             @change="tick(row.key, row.name, ($event.target as HTMLInputElement).checked)"
           >
           <span class="min-w-0 wrap-anywhere">

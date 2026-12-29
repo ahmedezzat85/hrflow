@@ -102,7 +102,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M6 | BIL-5 Reissue | S | 2 | Planned | | |
 | M6 | BIL-6 Daily check | M | 2 | Planned | | |
 | M6 | BIL-7 Match the payer | M | 2 | Planned | | |
-| M6 | BIL-8 Choose a customer quickly | S | 2 | Planned | | |
+| M6 | BIL-8 Choose a customer quickly | S | 2 | Merged | [#407](https://github.com/ahmedezzat85/hrflow/pull/407) | In the pull request description |
 | M7 | CLD-1 Cloud base | L | - | Planned | | |
 | M7 | CLD-2 Release pipeline | M | - | Planned | | |
 | M7 | CLD-3 Sign-in fixes 2 to 5 | L | - | Planned | | |
@@ -157,7 +157,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 3.1 | Fixes needed | 2026-12-28 | The new apps must look like HRFlow: done in LOOK-1, then the dropdowns and page layout. A second look at 3.1 is not recorded |
 | 3.2 | Good | 2026-12-28 | "3.0 and 3.2 look good" |
 | M3 demo | Good | 2026-12-29 | "Demo accepted" |
-| 5.1 | Planned | | |
+| 5.1 | Good | 2026-12-29 | "I tested and accepted it for now." A closer look at some text and a few small things comes later; none block |
 | 5.2 | Planned | | |
 | M5 demo | Planned | | |
 | 6.1 | Planned | | |

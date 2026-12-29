@@ -12,7 +12,8 @@ import CoverState from "./CoverState.vue";
 const LONG = 12; // lines; above this the sites fold
 const OPEN_FIRST = 2;
 
-const props = defineProps<{ contract: ContractPage }>();
+const props = defineProps<{ contract: ContractPage; editable?: boolean }>();
+defineEmits<{ edit: [] }>();
 
 const split = ref(false);
 const hasSplit = computed(() => props.contract.pricing === "total" && props.contract.lines.some((l) => l.amount !== null));
@@ -68,9 +69,17 @@ const count = computed(() => {
         class="pill border border-fv-line text-ink-muted"
       >{{ count }}</span>
       <button
+        v-if="editable && contract.lines.length"
+        type="button"
+        class="btn btn-outline btn-row ml-auto"
+        @click="$emit('edit')"
+      >
+        {{ t("editDeal.button") }}
+      </button>
+      <button
         v-if="hasSplit"
         type="button"
-        class="btn btn-quiet btn-row ml-auto"
+        :class="['btn btn-quiet btn-row', !editable && 'ml-auto']"
         :aria-pressed="split"
         @click="split = !split"
       >
@@ -87,6 +96,14 @@ const count = computed(() => {
       <p class="text-sm text-ink-muted">
         {{ t("contractPage.noProductsText") }}
       </p>
+      <button
+        v-if="editable"
+        type="button"
+        class="btn btn-outline mt-3"
+        @click="$emit('edit')"
+      >
+        {{ t("editDeal.add") }}
+      </button>
     </div>
     <table
       v-else
