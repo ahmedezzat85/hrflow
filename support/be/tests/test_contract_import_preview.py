@@ -23,9 +23,9 @@ from tests.test_clients_search import _client, _signed_in, app, db, hrflow, owne
 from tests.test_contract_import_rows import workbook
 
 OFFICER = dict(public_id="5f0c1d2e-0000-4000-8000-00000000c901", name="Officer Example",
-               permissions=["contracts.agreement.write", "contracts.client.write"])
+               permissions=["contracts.agreement.write", "contracts.client.write", "contracts.client.read"])
 MANAGER = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c902", name="Manager Example",
-               permissions=["contracts.agreement.write", "contracts.client.write", "contracts.cover.release"])
+               permissions=OFFICER["permissions"] + ["contracts.cover.release"])
 READER = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c903", permissions=["contracts.agreement.read"])
 
 
@@ -246,6 +246,32 @@ def test_the_grace_day_and_the_free_year_end_of_the_file_are_shown(db, officer, 
                     _row(site="E", **free, end_date="soon"))["rows"]
     assert [r["grace_end_date"] for r in rows[:2]] == ["2028-01-05", "2028-01-30"]
     assert [r["end_date"] for r in rows[2:]] == ["2027-03-01", "2028-01-31", None]
+
+
+def test_without_the_right_to_see_clients_the_preview_keeps_to_the_file(db, app, hrflow, officer,  # noqa: F811
+                                                                       pacs):
+    right = _client(db, "Right Hospital")
+    now = dt.datetime.now(dt.timezone.utc)
+    _client(db, "Old Name Hospital", archived_at=now, moved_to_id=right.id)
+    first, second = _client(db, "Twin Clinic", city="Cairo"), _client(db, "Twin Clinic", city="Giza")
+    _site(db, first, "Hidden wing")
+    blind = _signed_in(app, hrflow, dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c906",
+                                         permissions=["contracts.agreement.write"]))
+    answer = _preview(blind, _row(client="Old Name Hospital", site="East wing"), _row(client="Twin Clinic"))
+    assert [(r["client"], r["site"], r["file_client"], r["file_site"]) for r in answer["rows"]] == [
+        ("Old Name Hospital", "East wing", None, None), ("Twin Clinic", "Main site", None, None)]
+    options = {o["id"]: o for o in answer["choices"][0]["options"]}
+    assert options == {c.id: {"id": c.id, "name": "Twin Clinic", "city": None, "code": c.id[:8], "added": None,
+                              "sites": []} for c in (first, second)}
+    assert "Right Hospital" not in str(answer) and "Hidden wing" not in str(answer)
+
+
+def test_two_ids_that_start_alike_still_get_different_codes(db, officer, pacs):  # noqa: F811
+    ids = ["abcdabcd-1000-4000-8000-000000000001", "abcdabcd-2000-4000-8000-000000000002"]
+    for client_id in ids:
+        _client(db, "Twin Clinic", id=client_id)
+    options = _preview(officer, _row(client="Twin Clinic"))["choices"][0]["options"]
+    assert sorted(o["code"] for o in options) == ["abcdabcd-1", "abcdabcd-2"]
 
 
 def test_archived_client_and_site_are_not_quietly_used(db, officer, pacs):  # noqa: F811

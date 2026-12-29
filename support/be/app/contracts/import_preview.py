@@ -71,6 +71,8 @@ class Preview:
     rows: list[PreviewRow]
     choices: list[Choice]
     records: list = field(default_factory=list)  # the saved records that the rows were checked against
+    named: dict = field(default_factory=dict)  # `destinations`: the client and site of each row, as named now
+    hints: dict = field(default_factory=dict)  # `client_hints` of the offered clients
 
 
 def payload_hash(found: PreviewRow) -> str:
@@ -89,7 +91,9 @@ def seen_token(found: Preview, file_sha: str, choices: dict[str, str]) -> str:
              f.distributor_id, f.site_id, sorted(f.site_family), f.product_id, f.in_subscription, f.agreement_id,
              f.installed_on, str(f.time_zone), f.today, payload_hash(f)] for f in found.rows]
     asked = [[c.key, c.chosen, [[o.id, o.name, o.city] for o in c.options]] for c in found.choices]
-    data = [file_sha, sorted(choices.items()), rows, asked, found.records]
+    # The names on the screen too: after a rename the person has not seen where the rows go.
+    shown = [sorted(found.named.items()), sorted(found.hints.items())]
+    data = [file_sha, sorted(choices.items()), rows, asked, found.records, shown]
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
 
 
@@ -142,7 +146,10 @@ def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, 
     _check_amounts(matched)
     for found in matched:
         _status(found, can_release)
-    return Preview(matched, asked, _records(db, matched))
+    result = Preview(matched, asked, _records(db, matched))
+    result.named = destinations(db, result)
+    result.hints = clients.client_hints(db, {o.id for c in asked for o in c.options})
+    return result
 
 
 def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, str]):

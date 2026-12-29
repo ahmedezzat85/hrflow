@@ -7,7 +7,7 @@ never logged.
 import base64
 import datetime as dt
 import hashlib
-from collections import Counter
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -20,7 +20,7 @@ from app.contracts.free_year import free_year_end
 from app.contracts.import_file import MAX_BYTES, ImportFileError, read_sheet
 from app.clients import api as clients
 from app.contracts import import_save
-from app.contracts.import_preview import Preview, UnknownChoice, destinations, preview, seen_token
+from app.contracts.import_preview import Preview, UnknownChoice, preview, seen_token
 from app.contracts.import_rows import CAIRO, ImportRow, check_rows
 from app.contracts.import_template import SITUATIONS, TITLES, build_template
 from app.contracts.money import CURRENCIES
@@ -29,6 +29,7 @@ from app.service.sign_in import SignedIn, require_permission
 WRITE = require_permission("contracts.agreement.write")
 RELEASE = "contracts.cover.release"
 EDIT_CLIENTS = "contracts.client.write"
+READ_CLIENTS = "contracts.client.read"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 router = APIRouter(prefix="/api/contracts/import")
@@ -120,18 +121,25 @@ def template(_who: SignedIn = Depends(WRITE)):
                     headers={"Content-Disposition": 'attachment; filename="contracts-import.xlsx"'})
 
 
-def _options(found: Preview, hints: dict) -> list[Choice]:
+def _options(found: Preview, may_read: bool) -> list[Choice]:
+    """The clients to choose from. Without the right to see clients, each goes by the name in the file and, where
+    there are several, the start of its ID; nothing else saved about it is sent."""
     answer = []
     for choice in found.choices:
-        same = Counter((clean_name(o.name), clean_name(o.city)) for o in choice.options)
-        options = []
-        for o in choice.options:
-            option = Option(id=o.id, name=o.name, city=o.city)
-            if same[clean_name(o.name), clean_name(o.city)] > 1 and o.id in hints:
-                added, sites = hints[o.id]
-                option = option.model_copy(update={"code": o.id[:8], "sites": sites,
-                                                   "added": added.astimezone(CAIRO).date()})
-            options.append(option)
+        options = [Option(id=o.id, name=o.name if may_read else choice.name, city=o.city if may_read else None)
+                   for o in choice.options]
+        alike: dict[tuple, list[Option]] = defaultdict(list)
+        for option in options:
+            alike[clean_name(option.name), clean_name(option.city)].append(option)
+        for group in (g for g in alike.values() if len(g) > 1):
+            length = 8
+            while len({o.id[:length] for o in group}) < len(group):
+                length += 1
+            for option in group:
+                option.code = option.id[:length]
+                if may_read and option.id in found.hints:
+                    added, option.sites = found.hints[option.id]
+                    option.added = added.astimezone(CAIRO).date()
         answer.append(Choice(key=choice.key, name=choice.name, rows=choice.rows, chosen=choice.chosen,
                              options=options))
     return answer
@@ -160,8 +168,9 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
             found = preview(db, rows, body.choices, can_release=RELEASE in who.permissions)
         except UnknownChoice:
             raise HTTPException(status_code=409, detail="choices out of date")
-        named = destinations(db, found)
-        choices = _options(found, clients.client_hints(db, {o.id for c in found.choices for o in c.options}))
+    may_read = READ_CLIENTS in who.permissions  # else the rows keep the names of the file
+    named = found.named if may_read else {f.row.number: (f.row.client, f.row.site) for f in found.rows}
+    choices = _options(found, may_read)
     titles = {s.key: s.title for s in SITUATIONS}
     answer = [Row(number=f.row.number, client=(to := named[f.row.number])[0], site=to[1], product=f.row.product,
                   file_client=f.row.client if f.row.client != to[0] else None,
@@ -189,7 +198,8 @@ def import_file(body: ImportRequest, request: Request, who: SignedIn = Depends(W
             result = import_save.run(db, body.id, hashlib.sha256(data).hexdigest(),
                             lambda: check_rows(sheet, CURRENCIES, together=False), body.choices, body.seen,
                             can_release=RELEASE in who.permissions,
-                            can_edit_clients=EDIT_CLIENTS in who.permissions)
+                            can_edit_clients=EDIT_CLIENTS in who.permissions,
+                            can_read_clients=READ_CLIENTS in who.permissions)
             db.commit()
         except (import_save.OutOfDate, UnknownChoice, clients.RecordChanged, clients.ProductRefused, StaleDataError,
                 IntegrityError):
