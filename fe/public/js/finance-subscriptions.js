@@ -149,7 +149,7 @@ function renderFinanceSubscriptionsTable() {
         renewalNote = "Notice due";
         renewalTone = "warn";
       } else if (s.notice_deadline_date) {
-        renewalNote = `Notice by: ${s.notice_deadline_date}`;
+        renewalNote = `Notice by ${FinanceUI.formatDate(s.notice_deadline_date)}`;
       }
 
       return `
@@ -471,7 +471,7 @@ async function openSubscriptionHistoryModal(subId) {
 
   const tbody = document.getElementById("subHistoryTableBody");
   const empty = document.getElementById("subHistoryEmpty");
-  if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading charge history...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading charge history...</td></tr>';
   if (empty) empty.style.display = "none";
 
   openModal("subscriptionHistoryModal");
@@ -487,8 +487,7 @@ async function openSubscriptionHistoryModal(subId) {
     if (empty) empty.style.display = "none";
 
     tbody.innerHTML = charges.map((c) => {
-      const currSymbol = c.currency === "EGP" ? "EGP " : c.currency === "EUR" ? "€" : "$";
-      const amountStr = `${currSymbol}${Number(c.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      const amountStr = FinanceFormat.formatMoney(c.amount, c.currency || "USD");
 
       let varianceBadge = "";
       if (c.variance_amount && Math.abs(c.variance_amount) > 0.009) {
@@ -497,40 +496,35 @@ async function openSubscriptionHistoryModal(subId) {
         varianceBadge = `<span class="badge ${badgeClass}" style="font-size:10px; margin-left:6px;" title="Variance: ${sign}${c.variance_amount.toFixed(2)}${c.variance_reason ? ' (' + escapeHtml(c.variance_reason) + ')' : ''}">${sign}${c.variance_amount.toFixed(2)}</span>`;
       }
 
-      const ledgerBadge = c.linked_transaction_id
-        ? '<span class="badge badge-approved" style="font-size:11px;"><i class="fa-solid fa-link"></i> Ledger</span>'
-        : '<span class="badge badge-grey" style="font-size:11px;">No Ledger</span>';
-
-      const billBadge = c.linked_bill_id
-        ? `<span class="badge badge-approved" style="font-size:11px;"><i class="fa-solid fa-file-invoice"></i> Bill #${c.linked_bill_id}</span>`
-        : "";
+      const state = c.status || "settled";
+      const statusCell = state === "expected" ? FinanceUI.statusPill("waiting", "Expected")
+        : state === "skipped" ? `${FinanceUI.statusPill("closed", "Skipped")}${c.skipped_reason ? `<span class="fv-sub">${escapeHtml(c.skipped_reason)}</span>` : ""}`
+          : FinanceUI.statusPill("settled", "Settled");
+      const recorded = [
+        c.linked_transaction_id ? '<span><i class="fa-solid fa-link" aria-hidden="true"></i> Payment</span>' : "",
+        c.linked_bill_id ? '<span><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Bill</span>' : "",
+      ].filter(Boolean).join("");
+      const recordedCell = recorded ? `<div class="fv-date">${recorded}</div>` : `<span class="fv-muted">${state === "settled" ? "Not linked" : "–"}</span>`;
 
       const attachmentLinks = (c.attachments || []).length
         ? `<span style="display:inline-flex; gap:6px;">${c.attachments.map((att) => `
             <button type="button" class="btn btn-sm btn-outline btn-sub-proof-preview" title="Preview proof" aria-label="Preview proof for ${escapeHtml(c.billing_date || "")}" onclick="previewSubscriptionProof(${att.id}, ${c.id})"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
             <button type="button" class="btn btn-sm btn-outline btn-sub-proof-download" title="Download proof" aria-label="Download proof for ${escapeHtml(c.billing_date || "")}" onclick="downloadSubscriptionProof(${att.id}, ${c.id})"><i class="fa-solid fa-download" aria-hidden="true"></i></button>
           `).join("")}</span>`
-        : '<span style="color:var(--text3); font-size:12px;">No file</span>';
+        : c.proof_status === "unavailable" ? `<span class="fv-sub"${c.proof_note ? ` title="${escapeHtml(c.proof_note)}"` : ""}>Unavailable</span>` : '<span class="fv-sub">No file</span>';
 
       return `
       <tr>
-        <td><strong>${c.billing_date || "--"}</strong></td>
-        <td>
-          <strong>${amountStr}</strong>
-          ${varianceBadge}
-        </td>
-        <td>
-          <div style="display:flex; flex-direction:column; gap:3px;">
-            <div>${ledgerBadge}</div>
-            ${billBadge ? `<div>${billBadge}</div>` : ''}
-          </div>
-        </td>
-        <td>${attachmentLinks}</td>
+        <td data-label="Date"><strong>${FinanceUI.formatDate(c.billing_date)}</strong></td>
+        <td data-label="Amount"><strong>${amountStr}</strong>${varianceBadge}</td>
+        <td data-label="Status">${statusCell}</td>
+        <td data-label="Recorded as">${recordedCell}</td>
+        <td data-label="Proof">${attachmentLinks}</td>
       </tr>
       `;
     }).join("");
   } catch (err) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--danger); padding:1.5rem;">Failed to load charges: ${escapeHtml(err.message || err)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--danger); padding:1.5rem;">Failed to load charges: ${escapeHtml(err.message || err)}</td></tr>`;
   }
 }
 
@@ -610,6 +604,7 @@ window.openLogChargeFromHistory = openLogChargeFromHistory;
 // Charges to settle and proofs missing (X5, D-031)
 // ==========================================
 let _subCharges = [];
+let _settledForProof = null; // the charge just settled: it may already have left both lists when its upload fails
 
 async function loadSubscriptionCharges() {
   try {
@@ -686,7 +681,7 @@ async function openSubscriptionSettleModal(chargeId) {
   FinanceForm.clearErrors("subSettleModal");
   document.getElementById("subSettleChargeId").value = c.id;
   document.getElementById("subSettleTitle").textContent = `Settle: ${c.subscription_name}`;
-  document.getElementById("subSettleSub").textContent = `${c.billing_date} · expected ${FinanceFormat.formatMoney(c.expected_amount != null ? c.expected_amount : c.amount, c.currency)}`;
+  document.getElementById("subSettleSub").textContent = `${FinanceUI.formatDate(c.billing_date)} · expected ${FinanceFormat.formatMoney(c.expected_amount != null ? c.expected_amount : c.amount, c.currency)}`;
   clearSubSettleDuplicate();
   document.getElementById("subSettleDate").value = c.billing_date;
   document.getElementById("subSettleDate").max = new Date().toLocaleDateString("en-CA");
@@ -708,7 +703,20 @@ async function openSubscriptionSettleModal(chargeId) {
   sel.innerHTML = `<option value="">${accounts.length ? "Choose the account" : `No ${FinanceUI.esc(c.currency)} account`}</option>` +
     accounts.map((a) => `<option value="${a.id}">${FinanceUI.esc(a.account_name)}</option>`).join("");
   sel.value = _defaultPaidFrom(accounts, c.payment_account_id);
+  _subSettleExpected = Number(c.expected_amount != null ? c.expected_amount : c.amount);
+  onSubSettleAmountInput();
   openModal("subSettleModal");
+}
+
+let _subSettleExpected = 0;
+
+// The reason is asked for only when the amount differs from the expected one
+function onSubSettleAmountInput() {
+  const amount = parseFloat(document.getElementById("subSettleAmount").value);
+  const differs = !isNaN(amount) && Math.abs(amount - _subSettleExpected) > 0.009;
+  document.getElementById("subSettleVarianceGroup").style.display = differs ? "" : "none";
+  if (!differs) document.getElementById("subSettleVarianceReason").value = "";
+  clearSubSettleDuplicate();
 }
 
 // The payment the server found already recorded for this charge, waiting for the user's choice
@@ -755,7 +763,7 @@ async function saveSubscriptionSettle(choice) {
   const buttons = ["subSettleSaveBtn", "subSettleUseRecordedBtn", "subSettleRecordAnywayBtn"].map((b) => document.getElementById(b));
   buttons.forEach((b) => { b.disabled = true; });
   try {
-    await FinanceApi.settleSubscriptionCharge(id, payload);
+    _settledForProof = await FinanceApi.settleSubscriptionCharge(id, payload);
     // The charge is settled from here on: a failed upload must not read as a failed settlement, nor invite a second one
     let uploadError = null;
     if (file) {
@@ -785,7 +793,7 @@ async function skipSubscriptionCharge(chargeId) {
   const c = (FinanceState.subChargesExpected || []).find((x) => x.id === Number(chargeId));
   const result = await FinanceCommand.confirmAction({
     title: "Skip this charge",
-    summary: c ? `<strong>${FinanceUI.esc(c.subscription_name)}</strong> · ${FinanceUI.esc(c.billing_date)}` : `Charge #${chargeId}`,
+    summary: c ? `<strong>${FinanceUI.esc(c.subscription_name)}</strong> · ${FinanceUI.esc(FinanceUI.formatDate(c.billing_date))}` : `Charge #${chargeId}`,
     consequence: "The charge will not be expected any more and the next renewal moves forward one cycle.",
     actionLabel: "Skip charge",
     actionClass: "btn btn-fill",
@@ -803,6 +811,8 @@ async function skipSubscriptionCharge(chargeId) {
 }
 
 function openSubscriptionProofModal(chargeId) {
+  const c = _subCharges.find((x) => x.id === Number(chargeId)) || _settledForProof;
+  document.getElementById("subProofFor").textContent = c && c.id === Number(chargeId) ? `${c.subscription_name}, ${FinanceUI.formatDate(c.billing_date)}.` : "";
   document.getElementById("subProofChargeId").value = chargeId;
   document.getElementById("subProofFile").value = "";
   document.getElementById("subProofReason").value = "";
@@ -831,6 +841,7 @@ async function saveSubscriptionProof(kind) {
 
 window.filterSubscriptionCharges = filterSubscriptionCharges;
 window.openSubscriptionSettleModal = openSubscriptionSettleModal;
+window.onSubSettleAmountInput = onSubSettleAmountInput;
 window.clearSubSettleDuplicate = clearSubSettleDuplicate;
 window.fillChargeAccounts = fillChargeAccounts;
 window.saveSubscriptionSettle = saveSubscriptionSettle;

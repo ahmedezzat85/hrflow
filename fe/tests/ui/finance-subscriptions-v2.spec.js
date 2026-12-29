@@ -185,4 +185,35 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     await expect(page.locator('#subProofExpected')).toBeChecked();
     await page.click('#subscriptionModal button:has-text("Cancel")');
   });
+
+  test('Charge History tells expected, settled and skipped apart and uses the right currency', async ({ page }) => {
+    await page.evaluate(() => {
+      const base = { subscription_id: 2, amount: 50, currency: 'GBP', linked_transaction_id: null, linked_bill_id: null, variance_amount: 0, attachments: [], proof_status: 'pending' };
+      FinanceMockState.subscriptionCharges.push({ ...base, id: 70, billing_date: '2026-08-03', status: 'skipped', skipped_reason: 'Paused' });
+    });
+    await page.locator('#financeSubscriptionsTableBody tr', { hasText: 'Slack Business+' }).locator('.btn-sub-history').click();
+    const rows = page.locator('#subHistoryTableBody tr');
+    await expect(rows.filter({ hasText: '3 Oct 2026' })).toContainText('Expected');
+    await expect(rows.filter({ hasText: '3 Sep 2026' })).toContainText('Settled');
+    const skipped = rows.filter({ hasText: '3 Aug 2026' });
+    await expect(skipped).toContainText('Skipped');
+    await expect(skipped).toContainText('Paused');
+    await expect(skipped).toContainText(/GBP|£/);
+    await expect(skipped).not.toContainText('$');
+    await page.locator('#subscriptionHistoryModal .modal-close').click();
+  });
+
+  test('the reason shows only for a different amount, and the proof dialog names its charge', async ({ page }) => {
+    await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+    await expect(page.locator('#subSettleSub')).toContainText('3 Oct 2026');
+    await expect(page.locator('#subSettleVarianceGroup')).toBeHidden();
+    await page.fill('#subSettleAmount', '330');
+    await expect(page.locator('#subSettleVarianceGroup')).toBeVisible();
+    await page.fill('#subSettleAmount', '320');
+    await expect(page.locator('#subSettleVarianceGroup')).toBeHidden();
+    await page.click('#subSettleModal button:has-text("Cancel")');
+    await page.locator('#financeSubChargesBody tr .btn-charge-proof').click();
+    await expect(page.locator('#subProofFor')).toHaveText('Slack Business+, 3 Oct 2026.');
+    await page.click('#subProofModal button:has-text("Cancel")');
+  });
 });
