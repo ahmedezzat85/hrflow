@@ -376,6 +376,17 @@ def test_a_special_sla_policy_goes_on_to_the_renewal(officer, client, db, runnin
     assert db.get(Agreement, new["id"]).sla_policy_id == policy.id
 
 
+@pytest.mark.parametrize("earlier, last", [(False, True), (True, False)])
+def test_new_installations_are_taken_from_the_contract_that_ends_last(officer, client, db, running,  # noqa: F811
+                                                                      earlier, last):
+    for old, value in ((running("A", days=10), earlier), (running("B", days=20), last)):
+        db.get(Agreement, old["id"]).includes_new_installations = value
+        db.commit()
+    new = _ok(_renew(officer, client, _lines(officer)))
+    db.expire_all()
+    assert db.get(Agreement, new["id"]).includes_new_installations is last
+
+
 @pytest.mark.parametrize("permissions", [[READ], [WRITE]])
 def test_renewing_needs_both_rights(app, hrflow, officer, client, running, permissions):  # noqa: F811
     running("A")

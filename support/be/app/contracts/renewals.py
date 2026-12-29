@@ -398,13 +398,16 @@ def renew(db: Session, agreement_id: str, chosen: Sequence[Chosen], terms: deals
     agreement = deals.create(db, agreement_id, client_id,
                              with_lines({i: e.ends_on + dt.timedelta(days=1) for i, e in found.items()}),
                              agreed=agreed, may_add_products=False)
-    # A special SLA policy goes on to the renewal, unless it is archived: that of the cover that ends last.
+    # From the contract of the cover that ends last: whether new installations are included, and a special SLA policy
+    # unless that is archived.
     last = max(found.values(), key=lambda e: (e.ends_on, e.entitlement_id))
     if last.agreement_id:
+        agreement.includes_new_installations = db.scalar(
+            select(Agreement.includes_new_installations).where(Agreement.id == last.agreement_id))
         policy_id = db.scalar(select(SlaPolicy.id).join(Agreement, Agreement.sla_policy_id == SlaPolicy.id)
                               .where(Agreement.id == last.agreement_id, SlaPolicy.archived_at.is_(None))
                               .with_for_update(read=True, of=SlaPolicy))
         if policy_id:
             agreement.sla_policy_id = policy_id
-            db.flush()
+        db.flush()
     return agreement
