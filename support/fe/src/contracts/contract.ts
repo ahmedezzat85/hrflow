@@ -44,7 +44,7 @@ export function periodText(start: string | null, end: string | null): string {
 }
 
 /** The terms of a contract, on its page and in its quick view. `client`: the id to link a name to. */
-export function contractFacts(c: ContractPage): { label: string; value: string; client?: string | null; wide?: boolean }[] {
+export function contractFacts(c: ContractPage): { label: string; value: string; client?: string | null; wide?: boolean; sla?: boolean }[] {
   const closed = c.status === "lost" || c.status === "cancelled";
   const person = (id: string | null, name: string | null) =>
     name ?? t(id ? "contractPage.unknownName" : "contractPage.notSet");
@@ -59,7 +59,7 @@ export function contractFacts(c: ContractPage): { label: string; value: string; 
            value: c.follow_up_on ? dateText(c.follow_up_on, "long") : t("contractPage.notSet") }]
       : []),
     ...(["proposed", "agreed", "active"].includes(c.status)
-      ? [{ label: t("contractPage.sla"), value: c.sla_policy_name ?? t("contractPage.notSet") }]
+      ? [{ label: t("contractPage.sla"), value: c.sla_policy_name ?? t("contractPage.notSet"), sla: true }]
       : []),
     ...(closed && c.closed_reason && c.closed_on
       ? [{ label: t("contractPage.why"), wide: true,

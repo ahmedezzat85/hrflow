@@ -20,6 +20,7 @@ import FollowUpForm from "./FollowUpForm.vue";
 import NewContract from "./NewContract.vue";
 import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
+import PolicyDialog from "./sla/PolicyDialog.vue";
 
 const route = useRoute();
 const session = useSession();
@@ -31,10 +32,16 @@ const followUpForm = ref<InstanceType<typeof FollowUpForm> | null>(null);
 const dealForm = ref<InstanceType<typeof NewContract> | null>(null);
 const dealSaved = ref(false);
 const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
+const policyNow = ref(""); // the policy just chosen, said above the page
+const policyForm = ref<InstanceType<typeof PolicyDialog> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
-const done = (step: Step) => (notice.value = step === "lost" ? null : step);
+const mayChoose = computed(() => session.person?.permissions.has("contracts.sla.manage") ?? false);
+function done(step: Step): void {
+  policyNow.value = "";
+  notice.value = step === "lost" ? null : step;
+}
 // A proposed deal's products and price; the form reads the client, so it needs that right too.
 // The window stays when someone else moved the deal on meanwhile, so that its answer is seen.
 const mayFillDeals = computed(() => mayWrite.value && (session.person?.permissions.has("contracts.client.read") ?? false));
@@ -42,6 +49,7 @@ const mayEditTerms = computed(() => mayFillDeals.value && contract.value?.status
 function editTerms(): void {
   dealSaved.value = false;
   notice.value = null;
+  policyNow.value = "";
   if (contract.value) void dealForm.value?.openDeal(contract.value);
 }
 async function dealTried(saved: boolean): Promise<void> {
@@ -50,11 +58,18 @@ async function dealTried(saved: boolean): Promise<void> {
   dealSaved.value = true;
   if (!now) state.value = "error";
 }
+// The whole page is read again, with nothing to press until it is here: the new version must never sit on old terms,
+// which someone else may have changed (a price, then agreed without being seen).
+function chose(now: { name: string }): void {
+  void load();
+  policyNow.value = now.name;
+}
 
 async function load(): Promise<void> {
   const mine = ++asked;
   const id = route.params.id as string;
   notice.value = null;
+  policyNow.value = "";
   dealSaved.value = false;
   state.value = "loading";
   let data: ContractPage | undefined;
@@ -223,6 +238,18 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         :refresh="refresh"
         @unread="state = 'error'"
       />
+      <div
+        v-if="policyNow"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink wrap-anywhere"
+      >
+        <p class="font-semibold">
+          {{ t("contractPolicy.saved") }}
+        </p>
+        <p class="text-sm">
+          {{ t("contractPolicy.savedText", { name: policyNow }) }}
+        </p>
+      </div>
 
       <CoverState
         class="mt-4"
@@ -248,6 +275,17 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
               <bdi>{{ fact.value }}</bdi>
             </RouterLink>
             <bdi v-else>{{ fact.value }}</bdi>
+            <template v-if="fact.sla && mayChoose">
+              <span aria-hidden="true"> · </span>
+              <button
+                type="button"
+                class="link"
+                :aria-label="t('contractPolicy.changeLabel')"
+                @click="policyForm?.open()"
+              >
+                {{ t("contractPolicy.change") }}
+              </button>
+            </template>
           </dd>
         </div>
       </dl>
@@ -272,6 +310,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           :history="contract.history"
         />
       </div>
+      <PolicyDialog
+        v-if="mayChoose"
+        :key="`policy-${contract.id}`"
+        ref="policyForm"
+        :agreement-id="contract.id"
+        :where="`${contract.number} · ${contract.client_name}`"
+        @saved="chose"
+      />
       <template v-if="mayWrite">
         <DealStep
           :key="`step-${contract.id}`"
