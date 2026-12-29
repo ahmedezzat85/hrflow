@@ -254,6 +254,7 @@ SIGNED_IN_ANSWERS = {
     "/api/dashboard/contracts": 200,
     "/api/desk/products": 200,
     "/api/desk/products/{product_id}/releases": 404,  # no such product here
+    "/api/desk/sites/{site_id}/systems": 404,  # no such site here
     "/api/agreements/clients": 200,
     "/api/grace": 403,  # these two need the release right, which the person here lacks
     "/api/manager-decisions": 403,

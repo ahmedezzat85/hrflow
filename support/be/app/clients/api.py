@@ -13,7 +13,7 @@ from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, Na
 from app.clients.moving import MODELS as MOVE_MODELS
 from app.clients.moving import (MoveClient, MoveSite, Seen, lines_bought_through, lock_for_move, move_client,
                                 move_records, seen_records)
-from app.clients.places import Place, archived_ids, client_names, places, site_names
+from app.clients.places import Place, SiteAt, archived_ids, client_names, places, products_at, site_at, site_names
 from app.clients.product_lines import line_for, line_now, seen_line, set_installed_on
 from app.clients.product_routes import router as product_router
 from app.clients.products import SupportedProduct, supported_product, supported_products
@@ -26,7 +26,7 @@ from app.clients.search import ClientSummary, find_clients, ids_matching, mark_o
 from app.clients.similar import find_similar, find_similar_names
 
 __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient",
-           "MoveSite", "NamedClient", "PageStamp", "Place", "ProductRefused", "RecordChanged", "Seen", "SupportedProduct",
+           "MoveSite", "NamedClient", "PageStamp", "Place", "ProductRefused", "RecordChanged", "Seen", "SiteAt", "SupportedProduct",
            "UnknownClient",
            "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
            "clients_named", "cover_lines", "distributor_router", "find_clients", "find_similar",
@@ -34,7 +34,7 @@ __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProd
            "import_client", "import_product", "import_site", "line_clients", "line_for", "line_ids_counting_at",
            "line_now", "lines_at",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
-           "move_records", "page_stamp", "places", "product_router", "products_named", "record_router", "router",
+           "move_records", "page_stamp", "places", "product_router", "products_at", "site_at", "products_named", "record_router", "router",
            "seen_line", "seen_records", "set_guard", "set_installed_on", "site_names", "site_time_zones", "site_zone",
            "supported_product", "supported_products",
            "sites_of", "summaries", "time_zones"]

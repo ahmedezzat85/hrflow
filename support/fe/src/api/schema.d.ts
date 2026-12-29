@@ -1080,6 +1080,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/sites/{site_id}/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Systems */
+        get: operations["read_systems_api_desk_sites__site_id__systems_get"];
+        put?: never;
+        /**
+         * Add System
+         * @description The same id again answers with the system already added.
+         */
+        post: operations["add_system_api_desk_sites__site_id__systems_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/systems/{system_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename System */
+        put: operations["rename_system_api_desk_systems__system_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/systems/{system_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire System
+         * @description No longer in use, from today at the site.
+         */
+        post: operations["retire_system_api_desk_systems__system_id__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -1750,6 +1808,17 @@ export interface components {
             options: components["schemas"]["Option"][];
             /** Rows */
             rows: number[];
+        };
+        /** ChoosableProduct */
+        ChoosableProduct: {
+            /** At Site */
+            at_site: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Releases */
+            releases: components["schemas"]["VersionChoice"][];
         };
         /** ChosenLine */
         ChosenLine: {
@@ -2775,6 +2844,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** LastChange */
+        LastChange: {
+            /** By */
+            by: string | null;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
         /** Line */
         Line: {
             /** End Date */
@@ -3329,6 +3408,28 @@ export interface components {
             note: string;
             /** Time Zone */
             time_zone: string;
+        };
+        /** NewSystem */
+        NewSystem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installed On */
+            installed_on?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Product Id */
+            product_id: string;
+            /**
+             * Release Id
+             * @default
+             */
+            release_id: string;
         };
         /** NotRenewing */
         NotRenewing: {
@@ -3993,6 +4094,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** SiteSystems */
+        SiteSystems: {
+            /** Products */
+            products: components["schemas"]["ChoosableProduct"][];
+            /** Systems */
+            systems: components["schemas"]["System"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
         /** Sla */
         Sla: {
             /** Archived Names */
@@ -4021,6 +4134,71 @@ export interface components {
              * @enum {string}
              */
             state: "covered" | "ending" | "waiting" | "none";
+        };
+        /** System */
+        System: {
+            /** Behind */
+            behind: boolean | null;
+            cover: components["schemas"]["SystemCover"];
+            /** Fault */
+            fault: string | null;
+            /** Id */
+            id: string;
+            last_change: components["schemas"]["LastChange"] | null;
+            /** Last Checked */
+            last_checked: string | null;
+            /** Name */
+            name: string | null;
+            /** No Longer In Use Since */
+            no_longer_in_use_since: string | null;
+            /** Number */
+            number: string | null;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Release State */
+            release_state: ("normal" | "known_fault" | "unsupported") | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SystemCover
+         * @description The cover answer of the system's product line today, as on the client's page.
+         */
+        SystemCover: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Covered Until */
+            covered_until: string | null;
+            /** Ended On */
+            ended_on: string | null;
+            /** In Subscription */
+            in_subscription: boolean;
+            /** Kind */
+            kind: string | null;
+            /** Line Id */
+            line_id: string;
+            /** Reason Code */
+            reason_code: string;
+            /** Refused On */
+            refused_on: string | null;
+            /** Result */
+            result: string;
+            /** Starts On */
+            starts_on: string | null;
+        };
+        /** SystemName */
+        SystemName: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Version */
+            version: number;
         };
         /** TakenOff */
         TakenOff: {
@@ -4090,6 +4268,15 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionChoice */
+        VersionChoice: {
+            /** Current */
+            current: boolean;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
         };
         /** VersionProduct */
         VersionProduct: {
@@ -6614,6 +6801,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductVersions"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_systems_api_desk_sites__site_id__systems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSystems"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_system_api_desk_sites__site_id__systems_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSystem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSystems"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_system_api_desk_systems__system_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSystems"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_system_api_desk_systems__system_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSystems"];
                 };
             };
             /** @description Conflict */

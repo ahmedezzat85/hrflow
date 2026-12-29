@@ -551,6 +551,37 @@
         "title": "Choice",
         "type": "object"
       },
+      "ChoosableProduct": {
+        "properties": {
+          "at_site": {
+            "title": "At Site",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/VersionChoice"
+            },
+            "title": "Releases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "at_site",
+          "releases"
+        ],
+        "title": "ChoosableProduct",
+        "type": "object"
+      },
       "ChosenLine": {
         "additionalProperties": false,
         "properties": {
@@ -3583,6 +3614,32 @@
         "title": "KeepWaiting",
         "type": "object"
       },
+      "LastChange": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "by"
+        ],
+        "title": "LastChange",
+        "type": "object"
+      },
       "Line": {
         "properties": {
           "end_date": {
@@ -5041,6 +5098,50 @@
           "id"
         ],
         "title": "NewSite",
+        "type": "object"
+      },
+      "NewSystem": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "maxLength": 36,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "release_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Release Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "product_id"
+        ],
+        "title": "NewSystem",
         "type": "object"
       },
       "NotRenewing": {
@@ -7117,6 +7218,36 @@
         "title": "SiteStamp",
         "type": "object"
       },
+      "SiteSystems": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ChoosableProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/System"
+            },
+            "title": "Systems",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "systems",
+          "products"
+        ],
+        "title": "SiteSystems",
+        "type": "object"
+      },
       "Sla": {
         "properties": {
           "archived_names": {
@@ -7216,6 +7347,278 @@
           "days"
         ],
         "title": "Standing",
+        "type": "object"
+      },
+      "System": {
+        "properties": {
+          "behind": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behind"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/SystemCover"
+          },
+          "fault": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_checked": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "no_longer_in_use_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Longer In Use Since"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "release_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "known_fault",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release State"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "product_id",
+          "product_name",
+          "name",
+          "number",
+          "behind",
+          "release_state",
+          "fault",
+          "cover",
+          "last_change",
+          "last_checked",
+          "no_longer_in_use_since",
+          "version"
+        ],
+        "title": "System",
+        "type": "object"
+      },
+      "SystemCover": {
+        "description": "The cover answer of the system's product line today, as on the client's page.",
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "covered_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered Until"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          },
+          "in_subscription": {
+            "title": "In Subscription",
+            "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "refused_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused On"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          }
+        },
+        "required": [
+          "line_id",
+          "result",
+          "reason_code",
+          "kind",
+          "agreement_id",
+          "agreement_number",
+          "covered_until",
+          "starts_on",
+          "ended_on",
+          "refused_on",
+          "in_subscription"
+        ],
+        "title": "SystemCover",
+        "type": "object"
+      },
+      "SystemName": {
+        "properties": {
+          "name": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "SystemName",
         "type": "object"
       },
       "TakenOff": {
@@ -7395,6 +7798,29 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionChoice": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "current"
+        ],
+        "title": "VersionChoice",
         "type": "object"
       },
       "VersionProduct": {
@@ -10925,6 +11351,212 @@
           }
         },
         "summary": "Remove Release"
+      }
+    },
+    "/api/desk/sites/{site_id}/systems": {
+      "get": {
+        "operationId": "read_systems_api_desk_sites__site_id__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Systems"
+      },
+      "post": {
+        "description": "The same id again answers with the system already added.",
+        "operationId": "add_system_api_desk_sites__site_id__systems_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add System"
+      }
+    },
+    "/api/desk/systems/{system_id}": {
+      "put": {
+        "operationId": "rename_system_api_desk_systems__system_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename System"
+      }
+    },
+    "/api/desk/systems/{system_id}/retire": {
+      "post": {
+        "description": "No longer in use, from today at the site.",
+        "operationId": "retire_system_api_desk_systems__system_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire System"
       }
     },
     "/api/distributors": {

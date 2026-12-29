@@ -381,7 +381,9 @@ test.describe("the client page", () => {
   test("one site is not shown; an archived client says who and when; an unknown one is not found", async ({ page }) => {
     const seen = await answer(page);
     await page.goto(`/contracts/clients/${OLIVE.id}`);
-    await expect(page.getByTestId("client-page")).not.toContainText("Main site");
+    // The name of the one site shows only as the way into its systems (SYS-2a).
+    await expect(page.getByText("Main site")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Systems at Main site" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sites" })).toHaveCount(0);
     await page.route(`**/api/clients/${OLIVE.id}`, (route) =>
       json(route, pageOf(OLIVE, { archived_at: "2026-12-28T10:00:00Z", archived_by: "Omar Example", contacts: [] })));
