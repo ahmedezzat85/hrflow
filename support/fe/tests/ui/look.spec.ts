@@ -2,6 +2,7 @@
 // 1440px, on the built pages. The API is answered here with made-up data.
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
+import { answerCover } from "./cover-mock";
 import { unlike } from "./look";
 import { THEMES, unreadable, useTheme, type Theme } from "./readable";
 import { sessionFor } from "./roles";
@@ -23,6 +24,12 @@ const PRODUCTS = [
   { id: "2", name: "Example Worklist", code: "EX-2", is_supported: false, included_in_subscription: false, invoice_as: null, version: 1 },
 ];
 
+const COVER = {
+  day: "2027-01-05", billed_to: ["Sample Trade"],
+  lines: [{ line_id: "l1", result: "covered", reason_code: "active", kind: "annual", agreement_number: "CT-2027-001", covered_until: "2027-12-31", starts_on: "2027-01-01", ended_on: null, refused_on: null }],
+  contracts: [{ id: "k1", number: "CT-2027-001", start_date: "2027-01-01", end_date: "2027-12-31", status: "active", sites: ["Main site"] }],
+};
+
 const json = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -30,6 +37,7 @@ async function open(page: Page, theme: Theme, path: string): Promise<void> {
   const session = sessionFor("agent");
   const permissions = [...new Set([...session.permissions, "contracts.client.read", "contracts.client.write", "contracts.settings.manage"])];
   await useTheme(page, theme);
+  await answerCover(page, () => COVER);
   await page.route("**/api/session", (r) => json(r, { ...session, permissions }));
   await page.route("**/api/time-zones", (r) => json(r, [{ id: "Africa/Cairo", offset_minutes: 120 }]));
   await page.route("**/api/products", (r) => json(r, { products: PRODUCTS }));
@@ -141,7 +149,7 @@ for (const theme of THEMES) {
       await arabic(main.getByText(ARABIC));
       await arabic(main.getByText("د. منى المثال"));
       expect(await font(main.locator("h2 > bdi"))).toBe("Sora 17px 700");
-      expect(await main.locator("section").count()).toBe(5);
+      expect(await main.locator("section").count()).toBe(6);
       for (const section of await main.locator("section").all()) await card(section);
       for (const title of await main.locator("h3, h4").all()) expect(await font(title)).toBe("Sora 16px 700");
       expect(await font(main.locator("li > span").nth(1))).toMatch(/^Inter 13.5px /);

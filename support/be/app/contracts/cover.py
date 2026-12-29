@@ -188,14 +188,15 @@ def _refusals(db: Session, found: list[Cover]) -> dict[str, dt.datetime]:
 
 
 def check_cover_many(db: Session, client_product_ids, day: dt.date | None = None,
-                     work_kind: str = "problem") -> dict[str, CoverAnswer]:
-    """The answer for each product line, by id. `day` empty: today at each line's site. Changes nothing. The number of
+                     work_kind: str = "problem", at: dt.datetime | None = None) -> dict[str, CoverAnswer]:
+    """The answer for each product line, by id. `day` empty: today at each line's site, at the instant `at` when one is
+    given. Changes nothing. The number of
     queries does not grow with the number of lines. An unknown id raises UnknownLine."""
-    return _answers(db, client_product_ids, day, work_kind)[1]
+    return _answers(db, client_product_ids, day, work_kind, at)[1]
 
 
-def _answers(db: Session, client_product_ids, day: dt.date | None,
-             work_kind: str) -> tuple[dict[str, clients.CoverLine], dict[str, CoverAnswer]]:
+def _answers(db: Session, client_product_ids, day: dt.date | None, work_kind: str,
+             at: dt.datetime | None = None) -> tuple[dict[str, clients.CoverLine], dict[str, CoverAnswer]]:
     """The lines as read, and the answer for each."""
     if work_kind not in WORK_KINDS:
         raise ValueError(f"not a kind of work: {work_kind}")
@@ -209,7 +210,7 @@ def _answers(db: Session, client_product_ids, day: dt.date | None,
     for cover in found:
         by_line.setdefault(cover.row.client_product_id, []).append(cover)
     return lines, {line.id: judge(line, [c for member in line.family for c in by_line.get(member, ())],
-                                  day or today_in(line.time_zone), work_kind, refused)
+                                  day or today_in(line.time_zone, at), work_kind, refused)
                    for line in lines.values()}
 
 

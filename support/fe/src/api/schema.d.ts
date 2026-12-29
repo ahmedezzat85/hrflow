@@ -698,6 +698,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/clients/{client_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Client Cover
+         * @description Is each product of the client covered today. The contracts, their numbers and who is billed only for a person
+         *     who may read contracts, in either app.
+         */
+        get: operations["read_client_cover_api_contracts_clients__client_id__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contracts/direct-cover": {
         parameters: {
             query?: never;
@@ -1671,6 +1692,18 @@ export interface components {
              */
             start_date: string;
         };
+        /** ClientCover */
+        ClientCover: {
+            /** Billed To */
+            billed_to: string[];
+            /** Contracts */
+            contracts: components["schemas"]["ContractRow"][];
+            /** Day */
+            day: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineCover"][];
+            of: components["schemas"]["PageStamp"];
+        };
         /**
          * ClientDetails
          * @description Every detail of the client, not only the changed ones. Only the name is required.
@@ -1978,6 +2011,23 @@ export interface components {
             policy_id: string;
             /** Version */
             version: number;
+        };
+        /** ContractRow */
+        ContractRow: {
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Never Released On */
+            never_released_on: string | null;
+            /** Number */
+            number: string;
+            /** Sites */
+            sites: string[];
+            /** Start Date */
+            start_date: string | null;
+            /** Status */
+            status: string;
         };
         /** CoverChange */
         CoverChange: {
@@ -2569,6 +2619,38 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** LineCover */
+        LineCover: {
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Covered Until */
+            covered_until: string | null;
+            /** Ended On */
+            ended_on: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Line Id */
+            line_id: string;
+            /** Reason Code */
+            reason_code: string;
+            /** Refused On */
+            refused_on: string | null;
+            /** Result */
+            result: string;
+            /** Starts On */
+            starts_on: string | null;
+        };
+        /** LineStamp */
+        LineStamp: {
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+            /** Version */
+            version: number;
+        };
         /** LineSuggestion */
         LineSuggestion: {
             /** Amount */
@@ -3055,6 +3137,15 @@ export interface components {
             me: string;
             /** People */
             people: components["schemas"]["OwnerChoice"][];
+        };
+        /** PageStamp */
+        PageStamp: {
+            /** Client Version */
+            client_version: number;
+            /** Lines */
+            lines: components["schemas"]["LineStamp"][];
+            /** Sites */
+            sites: components["schemas"]["SiteStamp"][];
         };
         /** Party */
         Party: {
@@ -3546,6 +3637,13 @@ export interface components {
             note: string;
             /** Time Zone */
             time_zone: string;
+            /** Version */
+            version: number;
+        };
+        /** SiteStamp */
+        SiteStamp: {
+            /** Id */
+            id: string;
             /** Version */
             version: number;
         };
@@ -5364,6 +5462,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_client_cover_api_contracts_clients__client_id__cover_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCover"];
                 };
             };
             /** @description Validation Error */

@@ -724,6 +724,55 @@
         "title": "Clash",
         "type": "object"
       },
+      "ClientCover": {
+        "properties": {
+          "billed_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Billed To",
+            "type": "array"
+          },
+          "contracts": {
+            "items": {
+              "$ref": "#/components/schemas/ContractRow"
+            },
+            "title": "Contracts",
+            "type": "array"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineCover"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "of": {
+            "$ref": "#/components/schemas/PageStamp"
+          }
+        },
+        "required": [
+          "day",
+          "lines",
+          "contracts",
+          "billed_to",
+          "of"
+        ],
+        "title": "ClientCover",
+        "type": "object"
+      },
       "ClientDetails": {
         "description": "Every detail of the client, not only the changed ones. Only the name is required.",
         "properties": {
@@ -1682,6 +1731,76 @@
           "choices"
         ],
         "title": "ContractPolicy",
+        "type": "object"
+      },
+      "ContractRow": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "never_released_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Never Released On"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "start_date",
+          "end_date",
+          "status",
+          "sites",
+          "never_released_on"
+        ],
+        "title": "ContractRow",
         "type": "object"
       },
       "CoverChange": {
@@ -3301,6 +3420,133 @@
         "title": "LineChange",
         "type": "object"
       },
+      "LineCover": {
+        "properties": {
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "covered_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered Until"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "refused_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused On"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          }
+        },
+        "required": [
+          "line_id",
+          "result",
+          "reason_code",
+          "kind",
+          "agreement_number",
+          "covered_until",
+          "starts_on",
+          "ended_on",
+          "refused_on"
+        ],
+        "title": "LineCover",
+        "type": "object"
+      },
+      "LineStamp": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "site_id",
+          "product_id"
+        ],
+        "title": "LineStamp",
+        "type": "object"
+      },
       "LineSuggestion": {
         "properties": {
           "amount": {
@@ -4576,6 +4822,35 @@
           "people"
         ],
         "title": "OwnerChoices",
+        "type": "object"
+      },
+      "PageStamp": {
+        "properties": {
+          "client_version": {
+            "title": "Client Version",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineStamp"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteStamp"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_version",
+          "sites",
+          "lines"
+        ],
+        "title": "PageStamp",
         "type": "object"
       },
       "Party": {
@@ -6130,6 +6405,24 @@
           "time_zone"
         ],
         "title": "SiteChange",
+        "type": "object"
+      },
+      "SiteStamp": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "SiteStamp",
         "type": "object"
       },
       "Sla": {
@@ -8885,6 +9178,46 @@
           }
         },
         "summary": "Archive Site"
+      }
+    },
+    "/api/contracts/clients/{client_id}/cover": {
+      "get": {
+        "description": "Is each product of the client covered today. The contracts, their numbers and who is billed only for a person\nwho may read contracts, in either app.",
+        "operationId": "read_client_cover_api_contracts_clients__client_id__cover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Client Cover"
       }
     },
     "/api/contracts/direct-cover": {
