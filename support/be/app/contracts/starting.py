@@ -105,9 +105,12 @@ def _standing_active(db: Session, line_ids: set[str]) -> list[Entitlement]:
         Entitlement.kind.in_(STANDING_KINDS)).order_by(Entitlement.covered_from, Entitlement.id)))
 
 
-def cap_graces(db: Session, line_ids) -> None:
+def cap_graces(db: Session, line_ids, given_before: dict[str, dt.date] | None = None) -> None:
     """The same rule for cover that did not start through `start_cover`: at these product lines, grace ends where
-    standing cover that is active begins, whichever of the two was saved first. The caller holds the client's lock."""
+    standing cover that is active begins, whichever of the two was saved first. The caller holds the client's lock.
+
+    `given_before`: for a site, the day from which cover elsewhere counts there (a join, CON-12). Days before it of a
+    grace that was given stay as they were."""
     lines = clients.cover_lines(db, set(line_ids))
     family = {member for line in lines.values() for member in line.family}
     saved = _standing_active(db, family)
@@ -115,10 +118,18 @@ def cap_graces(db: Session, line_ids) -> None:
         Entitlement.client_product_id.in_(family), Entitlement.kind == "grace", Entitlement.status != "cancelled")
         .order_by(Entitlement.id).with_for_update()).all()
     asked = _asked_about(graces)
+    had = {grace.id: grace.capped_on for grace in graces}
     for line in lines.values():
         for renewal in saved:
             if renewal.client_product_id in line.family:
                 cap_grace(graces, line, renewal)
+        if given_before and (day := given_before.get(line.counts_at)):
+            for grace in graces:
+                if (grace.status == "active" and grace.client_product_id in line.family
+                        and grace.capped_on != had[grace.id]):
+                    before = day - dt.timedelta(days=1)
+                    over = min(grace.end_date, had[grace.id] or dt.date.max) < before
+                    grace.capped_on = had[grace.id] if over else max(grace.capped_on, before)
     db.flush()
     _ask_again(db, graces, asked)
 

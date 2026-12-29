@@ -1,6 +1,7 @@
 """CON-9b: answering what an import left waiting, through the API. Made-up clients and products only."""
 import datetime as dt
 import uuid
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import event, select
@@ -442,7 +443,7 @@ def test_an_imported_row_moved_to_another_client_is_asked_again(db, app, hrflow,
     assert _send(manager, new, how).status_code == 200
 
 
-def _joined(db, app, hrflow, officer, manager, client, row) -> tuple[dict, dict]:  # noqa: F811
+def _joined(db, app, hrflow, officer, manager, client, row, before=None) -> tuple[dict, dict]:  # noqa: F811
     """An imported row's client is moved into `client`, its site into the main site there. The request before and after."""
     _import(officer, row)
     [old] = _waiting(manager)
@@ -451,6 +452,8 @@ def _joined(db, app, hrflow, officer, manager, client, row) -> tuple[dict, dict]
     db.commit()
     duplicate = db.get(Client, old["client_id"])
     [theirs] = db.scalars(select(ClientSite.id).where(ClientSite.client_id == duplicate.id)).all()
+    if before:
+        before(theirs)
     _ok(_move(mover, duplicate, client, [(theirs, client.main_site)]))
     [new] = _waiting(manager)
     return old, new
@@ -487,3 +490,105 @@ def test_a_joined_row_whose_line_was_removed_since_can_only_be_refused(db, app, 
     refused = _send(manager, listed, "accept")
     assert (refused.status_code, refused.json()["detail"]) == (422, "request is out of date")
     assert _send(manager, listed, "refuse").status_code == 200
+
+
+def _removed(db, site_id) -> None:  # noqa: F811
+    """The product line of a site is removed, behind the guard's back."""
+    line = db.scalars(select(ClientProduct).where(ClientProduct.site_id == site_id,
+                                                  ClientProduct.archived_at.is_(None))).one()
+    line.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+
+
+def _right_line(db, client, pacs) -> ClientProduct:  # noqa: F811
+    line = ClientProduct(id=str(uuid.uuid4()), client_id=client.id, site_id=client.main_site, product_id=pacs)
+    db.add(line)
+    db.commit()
+    return line
+
+
+@pytest.mark.parametrize("has_line", (False, True))
+def test_a_line_removed_before_the_join_stays_removed(db, app, hrflow, officer, manager, pacs, client,  # noqa: F811
+                                                      has_line):
+    if has_line:
+        _right_line(db, client, pacs)  # the right site has the product in use all along
+    _old, new = _joined(db, app, hrflow, officer, manager, client, _free(), before=lambda site: _removed(db, site))
+    assert new["out_of_date"]
+    assert _send(manager, new, "accept").status_code == 422
+    assert _send(manager, new, "refuse").status_code == 200
+
+
+@pytest.mark.parametrize("removed", (False, True))
+def test_two_joins_need_a_line_at_every_step(db, app, hrflow, officer, manager, pacs, client, removed):  # noqa: F811
+    _joined(db, app, hrflow, officer, manager, client, _free())
+    third = Client(id=str(uuid.uuid4()), name="Third Clinic")
+    site = ClientSite(id=str(uuid.uuid4()), client_id=third.id, name="Only site")
+    db.add(third)
+    db.flush()
+    db.add(site)
+    db.commit()
+    if removed:  # from the site in the middle, before it is joined on
+        _removed(db, client.main_site)
+    mover = _signed_in(app, hrflow, MOVER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13e"})
+    _ok(_move(mover, client, third, [(client.main_site, site.id)]))
+    [listed] = _waiting(manager)
+    assert listed["out_of_date"] is removed
+    assert _send(manager, listed, "accept").status_code == (422 if removed else 200)
+
+
+def _renewal(db, line, start) -> Entitlement:  # noqa: F811
+    cover_ = Entitlement(client_product_id=line.id, site_id=line.site_id, product_id=line.product_id,
+                         guard_site_id=line.site_id, kind="cloud", start_date=start, status="active",
+                         covered_from=start, created_by="u-1001")
+    db.add(cover_)
+    db.commit()
+    return cover_
+
+
+def _the_grace(db) -> Entitlement:  # noqa: F811
+    db.expire_all()
+    return db.scalars(select(Entitlement).where(Entitlement.kind == "grace")).one()
+
+
+def test_a_join_keeps_the_shorter_grace_it_lists(db, app, hrflow, officer, manager, pacs, client):  # noqa: F811
+    renewal = _renewal(db, _right_line(db, client, pacs), dt.date(2026, 12, 29))
+    _old, new = _joined(db, app, hrflow, officer, manager, client, _grace())
+    assert [line["end_date"] for line in new["lines"]] == ["2026-12-28"] and not new["out_of_date"]
+    assert _the_grace(db).capped_on == dt.date(2026, 12, 28)
+    renewal.status, renewal.cancel_kind = "cancelled", "refused"
+    db.commit()
+    [listed] = _waiting(manager)
+    assert [line["end_date"] for line in listed["lines"]] == ["2026-12-28"]  # grace never comes back
+    assert _send(manager, listed, "accept").status_code == 200
+    assert _the_grace(db).capped_on == dt.date(2026, 12, 28)
+
+
+@pytest.mark.parametrize("how", ("accept", "refuse"))
+def test_an_answer_on_another_last_day_of_grace_is_not_taken(db, officer, manager, pacs, how):  # noqa: F811
+    _import(officer, _grace())
+    [request] = _waiting(manager)
+    line = db.scalars(select(ClientProduct)).one()
+    _renewal(db, line, dt.date(2026, 12, 29))  # nothing told the request
+    answer = _send(manager, request, how)
+    assert answer.status_code == 409, answer.text
+    assert _the_grace(db).status == "pending_approval"
+    [listed] = _waiting(manager)
+    assert _send(manager, listed, how).status_code == 200
+
+
+def test_a_join_leaves_the_days_of_a_grace_already_given(db, app, hrflow, officer, manager, pacs,  # noqa: F811
+                                                         client):  # noqa: F811
+    _renewal(db, _right_line(db, client, pacs), dt.date(2026, 1, 1))
+
+    _import(officer, _grace())
+    [request] = _waiting(manager)
+    duplicate = db.get(Client, request["client_id"])
+    [theirs] = db.scalars(select(ClientSite.id).where(ClientSite.client_id == duplicate.id)).all()
+    assert _send(manager, request, "accept").status_code == 200
+    db.get(ClientSite, client.main_site).name = "Head office"
+    db.commit()
+    mover = _signed_in(app, hrflow, MOVER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13d"})
+    _ok(_move(mover, duplicate, client, [(theirs, client.main_site)]))
+    yesterday = dt.datetime.now(ZoneInfo("Africa/Cairo")).date() - dt.timedelta(days=1)
+    end = dt.date(2026, 12, 30)
+    assert _the_grace(db).capped_on == (yesterday if yesterday <= end else None)

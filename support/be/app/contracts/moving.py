@@ -24,7 +24,7 @@ from app.clients import api as clients
 from app.contracts import events
 from app.contracts.cover import DayChanged, today_in
 from app.contracts.models import REQUEST_KINDS, STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event
-from app.contracts.starting import ask_again
+from app.contracts.starting import ask_again, cap_graces
 
 SITE_UNKNOWN = "unknown site"  # fixed texts the screens know
 SAME_CLIENT = "same client"
@@ -276,6 +276,9 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
                 agreement.billed_to_id = right_id
         db.flush()
         clients.move_records(db, duplicate_id, right_id, days)
+        # Both sides now count at one place: cover there replaces grace from now, and a grace that waits for a manager
+        # and gets shorter is asked again.
+        cap_graces(db, set(moved), given_before=dict(days.values()))
     if days != _days(right, joins):  # midnight passed at a site while saving: nothing is committed yet
         raise DayChanged
     return right_id

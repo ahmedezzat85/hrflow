@@ -58,11 +58,29 @@ def archived_among(db: Session, line_ids) -> set[str]:
 
 
 def gone_among(db: Session, lines: dict[str, CoverLine]) -> set[str]:
-    """Which of these lines can take no more cover: archived, or of an archived client. A line left behind at a joined
-    site (CON-12) is not gone while its product has a line in use where it counts today."""
-    gone = archived_among(db, {member for line in lines.values() for member in (line.id, *line.family)})
-    return {line.id for line in lines.values()
-            if line.id in gone and (line.counts_at == line.site_id or gone.issuperset(line.family))}
+    """Which of these lines can take no more cover: archived, or of an archived client. Except a line that joining its
+    site retired (CON-12: at the same moment as the site), when its product has such a line or one in use at the site it
+    was joined into, and so on up to the site that counts today. A line removed before the join stays removed."""
+    ids = {member for line in lines.values() for member in (line.id, *line.family)}
+    found = db.execute(select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id,
+                              ClientProduct.archived_at, ClientSite.merged_into_id,
+                              ClientSite.archived_at.label("site_archived_at"),
+                              Client.archived_at.label("client_archived_at"))
+                       .join(ClientSite, ClientSite.id == ClientProduct.site_id)
+                       .join(Client, Client.id == ClientProduct.client_id).where(ClientProduct.id.in_(ids))).all()
+    at: dict[tuple[str, str], list] = {}
+    for row in found:
+        at.setdefault((row.site_id, row.product_id), []).append(row)
+
+    def usable(row) -> bool:
+        if row.client_archived_at is not None:
+            return False
+        if row.archived_at is None:
+            return True
+        return (row.merged_into_id is not None and row.archived_at == row.site_archived_at
+                and any(usable(after) for after in at.get((row.merged_into_id, row.product_id), ())))
+
+    return {row.id for row in found if row.id in lines and not usable(row)}
 
 
 def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:

@@ -108,8 +108,10 @@ def _if_refused(target: ManagerRequestTarget, term: Entitlement, archived: set[s
     return "kept" if _unchanged(target, term, archived) and term.end_date < today else "cancelled"
 
 
-def _seen(request_id: str, outcomes: dict[str, str]) -> str:
-    said = [request_id, *(f"{term}:{outcomes[term]}" for term in sorted(outcomes))]
+def _seen(request_id: str, outcomes: dict[str, str], ends: dict[str, dt.date]) -> str:
+    """Of what the list says: what refusing does with each term, and the last day accepting gives each grace."""
+    said = [request_id, *(f"{term}:{outcomes[term]}" for term in sorted(outcomes)),
+            *(f"{grace}:{ends[grace]}" for grace in sorted(ends))]
     return hashlib.sha256(",".join(said).encode()).hexdigest()
 
 
@@ -157,7 +159,7 @@ def waiting(db: Session) -> list[Request]:
         listed.append(Request(
             request.id, request.version, request.kind, client_id, client_names[client_id], request.agreement_id,
             numbers.get(request.agreement_id), request.reason, names.get(request.asked_by), request.asked_at,
-            not _holds(named, archived), _seen(request.id, outcomes), lines))
+            not _holds(named, archived), _seen(request.id, outcomes, last_days), lines))
     return listed
 
 
@@ -205,7 +207,9 @@ def answer(db: Session, request_id: str, version: int, seen: str, reason: str, *
                 zone = lines[cover.client_product_id].time_zone
                 days.setdefault(zone, today_in(zone))
                 outcomes[cover.id] = _if_refused(target, cover, archived, days[zone])
-    if seen != _seen(request.id, outcomes):  # either answer is given on what the list showed
+    graces = [cover for _, cover in named if cover.kind == "grace"]
+    ends = grace_last_days(db, graces, [cover for _, cover in named if cover.kind != "grace"])
+    if seen != _seen(request.id, outcomes, ends):  # either answer is given on what the list showed
         raise SeenChanged
     if accept:
         started = pending
