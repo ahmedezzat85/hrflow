@@ -303,7 +303,15 @@
       const bankId = recordedTxId ? null : field("bank_account_id");
       const createBill = !recordedTxId && ["true", "1"].includes(String(field("create_bill")));
       const payingAccount = bankId ? (FinanceMockState.accounts || []).find((a) => a.id === parseInt(bankId, 10)) : null;
-      if (payingAccount && String(field("confirm_duplicate")) !== "true") _refuseRecordedPayment(sub, payingAccount, amount, billingDate);
+      if (payingAccount && String(field("confirm_duplicate")) !== "true") {
+        if ((FinanceMockState.subscriptionCharges || []).some((c) => sub && c.subscription_id === sub.id && c.status === "settled" && c.linked_transaction_id
+          && c.billing_date === billingDate && c.currency === currency && Math.abs(Number(c.amount) - amount) < 0.01)) {
+          const e = new Error(`This subscription already has a charge of ${amount.toFixed(2)} ${currency} for ${billingDate}. Record another payment only if it was charged twice.`);
+          e.detail = { code: "charge_already_logged", message: e.message };
+          throw e;
+        }
+        _refuseRecordedPayment(sub, payingAccount, amount, billingDate);
+      }
       const varianceReason = (data instanceof FormData ? data.get("variance_reason") : data.variance_reason) || null;
 
       const baseRate = sub ? Number(sub.amount || 0) : amount;

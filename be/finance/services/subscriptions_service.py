@@ -305,12 +305,12 @@ class SubscriptionsService:
     def _record_logged_payment(self, sub: SubscriptionDB, data: SubscriptionChargeCreate, expected: Optional[SubscriptionChargeDB], actor):
         """The money side of Log charge. Returns (bill id, ledger row id) already recorded, or (None, None) when the
         repository still has to record what was asked for."""
-        from finance.models import FinanceBankAccountDB, LedgerTransactionDB
+        from finance.models import FinanceBankAccountDB
         db = self.repo.db
         if data.ledger_transaction_id is not None:  # paid by a payment that is already in the ledger
-            tx = db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == data.ledger_transaction_id).first()
+            tx = self._lock_payment(data.ledger_transaction_id)
             bill_id = self._check_linkable_payment(tx, data.ledger_transaction_id, sub, data.currency)
-            data.amount = float(tx.amount)
+            data.amount = self._payment_total(tx, bill_id)
             data.bank_account_id = None
             self._claim(expected)
             return bill_id, tx.id
@@ -325,6 +325,7 @@ class SubscriptionsService:
             raise HTTPException(status_code=400, detail={"code": "currency_mismatch", "message": f"The account is in {account.currency} but the charge is in {data.currency}."})
         amount = float(data.amount)
         if not data.confirm_duplicate:
+            self._refuse_logged_charge(sub, data.billing_date, data.currency, amount, by_payment_date=True)
             self._refuse_recorded_payment(sub, account.id, data.currency, amount, data.billing_date)
         wants_bill = data.create_bill if data.create_bill is not None else bool(sub.auto_generate_bill)
         override = self._check_same_bill(sub, data.billing_date, data.currency, amount, data.confirm_duplicate) if wants_bill else None
@@ -450,7 +451,7 @@ class SubscriptionsService:
             raise
 
     def _settle_charge(self, charge_id: int, payload: SubscriptionChargeSettle, actor, check_recorded: bool) -> SubscriptionChargeResponse:
-        from finance.models import LedgerTransactionDB, FinanceBankAccountDB
+        from finance.models import FinanceBankAccountDB
         db = self.repo.db
         charge = self._require_open_charge(charge_id)
         sub = charge.subscription
@@ -459,9 +460,9 @@ class SubscriptionsService:
         if payload.mode == "link_ledger":
             if not payload.ledger_transaction_id:
                 raise HTTPException(status_code=400, detail="ledger_transaction_id is required to link an existing payment")
-            tx = db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == payload.ledger_transaction_id).first()
+            tx = self._lock_payment(payload.ledger_transaction_id)
             bill_id = self._check_linkable_payment(tx, payload.ledger_transaction_id, sub, charge.currency)
-            actual = float(tx.amount)
+            actual = self._payment_total(tx, bill_id)
             self._claim(charge)
             charge.linked_transaction_id = tx.id
             if bill_id is not None:
@@ -478,6 +479,7 @@ class SubscriptionsService:
             override = None
             if check_recorded:
                 if not payload.confirm_duplicate:
+                    self._refuse_logged_charge(sub, charge.billing_date, charge.currency, actual)
                     self._refuse_recorded_payment(sub, account_id, charge.currency, actual, pay_date)
                 override = self._check_same_bill(sub, charge.billing_date, charge.currency, actual, payload.confirm_duplicate)
             billing_date, currency = charge.billing_date, charge.currency
@@ -513,7 +515,7 @@ class SubscriptionsService:
         return bool(
             tx.direction != "out" or tx.linked_transfer_id or tx.linked_statutory_obligation_id or tx.linked_invoice_id
             or source in NOT_A_VENDOR_PAYMENT or source.endswith("reversal") or source.startswith(("insurance", "revenue"))
-            or tx.payee_type == "employee" or tx.entry_type == "bank_fee"
+            or tx.payee_type == "employee" or tx.destination_cash_account_id or tx.entry_type == "bank_fee"
         )
 
     def _is_reversed(self, tx) -> bool:
@@ -529,6 +531,42 @@ class SubscriptionsService:
             payments = db.query(PaymentDB).filter(PaymentDB.related_bill_id == tx.linked_bill_id, PaymentDB.is_reversed == False).all()  # noqa: E712
             return not any(abs(float(p.amount) - float(tx.amount)) <= 0.01 for p in payments)
         return False
+
+    def _lock_payment(self, tx_id: int):
+        """The ledger row, held until this request commits, so two charges cannot take the same payment at once."""
+        from finance.models import LedgerTransactionDB
+        return self.repo.db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == tx_id).with_for_update().first()
+
+    def _payment_total(self, tx, bill_id: Optional[int]) -> float:
+        """What the charge cost: the payment, or every live payment of its bill when the bill was paid in parts."""
+        from finance.models import PaymentDB
+        if bill_id is None:
+            return float(tx.amount)
+        payments = self.repo.db.query(PaymentDB).filter(PaymentDB.related_bill_id == bill_id, PaymentDB.is_reversed == False).all()  # noqa: E712
+        same_currency = all((p.currency or "").upper() == (tx.currency or "").upper() for p in payments)
+        return round(sum(float(p.amount) for p in payments), 2) if len(payments) > 1 and same_currency else float(tx.amount)
+
+    def _refuse_logged_charge(self, sub: SubscriptionDB, on: str, currency: str, amount: float, by_payment_date: bool = False) -> None:
+        """This subscription already has a paid charge of this date and amount. Its payment is taken, so the duplicate search
+        does not see it, and only the user can say that this is a second one. Log charge has one date for everything, so it
+        also compares the date the earlier charge was paid; Settle does not, as two late cycles may be paid on one day."""
+        from finance.models import BillDB, LedgerTransactionDB
+        db = self.repo.db
+        for c in db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.subscription_id == sub.id, SubscriptionChargeDB.status == "settled").all():
+            if (c.currency or "").upper() != (currency or "").upper() or abs(float(c.amount) - amount) > 0.01:
+                continue
+            if not (c.linked_transaction_id or c.linked_bill_id):
+                continue
+            dates = {c.billing_date}
+            if c.linked_bill_id:
+                dates.update(d for (d,) in db.query(BillDB.issue_date).filter(BillDB.id == c.linked_bill_id))
+            if by_payment_date and c.linked_transaction_id:
+                dates.update(d for (d,) in db.query(LedgerTransactionDB.date).filter(LedgerTransactionDB.id == c.linked_transaction_id))
+            if on in {(d or "")[:10] for d in dates}:
+                raise HTTPException(status_code=409, detail={
+                    "code": "charge_already_logged",
+                    "message": f"This subscription already has a charge of {amount:,.2f} {currency} for {on}. Record another payment only if it was charged twice.",
+                })
 
     def _check_linkable_payment(self, tx, tx_id: int, sub: SubscriptionDB, currency: str) -> Optional[int]:
         """Refuse a ledger row that cannot be this subscription's payment. Returns the vendor bill it paid, if any."""
@@ -555,19 +593,18 @@ class SubscriptionsService:
             raise HTTPException(status_code=400, detail="This payment already settles a vendor bill; it cannot settle a subscription charge as well")
         return bill.id
 
-    @staticmethod
-    def _possible_duplicate(tx) -> HTTPException:
+    def _possible_duplicate(self, tx, bill_id: Optional[int] = None) -> HTTPException:
         return HTTPException(status_code=409, detail={
             "code": "possible_duplicate_payment",
             "message": "A payment of the same amount is already recorded around this date.",
-            "transaction": {"id": tx.id, "date": tx.date, "amount": float(tx.amount), "currency": tx.currency,
+            "transaction": {"id": tx.id, "date": tx.date, "amount": self._payment_total(tx, bill_id), "currency": tx.currency,
                             "description": tx.description or tx.reference or tx.payee_name or ""},
         })
 
     def _refuse_recorded_payment(self, sub, account_id: int, currency: str, amount: float, pay_date: str) -> None:
         same = self._find_recorded_payment(sub, account_id, currency, amount, pay_date)
         if same is not None:
-            raise self._possible_duplicate(same)
+            raise self._possible_duplicate(same, same.linked_bill_id)
 
     def _find_recorded_payment(self, sub: SubscriptionDB, account_id: int, currency: str, amount: float, pay_date: str):
         """A payment already in the account that may be this one: the same amount, a close date, and nothing that says it
@@ -602,16 +639,19 @@ class SubscriptionsService:
 
     def _check_same_bill(self, sub, issue_date: str, currency: str, amount: float, confirmed: bool) -> Optional[str]:
         """The bills service refuses a second bill with the same vendor, date and amount. Returns the reason to override that,
-        or None when there is no such bill. A bill that belongs to another charge is known to be a different one."""
+        or None when there is no such bill. A bill that belongs to another charge is known to be a different one
+        (_refuse_logged_charge has already asked about this subscription's own charges)."""
         from finance import bill_status as bs
         from finance.models import BillDB, LedgerTransactionDB
         db = self.repo.db
         bills = [
             b for b in db.query(BillDB).filter(BillDB.vendor_id == sub.vendor_id, BillDB.issue_date == issue_date, BillDB.status != "void").all()
-            if abs(float(b.total or 0.0) - amount) < 0.01
+            if abs(float(b.total or 0.0) - amount) < 0.01  # the bills service compares no currency either
         ]
         for bill in bills:
             if db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_bill_id == bill.id).first():
+                continue
+            if (bill.currency or "").upper() != (currency or "").upper():
                 continue
             if bill.status != bs.PAID:
                 raise HTTPException(status_code=409, detail={
@@ -621,7 +661,11 @@ class SubscriptionsService:
             if not confirmed:
                 for tx in db.query(LedgerTransactionDB).filter(LedgerTransactionDB.linked_bill_id == bill.id, LedgerTransactionDB.direction == "out").all():
                     if (tx.currency or "").upper() == (currency or "").upper() and not self._is_reversed(tx):
-                        raise self._possible_duplicate(tx)
+                        raise self._possible_duplicate(tx, bill.id)
+                raise HTTPException(status_code=409, detail={
+                    "code": "paid_bill_exists",
+                    "message": f"Bill {bill.bill_number or f'#{bill.id}'} has the same vendor, date and amount and is already paid. Record another payment only if it was charged twice.",
+                })
         return f"Separate subscription charge: {sub.name}" if bills else None
 
     def _create_already_paid_bill(self, sub, billing_date: str, currency: str, actual: float, account_id: int, pay_date: str, payment_type_id: Optional[int], actor,
@@ -678,7 +722,9 @@ class SubscriptionsService:
 
     def skip_charge(self, charge_id: int, payload: SubscriptionChargeSkip) -> SubscriptionChargeResponse:
         charge = self._require_open_charge(charge_id)
+        self._claim(charge)  # a charge that is being paid right now cannot be skipped
         charge.status = "skipped"
+        charge.settled_at = None
         charge.skipped_reason = payload.reason.strip()
         self._advance_renewal(charge)
         self.repo.db.commit()

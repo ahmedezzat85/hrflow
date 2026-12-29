@@ -346,8 +346,10 @@ function onChargeAmountInput() {
 
 // The payment the server found already recorded, waiting for the user's choice (Settle and Log charge)
 let _subRecordedPayment = null;
+let _subDuplicateVersion = 0; // moves on with every change of the form
 
 function clearSubDuplicate() {
+  _subDuplicateVersion += 1;
   _subRecordedPayment = null;
   ["subSettleDuplicate", "chargeDuplicate"].forEach((id) => {
     const box = document.getElementById(id);
@@ -355,14 +357,26 @@ function clearSubDuplicate() {
   });
 }
 
-function _showSubDuplicate(boxId, tx) {
+// Shows the server's question when the error is one. `asked` is the form as it was sent: an answer about figures the user
+// has changed since must not be offered, as "Record a second payment" would send the new ones unchecked.
+function _showSubDuplicate(boxId, err, asked) {
+  const d = err.detail;
+  if (!d || !["possible_duplicate_payment", "charge_already_logged", "paid_bill_exists"].includes(d.code)) return false;
+  if (asked !== _subDuplicateVersion) {
+    showToast("The details changed while the charge was being checked. Nothing was recorded; save it again.", "warning");
+    return true;
+  }
+  const tx = d.transaction || null;
   _subRecordedPayment = tx;
-  const what = tx.description ? ` (${tx.description})` : "";
-  document.getElementById(`${boxId}Text`).textContent =
-    `A payment of ${FinanceFormat.formatMoney(tx.amount, tx.currency)} on ${FinanceUI.formatDate(tx.date)}${what} is already recorded. Is it this charge?`;
+  const what = tx && tx.description ? ` (${tx.description})` : "";
+  document.getElementById(`${boxId}Text`).textContent = tx
+    ? `A payment of ${FinanceFormat.formatMoney(tx.amount, tx.currency)} on ${FinanceUI.formatDate(tx.date)}${what} is already recorded. Is it this charge?`
+    : d.message;
   const box = document.getElementById(boxId);
+  box.querySelector('[id$="UseRecordedBtn"]').style.display = tx ? "" : "none";
   box.style.display = "";
   box.scrollIntoView({ block: "nearest" });
+  return true;
 }
 
 // The account a subscription payment starts on: the subscription's own account, else the US (Overseas book) bank
@@ -480,6 +494,7 @@ async function saveSubscriptionCharge(choice) {
   if (choice === "record_anyway") formData.append("confirm_duplicate", "true");
 
   const file = fileInput && fileInput.files && fileInput.files[0];
+  const asked = _subDuplicateVersion;
   const buttons = ["btnSaveSubscriptionCharge", "chargeUseRecordedBtn", "chargeRecordAnywayBtn"].map((b) => document.getElementById(b));
   buttons.forEach((b) => { b.disabled = true; });
 
@@ -492,8 +507,7 @@ async function saveSubscriptionCharge(choice) {
     if (uploadError) _retryChargeFile(charge.id, "The charge is recorded", uploadError);
     else showToast("Subscription charge recorded successfully", "success");
   } catch (err) {
-    if (err.detail && err.detail.code === "possible_duplicate_payment" && err.detail.transaction) _showSubDuplicate("chargeDuplicate", err.detail.transaction);
-    else showToast("Error recording charge: " + (err.message || err), "error");
+    if (!_showSubDuplicate("chargeDuplicate", err, asked)) showToast("Error recording charge: " + (err.message || err), "error");
   } finally {
     buttons.forEach((b) => { b.disabled = false; });
   }
@@ -786,6 +800,7 @@ async function saveSubscriptionSettle(choice) {
     });
   }
   const file = document.getElementById("subSettleFile").files[0];
+  const asked = _subDuplicateVersion;
   const buttons = ["subSettleSaveBtn", "subSettleUseRecordedBtn", "subSettleRecordAnywayBtn"].map((b) => document.getElementById(b));
   buttons.forEach((b) => { b.disabled = true; });
   try {
@@ -800,8 +815,7 @@ async function saveSubscriptionSettle(choice) {
       toast(file ? "Charge settled and file attached." : "Charge settled.", "fa-solid fa-circle-check");
     }
   } catch (err) {
-    if (err.detail && err.detail.code === "possible_duplicate_payment" && err.detail.transaction) _showSubDuplicate("subSettleDuplicate", err.detail.transaction);
-    else toast(err.message || "Could not settle the charge", "fa-solid fa-triangle-exclamation");
+    if (!_showSubDuplicate("subSettleDuplicate", err, asked)) toast(err.message || "Could not settle the charge", "fa-solid fa-triangle-exclamation");
   } finally {
     buttons.forEach((b) => { b.disabled = false; });
   }

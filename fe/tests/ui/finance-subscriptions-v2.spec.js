@@ -164,6 +164,38 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     await page.click('#subProofModal button:has-text("Cancel")');
   });
 
+  test('Logging the same charge twice asks first, and an answer about changed figures is not offered', async ({ page }) => {
+    const row = page.locator('#financeSubscriptionsTableBody tr', { hasText: 'Slack Business+' });
+    const count = () => page.evaluate(() => FinanceMockState.subscriptionCharges.filter((c) => c.subscription_id === 2 && Number(c.amount) === 41).length);
+    const log = async () => {
+      await row.locator('.btn-log-charge').click();
+      await page.fill('#chargeAmount', '41');
+      const settles = page.locator('#chargeSettlesExpected');
+      if (await page.locator('#chargeExpectedGroup').isVisible() && await settles.isChecked()) await page.locator('#chargeExpectedGroup .slider').click();
+      await page.click('#btnSaveSubscriptionCharge');
+    };
+    await log();
+    await expect(page.locator('#subscriptionChargeModal')).not.toBeVisible();
+    await log();
+    await expect(page.locator('#chargeDuplicateText')).toContainText('already has a charge of 41.00 USD');
+    await expect(page.locator('#chargeUseRecordedBtn')).not.toBeVisible();
+    expect(await count()).toBe(1);
+
+    // the amount changes while the server is still answering: the old question is dropped
+    await page.evaluate(() => {
+      const real = FinanceApi.logSubscriptionCharge.bind(FinanceApi);
+      FinanceApi.logSubscriptionCharge = async (...args) => { await new Promise((r) => { window.__answer = r; }); return real(...args); };
+    });
+    await page.click('#btnSaveSubscriptionCharge');
+    await page.waitForFunction(() => !!window.__answer);
+    await page.fill('#chargeAmount', '42');
+    await page.evaluate(() => window.__answer());
+    await expect(page.locator('#btnSaveSubscriptionCharge')).toBeEnabled();
+    await expect(page.locator('#chargeDuplicate')).not.toBeVisible();
+    expect(await count()).toBe(1);
+    await page.click('#subscriptionChargeModal button:has-text("Cancel")');
+  });
+
   test('Log Charge starts on the paying account and settles the expected charge unless told not to', async ({ page }) => {
     const row = page.locator('#financeSubscriptionsTableBody tr', { hasText: 'Slack Business+' });
     await row.locator('.btn-log-charge').click();
