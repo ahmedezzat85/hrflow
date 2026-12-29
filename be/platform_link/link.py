@@ -177,6 +177,19 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
         if handler is None:
             raise HTTPException(status_code=422, detail="message type not handled here")
         def store() -> str:  # database work runs off the event loop, so other requests are not held up
+            try:
+                return apply()
+            except billing_requests.UnusableRequest as bad:  # for good: the sender parks it
+                log.warning("message refused: type %s, rule %s", envelope.type, bad.rule,
+                            extra={"event": "message_refused"})
+                raise HTTPException(status_code=422, detail="message cannot be applied")
+            except HTTPException:
+                raise
+            except Exception as error:  # a database error's text holds the values: only its type is logged
+                log.error("message not stored: type %s, error %s", envelope.type, type(error).__name__)
+                raise HTTPException(status_code=503, detail="message could not be stored") from None
+
+        def apply() -> str:
             with context.continuing(envelope.correlation_id):
                 with session_context() as session:
                     outcome = receive(session, PlatformInbox, PlatformRecordVersion, envelope, handler)

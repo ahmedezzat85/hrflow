@@ -1,5 +1,7 @@
 """BIL-1c: `billing.requested` is stored once and, for a matched payer, becomes a draft invoice. Made-up data only."""
 import copy
+import json
+import logging
 import threading
 import uuid
 from datetime import date, datetime, timedelta
@@ -420,3 +422,139 @@ def test_money_cannot_move_a_draft_on(make, link_on, admin_cookies):  # noqa: F8
         "bank_account_id": account_id or 1, "method": "bank_transfer"})
     assert paid.status_code in (400, 409), paid.text
     assert _stored(make, message)[1].status == "draft"
+
+
+# ---- data that follows the contract and cannot make a draft ----------------------------------------------------------
+
+@pytest.fixture()
+def logged(caplog):
+    """HRFlow's logger keeps its lines to itself, so the capture listens to it directly."""
+    logger = logging.getLogger("hrflow")
+    logger.addHandler(caplog.handler)
+    yield caplog
+    logger.removeHandler(caplog.handler)
+
+
+def _post(client, message):
+    return client.post("/internal/v1/messages", json=message, headers=support.headers("hrflow"))
+
+
+@pytest.mark.parametrize("currency,lines,payload", [
+    ("USD", [{"amount": "600000000000.00"}, {"amount": "600000000000.00"}], {}),
+    ("EGP", [{"amount": "900000000000.00"}], {}),  # over only with VAT
+    ("USD", [{"description": "Made-up\x00description"}], {}),
+    ("USD", [{}], {"agreement_number": "C-\x00"}),
+    ("USD", [{}], {"note": "half a character \ud800"}),
+])
+@pytest.mark.parametrize("matched", [True, False])
+def test_a_request_that_can_never_be_drafted_is_refused_for_good(make, link_on, logged, matched,  # noqa: F811
+                                                                  currency, lines, payload):
+    payer, customer = _matched(make) if matched else (str(uuid.uuid4()), None)
+    message = _message(payer, currency=currency, lines=lines, **payload)
+    body = json.dumps(message)  # escapes a lone surrogate, as a sender's JSON would
+    answer = link_on.post("/internal/v1/messages", content=body,
+                          headers=support.headers("hrflow") | {"Content-Type": "application/json"})
+    assert answer.status_code == 422, answer.text
+    assert "message refused" in logged.text and "Example Distributor" not in logged.text
+    assert _stored(make, message) == (None, None) and _states(make, message) == []
+    if matched:  # the payer's other requests are not held up
+        assert _receive(make, _message(payer)) == "applied"
+        assert _invoices_of(make, customer) == 1
+
+
+def test_the_largest_total_a_message_carries_is_drafted(make):
+    payer, _customer = _matched(make)
+    message = _message(payer, lines=[{"amount": "999999999999.99"}])
+    _receive(make, message)
+    assert _states(make, message)[0][1]["invoice"]["total"] == "999999999999.99"
+
+
+@pytest.mark.parametrize("terms,days", [(10**9, 365), (-30, 0), (None, 30)])
+def test_payment_terms_are_kept_in_range(make, terms, days):
+    payer, _customer = _matched(make, payment_terms_days=terms)
+    message = _message(payer)
+    _receive(make, message)
+    invoice = _stored(make, message)[1]
+    assert date.fromisoformat(invoice.due_date) - date.fromisoformat(invoice.issue_date) == timedelta(days=days)
+
+
+def test_a_number_the_service_finds_taken_is_passed_over(make, monkeypatch):
+    from finance.models import BillingRequestDB, SalesInvoiceDB
+    from finance.repositories.invoices_repository import InvoicesRepository
+    from sqlalchemy import func
+
+    payer, customer = _matched(make)
+    with make() as db:
+        number = f"DRAFT-{(db.query(func.max(BillingRequestDB.id)).scalar() or 0) + 1}"
+        if db.query(SalesInvoiceDB).filter(SalesInvoiceDB.invoice_number == number).first() is None:
+            db.add(SalesInvoiceDB(customer_id=customer, invoice_number=number, issue_date="2027-01-01",
+                                  due_date="2027-01-31"))
+            db.commit()
+    real, asked = InvoicesRepository.get_by_number, []
+
+    def not_yet_there(self, n):  # free when the loop looks, taken when the service looks
+        asked.append(n)
+        return None if len(asked) == 1 else real(self, n)
+
+    monkeypatch.setattr(InvoicesRepository, "get_by_number", not_yet_there)
+    message = _message(payer)
+    assert _receive(make, message) == "applied"
+    row, invoice = _stored(make, message)
+    assert asked[:2] == [number, number] and invoice.invoice_number == f"DRAFT-{row.id + 1}"
+
+
+def test_a_database_error_logs_its_type_only_and_is_retried(make, link_on, logged, monkeypatch):  # noqa: F811
+    from sqlalchemy.exc import OperationalError
+
+    payer, _customer = _matched(make)
+    message = _message(payer)
+
+    def broken(*args, **kw):
+        raise OperationalError("INSERT INTO made_up", {"name": "Example Distributor"}, Exception("000-000-000"))
+
+    monkeypatch.setattr("finance.repositories.invoices_repository.InvoicesRepository.create", broken)
+    answer = _post(link_on, message)
+    assert answer.status_code == 503  # a status the sender tries again
+    assert "error OperationalError" in logged.text
+    assert "Example Distributor" not in logged.text and "000-000-000" not in logged.text
+    assert _stored(make, message) == (None, None)
+
+
+def _edit_invoice(make, invoice_id, **values):
+    from finance.models import SalesInvoiceDB
+
+    with make() as db:
+        invoice = db.get(SalesInvoiceDB, invoice_id)
+        for key, value in values.items():
+            setattr(invoice, key, value)
+        db.commit()
+
+
+def test_a_repeat_after_an_odd_edit_still_answers_within_the_contract(make, link_on):  # noqa: F811
+    payer, _customer = _matched(make)
+    message = _message(payer)
+    _receive(make, message)
+    invoice = _stored(make, message)[1]
+    _edit_invoice(make, invoice.id, invoice_number="", currency="usd")  # the database itself refuses odd dates
+
+    assert _post(link_on, _again(message)).status_code == 200
+    state = _states(make, message)[-1][1]["invoice"]  # _states checks each against the contract
+    assert (state["number"], state["currency"]) == ("(no number)", "USD")
+
+
+@pytest.mark.parametrize("text,shown", [("2027-1-5", "2027-01-05"), ("2027-01-05T10:00", "2027-01-05"),
+                                        ("next week", "2027-02-01"), ("", "2027-02-01"), (None, "2027-02-01")])
+def test_an_odd_date_text_is_shown_as_a_date(text, shown):
+    """For rows the database's own date check did not guard."""
+    from finance.services.billing_requests import _date
+
+    assert _date(text, "2027-02-01") == shown
+
+
+def test_an_amount_no_message_can_carry_is_left_unsent_and_blocks_nothing(make, link_on, logged):  # noqa: F811
+    payer, _customer = _matched(make)
+    message = _message(payer)
+    _receive(make, message)
+    _edit_invoice(make, _stored(make, message)[1].id, total=5e12)
+    assert _post(link_on, _again(message)).status_code == 200
+    assert len(_states(make, message)) == 1 and "not sent" in logged.text
