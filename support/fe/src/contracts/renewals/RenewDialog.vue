@@ -60,6 +60,14 @@ const contracts = computed(() => unique(chosen.value.flatMap((line) => (line.agr
 const price = computed(() => priced(draft.value));
 const lastTime = computed(() => (prepared.value?.last_total
   ? t("renewals.renew.lastTime", { amount: moneyText(prepared.value.last_total, prepared.value.currency) }) : undefined));
+/** Lines whose old price was not for about a year: what it was for, and what is offered for a full year. */
+const suggested = computed(() => (prepared.value?.lines ?? []).flatMap((line) => {
+  if (line.priced_days === null || line.amount === null || line.currency === null) return [];
+  const values = { amount: moneyText(line.amount, line.currency), days: String(line.priced_days) };
+  return [{ key: line.entitlement_id, name: `${line.site_name} · ${line.product_name}`,
+    text: line.price === null ? t("renewals.renew.noSuggestion", values)
+      : t("renewals.renew.suggested", { ...values, price: moneyText(line.price, line.currency) }) }];
+}));
 const day = (value: string): string => dateText(value, "long");
 
 function said(line: RenewalLine): string {
@@ -144,16 +152,18 @@ async function prepare(): Promise<boolean> {
   return true;
 }
 
-/** Filled from the old contracts; what they do not say stays as the form has it. */
+/** Filled from the old contracts, with prices for a year; what they do not say stays as the form has it. */
 function fill(found: Prepared): void {
   const keys = found.lines.map((line) => line.entitlement_id);
-  const old = found.lines.map((line) => (line.amount === null ? null : cents(line.amount)));
-  const total = found.last_total === null ? null : cents(found.last_total);
+  const old = found.lines.map((line) => (line.price === null ? null : cents(line.price)));
+  const total = found.total === null ? null : cents(found.total);
   // Lines that did not cost the same keep their own shares.
   const own = total !== null && splitTotal(total, keys.length).some((share, n) => share !== old[n]);
-  draft.value = { ...draft.value, ticked: keys, currency: found.currency, pricing: "total",
+  // Only some lines have no suggestion: a price for each line, so that the others are filled in and those are typed.
+  const some = total === null && found.last_total !== null && old.some((one) => one !== null);
+  draft.value = { ...draft.value, ticked: keys, currency: found.currency, pricing: some ? "per_line" : "total",
     total: total === null ? "" : amountText(total),
-    amounts: own ? Object.fromEntries(keys.map((key, n) => [key, found.lines[n]!.amount!])) : {},
+    amounts: own || some ? Object.fromEntries(keys.map((key, n) => [key, found.lines[n]!.price ?? ""])) : {},
     billedTo: found.billed_to_id, endsOn: found.end_date };
 }
 
@@ -367,14 +377,36 @@ defineExpose({ open });
           <LoadingState v-if="busy" />
         </div>
 
-        <NewContractPrices
+        <div
           v-else-if="step === 3"
-          v-model:draft="draft"
-          :named="named"
-          :payers="payers"
-          :billed-to="draft.billedTo"
-          :hint="lastTime"
-        />
+          class="grid gap-4"
+        >
+          <div
+            v-if="suggested.length"
+            class="rounded-lg bg-brand-wash p-3 text-sm wrap-anywhere"
+            data-testid="renew-suggested"
+          >
+            <p class="font-semibold text-ink-strong">
+              {{ t("renewals.renew.notAYear") }}
+            </p>
+            <ul class="mt-1 grid gap-1">
+              <li
+                v-for="line in suggested"
+                :key="line.key"
+              >
+                <bdi class="block font-semibold">{{ line.name }}</bdi>
+                {{ line.text }}
+              </li>
+            </ul>
+          </div>
+          <NewContractPrices
+            v-model:draft="draft"
+            :named="named"
+            :payers="payers"
+            :billed-to="draft.billedTo"
+            :hint="lastTime"
+          />
+        </div>
 
         <div
           v-else-if="step === 4"

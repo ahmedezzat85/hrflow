@@ -279,6 +279,7 @@ For the tests of CON-12: a joined subscription product that is missing on the de
 - **Delivers:** the Renewals page and the prepared renewal.
 - **List:** cover that ends within 60 days or ended without a renewal, in the tabs yearly contracts, free first year, and cloud or free cover with an end date.
 - **Renew** opens the form of CON-1d filled from the old contract, starting the day after it ends. It makes a new contract and never changes the old one. Lines of one client that end close together can be put into one renewal, and an end date can be aligned (decision 4).
+- **Prices:** the form offers the old price of each line. If that was not for about a year (350 to 380 days), as for a line added during the year, it suggests a full-year price from the days, rounded to the nearest 100, and says what the old price was for (owner, December 29, 2026). Staff can change it.
 - **Never twice:** the database allows one renewal of a line, not counting lost and cancelled ones.
 - **"Not renewing"** with a reason takes a line off the list. Officers may do it (D-087). It is new: without it, clients that left two years ago stay on the list for ever, as the accepted screen shows.
 - **Tests:** renewed late, the anniversary does not move; two people renewing at once; lines with different end dates in one renewal; a lost renewal can be made again; days 60 and 61.

@@ -24,13 +24,15 @@ const FREE = line("f1", { kind: "free_first_year", agreement_id: null, agreement
 function prepared(ids: string[]): Prepared {
   const found = [...LINES, FREE].filter((one) => ids.includes(one.entitlement_id));
   const priced = found.every((one) => one.amount !== null);
+  const total = priced ? String(found.reduce((all, one) => all + Number(one.amount), 0).toFixed(2)) : null;
   return { client_id: "c1", client_name: "Palm Example Imaging", currency: "EGP", billed_to_id: "c1", owner_id: "o2",
-    last_total: priced ? String(found.reduce((all, one) => all + Number(one.amount), 0).toFixed(2)) : null,
+    last_total: total, total,
     end_date: "2028-01-15",
     lines: found.map((one) => ({ entitlement_id: one.entitlement_id, version: one.version,
       agreement_version: one.agreement_version, site_name: one.site_name, product_name: one.product_name,
       agreement_number: one.agreement_number, client_product_id: `cp-${one.entitlement_id}`, ends_on: one.ends_on,
-      starts_on: one.ends_on === "2027-01-20" ? "2027-01-21" : "2027-01-16", amount: one.amount, currency: "EGP" })) };
+      starts_on: one.ends_on === "2027-01-20" ? "2027-01-21" : "2027-01-16", amount: one.amount, currency: "EGP",
+      price: one.amount, priced_days: null })) };
 }
 
 async function setUp(page: Page, role: RoleName = "officer") {
@@ -135,6 +137,71 @@ test("an unticked line is left out, and the form is filled again for the rest", 
   await dialog(page).getByRole("checkbox").nth(0).uncheck();
   await press(page, "Next: prices");
   await expect(dialog(page).getByRole("alert")).toContainText("Tick at least one line.");
+});
+
+for (const theme of THEMES) {
+  for (const width of [1440, 390]) {
+    test(`a price for part of a year is suggested for a full year, and said (${theme}, ${width} wide)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await useTheme(page, theme);
+      const state = await setUp(page);
+      const found = prepared(["e1", "e2"]);
+      Object.assign(found.lines[1]!, { amount: "85.00", price: "1000.00", priced_days: 31 });
+      Object.assign(found, { last_total: "40085.00", total: "41000.00" });
+      await page.route("**/api/renewals/prepare?*", (r) => r.fulfill({ json: found }));
+      await page.getByRole("button", { name: /^Renew/ }).click();
+      await press(page, "Next: prices");
+      const note = dialog(page).getByTestId("renew-suggested");
+      await expect(note.getByRole("listitem")).toHaveCount(1); // the other was for a year
+      await expect(note).toContainText("East · Example Viewer");
+      await expect(note).toContainText("It was EGP 85 for 31 days. Suggested for a full year: EGP 1,000.");
+      await expect(dialog(page)).toContainText("Last time: EGP 40,085.");
+      await expect(dialog(page).getByLabel(/^Total/)).toHaveValue("41000.00");
+      await expect(dialog(page).getByLabel(/^East/)).toHaveValue("1000.00");
+      expect(await unreadable(page)).toEqual([]);
+      expect(await dialog(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+      await press(page, "Next: dates");
+      await press(page, "Next: check");
+      await press(page, "Save as agreed");
+      await expect(dialog(page)).toBeHidden();
+      expect(state.sent[0]).toMatchObject({ total: "41000.00", lines: [{ amount: "40000.00" }, { amount: "1000.00" }] });
+    });
+  }
+}
+
+test("without a suggestion the price is left empty for a person to type", async ({ page }) => {
+  await setUp(page);
+  const found = prepared(["e1"]);
+  Object.assign(found.lines[0]!, { amount: "3.00", price: null, priced_days: 31 });
+  await page.route("**/api/renewals/prepare?*", (r) => r.fulfill({ json: { ...found, last_total: "3.00", total: null } }));
+  await page.getByRole("button", { name: /^Renew/ }).click();
+  await press(page, "Next: prices");
+  await expect(dialog(page).getByTestId("renew-suggested")).toContainText("Type the price for a full year.");
+  await expect(dialog(page).getByLabel(/^Total/)).toHaveValue("");
+});
+
+test("one line without a suggestion leaves only its own price empty", async ({ page }) => {
+  const state = await setUp(page);
+  const found = prepared(["e1", "e2"]);
+  Object.assign(found.lines[1]!, { amount: "3.00", price: null, priced_days: 31 });
+  Object.assign(found, { last_total: "40003.00", total: null });
+  await page.route("**/api/renewals/prepare?*", (r) => r.fulfill({ json: found }));
+  await page.getByRole("button", { name: /^Renew/ }).click();
+  await press(page, "Next: prices");
+  await expect(dialog(page).getByLabel(/^Main site/)).toHaveValue("40000.00");
+  await expect(dialog(page).getByLabel(/^East/)).toHaveValue("");
+  await press(page, "Next: dates");
+  await press(page, "Next: check");
+  await expect(dialog(page).getByRole("button", { name: "Save as agreed" })).toBeDisabled(); // a price is missing
+  await press(page, "Back");
+  await press(page, "Back");
+  await dialog(page).getByLabel(/^East/).fill("100");
+  await press(page, "Next: dates");
+  await press(page, "Next: check");
+  await press(page, "Save as agreed");
+  await expect(dialog(page)).toBeHidden();
+  expect(state.sent[0]).toMatchObject({ pricing: "per_line", total: null,
+    lines: [{ amount: "40000.00" }, { amount: "100.00" }] });
 });
 
 test("the contract after a free year starts the day after it", async ({ page }) => {

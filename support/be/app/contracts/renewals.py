@@ -24,14 +24,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
 from app.clients import api as clients
-from app.contracts import changes, deals, events
+from app.contracts import changes, deals, events, prices
 from app.contracts.ending import EndingCover, ending_soon, without_archived
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.people import is_active_staff
@@ -113,6 +113,19 @@ def _contracts_of(db: Session, entitlement_ids) -> dict[str, tuple[Decimal | Non
         .join(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .join(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.id.in_(entitlement_ids)))}
+
+
+def _price_for_a_year(db: Session, entitlement_ids) -> dict[str, tuple[Decimal | None, int | None]]:
+    """By cover with a price: `prices.full_year_price` of its contract line, for the period that price was for. A cover
+    that was ended early was still priced for the whole period."""
+    return {cover_id: prices.full_year_price(amount, currency, start, end)
+            for cover_id, amount, currency, start, end in db.execute(
+                select(Entitlement.id, AgreementLine.amount, Agreement.currency,
+                       func.coalesce(AgreementLine.start_date, Agreement.start_date),
+                       func.coalesce(AgreementLine.end_date, Agreement.end_date))
+                .join(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
+                .join(Agreement, Agreement.id == AgreementLine.agreement_id)
+                .where(Entitlement.id.in_(entitlement_ids), AgreementLine.amount.is_not(None)))}
 
 
 def listed(db: Session, tab: str) -> Renewals:
@@ -329,6 +342,8 @@ class PreparedLine:
     starts_on: dt.date
     amount: Decimal | None  # on the contract it ends with
     currency: str | None
+    price: Decimal | None  # offered for a year: `amount`, or a suggestion if that was not for about a year
+    priced_days: int | None  # the days `amount` was for, only if that was not about a year
 
 
 @dataclass(frozen=True)
@@ -339,6 +354,7 @@ class Prepared:
     client_name: str
     currency: str
     last_total: Decimal | None  # None: not every line has an amount in this currency
+    total: Decimal | None  # of the lines' prices; None as above, or a line has no suggestion
     billed_to_id: str
     owner_id: str | None
     end_date: dt.date
@@ -351,7 +367,7 @@ def prepare(db: Session, entitlement_ids: Sequence[str]) -> Prepared:
     _claim(db, set(of))
     found = sorted(_renewable(db, of, dt.datetime.now(dt.timezone.utc)).values(),
                    key=lambda e: (e.ends_on, e.entitlement_id))
-    of_contract = _contracts_of(db, of)
+    of_contract, for_a_year = _contracts_of(db, of), _price_for_a_year(db, of)
     places = clients.places(db, [e.client_product_id for e in found])
     sites = clients.site_names(db, [e.site_id for e in found])
     booked_on = _booked_on(db, client_id, of)
@@ -359,7 +375,8 @@ def prepare(db: Session, entitlement_ids: Sequence[str]) -> Prepared:
         e.entitlement_id, e.version, e.agreement_version, sites[e.site_id],
         places[e.client_product_id].product_name, e.agreement_number, booked_on[e.entitlement_id].id, e.ends_on,
         e.ends_on + dt.timedelta(days=1),
-        *of_contract.get(e.entitlement_id, (None, None))) for e in found)
+        *of_contract.get(e.entitlement_id, (None, None)), *for_a_year.get(e.entitlement_id, (None, None)))
+        for e in found)
     # The contract that ends last says who pays, who follows it, and the currency.
     last = next((e for e in reversed(found) if e.agreement_id), None)
     billed_to_id, owner_id, currency = client_id, None, DEFAULT_CURRENCY
@@ -370,14 +387,15 @@ def prepare(db: Session, entitlement_ids: Sequence[str]) -> Prepared:
             billed_to_id = payer
         if owner_id and not is_active_staff(db, owner_id):
             owner_id = None
-    amounts = [line.amount for line in lines]
+    amounts, offered = [line.amount for line in lines], [line.price for line in lines]
     comparable = None not in amounts and {line.currency for line in lines} == {currency}  # never added across
     # A year from the first start; if that ends before another line starts, a year from the latest start.
     end_date = _year_from(lines[0].starts_on)
     if end_date < lines[-1].starts_on:
         end_date = _year_from(lines[-1].starts_on)
     return Prepared(client_id, clients.client_names(db, [client_id])[client_id], currency,
-                    sum(amounts, Decimal(0)) if comparable else None, billed_to_id, owner_id,
+                    sum(amounts, Decimal(0)) if comparable else None,
+                    sum(offered, Decimal(0)) if comparable and None not in offered else None, billed_to_id, owner_id,
                     end_date, lines)
 
 

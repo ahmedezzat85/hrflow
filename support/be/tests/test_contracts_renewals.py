@@ -253,6 +253,23 @@ def test_the_form_is_filled_from_the_old_contracts(officer, client, running):  #
     assert renewals._year_from(dt.date(2028, 2, 29)) == dt.date(2029, 2, 28)
 
 
+def test_a_price_for_part_of_a_year_is_not_offered_for_a_full_year(officer, manager, client, db, contract,  # noqa: F811
+                                                                   products):  # noqa: F811
+    """A line added for the last days of the contract: its price was for those days only."""
+    end = TODAY + dt.timedelta(days=30)
+    deal = _ok(_do(manager, contract("A", start=end - dt.timedelta(days=364), end=end)))
+    product_line = _product_line(db, client, products("B"))
+    db.add(late := AgreementLine(agreement_id=deal["id"], client_product_id=product_line.id, amount=85,
+                                 start_date=TODAY, end_date=end, added_later=True, created_by=OFFICER["public_id"]))
+    db.flush()
+    _active(db, product_line, "annual", start=TODAY, end=end, agreement_line_id=late.id)
+    db.commit()
+    found = _ok(_prepare(officer, _lines(officer)))
+    assert sorted((line["amount"], line["price"], line["priced_days"]) for line in found["lines"]) == [
+        ("1000.00", "1000.00", None), ("85.00", "1000.00", 31)]
+    assert (found["last_total"], found["total"]) == ("1085.00", "2000.00")
+
+
 def test_lines_with_different_ends_start_after_each_and_end_together(officer, manager, client, db,  # noqa: F811
                                                                     running):  # noqa: F811
     first, second = running("A", days=10), running("B", days=20)
