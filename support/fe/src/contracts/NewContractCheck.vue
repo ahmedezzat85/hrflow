@@ -10,7 +10,9 @@ import SelectField from "@/shared/SelectField.vue";
 import { moneyText, periodText } from "./contract";
 import { amountText, priced, type Draft } from "./newContract";
 
-const props = defineProps<{ draft: Draft; page: ClientPage; billedName: string | null; asking: boolean }>();
+const props = defineProps<{ draft: Draft; page: ClientPage; billedName: string | null; asking: boolean;
+  /** Saving a deal again. `own`: its lines that start on a day of their own, which the period does not say. */
+  editing?: boolean; own?: string[] }>();
 const owner = defineModel<string>("owner", { required: true });
 const followUp = defineModel<string>("followUp", { required: true });
 
@@ -100,6 +102,20 @@ const facts = computed(() => [
           </dd>
         </div>
       </dl>
+      <div
+        v-if="own?.length"
+        class="text-sm wrap-anywhere"
+      >
+        <p class="font-semibold">
+          {{ t("editDeal.ownStarts") }}
+        </p>
+        <p
+          v-for="each in own"
+          :key="each"
+        >
+          <bdi>{{ each }}</bdi>
+        </p>
+      </div>
       <p
         v-if="!lines.length"
         class="text-sm text-ink-muted"
@@ -123,7 +139,16 @@ const facts = computed(() => [
           <span class="text-ink-muted">{{ line.price }}</span>
         </li>
       </ul>
-      <div class="rounded-lg bg-brand-wash p-3 text-sm">
+      <p
+        v-if="editing"
+        class="rounded-lg bg-brand-wash p-3 text-sm"
+      >
+        {{ t("editDeal.next") }}
+      </p>
+      <div
+        v-else
+        class="rounded-lg bg-brand-wash p-3 text-sm"
+      >
         <p class="font-semibold text-ink-strong">
           {{ t("newContract.check.next") }}
         </p>

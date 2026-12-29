@@ -89,6 +89,45 @@ export function newDraft(now = new Date()): Draft {
     billedTo: null, names: {} };
 }
 
+/** A line a deal already has, by the names its page shows. */
+export interface Kept { site_id: string; product_id: string; site_name: string; product_name: string }
+
+/** The client with every line of the deal on it. A deal may hold a line at a site that was joined or archived since:
+ *  it stays in the form, to be kept or unticked by the person, and is never dropped unseen. */
+export function withKept(client: ClientPage, kept: Kept[] = []): ClientPage {
+  const sites = [...client.sites];
+  const products = [...client.products];
+  for (const line of kept) {
+    if (!sites.some((site) => site.id === line.site_id)) {
+      sites.push({ id: line.site_id, name: line.site_name } as ClientPage["sites"][number]);
+    }
+    if (!products.some((one) => one.site_id === line.site_id && one.product_id === line.product_id)) {
+      products.push({ id: "", site_id: line.site_id, product_id: line.product_id, product_name: line.product_name,
+        bought: "not_set", distributor: null } as ClientPage["products"][number]);
+    }
+  }
+  return { ...client, sites, products };
+}
+
+/** A proposed deal as the form holds it, to be changed and saved again. Terms it does not have yet keep the form's
+ *  own defaults, and are seen before they are saved. */
+export function dealDraft(deal: components["schemas"]["Deal"], client: ClientPage,
+  names: Record<string, string>): Draft {
+  const fresh = newDraft();
+  const ticked = deal.lines.map((line) => lineKey(line.site_id, line.product_id));
+  const amounts = deal.lines.map((line) => (line.amount === null ? null : cents(line.amount)));
+  const total = deal.total === null ? null : cents(deal.total);
+  // An equal share is not a split someone chose: left empty, it follows the total when lines change.
+  const chosen = deal.pricing === "per_line"
+    || (total !== null && splitTotal(total, amounts.length).some((share, n) => share !== amounts[n]));
+  return { ...fresh, id: deal.id, client: { id: client.id, name: client.name } as Chosen,
+    startsOn: deal.start_date ?? fresh.startsOn, endsOn: deal.end_date ?? fresh.endsOn,
+    ticked, seen: Object.fromEntries(ticked.map((key) => [key, purchase(client, key)])),
+    currency: deal.currency, pricing: deal.pricing === "per_line" ? "per_line" : "total", total: deal.total ?? "",
+    amounts: chosen ? Object.fromEntries(ticked.map((key, n) => [key, deal.lines[n]!.amount ?? ""])) : {},
+    billedTo: deal.billed_to_id, names };
+}
+
 /** What a tick stands for: the product the client has there, and how it was bought, or one that is new to them. */
 export function purchase(client: ClientPage, key: string): string {
   const has = client.products.find((line) => lineKey(line.site_id, line.product_id) === key);
