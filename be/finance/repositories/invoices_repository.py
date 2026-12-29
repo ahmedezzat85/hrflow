@@ -192,8 +192,9 @@ class InvoicesRepository:
     # ------------------------------------------------------------------
     # Writes: Invoice
     # ------------------------------------------------------------------
-    def create(self, data: dict, lines_data: List[dict]) -> SalesInvoiceDB:
-        """Create an invoice with its lines. Totals are computed from lines."""
+    def create(self, data: dict, lines_data: List[dict], commit: bool = True) -> SalesInvoiceDB:
+        """Create an invoice with its lines. Totals are computed from lines.
+        `commit=False` leaves the transaction to the caller."""
         invoice = SalesInvoiceDB(
             customer_id=data["customer_id"],
             invoice_number=data["invoice_number"].strip(),
@@ -235,7 +236,10 @@ class InvoicesRepository:
         invoice.tax_amount = tax_amount
         invoice.total = total
 
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
         return self._load_invoice_full(invoice.id)
 
     def update(self, invoice_id: int, data: dict, lines_data: Optional[List[dict]] = None) -> Optional[SalesInvoiceDB]:

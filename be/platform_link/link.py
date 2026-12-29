@@ -6,10 +6,11 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
-from platform_kit.messages import ContractError, Envelope, enqueue, receive
+from platform_kit.messages import APPLIED, ContractError, Envelope, enqueue, receive
 from platform_kit.service_auth import CallerIdentity, ServiceAuthError, ServiceSigner, ServiceVerifier, load_trusted_keys
 
 from config import Config
+from finance.services import billing_requests
 from platform_link.models import PlatformInbox, PlatformOutbox, PlatformRecordVersion
 
 log = logging.getLogger("hrflow.platform_link")
@@ -38,7 +39,11 @@ def _ping(session, envelope: Envelope) -> None:
 
 HANDLERS = {
     ("platform.ping", 1): _ping,
+    ("billing.requested", 1): billing_requests.handle_requested,
 }
+
+# A repeat (or an older version) changes nothing. These messages are still answered, in case the answer never arrived.
+ON_REPEAT = {("billing.requested", 1): billing_requests.answer_again}
 
 
 def make_verifier() -> ServiceVerifier:
@@ -175,6 +180,9 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
             with context.continuing(envelope.correlation_id):
                 with session_context() as session:
                     outcome = receive(session, PlatformInbox, PlatformRecordVersion, envelope, handler)
+                    repeat = ON_REPEAT.get((envelope.type, envelope.schema_version))
+                    if outcome != APPLIED and repeat is not None:
+                        repeat(session, envelope)
                     session.commit()
                 log.info("message %s %s", envelope.type, outcome)
                 return outcome

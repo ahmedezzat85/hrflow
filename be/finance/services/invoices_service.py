@@ -270,8 +270,11 @@ class InvoicesService:
         return self._invoice_to_response(invoice)
 
     def create_invoice(
-        self, payload: SalesInvoiceCreate, import_batch_id: Optional[int] = None, actor: Optional[str] = None
+        self, payload: SalesInvoiceCreate, import_batch_id: Optional[int] = None, actor: Optional[str] = None,
+        commit: bool = True,
     ) -> SalesInvoiceResponse:
+        """`commit=False` puts the invoice in the caller's transaction (billing requests, BIL-1c); the caller then also
+        writes its activity entry, once the transaction is saved."""
         if payload.issue_date and payload.due_date and payload.due_date < payload.issue_date:
             raise HTTPException(
                 status_code=400,
@@ -295,8 +298,9 @@ class InvoicesService:
         if import_batch_id is not None:
             data["import_batch_id"] = import_batch_id  # set by the bulk importer only (D-033)
         data["created_by"] = actor
-        invoice = self.repo.create(data, lines_data)
-        self._audit("invoice.created", actor, invoice.id, f"invoice {invoice.invoice_number}")
+        invoice = self.repo.create(data, lines_data, commit=commit)
+        if commit:
+            self._audit("invoice.created", actor, invoice.id, f"invoice {invoice.invoice_number}")
         return self._invoice_to_response(invoice)
 
     # ------------------------------------------------------------------
