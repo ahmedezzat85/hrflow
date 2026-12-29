@@ -125,15 +125,18 @@ test("back to proposed asks for an owner and a date only when the deal has none"
     ["back-to-proposed", { version: 2, owner_id: "staff-2", follow_up_on: "2027-02-01" }]]);
 });
 
-test("someone else saved first: the page is read again and the person decides anew", async ({ page }) => {
+test("someone else saved first: the window stops until the page has been looked at again", async ({ page }) => {
   const api = await open(page);
   api.after = { ...DEAL, version: 3, total: "90000.00" };
   api.reply = { status: 409, body: { detail: "changed by someone else", saved_by: "Dina Example", minutes_ago: 1 } };
   await start(page, "Mark as agreed");
   await press(page, "Mark as agreed");
-  await expect(dialog(page)).toContainText("Check it, then press the button again.");
-  await expect(dialog(page)).toContainText("EGP 90,000 before tax");
+  await expect(dialog(page)).toContainText("Close it, check the page, then do this again.");
+  await expect(dialog(page).getByRole("button", { name: "Mark as agreed" })).toBeDisabled();
+  await press(page, "Cancel");
   api.reply = { status: 200, body: {} };
+  await start(page, "Mark as agreed");
+  await expect(dialog(page)).toContainText("EGP 90,000 before tax");
   await press(page, "Mark as agreed");
   await expect(dialog(page)).toHaveCount(0);
   expect(api.sent.map(([, body]) => body)).toEqual([{ version: 2 }, { version: 3 }]);
@@ -182,6 +185,40 @@ test("edit deal: owner and date are saved; a clash keeps the typed values", asyn
   expect(api.sent).toEqual([
     ["follow-up", { version: 2, owner_id: "staff-2", follow_up_on: "2027-01-06" }],
     ["follow-up", { version: 3, owner_id: "staff-2", follow_up_on: "2027-03-01" }]]);
+});
+
+test("a late answer of a closed window cannot change what an open one confirms", async ({ page }) => {
+  const api = await open(page);
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => (answerNow = resolve));
+  await page.route("**/api/agreements/*/follow-up", async (r) => {
+    await held;
+    api.contract = { ...DEAL, version: 3, lines: [line(9, "Main branch", "Another Example product")] };
+    await json(r, { detail: "changed by someone else" }, 409);
+  });
+  await start(page, "Edit deal");
+  await press(page, "Save");
+  await press(page, "Cancel");
+  await start(page, "Mark as agreed");
+  answerNow();
+  await expect(dialog(page)).toContainText("Close it, check the page, then do this again.");
+  await expect(dialog(page).getByRole("button", { name: "Mark as agreed" })).toBeDisabled();
+  expect(api.sent).toEqual([]);
+});
+
+test("a refused owner does not let the next save overwrite a date changed meanwhile", async ({ page }) => {
+  const api = await open(page);
+  api.after = { ...DEAL, version: 3, follow_up_on: "2027-03-01" };
+  api.reply = { status: 422, body: { detail: "owner cannot be chosen" } };
+  await start(page, "Edit deal");
+  await press(page, "Save");
+  await expect(dialog(page)).toContainText("That person cannot be chosen as owner.");
+  await dialog(page).getByRole("combobox").click();
+  await page.getByRole("option", { name: "Mona Example" }).click();
+  api.reply = { status: 409, body: { detail: "changed by someone else" } };
+  await press(page, "Save");
+  await expect(dialog(page).locator("input[type=date]")).toHaveValue("2027-03-01");
+  expect(api.sent.map(([, body]) => (body as { version: number }).version)).toEqual([2, 2]);
 });
 
 for (const theme of THEMES) {

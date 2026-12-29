@@ -668,7 +668,7 @@
     "failed": "Something went wrong. Check the page and try again.",
     "notAllowed": "You do not have access to do this.",
     "statusChanged": "The status of this contract has changed. Close this window to see it.",
-    "lookAgain": "The page behind shows it as it is now. Check it, then press the button again.",
+    "lookAgain": "The contract changed while this window was open. Close it, check the page, then do this again.",
     "ownerNeeded": "Choose the owner and the follow-up date.",
     "ownerNotChoice": "That person cannot be chosen as owner.",
     "ownersFailed": "The list of people could not be read. Close this window and try again.",

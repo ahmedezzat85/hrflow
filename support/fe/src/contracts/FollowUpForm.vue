@@ -34,7 +34,7 @@ const valuesBy = ref<string | null>(null);
 const changed = shallowRef<("owner_id" | "follow_up_on")[]>([]);
 let opening = 0;
 
-const stopped = computed(() => base.value.status !== "proposed");
+const stopped = computed(() => base.value.status !== "proposed" || props.contract.status !== "proposed");
 // Someone who has left stays the owner of their deals, so they stay in the list.
 const owners = computed(() => {
   const known = people.value.map((person) => ({ value: person.id, label: person.name }));
@@ -84,8 +84,8 @@ async function submit(): Promise<void> {
     dialog.value?.close();
     if (!now) emit("unread");
   } else if ("refused" in done) {
+    // The form keeps the version it started from: a change made meanwhile is met as a conflict at the next save.
     problem.value = refusedText(done.refused, from);
-    if (now) base.value = now;
   } else if ("problem" in done || !now) {
     problem.value = "problem" in done ? done.problem : t("dealStep.failed");
   } else {

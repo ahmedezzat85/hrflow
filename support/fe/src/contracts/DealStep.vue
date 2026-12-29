@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // "Mark as agreed", "Mark as lost" and "Back to proposed": each asks once, says what happens next, and sends the
-// version on the screen. When someone else saved first, the page is read again and the person decides anew.
+// version the window opened on. If the contract changes, the window stops: the person checks the page and opens it again.
 import { computed, ref, useId } from "vue";
 
 import { api } from "@/api/client";
@@ -32,6 +32,7 @@ const owners = ref<{ value: string; label: string }[]>([]);
 const busy = ref(false);
 const problem = ref("");
 const other = ref<SavedByOther | null>(null);
+const seen = ref(0); // the version on the screen when the window opened
 let opening = 0;
 
 const lines = computed(() => liveLines(props.contract));
@@ -54,7 +55,10 @@ const checks = computed(() => {
 const ready = computed(() => checks.value.every((one) => one.ok));
 const askOwner = computed(() => step.value === "back" && !(props.contract.owner_id && props.contract.follow_up_on));
 const expected = computed(() => (step.value === "back" ? "agreed" : "proposed"));
-const stopped = computed(() => props.contract.status !== expected.value);
+const moved = computed(() => props.contract.status !== expected.value);
+// `other` also when the page could not be read again after someone else's save.
+const changed = computed(() => !!other.value || props.contract.version !== seen.value);
+const stopped = computed(() => moved.value || changed.value);
 
 const title = computed(() => (step.value === "agree" && !ready.value
   ? t("dealStep.agree.notReady") : t(`dealStep.${step.value}.title`)));
@@ -73,6 +77,7 @@ const next = computed(() => {
 async function open(which: Step): Promise<void> {
   const mine = ++opening;
   step.value = which;
+  seen.value = props.contract.version;
   reason.value = followUp.value = owner.value = problem.value = "";
   other.value = null;
   busy.value = false;
@@ -102,7 +107,8 @@ async function submit(): Promise<void> {
   }
   const mine = opening;
   const which = step.value;
-  const { id: agreement_id, version } = props.contract;
+  const agreement_id = props.contract.id;
+  const version = seen.value;
   const params = { path: { agreement_id } };
   busy.value = true;
   const done = await sent(which === "agree"
@@ -141,12 +147,12 @@ defineExpose({ open });
       @submit.prevent="submit"
     >
       <NotSaved
-        v-if="other"
-        :title="t('conflict.title')"
+        v-if="changed"
+        :title="t(other ? 'conflict.title' : 'dealStep.notSaved')"
         :text="t('dealStep.lookAgain')"
       />
       <NotSaved
-        v-if="problem || stopped"
+        v-if="problem || moved"
         :title="t('dealStep.notSaved')"
         :text="problem || t('dealStep.statusChanged')"
       />
