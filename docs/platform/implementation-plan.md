@@ -379,6 +379,8 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 
 ### M8 Installed systems
 
+Split into small stories in [m8-story-plans.md](m8-story-plans.md) (draft, waiting for the owner).
+
 **SYS-1 Product versions (S).** As a support manager, I want a list of released versions for each product.
 - Versions sort correctly (2.10 after 2.9).
 - A release can be marked "known fault" or "no longer supported". Releases are managed inside Supported products.
