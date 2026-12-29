@@ -7,10 +7,11 @@ The rules are in app/contracts/sla.py. Times are whole minutes of support hours.
 import datetime as dt
 import uuid
 from dataclasses import asdict
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -103,14 +104,24 @@ class Seen(Reason, SeenVersion):
     pass
 
 
+def _whole_minute(value: dt.time) -> dt.time:
+    if value.tzinfo is not None or value.second or value.microsecond:
+        raise ValueError("a time of day in whole minutes, without an offset")
+    return value
+
+
+TimeOfDay = Annotated[dt.time, AfterValidator(_whole_minute)]  # in the calendar's time zone
+
+
 class HoursChange(Seen):
     working_days: list[int] = Field(max_length=7)
-    day_start: dt.time
-    day_end: dt.time
+    day_start: TimeOfDay
+    day_end: TimeOfDay
 
 
 class PolicyChoice(Seen):
     policy_id: str = Field(pattern=ID)
+    policy_version: int = Field(ge=1, lt=2**31)  # of the chosen policy, as read
 
 
 class SlaRefused(BaseModel):
@@ -141,6 +152,11 @@ def _contract(db, agreement_id: str) -> dict:
             "choices": [] if agreement.status in sla.CLOSED else [_policy(p) for p in sla.policies(db)]}
 
 
+def _conflict(db, model, record_id: str) -> JSONResponse:
+    also = sla.last_change(db, record_id) if model is SlaPolicy else None
+    return changed_by_other(db, model, record_id, also=also)
+
+
 def _save(request: Request, step, model, record_id: str | None, answer=_page):
     with request.app.state.sessions() as db:
         try:
@@ -150,9 +166,11 @@ def _save(request: Request, step, model, record_id: str | None, answer=_page):
             raise HTTPException(status_code=404, detail="not found")
         except sla.Refused as refused:
             return JSONResponse(status_code=422, content={"detail": refused.why, "priority": refused.priority})
-        except (StaleDataError, IntegrityError, clients.RecordChanged):  # IntegrityError: the same name or id at once
+        except (StaleDataError, IntegrityError, clients.RecordChanged) as error:  # Integrity: same name or id at once
             db.rollback()
-            return changed_by_other(db, model, record_id or sla.hours_id(db))
+            if isinstance(error, sla.PolicyChanged):
+                return _conflict(db, SlaPolicy, error.policy_id)
+            return _conflict(db, model, record_id or sla.hours_id(db))
         return answer(db)
 
 
@@ -213,5 +231,6 @@ def read_contract_policy(agreement_id: str, request: Request):
 def choose_contract_policy(agreement_id: str, new: PolicyChoice, request: Request):
     if "\0" in agreement_id:
         raise HTTPException(status_code=404, detail="not found")
-    return _save(request, lambda db: sla.choose(db, agreement_id, new.version, new.policy_id, new.reason),
+    return _save(request, lambda db: sla.choose(db, agreement_id, new.version, new.policy_id,
+                                                    new.policy_version, new.reason),
                  Agreement, agreement_id, answer=lambda db: _contract(db, agreement_id))

@@ -12,14 +12,13 @@ from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
 from app.clients import api as clients
 from app.contracts import changes, events
-from app.contracts.models import PRIORITIES, Agreement, BusinessCalendar, SlaPolicy, SlaTarget
+from app.contracts.models import PRIORITIES, Agreement, BusinessCalendar, Event, SlaPolicy, SlaTarget
 from app.service.people import names_of
 
 CLOSED = ("lost", "cancelled")  # such a contract keeps the policy it had
@@ -38,6 +37,14 @@ class Refused(Exception):
 
 class Unknown(Exception):
     """No such policy or contract."""
+
+
+class PolicyChanged(StaleDataError):
+    """The policy chosen for a contract is no longer as the person saw it."""
+
+    def __init__(self, policy_id: str):
+        super().__init__("the policy was changed meanwhile")
+        self.policy_id = policy_id
 
 
 @dataclass(frozen=True)
@@ -82,15 +89,29 @@ def _confirmations(db: Session, rows) -> list[Confirmed | None]:
 
 
 def policies(db: Session) -> list[Policy]:
-    """The policies that can be chosen: the default one first, then by name."""
-    rows = db.scalars(select(SlaPolicy).where(SlaPolicy.archived_at.is_(None))
-                      .order_by(SlaPolicy.is_default.desc(), func.lower(SlaPolicy.name))).all()
-    targets = _targets(db, [row.id for row in rows])
-    used = dict(db.execute(select(Agreement.sla_policy_id, func.count())
-                           .where(Agreement.sla_policy_id.is_not(None), Agreement.status.not_in(CLOSED))
-                           .group_by(Agreement.sla_policy_id)).all())
-    return [Policy(row.id, row.name, row.version, row.is_default, confirmed, used.get(row.id, 0), targets[row.id])
-            for row, confirmed in zip(rows, _confirmations(db, rows))]
+    """The policies that can be chosen: the default one first, then by name. One query, so that a policy's version, its
+    "confirmed" mark and its times are of the same moment."""
+    used = (select(func.count()).where(Agreement.sla_policy_id == SlaPolicy.id, Agreement.status.not_in(CLOSED))
+            .correlate(SlaPolicy).scalar_subquery())
+    found = db.execute(select(SlaPolicy, SlaTarget, used).join(SlaTarget, SlaTarget.policy_id == SlaPolicy.id)
+                       .where(SlaPolicy.archived_at.is_(None))
+                       .order_by(SlaPolicy.is_default.desc(), func.lower(SlaPolicy.name))
+                       .execution_options(populate_existing=True)).all()
+    rows, targets, used_by = {}, {}, {}
+    for row, target, count in found:
+        rows[row.id], used_by[row.id] = row, count
+        targets.setdefault(row.id, {})[target.priority] = (target.first_reply_minutes, target.solution_minutes)
+    return [Policy(row.id, row.name, row.version, row.is_default, confirmed, used_by[row.id], targets[row.id])
+            for row, confirmed in zip(rows.values(), _confirmations(db, rows.values()))]
+
+
+def last_change(db: Session, policy_id: str) -> tuple[dt.datetime, str] | None:
+    """When and who, for the "changed by someone else" answer: new times alone leave the policy's own row unaudited."""
+    found = db.execute(select(Event.at, Event.actor_id)
+                       .where(Event.kind.in_(("sla_changed", "sla_confirmed", "sla_archived")),
+                              Event.detail["policy_id"].astext == policy_id)
+                       .order_by(Event.at.desc()).limit(1)).first()
+    return tuple(found) if found else None
 
 
 def archived_names(db: Session) -> list[str]:
@@ -157,6 +178,14 @@ def _seen(row, version: int) -> None:
         raise StaleDataError("changed meanwhile")
 
 
+def _repeated(db: Session, kind: str, version: int, why: str, **facts: str) -> bool:
+    """The same press again: this person already did this, with this reason, on the version they saw."""
+    wanted = [Event.detail[key].astext == value for key, value in facts.items()]
+    return db.scalar(select(Event.id).where(
+        Event.kind == kind, Event.actor_id == context.current_actor().person_id, Event.manager_reason == why.strip(),
+        Event.detail["seen_version"].astext == str(version), *wanted).limit(1)) is not None
+
+
 def add_policy(db: Session, policy_id: str, name: str, targets: Targets, reason: str) -> None:
     """`policy_id` is made by the browser: the same request again saves nothing more."""
     why = _why(reason)
@@ -189,7 +218,7 @@ def change_policy(db: Session, policy_id: str, version: int, name: str, targets:
         policy.name = name
         if targets != before:  # a new name alone leaves the confirmed times confirmed
             policy.confirmed_at = policy.confirmed_by = None
-        flag_modified(policy, "name")  # a new version also when only the times changed
+        policy.version = version + 1  # also when only the times changed
         for row in db.scalars(select(SlaTarget).where(SlaTarget.policy_id == policy_id)):
             row.first_reply_minutes, row.solution_minutes = targets[row.priority]
 
@@ -197,14 +226,15 @@ def change_policy(db: Session, policy_id: str, version: int, name: str, targets:
 def confirm_policy(db: Session, policy_id: str, version: int, reason: str) -> None:
     why = _why(reason)
     policy = _locked(db, policy_id)
-    if policy.confirmed_at and policy.version == version + 1:
-        return  # the second press
-    _seen(policy, version)
     if policy.archived_at:
         raise Refused("policy is archived")
+    if (policy.confirmed_at and policy.version == version + 1
+            and _repeated(db, "sla_confirmed", version, why, policy_id=policy_id)):
+        return
+    _seen(policy, version)
     if policy.confirmed_at:
         return
-    facts = _facts(policy_id, policy.name, _targets(db, [policy_id])[policy_id])
+    facts = _facts(policy_id, policy.name, _targets(db, [policy_id])[policy_id]) | {"seen_version": version}
     with events.decision(db, "sla_confirmed", why, detail=facts):
         policy.confirmed_at, policy.confirmed_by = dt.datetime.now(dt.timezone.utc), context.current_actor().person_id
 
@@ -212,12 +242,15 @@ def confirm_policy(db: Session, policy_id: str, version: int, reason: str) -> No
 def archive_policy(db: Session, policy_id: str, version: int, reason: str) -> None:
     why = _why(reason)
     policy = _locked(db, policy_id)
-    if policy.archived_at:
+    if (policy.archived_at and policy.version == version + 1
+            and _repeated(db, "sla_archived", version, why, policy_id=policy_id)):
         return
     _seen(policy, version)
+    if policy.archived_at:
+        raise Refused("policy is archived")
     if policy.is_default:
         raise Refused("the default policy stays")
-    facts = _facts(policy_id, policy.name, _targets(db, [policy_id])[policy_id])
+    facts = _facts(policy_id, policy.name, _targets(db, [policy_id])[policy_id]) | {"seen_version": version}
     with events.decision(db, "sla_archived", why, detail=facts):
         policy.archived_at = dt.datetime.now(dt.timezone.utc)
 
@@ -250,24 +283,28 @@ def change_hours(db: Session, version: int, working_days: list[int], day_start: 
 def confirm_hours(db: Session, version: int, reason: str) -> None:
     why = _why(reason)
     row = _calendar(db, lock=True)
-    if row.confirmed_at and row.version == version + 1:
-        return  # the second press
+    if row.confirmed_at and row.version == version + 1 and _repeated(db, "hours_confirmed", version, why):
+        return
     _seen(row, version)
     if row.confirmed_at:
         return
-    with events.decision(db, "hours_confirmed", why, detail=_hours_facts(row)):
+    with events.decision(db, "hours_confirmed", why, detail=_hours_facts(row) | {"seen_version": version}):
         row.confirmed_at, row.confirmed_by = dt.datetime.now(dt.timezone.utc), context.current_actor().person_id
 
 
 # ---- A contract's policy ---------------------------------------------------------------------------------------------
 
-def policy_of(db: Session, agreement: Agreement) -> SlaPolicy:
-    """The policy the contract uses: the one it names, else the default one."""
+def policy_of(db: Session, agreement: Agreement, *, hold: bool = False) -> SlaPolicy:
+    """The policy the contract uses: the one it names, else the default one. `hold`: nobody may change it until the
+    transaction ends (a shared lock, so two choices never wait for each other)."""
     wanted = SlaPolicy.id == agreement.sla_policy_id if agreement.sla_policy_id else SlaPolicy.is_default
-    return db.scalars(select(SlaPolicy).where(wanted)).one()
+    query = select(SlaPolicy).where(wanted)
+    if hold:
+        query = query.with_for_update(read=True).execution_options(populate_existing=True)
+    return db.scalars(query).one()
 
 
-def choose(db: Session, agreement_id: str, version: int, policy_id: str, reason: str) -> None:
+def choose(db: Session, agreement_id: str, version: int, policy_id: str, policy_version: int, reason: str) -> None:
     why = _why(reason)
     client_id = db.scalar(select(Agreement.client_id).where(Agreement.id == agreement_id))
     if client_id is None:
@@ -276,17 +313,28 @@ def choose(db: Session, agreement_id: str, version: int, policy_id: str, reason:
     agreement = db.get(Agreement, agreement_id, populate_existing=True)
     if agreement.client_id != client_id:  # moved to another client while we waited (CON-12)
         raise StaleDataError("the contract was changed meanwhile")
-    before = policy_of(db, agreement)
-    if before.id == policy_id:
-        return  # also the second press
+    before = policy_of(db, agreement, hold=True)
+    if before.id == policy_id:  # nothing to save
+        if agreement.version == version or _repeated(db, "contract_policy_changed", version, why,
+                                                     to_policy_id=policy_id):
+            return
+        raise StaleDataError("the contract was changed meanwhile")
     changes.touch_agreement(db, agreement_id, version)
     if agreement.status in CLOSED:
         raise Refused("contract is closed")
-    policy = _locked(db, policy_id)  # an archive at the same moment waits, or is seen here
+    policy = None if "\0" in policy_id else db.scalar(
+        select(SlaPolicy).where(SlaPolicy.id == policy_id).with_for_update(read=True)
+        .execution_options(populate_existing=True))  # an edit or archive at the same moment waits, or is seen here
+    if policy is None:
+        raise Unknown
     if policy.archived_at:
         raise Refused("policy is archived")
+    if policy.version != policy_version:
+        raise PolicyChanged(policy_id)
     detail = {"number": agreement.number, "client_name": clients.client_names(db, [client_id])[client_id],
-              "from_policy": before.name, "to_policy": policy.name, "policy_id": policy.id}
+              "from_policy": before.name, "from_policy_id": before.id, "from_policy_version": before.version,
+              "to_policy": policy.name, "to_policy_id": policy.id, "to_policy_version": policy.version,
+              "seen_version": version}
     with events.decision(db, "contract_policy_changed", why, detail=detail, client_id=client_id,
                          agreement_id=agreement_id):
         agreement.sla_policy_id = None if policy.is_default else policy.id

@@ -16,6 +16,7 @@ from tests.test_contracts_deals import LOOKER, READ, WRITE, _new, _ok, _step, of
 
 MANAGE = "contracts.sla.manage"
 MANAGER = dict(OTHER, permissions=[READ, WRITE, MANAGE])
+SECOND_MANAGER = dict(MANAGER, public_id="5f0c1d2e-0000-4000-8000-00000000c1a9", name="Second Example")
 WHY = "Made-up reason"
 
 
@@ -73,6 +74,11 @@ def _act(browser, policy, action, **body):
 def _change(browser, policy, **changes):
     body = {"version": policy["version"], "name": policy["name"], "targets": policy["targets"], "reason": WHY}
     return browser.put(f"/api/sla/policies/{policy['id']}", json=body | changes)
+
+
+def _choice(version, policy, **changes) -> dict:
+    return {"version": version, "policy_id": policy["id"], "policy_version": policy["version"],
+            "reason": WHY} | changes
 
 
 def _events(db, kind) -> list[Event]:
@@ -137,7 +143,7 @@ def test_a_policy_in_use_is_archived_and_the_contract_keeps_it(manager, officer,
     address = f"/api/agreements/{deal['id']}/sla"
     before = _ok(manager.get(address))
     assert (before["name"], [c["name"] for c in before["choices"]]) == ("Standard", ["Standard", "Priority"])
-    body = {"version": before["version"], "policy_id": priority["id"], "reason": WHY}
+    body = _choice(before["version"], priority)
     chosen = _ok(manager.put(address, json=body))
     assert (chosen["name"], chosen["archived"]) == ("Priority", False) and chosen["version"] > before["version"]
     _ok(manager.put(address, json=body))  # the second press
@@ -156,11 +162,11 @@ def test_a_policy_in_use_is_archived_and_the_contract_keeps_it(manager, officer,
     gone = _change(manager, priority | {"version": priority["version"] + 1})
     assert gone.json()["detail"] == "policy is archived"
 
-    back = _ok(manager.put(address, json={"version": kept["version"], "policy_id": standard["id"], "reason": WHY}))
+    back = _ok(manager.put(address, json=_choice(kept["version"], standard)))
     assert back["name"] == "Standard"
     db.rollback()
     assert db.get(Agreement, deal["id"]).sla_policy_id is None  # the default is not stored
-    again = manager.put(address, json={"version": back["version"], "policy_id": priority["id"], "reason": WHY})
+    again = manager.put(address, json=_choice(back["version"], priority))
     assert (again.status_code, again.json()["detail"]) == (422, "policy is archived")
     _ok(_add(manager))  # the name is free again
 
@@ -171,9 +177,9 @@ def test_a_contract_changed_meanwhile_or_closed_keeps_its_policy(manager, office
     address = f"/api/agreements/{deal['id']}/sla"
     old = _ok(manager.get(address))["version"]
     lost = _ok(_step(officer, deal, "lost", reason=WHY))
-    answer = manager.put(address, json={"version": old, "policy_id": priority["id"], "reason": WHY})
+    answer = manager.put(address, json=_choice(old, priority))
     assert answer.status_code == 409
-    answer = manager.put(address, json={"version": lost["version"], "policy_id": priority["id"], "reason": WHY})
+    answer = manager.put(address, json=_choice(lost["version"], priority))
     assert (answer.status_code, answer.json()["detail"]) == (422, "contract is closed")
     assert _ok(manager.get(address))["choices"] == []
 
@@ -217,7 +223,7 @@ def test_only_a_manager_changes_and_only_who_sees_contracts_reads(app, hrflow, s
                        _act(browser, standard, "archive"), _hours(browser),
                        browser.post("/api/sla/hours/confirm", json={"version": 1, "reason": WHY}),
                        browser.put(f"/api/agreements/{deal['id']}/sla",
-                                   json={"version": deal["version"], "policy_id": standard["id"], "reason": WHY})):
+                                   json=_choice(deal["version"], standard))):
             assert answer.status_code == 403
     nobody = _signed_in(app, hrflow, dict(OTHER, permissions=["contracts.client.read"]))
     assert nobody.get("/api/sla").status_code == 403
@@ -228,3 +234,84 @@ def test_unknown_things_are_not_found(manager):
     assert _act(manager, ghost, "confirm").status_code == 404
     assert _act(manager, {"id": "bad%00id", "version": 1}, "archive").status_code == 404
     assert manager.get("/api/agreements/no-such-contract/sla").status_code == 404
+
+
+def _contract_of(officer, client, products):  # noqa: F811
+    deal = _ok(_new(officer, client, products("A")))
+    return f"/api/agreements/{deal['id']}/sla"
+
+
+def test_a_policy_edited_after_the_contract_screen_was_opened_is_not_assigned(
+        manager, officer, db, client, products):  # noqa: F811
+    priority = _named(_ok(_add(manager)), "Priority")
+    address = _contract_of(officer, client, products)
+    seen = _ok(manager.get(address))
+    _ok(_change(manager, priority, targets=_times(critical=(300, 600))))
+    answer = manager.put(address, json=_choice(seen["version"], priority))
+    assert answer.status_code == 409
+    assert answer.json()["saved_by"] and answer.json()["minutes_ago"] == 0
+    assert _events(db, "contract_policy_changed") == []
+    assert _ok(manager.get(address))["name"] == "Standard"
+    fresh = _named(_page(manager), "Priority")
+    _ok(manager.put(address, json=_choice(seen["version"], fresh)))
+    [event] = _events(db, "contract_policy_changed")
+    standard = _named(_page(manager))
+    assert [event.detail[key] for key in ("from_policy_id", "from_policy_version", "to_policy_id",
+                                          "to_policy_version")] == [
+        standard["id"], standard["version"], fresh["id"], fresh["version"]]
+
+
+def test_the_audit_keeps_the_true_old_and_new_values(manager, db):
+    priority = _named(_ok(_add(manager)), "Priority")
+
+    def last(entity):
+        db.rollback()
+        return db.scalars(select(AuditLog.changes).where(AuditLog.entity == entity.__table__.fullname)
+                          .order_by(AuditLog.id.desc()).limit(1)).one()
+
+    renamed = _named(_ok(_change(manager, priority, name="Gold")), "Gold")
+    assert last(SlaPolicy)["name"] == {"old": "Priority", "new": "Gold"}
+    changed = _named(_ok(_change(manager, renamed, targets=_times(normal=(240, 2000)))), "Gold")
+    assert changed["version"] == renamed["version"] + 1
+    assert last(SlaPolicy)["name"] == {"old": "Priority", "new": "Gold"}  # no second, made-up rename
+    assert last(SlaTarget)["solution_minutes"] == {"old": 1440, "new": 2000}
+
+
+@pytest.mark.parametrize("start", ["08:00Z", "08:00+02:00", "08:00:30", "08:00:00.5"])
+def test_a_time_with_an_offset_or_seconds_is_refused(manager, db, start):
+    for changes in (dict(day_start=start), dict(day_end=start.replace("08", "18")),
+                    dict(day_start=start, day_end=start.replace("08", "18"))):
+        assert _hours(manager, **changes).status_code == 422
+    assert _events(db, "hours_changed") == []
+
+
+def test_only_the_same_press_again_counts_as_done(manager, app, hrflow, db):  # noqa: F811
+    other = _signed_in(app, hrflow, SECOND_MANAGER)
+    priority = _named(_ok(_add(manager)), "Priority")
+    hours = {"version": _page(manager)["hours"]["version"], "reason": WHY}
+    for send in (lambda browser, **body: _act(browser, priority, "confirm", **body),
+                 lambda browser, **body: browser.post("/api/sla/hours/confirm", json=hours | body)):
+        _ok(send(manager))
+        _ok(send(manager))
+        assert send(manager, reason="Another made-up reason").status_code == 409
+        assert send(other).status_code == 409
+    confirmed = _named(_page(manager), "Priority")
+    _ok(_act(manager, confirmed, "archive"))
+    _ok(_act(manager, confirmed, "archive"))
+    assert _act(manager, confirmed, "archive", reason="Another made-up reason").status_code == 409
+    assert _act(other, confirmed, "archive").status_code == 409
+    answer = _act(manager, priority, "confirm")  # confirmed by this person, then archived
+    assert (answer.status_code, answer.json()["detail"]) == (422, "policy is archived")
+    assert [len(_events(db, kind)) for kind in ("sla_confirmed", "hours_confirmed", "sla_archived")] == [1, 1, 1]
+
+
+def test_only_the_same_choice_again_counts_as_done(manager, app, hrflow, officer, db, client, products):  # noqa: F811
+    other = _signed_in(app, hrflow, SECOND_MANAGER)
+    priority = _named(_ok(_add(manager)), "Priority")
+    address = _contract_of(officer, client, products)
+    body = _choice(_ok(manager.get(address))["version"], priority)
+    _ok(manager.put(address, json=body))
+    _ok(manager.put(address, json=body))
+    assert manager.put(address, json=body | {"reason": "Another made-up reason"}).status_code == 409
+    assert other.put(address, json=body).status_code == 409
+    assert len(_events(db, "contract_policy_changed")) == 1

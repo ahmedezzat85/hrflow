@@ -2180,6 +2180,8 @@ export interface components {
         PolicyChoice: {
             /** Policy Id */
             policy_id: string;
+            /** Policy Version */
+            policy_version: number;
             /** Reason */
             reason: string;
             /** Version */

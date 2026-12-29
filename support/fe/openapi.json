@@ -3023,6 +3023,12 @@
             "title": "Policy Id",
             "type": "string"
           },
+          "policy_version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
           "reason": {
             "maxLength": 2000,
             "title": "Reason",
@@ -3038,7 +3044,8 @@
         "required": [
           "version",
           "reason",
-          "policy_id"
+          "policy_id",
+          "policy_version"
         ],
         "title": "PolicyChoice",
         "type": "object"
