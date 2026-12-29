@@ -59,6 +59,8 @@ const REASONS: Record<string, () => string> = {
   "distributor cannot be chosen": () => t("client.distributorNotChoice"),
   "cover or contract stands": () => t("client.coverStands"),
   "line has cover": () => t("client.lineHasCover"),
+  "system is recorded": () => t("client.systemStays"),
+  "line has system": () => t("client.lineHasSystem"),
 };
 
 /** `nameNeeded`: what to say when the name is empty. A reason that is not known here gets words that fit any. */

@@ -1,10 +1,11 @@
 """What may stop a change of a product line, a site or a client. Contracts and cover hang on them, and the clients module
-may not call that module, so app/main.py hands the check in (set_guard).
+may not call those modules, so app/main.py hands the checks in (set_guard): contracts for cover, desk for installed
+systems. The first one that objects decides.
 
 A guard has `line_change(db, line)`, `lines_archive(db, lines)`, `site_archive(db, site_id, time_zone, lines)` and
 `client_archive(db, client_id, lines)`; each answers a fixed text the screens know, or None. Without a guard every such
-change fails: cover must never be moved because something was not connected. It is also told of a product that is new to
-a client (`line_added(db, line)`, CON-13).
+change fails: cover must never be moved because something was not connected. A guard with `line_added(db, line)` is also
+told of a product that is new to a client (CON-13).
 """
 from dataclasses import dataclass
 
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.clients.models import ClientProduct, ClientSite
 
-_guard = None
+_guards: tuple = ()
 
 
 class Refused(Exception):
@@ -38,9 +39,9 @@ class Line:
     family: tuple[str, ...]  # its id and the lines of the same product at sites joined into its site
 
 
-def set_guard(guard) -> None:
-    global _guard
-    _guard = guard
+def set_guard(*guards) -> None:
+    global _guards
+    _guards = guards
 
 
 def lines_where(db: Session, *where) -> list[Line]:
@@ -70,15 +71,18 @@ def site_zone(db: Session, client_id: str, site_id: str) -> str | None:
 
 def check(change: str, db: Session, *args) -> None:
     """Call before the change, with the client's row locked."""
-    if _guard is None:
+    if not _guards:
         raise RuntimeError("no guard is connected (app.clients.api.set_guard)")
-    why = getattr(_guard, change)(db, *args)
-    if why:
-        raise Refused(why)
+    for guard in _guards:
+        why = getattr(guard, change)(db, *args)
+        if why:
+            raise Refused(why)
 
 
 def tell(news: str, db: Session, *args) -> None:
     """Call after the change, in the same transaction, with the client's row locked."""
-    if _guard is None:
+    if not _guards:
         raise RuntimeError("no guard is connected (app.clients.api.set_guard)")
-    getattr(_guard, news)(db, *args)
+    for guard in _guards:
+        if hasattr(guard, news):
+            getattr(guard, news)(db, *args)

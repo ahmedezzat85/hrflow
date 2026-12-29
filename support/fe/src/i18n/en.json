@@ -356,6 +356,8 @@
     "distributorNotChoice": "This distributor cannot be chosen.",
     "coverStands": "Cover or a contract hangs on this, so it cannot be archived or moved.",
     "lineHasCover": "This line has cover, so its site and product cannot change.",
+    "systemStays": "A system is recorded here. Mark it \"no longer in use\" first.",
+    "lineHasSystem": "A system is recorded on this line, so its site and product cannot change.",
     "boughtThroughName": "Bought through {name}",
     "boughtADistributor": "Bought through a distributor",
     "boughtNotSet": "Bought through: not set",
