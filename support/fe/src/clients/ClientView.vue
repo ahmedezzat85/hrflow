@@ -179,7 +179,11 @@ const headLine = computed(() => [
       </template>
       <template v-if="cover?.day">
         {{ t("cover.onShort", { date: dateText(cover.day) }) }}
-      </template>{{ addedText }}
+      </template>
+      <template v-if="cover?.day && addedText">
+        ·
+      </template>
+      {{ addedText }}
     </p>
     <p
       v-if="client.archived_at"
