@@ -366,3 +366,16 @@ def test_a_month_is_a_month_of_the_cairo_calendar(manager, db, covered):  # noqa
     _decided(db, event, at=dt.datetime(2020, 5, 31, 22, 30, tzinfo=dt.timezone.utc))  # June in Cairo
     assert [row.day for row in decisions.month_of(db, "2020-06").rows] == [dt.date(2020, 6, 1)]
     assert decisions.month_of(db, "2020-05").rows == []
+
+
+def test_the_contract_page_says_each_lines_grace_and_keeps_the_term(manager, db, covered, renew, site_date):  # noqa: F811
+    deal = covered("PACS", "RIS")
+    page = lambda: manager.get(f"/api/agreements/{deal['id']}/page").json()
+    said = lambda: [(line["grace_from"], line["grace_until"]) for line in page()["lines"]]
+    assert said() == [(None, None)] * 2
+    one = _grace(manager, deal)["covers"][:1]
+    _ok(_give(manager, one, day(20)))
+    assert sorted(said(), key=str) == sorted([(str(day(1)), str(day(20))), (None, None)], key=str)
+    assert page()["end_date"] == str(END)
+    site_date[0] = day(21)  # over: nothing more is said of it
+    assert said() == [(None, None)] * 2

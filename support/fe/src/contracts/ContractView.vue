@@ -11,13 +11,15 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { contractFacts, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
+import { contractFacts, dateText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import EndActions from "./EndActions.vue";
 import FollowUpForm from "./FollowUpForm.vue";
+import { sameDecision, useGrace, type Given } from "./grace";
+import GraceDialog from "./GraceDialog.vue";
 import NewContract from "./NewContract.vue";
 import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
@@ -108,6 +110,34 @@ const subtitle = computed(() => {
   return [dates, payer].filter(Boolean).join(" · ")
     || t(c.total === null ? "contractPage.noTerms" : "contractPage.noDates");
 });
+
+// Grace (CON-5a): the button is there while a cover of this contract may get it, or got it lately.
+const grace = useGrace(() => (contract.value && ["active", "ended"].includes(contract.value.status)
+  ? { client: contract.value.client_id, stamp: `${contract.value.id}:${contract.value.version}` } : null));
+const graceCovers = computed(() => (grace.found.value?.covers ?? [])
+  .filter((cover) => cover.agreement_id === contract.value?.id));
+/** What the button opens on: the first that may still get it, else what was given. */
+const graceDue = computed(() => {
+  const all = graceCovers.value;
+  const one = all.find((cover) => !cover.given) ?? all[0];
+  return one ? sameDecision(one, all) : null;
+});
+const graceForm = ref<InstanceType<typeof GraceDialog> | null>(null);
+/** What was just given, line by line: other lines of the contract may end on another day and have none. */
+const graceDone = ref<string[] | null>(null);
+watch(() => route.params.id, () => (graceDone.value = null));
+function graceGiven(given: Given[]): void {
+  graceDone.value = given.map(({ cover, until }) => t("grace.doneClient",
+    { what: `${cover.site_name} · ${cover.product_name}`, date: dateText(until, "long") }));
+}
+/** Once grace is, or may be, saved the cover shown is out of date: it is read again, or none is shown. */
+async function graceTried(saved: boolean): Promise<void> {
+  void grace.read();
+  if (saved) return void load();
+  const mine = asked + 1;
+  if (!(await refresh()) && mine === asked) state.value = "error";
+}
+const inGrace = computed(() => contract.value?.lines.some((line) => line.grace_until) ?? false);
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
 </script>
@@ -217,8 +247,57 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           >
             {{ release.headerAction.label }}
           </button>
+          <button
+            v-if="graceDue"
+            type="button"
+            class="btn btn-outline"
+            @click="graceForm?.open(graceDue)"
+          >
+            {{ t("grace.button") }}
+          </button>
         </div>
       </div>
+
+      <div
+        v-if="graceDone"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink"
+      >
+        <p class="font-semibold">
+          {{ t("grace.done") }}
+        </p>
+        <p class="text-sm">
+          {{ t(graceDone.length ? "grace.doneContract" : "grace.doneUnsaid") }}
+        </p>
+        <ul class="text-sm wrap-anywhere">
+          <li
+            v-for="each in graceDone"
+            :key="each"
+          >
+            <bdi>{{ each }}</bdi>
+          </li>
+        </ul>
+      </div>
+      <div
+        v-if="grace.failed.value"
+        class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted"
+      >
+        <p>{{ t("grace.unread") }}</p>
+        <button
+          type="button"
+          class="btn btn-link"
+          @click="grace.read()"
+        >
+          {{ t("states.retry") }}
+        </button>
+      </div>
+      <GraceDialog
+        ref="graceForm"
+        :client-name="contract.client_name"
+        :longest-days="grace.found.value?.longest_days ?? 0"
+        @tried="graceTried"
+        @given="graceGiven"
+      />
 
       <div
         v-if="notice"
@@ -269,8 +348,15 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         </p>
       </div>
 
+      <p
+        v-if="inGrace"
+        class="mt-4 text-sm font-semibold text-ink-strong"
+        data-testid="term-label"
+      >
+        {{ t("grace.termLabel") }}
+      </p>
       <CoverState
-        class="mt-4"
+        :class="inGrace ? 'mt-1' : 'mt-4'"
         :cover="contract.cover"
         banner
       />

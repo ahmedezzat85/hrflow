@@ -6,7 +6,7 @@ import { computed, ref } from "vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 
-import { moneyText, periodText, type ContractLine, type ContractPage } from "./contract";
+import { dateText, moneyText, periodText, type ContractLine, type ContractPage } from "./contract";
 import CoverState from "./CoverState.vue";
 
 const LONG = 12; // lines; above this the sites fold
@@ -26,8 +26,11 @@ function price(line: ContractLine): string {
   return line.amount === null ? t("contractList.notPriced") : moneyText(line.amount, props.contract.currency);
 }
 const dates = (line: ContractLine) => periodText(line.start_date, line.end_date) || t("contractList.noDate");
+/** Grace is said beside the line's cover: the contract's own dates stay as they are. */
+const grace = (line: ContractLine) => (line.grace_from && line.grace_until
+  ? t("grace.onLine", { from: dateText(line.grace_from, "long"), date: dateText(line.grace_until, "long") }) : "");
 const alike = (a: ContractLine, b: ContractLine | undefined) =>
-  !!b && JSON.stringify([a.cover, dates(a), price(a)]) === JSON.stringify([b.cover, dates(b), price(b)]);
+  !!b && JSON.stringify([a.cover, grace(a), dates(a), price(a)]) === JSON.stringify([b.cover, grace(b), dates(b), price(b)]);
 
 const sites = computed(() => {
   const found = new Map<string, ContractLine[]>();
@@ -35,7 +38,8 @@ const sites = computed(() => {
   return [...found].map(([id, lines]) => ({
     id, name: lines[0]!.site_name, lines,
     // The cover of a folded site, when all its lines say the same.
-    same: lines.every((line) => JSON.stringify(line.cover) === JSON.stringify(lines[0]!.cover)) ? lines[0]!.cover : null,
+    graced: lines.filter((line) => line.grace_until).length,
+    same: lines.every((line) => !line.grace_until && JSON.stringify(line.cover) === JSON.stringify(lines[0]!.cover)) ? lines[0]!.cover : null,
   }));
 });
 const toggled = ref(new Set<string>());
@@ -147,6 +151,10 @@ const count = computed(() => {
               <span class="text-sm font-normal whitespace-nowrap text-ink-muted">{{ site.lines.length === 1
                 ? t("contractPage.siteOneProduct")
                 : t("contractPage.siteProducts", { count: String(site.lines.length) }) }}</span>
+              <span
+                v-if="site.graced && !isOpen(site.id, at)"
+                class="text-sm whitespace-nowrap text-fv-area-green-ink"
+              >{{ t("grace.atSite") }}</span>
             </button>
             <bdi v-else>{{ site.name }}</bdi>
           </th>
@@ -182,6 +190,19 @@ const count = computed(() => {
             <td
               :class="['px-2 py-3 max-md:block max-md:px-0 max-md:py-1', alike(line, site.lines[i + 1]) && 'max-md:hidden!']"
             >
+              <p
+                v-if="grace(line)"
+                class="text-sm font-semibold text-fv-area-green-ink"
+                data-testid="line-grace"
+              >
+                {{ grace(line) }}
+              </p>
+              <p
+                v-if="grace(line)"
+                class="mt-1 text-sm text-ink-muted"
+              >
+                {{ t("grace.lineTerm") }}
+              </p>
               <CoverState :cover="line.cover" />
             </td>
           </tr>

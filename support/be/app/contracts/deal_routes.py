@@ -413,6 +413,8 @@ class ContractLine(BaseModel):
     end_date: dt.date | None
     amount: Decimal | None
     cover: Standing
+    grace_from: dt.date | None
+    grace_until: dt.date | None
 
 
 class HistoryEntry(BaseModel):
