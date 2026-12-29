@@ -881,8 +881,8 @@ for (const theme of ['light', 'dark']) {
       await expect(tiles).toHaveCount(4);
       await expect(tiles.nth(0).locator('.label')).toHaveText('Eligible employees');
       await expect(page.locator('#p1Headcount')).toHaveText('2');
-      await expect(tiles.nth(1).locator('.label')).toHaveText('External base');
-      await expect(tiles.nth(2).locator('.label')).toHaveText('Internal base');
+      await expect(tiles.nth(1).locator('.label')).toHaveText('External pay');
+      await expect(tiles.nth(2).locator('.label')).toHaveText('Internal net pay');
       await expect(tiles.nth(3).locator('.label')).toHaveText('Projected net pay');
 
       // 5. Footer note & button
