@@ -1,12 +1,15 @@
 """BIL-1b: asking Finance for an invoice, and the Billing requests page's data. Made-up data only."""
 import datetime as dt
+import json
 import threading
 import uuid
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select, text
 
+import platform_kit
 from platform_kit.delivery import Delivered, Failed, Worker
 from platform_kit.messages import Envelope
 
@@ -286,3 +289,28 @@ def test_a_moved_duplicate_is_named_with_the_payer(db, biller, agreed, client, s
     db.commit()
     _ok(_ask(biller, deal))
     assert _messages(db, deal)[0]["payload"]["payer"]["merged_ids"] == [seller.id]
+
+
+def test_one_request_takes_what_the_message_holds_and_the_rest_goes_later(db, biller, agreed, monkeypatch):  # noqa: F811
+    contract = json.loads((Path(platform_kit.__file__).parent / "contracts" / "billing.requested.v1.json")
+                          .read_text(encoding="utf-8"))
+    assert billing.MOST_ASKED == contract["properties"]["lines"]["maxItems"]
+    monkeypatch.setattr(billing, "MOST_ASKED", 2)
+    deal = agreed()
+    due = _due(biller, deal)
+    assert (len(due["lines"]), due["later"]) == (2, 1)
+    assert Decimal(due["total"]) == sum(Decimal(line["amount"]) for line in due["lines"])
+    left = _ok(_ask(biller, deal))
+    assert (len(left["lines"]), left["later"]) == (1, 0)
+    assert _ok(_ask(biller, deal, version=left["version"]))["lines"] == []
+    assert [len(m["payload"]["lines"]) for m in _messages(db, deal)] == [2, 1]
+
+
+def test_neither_group_of_the_page_hides_the_other(biller, agreed, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(billing, "MOST_SHOWN", 1)
+    _ok(_ask(biller, agreed("Product A")))
+    agreed("Product B")
+    agreed("Product C")
+    listed = _ok(biller.get("/api/billing"))
+    assert listed["total"] == 3
+    assert [bool(row["request_id"]) for row in listed["rows"]] == [False, True]

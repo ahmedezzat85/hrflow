@@ -263,6 +263,18 @@
             ],
             "title": "End Date"
           },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          },
           "line_id": {
             "title": "Line Id",
             "type": "string"
@@ -294,7 +306,8 @@
           "product_name",
           "start_date",
           "end_date",
-          "amount"
+          "amount",
+          "ended_on"
         ],
         "title": "AskableLine",
         "type": "object"
@@ -442,6 +455,10 @@
             "title": "Currency",
             "type": "string"
           },
+          "later": {
+            "title": "Later",
+            "type": "integer"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/AskableLine"
@@ -463,7 +480,8 @@
           "billed_to_name",
           "currency",
           "total",
-          "lines"
+          "lines",
+          "later"
         ],
         "title": "BillingDue",
         "type": "object"
@@ -527,6 +545,14 @@
             "title": "Currency",
             "type": "string"
           },
+          "ended_on": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Ended On",
+            "type": "array"
+          },
           "number": {
             "title": "Number",
             "type": "string"
@@ -557,7 +583,8 @@
           "currency",
           "total",
           "request_id",
-          "asked_on"
+          "asked_on",
+          "ended_on"
         ],
         "title": "BillingRow",
         "type": "object"

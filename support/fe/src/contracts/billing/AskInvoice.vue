@@ -10,7 +10,7 @@ import NotSaved from "@/shared/conflict/NotSaved.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
-import { moneyText, periodText } from "../contract";
+import { dateText, moneyText, periodText } from "../contract";
 import { sent } from "../dealSteps";
 import { refusedReason, type BillingDue, type Target } from "./billing";
 
@@ -54,10 +54,13 @@ async function submit(): Promise<void> {
   const done = await sent(api.POST("/api/billing/contracts/{agreement_id}",
     { params: { path: { agreement_id: which.id } }, body: { id: request, version: seen.version } }));
   emit("tried");
-  if ("ok" in done) emit("asked", which);
-  if (mine !== opening) return;
-  busy.value = false;
-  if ("ok" in done) dialog.value?.close();
+  const here = mine === opening;
+  if (here) busy.value = false;
+  // Closed first: the browser gives the focus back to the button on closing, and `asked` takes it from there.
+  if ("ok" in done) {
+    if (here) dialog.value?.close();
+    emit("asked", which);
+  } else if (!here) return;
   else if ("other" in done) changed.value = true;
   else problem.value = "refused" in done ? refusedReason(done.refused.detail) : done.problem;
 }
@@ -110,6 +113,10 @@ defineExpose({ open });
               <span class="block text-sm text-ink-muted">
                 <bdi>{{ line.site_name }}</bdi> · {{ periodText(line.start_date, line.end_date) }}
               </span>
+              <span
+                v-if="line.ended_on"
+                class="block text-sm font-semibold text-fv-area-ochre-ink"
+              >{{ t("billing.ask.ended", { day: dateText(line.ended_on) }) }}</span>
             </span>
             <span>{{ moneyText(line.amount, due.currency) }}</span>
           </li>
@@ -117,6 +124,12 @@ defineExpose({ open });
         <p class="flex justify-between gap-4 font-semibold text-ink-strong">
           <span>{{ t("contractPage.total") }}</span>
           <span data-testid="ask-total">{{ moneyText(due.total, due.currency) }}</span>
+        </p>
+        <p
+          v-if="due.later"
+          class="text-sm"
+        >
+          {{ t("billing.ask.later", { count: String(due.later) }) }}
         </p>
         <div class="rounded-lg bg-brand-wash p-3">
           <p class="font-semibold text-ink-strong">

@@ -1,19 +1,21 @@
 // "Ask for invoice" and the Billing requests page (BIL-1b). The API is answered here with made-up contracts.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { unlike } from "./look";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor, type RoleName } from "./roles";
 
 const ID = "00000000-0000-4000-8000-000000000301";
 const DUE = {
-  version: 4, billed_to_name: "Example Medical Supplies", currency: "EGP", total: "54000.00",
+  version: 4, billed_to_name: "Example Medical Supplies", currency: "EGP", total: "54000.00", later: 0,
   lines: [{ line_id: "line-1", site_name: "Main branch", product_name: "Example PACS", start_date: "2027-01-01",
-    end_date: "2027-12-31", amount: "54000.00" }],
+    end_date: "2027-12-31", amount: "54000.00", ended_on: null as string | null }],
 };
 const row = (n: number, more: object = {}) => ({
   agreement_id: `00000000-0000-4000-8000-00000000030${n}`, number: `AGR-2026-030${n}`, client_id: `client-${n}`,
   client_name: `Example Hospital ${n}`, billed_to_id: `client-${n}`, billed_to_name: `Example Hospital ${n}`,
-  currency: "EGP", total: "54000.00", request_id: null as string | null, asked_on: null as string | null, ...more,
+  currency: "EGP", total: "54000.00", request_id: null as string | null, asked_on: null as string | null,
+  ended_on: [] as string[], ...more,
 });
 const ROWS = [row(1, { billed_to_id: "client-9", billed_to_name: "Example Medical Supplies" }),
   row(2, { request_id: "request-2", asked_on: "2026-01-05", currency: "USD", total: "900.50" })];
@@ -76,6 +78,7 @@ test("ask from the list: the lines, the total, one request", async ({ page }) =>
   await dialog(page).getByRole("button", { name: "Ask for invoice", exact: true }).dblclick();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Invoice asked" })).toContainText("AGR-2026-0301");
+  await expect(page.getByRole("status").locator("[tabindex]")).toBeFocused();
   await expect(rows(page).nth(0)).toContainText("Waiting for Finance since");
   expect(state.sent).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), version: 4 }]);
 });
@@ -99,9 +102,34 @@ test("the contract page asks, then the button is gone", async ({ page }) => {
   await ask(page).click();
   await dialog(page).getByRole("button", { name: "Ask for invoice", exact: true }).click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "Invoice asked" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Invoice asked" })).toBeFocused();
   await expect(ask(page)).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Invoice asked" })).toBeFocused();
   expect(state.sent).toHaveLength(1);
+});
+
+test("cover ended early, and lines left for later, are said before asking", async ({ page }) => {
+  const state = await api(page);
+  state.due = { ...DUE, later: 3, lines: [{ ...DUE.lines[0]!, ended_on: "2027-03-31" }] };
+  state.rows = [row(1, { ended_on: ["2027-03-31"] })];
+  await page.goto("/contracts/billing");
+  await expect(rows(page).nth(0)).toContainText("Cover ended early on 31 Mar 2027");
+  await ask(page).click();
+  await expect(dialog(page)).toContainText("Cover ended early on 31 Mar 2027. Still billed for the whole period.");
+  await expect(dialog(page)).toContainText("3 more wait for a later request.");
+  for (const theme of THEMES) {
+    await useTheme(page, theme);
+    expect(await unreadable(page)).toEqual([]);
+    expect(await unlike(page)).toEqual([]);
+  }
+  await page.goto(`/contracts/contracts/${ID}`);
+  await expect(page.getByTestId("contract-page")).toContainText(
+    "Cover of Example PACS, Main branch, ended early on 31 Mar 2027. It is still billed for the whole period.");
+  // Not `unlike`: the contract page is not a new screen, and its own section titles fail it today.
+  for (const theme of THEMES) {
+    await useTheme(page, theme);
+    expect(await unreadable(page)).toEqual([]);
+  }
 });
 
 test("without the right to ask, the list only opens", async ({ page }) => {
@@ -124,10 +152,12 @@ for (const theme of THEMES) {
       await page.goto("/contracts/billing");
       await expect(rows(page)).toHaveCount(2);
       expect(await unreadable(page)).toEqual([]);
+      expect(await unlike(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await ask(page).click();
       await expect(dialog(page).getByTestId("ask-total")).toBeVisible();
       expect(await unreadable(page)).toEqual([]);
+      expect(await unlike(page)).toEqual([]);
     });
   }
 }

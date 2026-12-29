@@ -1768,6 +1768,8 @@ export interface components {
             amount: string;
             /** End Date */
             end_date: string | null;
+            /** Ended On */
+            ended_on: string | null;
             /** Line Id */
             line_id: string;
             /** Product Name */
@@ -1816,6 +1818,8 @@ export interface components {
             billed_to_name: string | null;
             /** Currency */
             currency: string;
+            /** Later */
+            later: number;
             /** Lines */
             lines: components["schemas"]["AskableLine"][];
             /** Total */
@@ -1846,6 +1850,8 @@ export interface components {
             client_name: string;
             /** Currency */
             currency: string;
+            /** Ended On */
+            ended_on: string[];
             /** Number */
             number: string;
             /** Request Id */

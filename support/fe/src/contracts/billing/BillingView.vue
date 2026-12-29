@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Billing requests (BIL-1b): the contracts that can be asked for, and the requests Finance has not answered. The
 // payment columns come with BIL-3b.
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import { api } from "@/api/client";
@@ -13,7 +13,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { moneyText } from "../contract";
+import { dateText, moneyText } from "../contract";
 import AskInvoice from "./AskInvoice.vue";
 import { sinceText, type BillingRow, type Target } from "./billing";
 
@@ -46,6 +46,14 @@ function ask(row: BillingRow): void {
   dialog.value?.open({ id: row.agreement_id, number: row.number, client: row.client_name });
 }
 
+const banner = ref<HTMLElement | null>(null);
+// The button that was pressed is gone, or will be once the list is read again: the focus goes to what was done.
+async function asking(target: Target): Promise<void> {
+  done.value = target;
+  await nextTick();
+  banner.value?.focus();
+}
+
 const HEADS = ["client", "billedTo", "askedFor", "invoice"] as const;
 const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:align-middle md:first:pl-4 md:last:pr-4";
 </script>
@@ -57,6 +65,8 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
   <div role="status">
     <div
       v-if="done"
+      ref="banner"
+      tabindex="-1"
       class="mb-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink wrap-anywhere"
     >
       <p class="font-semibold">
@@ -132,6 +142,10 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
               <span class="min-w-0 wrap-anywhere">
                 <bdi class="block">{{ row.client_name }}</bdi>
                 <span class="block text-sm font-normal text-ink-muted">{{ row.number }}</span>
+                <span
+                  v-if="row.ended_on.length"
+                  class="block text-sm font-normal text-fv-area-ochre-ink"
+                >{{ t("billing.endedOn", { days: row.ended_on.map((day) => dateText(day)).join(", ") }) }}</span>
               </span>
             </span>
           </th>
@@ -194,6 +208,6 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
   <AskInvoice
     ref="dialog"
     @tried="read()"
-    @asked="done = $event"
+    @asked="asking($event)"
   />
 </template>

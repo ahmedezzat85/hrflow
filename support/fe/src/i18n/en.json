@@ -599,6 +599,8 @@
     "more": "Showing {shown} of {total}.",
     "unread": "Billing could not be read.",
     "retry": "Read billing again",
+    "endedOn": "Cover ended early on {days}",
+    "endedLine": "Cover of {product}, {site}, ended early on {day}. It is still billed for the whole period.",
     "ask": {
       "button": "Ask for invoice",
       "title": "Ask Finance for an invoice",
@@ -608,7 +610,9 @@
       "nothing": "Nothing on this contract waits for an invoice. Close this and check the page.",
       "payerArchived": "Who pays is archived. Restore that client first.",
       "draft": "Finance makes a draft invoice, before tax.",
-      "stays": "While the request is out, the contract cannot go back to proposed."
+      "stays": "While the request is out, the contract cannot go back to proposed.",
+      "ended": "Cover ended early on {day}. Still billed for the whole period.",
+      "later": "One request holds these lines. {count} more wait for a later request."
     }
   },
   "contractList": {

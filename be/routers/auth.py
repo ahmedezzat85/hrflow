@@ -235,7 +235,7 @@ _APP_MENUS = {
         ("renewals", ("contracts.agreement.read",), False),
         ("waiting", {"contracts.cover.release", "contracts.client.read", "contracts.agreement.read"}, False),
         ("decisions", {"contracts.cover.release", "contracts.agreement.read"}, False),
-        ("billing", ("contracts.billing.request",), False),
+        ("billing", ("contracts.agreement.read",), False),
         ("clients", ("contracts.client.read",), False),
         ("distributors", ("contracts.client.read",), False),
         ("import", ("contracts.agreement.write",), False),

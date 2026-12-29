@@ -32,6 +32,7 @@ class BillingRow(BaseModel):
     total: Decimal  # before tax
     request_id: str | None  # None: not asked for yet
     asked_on: dt.date | None
+    ended_on: list[dt.date]  # not asked for yet: the days cover of its lines was ended early
 
 
 class BillingList(BaseModel):
@@ -46,6 +47,7 @@ class AskableLine(BaseModel):
     start_date: dt.date | None
     end_date: dt.date | None
     amount: Decimal
+    ended_on: dt.date | None  # the cover was ended early, and this was its last day
 
 
 class BillingDue(BaseModel):
@@ -53,7 +55,8 @@ class BillingDue(BaseModel):
     billed_to_name: str | None
     currency: str
     total: Decimal  # before tax
-    lines: list[AskableLine]  # empty: nothing to ask for
+    lines: list[AskableLine]  # what one request takes; empty: nothing to ask for
+    later: int  # lines left for a later request
 
 
 class AskInvoice(SeenVersion):

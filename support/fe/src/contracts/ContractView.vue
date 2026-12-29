@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One contract's page (CON-1c): its cover today, its terms, its lines by site and its history. A proposed deal is moved on from here,
 // and an agreed one moved back.
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { api } from "@/api/client";
@@ -148,6 +148,14 @@ const billing = useDue(() => (mayAsk.value && contract.value && ["agreed", "acti
   ? { id: contract.value.id, stamp: `${contract.value.id}:${contract.value.version}` } : null));
 const invoiceAsked = ref(false);
 watch(() => route.params.id, () => (invoiceAsked.value = false));
+const askedBanner = ref<HTMLElement | null>(null);
+// The button that was pressed goes away: the focus moves to what was done.
+async function invoiceDone(): Promise<void> {
+  invoiceAsked.value = true;
+  await nextTick();
+  askedBanner.value?.focus();
+}
+const endedLines = computed(() => billing.due.value?.lines.filter((line) => line.ended_on) ?? []);
 function askInvoice(): void {
   invoiceAsked.value = false;
   if (contract.value) void askForm.value?.open({ id: contract.value.id, number: contract.value.number,
@@ -329,6 +337,17 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t("states.retry") }}
         </button>
       </div>
+      <ul
+        v-if="endedLines.length"
+        class="mt-4 rounded-lg bg-fv-area-ochre-bg p-4 text-sm text-fv-area-ochre-ink wrap-anywhere"
+      >
+        <li
+          v-for="line in endedLines"
+          :key="line.line_id"
+        >
+          {{ t("billing.endedLine", { product: line.product_name, site: line.site_name, day: dateText(line.ended_on!) }) }}
+        </li>
+      </ul>
       <div
         v-if="billing.failed.value"
         class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted"
@@ -344,7 +363,9 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
       </div>
       <div
         v-if="invoiceAsked"
+        ref="askedBanner"
         role="status"
+        tabindex="-1"
         class="mt-4 rounded-lg bg-fv-area-green-bg p-4 font-semibold text-fv-area-green-ink"
       >
         {{ t("billing.done") }}
@@ -353,7 +374,7 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         v-if="mayAsk"
         ref="askForm"
         @tried="askTried"
-        @asked="invoiceAsked = true"
+        @asked="invoiceDone()"
       />
       <GraceDialog
         ref="graceForm"

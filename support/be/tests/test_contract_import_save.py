@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import event as sql_event, func, select, text
 
 from app.clients.models import Client, ClientProduct, ClientSite, ProductSetting
-from app.contracts import decisions, import_save
+from app.contracts import billing, decisions, import_save
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
                                   ManagerRequest, ManagerRequestTarget)
 from app.service.models import AuditLog
@@ -594,3 +594,21 @@ def test_an_imported_subscription_product_is_not_asked_to_be_confirmed(db, manag
     cover = _by_client(db)
     assert {name: [(c.kind, c.status) for c in rows] for name, rows in cover.items()} == {
         "Cloud Hospital": [("cloud", "active")], "Waiting Hospital": [("annual", "waiting")]}
+
+
+@pytest.mark.parametrize("later", ["Paid outside HRFlow", "Invoiced, not fully paid", "Invoice is in HRFlow"])
+def test_a_row_imported_again_as_invoiced_is_no_longer_asked_for(db, manager, pacs, later):  # noqa: F811
+    _import(manager, _row())
+    agreement, = _all(db, Agreement)
+    assert billing.due(db, agreement.id).lines
+    changes = dict(situation=later, reference="INV-9")
+    if later == "Paid outside HRFlow":
+        changes["paid_date"] = "2026-12-01"
+    elif later == "Invoiced, not fully paid":
+        changes["amount_paid"] = 400
+    else:
+        changes |= {"amount": None, "currency": None}
+    db.rollback()
+    assert _import(manager, _row(**changes))["changed"] == 1
+    db.rollback()
+    assert billing.due(db, agreement.id).lines == [] and billing.listed(db).rows == []
