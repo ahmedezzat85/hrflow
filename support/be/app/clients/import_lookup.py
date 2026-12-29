@@ -84,6 +84,19 @@ def clients_named(db: Session, names: set[str]) -> dict[str, list[NamedClient]]:
     return {name: list(clients.values()) for name, clients in found.items()}
 
 
+def client_hints(db: Session, ids: set[str]) -> dict[str, tuple[dt.datetime, list[str]]]:
+    """To tell apart clients of one name and city: when each was added, and the names of its sites in use."""
+    if not ids:
+        return {}
+    sites: dict[str, list[str]] = {}
+    for client_id, name in db.execute(select(ClientSite.client_id, ClientSite.name)
+                                      .where(ClientSite.client_id.in_(ids), ClientSite.archived_at.is_(None))
+                                      .order_by(ClientSite.name_clean, ClientSite.id)):
+        sites.setdefault(client_id, []).append(name)
+    added = db.execute(select(Client.id, Client.created_at).where(Client.id.in_(ids)))
+    return {client_id: (at, sites.get(client_id, [])) for client_id, at in added}
+
+
 def sites_of(db: Session, client_ids: set[str]) -> dict[tuple[str, str], ImportSite]:
     """(client id, cleaned site name) to the site. A site that is in use wins over an archived one of the same name."""
     if not client_ids:

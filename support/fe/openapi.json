@@ -4766,6 +4766,18 @@
       },
       "Option": {
         "properties": {
+          "added": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added"
+          },
           "city": {
             "anyOf": [
               {
@@ -4777,6 +4789,17 @@
             ],
             "title": "City"
           },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -4784,6 +4807,13 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sites",
+            "type": "array"
           }
         },
         "required": [
@@ -6049,6 +6079,40 @@
             ],
             "title": "End Date"
           },
+          "file_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Client"
+          },
+          "file_site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Site"
+          },
+          "grace_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace End Date"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -6111,6 +6175,17 @@
             ],
             "title": "Situation"
           },
+          "situation_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation Key"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -6132,11 +6207,15 @@
           "number",
           "client",
           "site",
+          "file_client",
+          "file_site",
           "product",
           "situation",
+          "situation_key",
           "reference",
           "start_date",
           "end_date",
+          "grace_end_date",
           "currency",
           "amount",
           "status",

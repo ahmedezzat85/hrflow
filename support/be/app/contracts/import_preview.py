@@ -71,6 +71,8 @@ class Preview:
     rows: list[PreviewRow]
     choices: list[Choice]
     records: list = field(default_factory=list)  # the saved records that the rows were checked against
+    named: dict = field(default_factory=dict)  # `destinations`: the client and site of each row, as named now
+    hints: dict = field(default_factory=dict)  # `client_hints` of the offered clients
 
 
 def payload_hash(found: PreviewRow) -> str:
@@ -89,8 +91,38 @@ def seen_token(found: Preview, file_sha: str, choices: dict[str, str]) -> str:
              f.distributor_id, f.site_id, sorted(f.site_family), f.product_id, f.in_subscription, f.agreement_id,
              f.installed_on, str(f.time_zone), f.today, payload_hash(f)] for f in found.rows]
     asked = [[c.key, c.chosen, [[o.id, o.name, o.city] for o in c.options]] for c in found.choices]
-    data = [file_sha, sorted(choices.items()), rows, asked, found.records]
+    # The names on the screen too: after a rename the person has not seen where the rows go.
+    shown = [sorted(found.named.items()), sorted(found.hints.items())]
+    data = [file_sha, sorted(choices.items()), rows, asked, found.records, shown]
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
+
+
+def typed_names(rows: Sequence[PreviewRow]) -> dict[str, str]:
+    """The spelling a new client is saved with: the first one in the rows that are saved."""
+    typed: dict[str, str] = {}
+    for found in rows:
+        row = found.row
+        for name in (row.client, row.bought_through, row.billed_to, row.payer):
+            if key := clean_name(name):
+                typed.setdefault(key, name)
+    return typed
+
+
+def destinations(db: Session, found: Preview) -> dict[int, tuple[str | None, str | None]]:
+    """Row number to the client and site the row would be saved at, as they are named there."""
+    clients_saved = clients.client_names(db, {f.client_id for f in found.rows})
+    sites_saved = clients.site_names(db, {f.site_id for f in found.rows if f.site_id})
+    saving = [f for f in found.rows if f.status not in ("already_here", "changed")]
+    typed = typed_names(saving)
+    new_sites: dict[tuple, str | None] = {}
+    named = {}
+    for f in [*saving, *(f for f in found.rows if f not in saving)]:
+        key = clean_name(f.row.client)
+        client = clients_saved.get(f.client_id) or typed.get(key, f.row.client)
+        site = sites_saved.get(f.site_id) or new_sites.setdefault((f.client_id or key, clean_name(f.row.site)),
+                                                                  f.row.site)
+        named[f.row.number] = client, site
+    return named
 
 
 def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, can_release: bool) -> Preview:
@@ -114,7 +146,10 @@ def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, 
     _check_amounts(matched)
     for found in matched:
         _status(found, can_release)
-    return Preview(matched, asked, _records(db, matched))
+    result = Preview(matched, asked, _records(db, matched))
+    result.named = destinations(db, result)
+    result.hints = clients.client_hints(db, {o.id for c in asked for o in c.options})
+    return result
 
 
 def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, str]):
@@ -155,13 +190,15 @@ def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, st
             if chosen != NEW and chosen not in {c.id for c in options}:
                 raise UnknownChoice("a choice is not one of the offered clients")
         exactly_one = len(options) == 1 and options[0] in same
+        if exactly_one and choices.get(key) == NEW:  # the name was saved after the choice was offered
+            raise UnknownChoice("a new client was chosen for a name that is now saved")
         if options and not exactly_one:
             asked.append(Choice(key, name, [r.number for r in used[key]], options, chosen))
         ids[key] = None if chosen in (NEW, None) else chosen
         for row in used[key]:
             column = next(c for c in ("client", "bought_through", "billed_to") if clean_name(getattr(row, c)) == key)
             if chosen is None:
-                row.wrong(column, f"More than one client fits the name {name}. Choose one")
+                row.wrong(column, f"More than one client fits the name {name}. Choose one on this page")
             elif not options and any(c.archived for c in meant[key]):
                 row.wrong(column, "A client with this name is archived. Restore it first")
     return ids, asked

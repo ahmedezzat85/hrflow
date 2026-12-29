@@ -203,6 +203,9 @@ def _check_fields(row: ImportRow, unreadable: set[str]) -> None:
         not_used("billed_to", "currency", "amount")
         if kind != "free":
             need("start_date")
+        if kind == "free_first_year" and row.start_date and row.end_date and row.end_date >= row.start_date:
+            if row.end_date != (end := free_year_end(row.start_date)):
+                row.wrong("end_date", f"A free first year ends on {end:%d/%m/%Y}. Leave it empty or type that day")
 
     if kind in ("hrflow_invoice", "paid_outside", "part_paid"):
         need("reference")
