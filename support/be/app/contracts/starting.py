@@ -93,14 +93,18 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
     return Started(tuple(started), tuple(expired))
 
 
+def _standing_active(db: Session, line_ids: set[str]) -> list[Entitlement]:
+    return list(db.scalars(select(Entitlement).where(
+        Entitlement.client_product_id.in_(line_ids), Entitlement.status == "active",
+        Entitlement.kind.in_(STANDING_KINDS)).order_by(Entitlement.covered_from, Entitlement.id)))
+
+
 def cap_graces(db: Session, line_ids) -> None:
     """The same rule for cover that did not start through `start_cover`: at these product lines, grace ends where
     standing cover that is active begins, whichever of the two was saved first. The caller holds the client's lock."""
     lines = clients.cover_lines(db, set(line_ids))
     family = {member for line in lines.values() for member in line.family}
-    saved = db.scalars(select(Entitlement).where(
-        Entitlement.client_product_id.in_(family), Entitlement.status == "active",
-        Entitlement.kind.in_(STANDING_KINDS)).order_by(Entitlement.covered_from, Entitlement.id)).all()
+    saved = _standing_active(db, family)
     graces = db.scalars(select(Entitlement).where(
         Entitlement.client_product_id.in_(family), Entitlement.kind == "grace", Entitlement.status != "cancelled")
         .order_by(Entitlement.id).with_for_update()).all()
@@ -112,10 +116,29 @@ def cap_graces(db: Session, line_ids) -> None:
 
 
 def cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
-    """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back."""
-    last_day = renewal.covered_from - dt.timedelta(days=1)
+    """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back.
+
+    Grace that still waits for a manager is left as it was asked about, so it can still be answered; accepting it
+    caps it (answering.py)."""
     for grace in graces:
-        if (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
-                and (renewal.end_date is None or grace.start_date <= renewal.end_date)
-                and min(grace.end_date, grace.capped_on or dt.date.max) >= renewal.covered_from):
-            grace.capped_on = last_day
+        if grace.status != "pending_approval" and _replaces(grace, line, renewal):
+            grace.capped_on = renewal.covered_from - dt.timedelta(days=1)
+
+
+def _replaces(grace: Entitlement, line: clients.CoverLine, renewal: Entitlement) -> bool:
+    return (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
+            and (renewal.end_date is None or grace.start_date <= renewal.end_date)
+            and min(grace.end_date, grace.capped_on or dt.date.max) >= renewal.covered_from)
+
+
+def grace_last_days(db: Session, graces: list[Entitlement]) -> dict[str, dt.date]:
+    """The last day each grace would count if it were given now. A day before its start: it would give nothing."""
+    lines = clients.cover_lines(db, {grace.client_product_id for grace in graces})
+    saved = _standing_active(db, {member for line in lines.values() for member in line.family})
+    last = {}
+    for grace in graces:
+        line = lines[grace.client_product_id]
+        ends = [r.covered_from - dt.timedelta(days=1) for r in saved
+                if r.client_product_id in line.family and _replaces(grace, line, r)]
+        last[grace.id] = min(grace.end_date, grace.capped_on or dt.date.max, *ends)
+    return last

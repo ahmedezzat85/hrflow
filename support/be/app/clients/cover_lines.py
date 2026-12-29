@@ -3,10 +3,10 @@ its time zone and every line that holds the same product there, also at sites jo
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import Date, cast, null, select
+from sqlalchemy import Date, cast, null, or_, select
 from sqlalchemy.orm import Session
 
-from app.clients.models import ClientProduct, ClientSite, ProductSetting
+from app.clients.models import Client, ClientProduct, ClientSite, ProductSetting
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,13 @@ def lines_in_use(db: Session, client_id: str) -> list[str]:
     """The ids of the client's product lines, without archived ones."""
     return list(db.scalars(select(ClientProduct.id).where(ClientProduct.client_id == client_id,
                                                           ClientProduct.archived_at.is_(None))))
+
+
+def archived_among(db: Session, line_ids) -> set[str]:
+    """Which of these product lines are archived, or belong to an archived client."""
+    return set(db.scalars(select(ClientProduct.id).join(Client, Client.id == ClientProduct.client_id).where(
+        ClientProduct.id.in_(set(line_ids)),
+        or_(ClientProduct.archived_at.is_not(None), Client.archived_at.is_not(None)))))
 
 
 def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:

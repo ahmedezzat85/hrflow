@@ -1,0 +1,232 @@
+"""CON-9b: answering what an import left waiting, through the API. Made-up clients and products only."""
+import datetime as dt
+
+import pytest
+
+from app.clients.models import Client
+from app.contracts import answering, cover, decisions
+from app.contracts.models import Agreement, Entitlement, Event, ManagerRequest
+from tests.test_clients_products import products  # noqa: F401  (fixture)
+from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_contract_import_preview import MANAGER, _cloud, _row, officer, pacs  # noqa: F401
+from tests.test_contract_import_save import (_all, _by_client, _import, cover_today, no_batches,  # noqa: F401
+                                            today)
+
+DAY = dt.date(2026, 12, 28)
+WHY = "Made-up answer"
+RIGHTS = ["contracts.cover.release", "contracts.agreement.read", "contracts.client.read"]
+ANSWERER = dict(MANAGER, permissions=sorted(set(MANAGER["permissions"] + RIGHTS)))
+
+
+@pytest.fixture(autouse=True)
+def answered_on(monkeypatch):
+    monkeypatch.setattr(answering, "today_in", lambda _zone: DAY)
+
+
+@pytest.fixture()
+def manager(db, app, hrflow, officer):  # noqa: F811
+    return _signed_in(app, hrflow, ANSWERER)
+
+
+def _grace(**changes) -> dict:
+    return _row(**dict(client="Grace Hospital", situation="Expired, in grace", start_date="2025-12-01",
+                       end_date="2026-11-30", grace_end_date="2026-12-30", reason="Renewal agreed") | changes)
+
+
+def _free() -> dict:
+    return _cloud(client="Free Hospital", situation="Free, by our decision", start_date=None, end_date="2027-06-30")
+
+
+def _waiting(browser) -> list[dict]:
+    answer = browser.get("/api/requests")
+    assert answer.status_code == 200, answer.text
+    return answer.json()["requests"]
+
+
+def _send(browser, request, how, reason=WHY):
+    return browser.post(f"/api/requests/{request['id']}/{how}",
+                        json={"version": request["version"], "reason": reason})
+
+
+@pytest.fixture()
+def asked(officer, manager, pacs):  # noqa: F811
+    """An officer imports a grace row and a free one: both wait."""
+    _import(officer, _grace(), _free())
+    return {one["kind"]: one for one in _waiting(manager)}
+
+
+def _answer_of(db, cover_row):
+    db.expire_all()
+    return cover.check_cover(db, cover_row.client_product_id, DAY, "problem").result
+
+
+def test_what_waits_is_listed_with_what_accepting_would_give(asked):
+    assert sorted(asked) == ["free", "grace"]
+    grace, free = asked["grace"], asked["free"]
+    assert (grace["client_name"], grace["reason"], grace["out_of_date"]) == ("Grace Hospital", "Renewal agreed", False)
+    assert grace["number"] and free["number"] is None
+    assert [(line["start_date"], line["end_date"]) for line in grace["lines"]] == [("2026-12-01", "2026-12-30")]
+    assert [(line["site_name"], line["end_date"]) for line in free["lines"]] == [("Main site", "2027-06-30")]
+
+
+def test_accepting_gives_the_cover_of_the_sheet_and_lists_the_decision(db, manager, asked):  # noqa: F811
+    before = _by_client(db)["Grace Hospital"]
+    assert _answer_of(db, before[0]) == "not_covered"
+    for request in asked.values():
+        assert _send(manager, request, "accept").status_code == 200
+    assert _waiting(manager) == []
+    covers = _by_client(db)
+    source, grace = covers["Grace Hospital"]
+    assert [(c.status, c.covered_from, c.start_kind) for c in (source, grace, *covers["Free Hospital"])] == [
+        ("active", dt.date(2025, 12, 1), "direct"), ("active", dt.date(2026, 12, 1), "direct"),
+        ("active", DAY, "direct")]
+    assert _answer_of(db, grace) == _answer_of(db, covers["Free Hospital"][0]) == "covered"
+    [contract] = _all(db, Agreement)
+    assert contract.status == "active"
+    given = {e.kind: e for e in _all(db, Event) if e.manager_reason}
+    assert sorted(given) == ["free_given", "grace_given"]
+    assert given["grace_given"].detail["lines"][0]["entitlement_id"] == source.id
+    assert given["grace_given"].agreement_line_id == source.agreement_line_id
+    listed = sorted(d.decision for d in decisions.month_of(db, None).rows)
+    assert listed == ["free", "grace"]
+
+
+def test_refusing_cancels_the_cover_but_keeps_the_old_term(db, manager, asked):  # noqa: F811
+    for request in asked.values():
+        assert _send(manager, request, "refuse").status_code == 200
+    covers = _by_client(db)
+    source, grace = covers["Grace Hospital"]
+    assert (source.status, grace.status, grace.cancel_kind) == ("active", "cancelled", "refused")
+    assert [c.status for c in covers["Free Hospital"]] == ["cancelled"]
+    assert _answer_of(db, grace) == "not_covered"
+    later = dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=2)  # after the day of the refusal
+    for row in (grace, *covers["Free Hospital"]):
+        assert cover.check_cover(db, row.client_product_id, later, "problem").reason_code == cover.REFUSED
+    assert sorted((e.kind, e.manager_reason) for e in _all(db, Event) if e.manager_reason) == [
+        ("import_refused", WHY)] * 2
+    assert decisions.month_of(db, None).rows == []
+
+
+def test_only_the_same_answer_again_counts_as_done(db, app, hrflow, manager, asked):  # noqa: F811
+    other = _signed_in(app, hrflow, dict(OTHER, public_id="5f0c1d2e-0000-4000-8000-00000000c1a9",
+                                         permissions=RIGHTS))
+    request = asked["free"]
+    assert _send(manager, request, "accept").status_code == 200
+    assert _send(manager, request, "accept").status_code == 200
+    for browser, how, reason in ((manager, "refuse", WHY), (manager, "accept", "Something else"),
+                                 (other, "accept", WHY)):
+        answer = _send(browser, request, how, reason)
+        assert (answer.status_code, answer.json()["detail"]) == (409, "changed by someone else")
+    assert [e.kind for e in _all(db, Event) if e.manager_reason] == ["free_given"]
+
+
+def test_cover_changed_since_it_was_asked_can_only_be_refused(db, manager, asked):  # noqa: F811
+    free = _by_client(db)["Free Hospital"][0]
+    db.get(Entitlement, free.id).end_date = dt.date(2027, 5, 31)
+    db.commit()
+    request = next(one for one in _waiting(manager) if one["kind"] == "free")
+    assert request["out_of_date"]
+    answer = _send(manager, request, "accept")
+    assert (answer.status_code, answer.json()["detail"]) == (422, "request is out of date")
+    assert _by_client(db)["Free Hospital"][0].status == "pending_approval"
+    assert _send(manager, request, "refuse").status_code == 200
+    assert _by_client(db)["Free Hospital"][0].status == "cancelled"
+
+
+def test_a_reason_and_all_three_rights_are_needed(db, app, hrflow, officer, manager, asked):  # noqa: F811
+    request = asked["grace"]
+    answer = _send(manager, request, "accept", "  ")
+    assert (answer.status_code, answer.json()["detail"]) == (422, "reason is needed")
+    lacking = [_signed_in(app, hrflow, dict(OTHER, public_id=f"5f0c1d2e-0000-4000-8000-00000000c1d{number}",
+                                            permissions=[r for r in RIGHTS if r != right]))
+               for number, right in enumerate(RIGHTS)]
+    for browser in (officer, *lacking):
+        assert browser.get("/api/requests").status_code == 403
+        for how in ("accept", "refuse"):
+            assert _send(browser, request, how).status_code == 403
+    assert _send(manager, request | {"id": "no-such-request"}, "accept").status_code == 404
+    assert {r.status for r in _all(db, ManagerRequest)} == {"open"}
+
+
+@pytest.mark.parametrize("end", ("2026-12-28", "2026-12-31"))  # the last day is today, or still to come
+def test_refusing_a_grace_never_starts_a_term_that_is_not_over(db, officer, manager, pacs, end):  # noqa: F811
+    _import(officer, _grace(end_date=end, grace_end_date="2027-01-20"))
+    [request] = _waiting(manager)
+    assert _send(manager, request, "refuse").status_code == 200
+    source, grace = _by_client(db)["Grace Hospital"]
+    assert [(c.status, c.cancel_kind) for c in (source, grace)] == [("cancelled", "refused")] * 2
+    assert _answer_of(db, source) == "not_covered"
+    assert [a.status for a in _all(db, Agreement)] == ["agreed"]
+
+
+@pytest.mark.parametrize("which", ("annual", "grace"))
+def test_refusing_after_one_of_the_pair_changed(db, officer, manager, pacs, which):  # noqa: F811
+    _import(officer, _grace())
+    source, grace = _by_client(db)["Grace Hospital"]
+    row = db.get(Entitlement, (source if which == "annual" else grace).id)
+    if which == "annual":
+        row.end_date = dt.date(2026, 11, 29)
+    else:
+        row.status, row.cancel_kind = "cancelled", "ended_early"
+    db.commit()
+    [request] = _waiting(manager)
+    assert request["out_of_date"]
+    assert _send(manager, request, "accept").status_code == 422
+    assert _send(manager, request, "refuse").status_code == 200
+    source, grace = _by_client(db)["Grace Hospital"]
+    # A changed term never starts; an unchanged one that is over is history whatever became of its grace.
+    expected = ("cancelled", "agreed") if which == "annual" else ("active", "active")
+    assert (source.status, _all(db, Agreement)[0].status) == expected
+    assert grace.status == "cancelled"
+
+
+def test_a_refusal_that_straddles_midnight_changes_nothing(db, manager, asked, monkeypatch):  # noqa: F811
+    days = iter((DAY, DAY + dt.timedelta(days=1)))
+    monkeypatch.setattr(answering, "today_in", lambda _zone: next(days))
+    answer = _send(manager, asked["grace"], "refuse")
+    assert (answer.status_code, answer.json()["detail"]) == (409, "the day changed")
+    assert [c.status for c in _by_client(db)["Grace Hospital"]] == ["pending_approval"] * 2
+
+
+@pytest.mark.parametrize("how", ("accept", "refuse"))
+def test_two_terms_of_one_product_are_answered_once_each_on_its_own_line(db, officer, manager, pacs, how):  # noqa: F811
+    _import(officer, _grace(start_date="2024-12-01", end_date="2025-11-30", grace_end_date="2025-12-20"), _grace())
+    [request] = _waiting(manager)
+    for _press in (1, 2):
+        assert _send(manager, request, how).status_code == 200
+    [saved] = _all(db, ManagerRequest)
+    assert saved.version == request["version"] + 1
+    covers = {c.id: c for c in _by_client(db)["Grace Hospital"]}
+    graces = {e.entitlement_id: e.agreement_line_id for e in _all(db, Event)
+              if e.manager_reason and covers[e.entitlement_id].kind == "grace"}
+    assert graces == {c.id: covers[c.grace_for_id].agreement_line_id for c in covers.values() if c.kind == "grace"}
+    assert len(set(graces.values())) == 2
+
+
+@pytest.mark.parametrize("first", ("free", "grace"))
+def test_free_cover_and_a_grace_at_one_place_answer_in_either_order(db, officer, manager, pacs, first):  # noqa: F811
+    _import(officer, _grace(), _cloud(client="Grace Hospital", situation="Free, by our decision",
+                                      start_date="2026-12-15", end_date="2027-06-30"))
+    asked = {one["kind"]: one for one in _waiting(manager)}
+    assert _send(manager, asked.pop(first), "accept").status_code == 200
+    [other] = _waiting(manager)
+    assert not other["out_of_date"]
+    if first == "free":
+        assert other["lines"][0]["end_date"] == "2026-12-14"  # not the sheet's 30 December
+    assert _send(manager, other, "accept").status_code == 200
+    [grace] = [c for c in _by_client(db)["Grace Hospital"] if c.kind == "grace"]
+    assert grace.capped_on == dt.date(2026, 12, 14)
+    assert cover.check_cover(db, grace.client_product_id, dt.date(2026, 12, 10), "problem").result == "covered"
+
+
+def test_an_archived_client_can_only_be_refused(db, manager, asked):  # noqa: F811
+    request = asked["free"]
+    db.get(Client, request["client_id"]).archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    listed = next(one for one in _waiting(manager) if one["id"] == request["id"])
+    assert listed["out_of_date"]
+    answer = _send(manager, request, "accept")
+    assert (answer.status_code, answer.json()["detail"]) == (409, "changed by someone else")
+    for _press in (1, 2):
+        assert _send(manager, request, "refuse").status_code == 200
+    assert [c.status for c in _by_client(db)["Free Hospital"]] == ["cancelled"]
