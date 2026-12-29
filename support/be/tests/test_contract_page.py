@@ -4,6 +4,7 @@ import uuid
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import select
 
 from app.clients.models import ClientProduct, ClientSite
 from app.contracts import cover
@@ -16,6 +17,7 @@ from tests.test_clients_products import _new_client, client, products  # noqa: F
 from tests.test_clients_search import READER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contracts_deals import LOOKER, OFFICER, _new, _ok, _step, officer  # noqa: F401
 from tests.test_contracts_list import DAY, TODAY, _activate, _cancel, _contract, _search, pinned_today  # noqa: F401
+from tests.test_contracts_move import _covered, _line, _move, duplicate, manager  # noqa: F401
 from tests.test_contracts_tables import _cover
 
 
@@ -167,3 +169,14 @@ def test_who_may_read_the_page(officer, app, hrflow, client, products, staff):  
     assert _signed_in(app, hrflow, READER).get(f"/api/agreements/{deal['id']}/page").status_code == 403
     assert officer.get("/api/agreements/00000000-0000-0000-0000-000000000000/page").status_code == 404
     assert officer.get("/api/agreements/x%00/page").status_code == 404
+
+
+def test_a_line_of_a_joined_site_is_shown_where_it_counts(db, manager, client, duplicate, products):  # noqa: F811
+    old = _line(manager, db, duplicate, products("Example PACS"))
+    _covered(db, old, kind="annual")
+    agreement_id = db.scalar(select(AgreementLine.agreement_id).where(AgreementLine.client_product_id == old.id))
+    _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site)]))
+
+    [line] = _ok(manager.get(f"/api/agreements/{agreement_id}/page"))["lines"]
+    db.rollback()
+    assert (line["site_id"], line["site_name"]) == (client.main_site, db.get(ClientSite, client.main_site).name)

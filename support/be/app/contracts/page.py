@@ -87,14 +87,19 @@ def contract_page(db: Session, agreement_id: str) -> Page:
     # The standing of a proposed, lost or cancelled contract comes from its status, whatever its lines' cover says.
     said = listing.judged(db, lines, [agreement], each_line=True)[agreement.id]
     stands = listing.standing(agreement, bool(lines[agreement.id]), said.places, said.ran)
-    places = clients.places(db, {line.client_product_id for line in lines[agreement.id]})
+    booked = {line.client_product_id for line in lines[agreement.id]}
+    places = clients.places(db, booked)
+    # A site joined into another is shown by the name of the one it counts at now; the line itself stays as it was.
+    counting = clients.cover_lines(db, booked)
+    site_names = clients.site_names(db, {one.counts_at for one in counting.values()})
 
     rows = []
     for line in lines[agreement.id]:
         place = places[line.client_product_id]
+        site_id = counting[line.client_product_id].counts_at
         own, ran = said.lines[line.id]
         rows.append(PageLine(
-            line.id, place.site_id, place.site_name, place.product_id, place.product_name,
+            line.id, site_id, site_names[site_id], place.product_id, place.product_name,
             line.start_date or agreement.start_date, line.end_date or agreement.end_date, line.amount,
             listing.standing(agreement, True, [own], ran)))
     rows.sort(key=lambda row: (row.site_name, row.site_id, row.product_name, row.id))
