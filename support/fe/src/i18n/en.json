@@ -1339,6 +1339,37 @@
       "some": "{count} lines have not started by that day. They are cancelled outright and cannot be restored."
     }
   },
+  "addLines": {
+    "button": "Add site or product",
+    "title": "Add a site or product",
+    "reading": "Reading the client…",
+    "unread": "Could not read the client. Close this window and try again.",
+    "site": "Site",
+    "newSite": "A new site",
+    "siteName": "New site name",
+    "siteNeeded": "Write the new site's name.",
+    "siteTaken": "The client already has a site with this name.",
+    "products": "Products",
+    "price": "Price of {product}, before tax ({currency})",
+    "suggested": "Suggested: {currency} {amount} for the {days} days left. You can change it.",
+    "noSuggestion": "No suggestion. Type the price for the {days} days left.",
+    "noPrice": "Could not work out the price. Close this window and try again.",
+    "ends": "Ends",
+    "endsHint": "The contract ends on {date}. A line cannot end later.",
+    "distributorNeeded": "Choose the distributor.",
+    "next": "Each new line waits for its own release or payment.",
+    "old": "The lines already on the contract, their dates and cover do not change.",
+    "send": "Add to contract",
+    "clashing": "A ticked product is already covered for these dates. Untick it or change the end day.",
+    "coverFailed": "Could not check what is already covered. Nothing can be added until it is checked.",
+    "dayChanged": "The day changed. Check the prices and save again.",
+    "refused": {
+      "ended": "This contract was ended early and takes no more lines.",
+      "after": "Choose an end day no later than the contract's.",
+      "before": "Choose an end day that is today or later.",
+      "amounts": "The amounts are too large for this contract."
+    }
+  },
   "release": {
     "releases": "Releases",
     "whole": "The whole contract",
