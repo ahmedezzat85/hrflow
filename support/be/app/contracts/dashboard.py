@@ -50,8 +50,9 @@ def _with_lines(db: Session, items: list[Item]) -> list[Item]:
                 AgreementLine.state == "live",
                 AgreementLine.agreement_id.in_({item.agreement_id for item in items}))):
         found.setdefault(agreement_id, []).append(line_id)
-    places = clients.places(db, {line_id for lines in found.values() for line_id in lines})
-    return [replace(item, lines=len(own), sites=tuple(sorted({places[line_id].site_name for line_id in own})))
+    places = clients.cover_lines(db, {line_id for lines in found.values() for line_id in lines})
+    names = clients.site_names(db, {place.counts_at for place in places.values()})
+    return [replace(item, lines=len(own), sites=tuple(sorted({names[places[line_id].counts_at] for line_id in own})))
             for item in items for own in [found.get(item.agreement_id, [])]]
 
 
@@ -83,9 +84,9 @@ def _ending(db: Session, at: dt.datetime) -> list[Item]:
     # Where sites in two time zones end on one date, the one whose day is furthest on has the fewest days left.
     soonest = sorted(((min(group, key=lambda e: (e.ends_on, e.days_left)), group) for group in groups.values()),
                      key=lambda g: (g[0].ends_on, g[0].days_left, g[0].agreement_number or "", g[0].client_id))
-    places = clients.places(db, {one.client_product_id for group in groups.values() for one in group})
+    names = clients.site_names(db, {one.site_id for group in groups.values() for one in group})
     return [Item("ending", first.client_id, first.agreement_id, first.agreement_number, first.ends_on, first.days_left,
-                 sites=tuple(sorted({places[one.client_product_id].site_name for one in group})), lines=len(group))
+                 sites=tuple(sorted({names[one.site_id] for one in group})), lines=len(group))
             for first, group in soonest]
 
 

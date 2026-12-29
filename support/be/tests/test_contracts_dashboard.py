@@ -13,7 +13,7 @@ from app.service import audit
 from tests.test_clients_page import staff  # noqa: F401  (fixture)
 from tests.test_clients_products import client, products  # noqa: F401  (fixtures)
 from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
-from tests.test_contracts_deals import LOOKER, OFFICER, READ, WRITE, _new, _ok, _step, officer  # noqa: F401
+from tests.test_contracts_deals import LOOKER, OFFICER, READ, WRITE, _join, _new, _ok, _second_site, _step, officer  # noqa: F401
 
 TODAY = dt.datetime.now(dt.timezone.utc).date()
 DAY = dt.timedelta(days=1)
@@ -175,7 +175,7 @@ def test_the_fewest_days_left_counts_where_two_sites_end_on_one_date(monkeypatch
                                   TODAY + 9 * DAY, days, False, False)
 
     monkeypatch.setattr(dashboard, "ending_soon", lambda *_args, **_kwargs: [ends("a", 9), ends("b", 8)][::order])
-    monkeypatch.setattr(dashboard.clients, "places", lambda _db, _ids: {"line": type("P", (), {"site_name": "S"})})
+    monkeypatch.setattr(dashboard.clients, "site_names", lambda _db, _ids: {"site": "S"})
     [item] = dashboard._ending(db, dt.datetime.now(dt.timezone.utc))
     assert item.days == 8
 
@@ -217,3 +217,19 @@ def test_cover_of_an_archived_client_is_not_ending(officer, db, client, contract
     client.archived_at = dt.datetime.now(dt.timezone.utc)
     db.commit()
     assert _ok(officer.get("/api/dashboard"))["attention"] == []
+
+
+def test_a_joined_site_is_named_as_the_site_it_counts_at(officer, manager, db, client, contract):  # noqa: F811
+    asked, ending_one = contract("A"), contract("B", end=19)
+    waiting = contract("C", agreed=False, follow_up_on=str(TODAY))
+    released = contract("D")
+    _release(officer, asked, "ask")
+    _release(manager, ending_one)
+    _release(manager, released)
+    new = _second_site(db, client, "Made-up new branch")
+    _join(db, client.main_site, new, TODAY)
+    lines = _read(manager)["attention"]
+    named = {(i["kind"], i["number"]): i["sites"] for i in lines}
+    for expected in (("release_asked", asked), ("follow_up", waiting), ("ending", ending_one),
+                     ("released_unpaid", released)):
+        assert named[expected[0], expected[1]["number"]] == ["Made-up new branch"], expected[0]
