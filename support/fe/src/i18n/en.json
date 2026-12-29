@@ -1072,5 +1072,12 @@
     "tooLarge": "The file is larger than 20 MB.",
     "notPdf": "Only a PDF file can be added.",
     "failed": "Not saved. Try again."
+  },
+  "quickView": {
+    "full": "Open full page",
+    "more": "Not shown here: other sites {sites}, lines {lines}. Open the full page to see all.",
+    "period": "Period",
+    "mixed": "The cover is not the same on every line. Each line says its own.",
+    "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
   }
 }

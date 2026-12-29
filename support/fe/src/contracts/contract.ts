@@ -42,3 +42,29 @@ export function periodText(start: string | null, end: string | null): string {
   if (start) return t("contractPage.from", { start: dateText(start) });
   return end ? t("contractPage.until", { end: dateText(end) }) : "";
 }
+
+/** The terms of a contract, on its page and in its quick view. `client`: the id to link a name to. */
+export function contractFacts(c: ContractPage): { label: string; value: string; client?: string | null; wide?: boolean }[] {
+  const closed = c.status === "lost" || c.status === "cancelled";
+  const person = (id: string | null, name: string | null) =>
+    name ?? t(id ? "contractPage.unknownName" : "contractPage.notSet");
+  return [
+    { label: t("contractPage.total"),
+      value: c.total === null ? t("contractList.notPriced") : moneyText(c.total, c.currency) },
+    { label: t("contractPage.payer"), value: c.billed_to_name ?? t("contractPage.notChosen"),
+      client: c.billed_to_id },
+    { label: t("contractPage.owner"), value: person(c.owner_id, c.owner_name) },
+    ...(c.status === "proposed"
+      ? [{ label: t("contractPage.followUp"),
+           value: c.follow_up_on ? dateText(c.follow_up_on, "long") : t("contractPage.notSet") }]
+      : []),
+    ...(["proposed", "agreed", "active"].includes(c.status)
+      ? [{ label: t("contractPage.sla"), value: c.sla_policy_name ?? t("contractPage.notSet") }]
+      : []),
+    ...(closed && c.closed_reason && c.closed_on
+      ? [{ label: t("contractPage.why"), wide: true,
+           value: t("contractPage.whyBy", { reason: c.closed_reason, date: dateText(c.closed_on, "long"),
+                                            name: c.closed_by_name ?? t("contractPage.unknownName") }) }]
+      : []),
+  ];
+}

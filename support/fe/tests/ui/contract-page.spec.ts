@@ -149,7 +149,8 @@ test("the list opens a contract from the keyboard", async ({ page }) => {
   await page.route("**/api/session", (r) => json(r, sessionFor("officer")));
   await page.goto("/contracts/contracts");
   await page.getByRole("link", { name: "مركز المثال للأشعة" }).focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // the quick view first, on a wide screen
+  await page.getByRole("link", { name: "Open full page" }).press("Enter");
   await expect(main(page)).toContainText("AGR-2026-0311");
   await expect(page).toHaveURL(new RegExp(`/contracts/contracts/${ID}$`));
 });
