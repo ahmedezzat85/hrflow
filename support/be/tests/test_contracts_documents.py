@@ -21,6 +21,17 @@ def files(app, tmp_path):
     return tmp_path
 
 
+@pytest.fixture()
+def named(db):  # noqa: F811
+    """The officer's name in the staff copy, which other test files also write and nothing empties."""
+    row = db.merge(StaffRef(id=OFFICER["public_id"], name="Dina Example", email="dina@example.test", is_active=True,
+                            version=1, received_at=dt.datetime.now(dt.timezone.utc)))
+    db.commit()
+    yield
+    db.delete(row)
+    db.commit()
+
+
 def _stored(folder) -> int:
     return sum(1 for path in folder.rglob("*") if path.is_file())
 
@@ -59,11 +70,8 @@ def test_a_new_file_waits_to_be_checked_and_cannot_be_opened(db, app, officer, c
     assert refused.headers["content-type"] == "application/json" and _views(db, file["id"]) == []
 
 
-def test_a_clean_file_opens_as_a_download_and_every_opening_is_recorded(db, app, officer, contract):  # noqa: F811
+def test_a_clean_file_opens_as_a_download_and_every_opening_is_recorded(db, app, officer, contract, named):  # noqa: F811
     app.state.file_scanner = FakeScanner()
-    db.add(StaffRef(id=OFFICER["public_id"], name="Dina Example", email="dina@example.test", is_active=True, version=1,
-                    received_at=dt.datetime.now(dt.timezone.utc)))
-    db.commit()
     [file] = _ok(_send(officer, contract, name="عقد موقع.pdf"))["files"]
     assert (file["state"], file["added_by"]) == ("ready", "Dina Example")
     for _ in range(2):
