@@ -145,6 +145,10 @@ def test_every_record_moves_and_nothing_is_lost(db, manager, client, duplicate, 
     assert manager.get(f"/api/clients/{duplicate.id}").json()["moved_to"]["id"] == client.id
     hits = manager.post("/api/clients/search", json={"text": "Example Hosp. (made-up)"}).json()
     assert client.id in str(hits) and duplicate.id not in str(hits)
+    [hit] = [row for row in hits["clients"] if row["id"] == client.id]
+    assert hit["moved_from"] == "Example Hosp. (made-up)"  # "... was moved here"
+    recent = manager.post("/api/clients/search", json={"text": ""}).json()
+    assert all(row["moved_from"] is None for row in recent["clients"])
     page = manager.get(f"/api/clients/{duplicate.id}").json()
     restored = manager.post(f"/api/clients/{duplicate.id}/restore", json={"version": page["version"]})
     assert _why(restored) == "client was moved"

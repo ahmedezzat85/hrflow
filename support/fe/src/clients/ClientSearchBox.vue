@@ -17,10 +17,12 @@ import ClientInitials from "./ClientInitials.vue";
 
 const props = withDefaults(
   // `label`: what the field is for, when it is not a client. `skip`: a client left out of "Opened last".
+  // `without`: a client never offered, also when it is searched for.
   // `compact`: as high as a button, for a page's toolbar. `note`: said under every client that is found.
   defineProps<{ recent?: boolean; focus?: boolean; labelHidden?: boolean; canAdd?: boolean; label?: string; skip?: string;
+    without?: string;
     compact?: boolean; note?: string }>(),
-  { recent: true, label: undefined, skip: undefined, note: undefined },
+  { recent: true, label: undefined, skip: undefined, without: undefined, note: undefined },
 );
 const emit = defineEmits<{ choose: [client: Chosen]; added: [client: ClientPage] }>();
 const text = defineModel<string>({ default: "" });
@@ -92,8 +94,9 @@ async function ask(): Promise<void> {
     // No answer: shown as failed below.
   }
   if (asked !== mine) return;
-  clients.value = (found?.clients ?? []).filter((client) => typed.value || client.id !== props.skip);
-  total.value = found?.total ?? 0;
+  const offered = (found?.clients ?? []).filter((client) => client.id !== props.without);
+  clients.value = offered.filter((client) => typed.value || client.id !== props.skip);
+  total.value = (found?.total ?? 0) - ((found?.clients.length ?? 0) - offered.length);
   exact.value = found?.exact ?? false;
   active.value = 0;
   state.value = found ? "ready" : "failed";
@@ -284,6 +287,10 @@ onBeforeUnmount(() => {
                 :key="i"
               ><template v-if="i > 0"> · </template><bdi>{{ part }}</bdi></template>
             </span>
+            <span
+              v-if="client.moved_from"
+              class="block truncate text-sm text-ink-muted"
+            >{{ t("clientSearch.movedHere", { name: client.moved_from }) }}</span>
           </span>
           <kbd
             v-if="n === active"

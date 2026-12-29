@@ -30,6 +30,7 @@ class ClientRow(BaseModel):
     phone: str | None
     main_contact: str | None
     archived: bool
+    moved_from: str | None = None  # CON-12: a duplicate of this name was moved here
 
 
 class ClientSearchAnswer(BaseModel):

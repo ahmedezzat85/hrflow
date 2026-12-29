@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The page of one client, the same in both apps: products, sites (only with more than one), contacts and details.
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { t } from "@/i18n";
@@ -15,6 +15,7 @@ import { longDate } from "./client";
 import ClientContacts from "./ClientContacts.vue";
 import ClientProducts from "./ClientProducts.vue";
 import ClientSites from "./ClientSites.vue";
+import { justMoved } from "./moving";
 import { useClientPage } from "./page";
 import SaidNotes from "./SaidNotes.vue";
 
@@ -25,6 +26,17 @@ const mayChangeNow = computed(() => mayChange.value && !client.value?.archived_a
 const sites = ref<InstanceType<typeof ClientSites> | null>(null);
 const contacts = ref<InstanceType<typeof ClientContacts> | null>(null);
 const { client, state, said, outdated, load, show, readAgain } = useClientPage(() => String(route.params.id ?? ""));
+// "Moved: ..." stays on the right client's page until that page is left (CON-12).
+watch(() => String(route.params.id ?? ""), (now) => {
+  if (justMoved.value && justMoved.value.to !== now) justMoved.value = null;
+});
+onBeforeUnmount(() => (justMoved.value = null));
+const movedText = computed(() => {
+  const c = client.value;
+  if (!c?.moved_to || !c.archived_at) return "";
+  const date = longDate(c.archived_at);
+  return c.archived_by ? t("move.movedOn", { name: c.archived_by, date }) : t("move.movedOnOnly", { date });
+});
 const details = computed(() => {
   const c = client.value;
   return c
@@ -64,6 +76,36 @@ const addedText = computed(() => {
     v-else-if="state === 'error' || !client"
     @retry="load(String(route.params.id))"
   />
+  <!-- A duplicate that was moved (CON-12): only where its records are now. -->
+  <div
+    v-else-if="client.moved_to"
+    class="text-text"
+    data-testid="client-moved"
+  >
+    <h2 class="break-words text-xl">
+      <bdi>{{ client.name }}</bdi>
+      <span class="ml-2 rounded-full bg-bg-subtle px-2.5 py-1 align-middle text-xs font-semibold text-ink-muted">{{
+        t("client.archived") }}</span>
+    </h2>
+    <p class="text-ink-muted">
+      {{ movedText }}
+    </p>
+    <div class="mt-4 flex flex-wrap items-center gap-3 card p-4">
+      <AppIcon name="info" />
+      <div class="min-w-0 grow">
+        <p class="break-words font-semibold text-ink-strong">
+          {{ t("move.movedTo", { name: client.moved_to.name }) }}
+        </p>
+        <p>{{ t("move.movedToText") }}</p>
+      </div>
+      <RouterLink
+        :to="{ name: route.name ?? undefined, params: { id: client.moved_to.id } }"
+        class="btn btn-fill"
+      >
+        {{ t("move.openRight", { name: client.moved_to.name }) }}
+      </RouterLink>
+    </div>
+  </div>
   <div
     v-else
     class="text-text"
@@ -83,7 +125,6 @@ const addedText = computed(() => {
       <span aria-hidden="true"> › </span><bdi>{{ client.name }}</bdi>
     </nav>
     <ClientActions
-      v-if="mayChange"
       :client="client"
       @changed="said = null; show($event)"
       @add-site="sites?.add()"
@@ -115,6 +156,18 @@ const addedText = computed(() => {
       data-testid="client-archived"
     >
       <AppIcon name="info" />{{ archivedText }}
+    </p>
+
+    <p
+      v-if="justMoved?.to === client.id"
+      role="status"
+      class="clear-both mt-4 flex items-start gap-3 rounded-lg border border-success bg-surface p-4"
+      data-testid="moved-here"
+    >
+      <AppIcon
+        name="check"
+        class="mt-1 text-success"
+      /><span class="min-w-0 break-words">{{ justMoved.text }}</span>
     </p>
 
     <SaidNotes
