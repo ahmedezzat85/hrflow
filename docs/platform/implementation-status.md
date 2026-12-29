@@ -98,7 +98,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
-| M6 | BIL-4 Instalments | M | 1 | Planned | | |
+| M6 | BIL-4 Instalments | - | - | Removed (D-091) | | |
 | M6 | BIL-5 Reissue | S | 2 | Planned | | |
 | M6 | BIL-6 Daily check | M | 2 | Planned | | |
 | M6 | BIL-7 Match the payer | M | 2 (not drawn) | Planned | | |
