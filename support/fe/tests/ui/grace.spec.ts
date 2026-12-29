@@ -37,7 +37,7 @@ async function serve(page: Page, covers: ReturnType<typeof cover>[], manager = t
   const session = sessionFor("officer");
   const permissions = manager ? [...new Set([...session.permissions, "contracts.cover.release"])]
     : session.permissions.filter((p) => p !== "contracts.cover.release");
-  const server = { covers, asked: 0, sent: [] as unknown[], reply: { status: 200, detail: "" }, capped: null as string | null };
+  const server = { covers, asked: 0, sent: [] as unknown[], reply: { status: 200, detail: "" }, capped: null as string | null, pageFails: false };
   await page.route("**/api/session", (r) => json(r, { ...session, permissions }));
   await page.route("**/api/grace**", (r) => {
     if (r.request().method() === "GET") {
@@ -61,7 +61,7 @@ async function contractPage(page: Page, covers = [cover(1), cover(2)], manager =
       const until = (server.covers.find((c) => c.line_id === one.id)?.given as { until: string } | null)?.until ?? null;
       return { ...one, grace_from: until && "2027-01-23", grace_until: until };
     });
-    return json(r, { ...CONTRACT, lines });
+    return server.pageFails ? json(r, {}, 500) : json(r, { ...CONTRACT, lines });
   });
   await page.route("**/api/agreements/*/files", (r) => json(r, { files: [] }));
   await page.route("**/api/agreements/*/release**", (r) =>
@@ -151,6 +151,23 @@ test("cover the answer says nothing of is not claimed", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Look at each product's cover");
   await expect(page.getByRole("status")).not.toContainText("covered until");
 });
+
+for (const status of [200, 500]) {
+  test(`no cover from before is shown when the page cannot be read after an answer of ${status}`, async ({ page }) => {
+    const server = await contractPage(page);
+    server.reply = { status, detail: "" };
+    await button(page).click();
+    await form(page).getByRole("textbox", { name: "Why" }).fill("Renewal agreed");
+    server.pageFails = true;
+    await save(page).click();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByTestId("contract-page")).toHaveCount(0);
+    server.pageFails = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("contract-page")).toBeVisible();
+    await expect(page.getByTestId("line-grace")).toHaveCount(status === 200 ? 2 : 0);
+  });
+}
 
 test("a refusal is said in the window, and it cannot be sent again", async ({ page }) => {
   const server = await contractPage(page);

@@ -128,6 +128,13 @@ function graceGiven(given: Given[]): void {
   graceDone.value = given.map(({ cover, until }) => t("grace.doneClient",
     { what: `${cover.site_name} · ${cover.product_name}`, date: dateText(until, "long") }));
 }
+/** Once grace is, or may be, saved the cover shown is out of date: it is read again, or none is shown. */
+async function graceTried(saved: boolean): Promise<void> {
+  void grace.read();
+  if (saved) return void load();
+  const mine = asked + 1;
+  if (!(await refresh()) && mine === asked) state.value = "error";
+}
 const inGrace = computed(() => contract.value?.lines.some((line) => line.grace_until) ?? false);
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
@@ -278,7 +285,7 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         ref="graceForm"
         :client-name="contract.client_name"
         :longest-days="grace.found.value?.longest_days ?? 0"
-        @tried="refresh(); grace.read()"
+        @tried="graceTried"
         @given="graceGiven"
       />
 

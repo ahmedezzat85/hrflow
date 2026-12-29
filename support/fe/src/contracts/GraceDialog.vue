@@ -17,7 +17,7 @@ import { givenIn, type ClientGrace, type Given, type GraceCover } from "./grace"
 const props = defineProps<{ clientName: string; longestDays: number }>();
 const days = ref(0); // as when opened: the page reads itself again behind the window
 /** `given`: saved, with the days the server says now count. `tried`: something was sent, so what is on the page is read again. */
-const emit = defineEmits<{ given: [given: Given[]]; tried: [] }>();
+const emit = defineEmits<{ given: [given: Given[]]; tried: [saved: boolean] }>();
 
 const REFUSED: Record<string, () => string> = {
   "grace already given": () => t("grace.refused.already_given"),
@@ -98,7 +98,7 @@ async function submit(): Promise<void> {
     after = reply.data;
     return reply;
   }));
-  emit("tried"); // whatever the answer: the save may be stored all the same
+  emit("tried", "ok" in answer); // whatever the answer: the save may be stored all the same
   if (mine !== opening) return;
   busy.value = false;
   if ("ok" in answer) {
