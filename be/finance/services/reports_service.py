@@ -19,6 +19,7 @@ from finance import cash_basis
 from finance import books
 from finance.payroll_eligibility import paid_on
 from finance import year_openings
+from finance.payroll_legs import is_external, match_adjustments
 from finance.models import (
     FinanceAccountYearOpeningDB,
     FinanceBankAccountDB,
@@ -36,6 +37,7 @@ from finance.models import (
     FinanceReportScheduleDB,
     PayrollRunDB,
     PayrollLineDB,
+    PayrollAdjustmentDB,
     StatutoryObligationDB,
 )
 from models_db import EmployeeDB
@@ -3282,6 +3284,10 @@ class ReportsService:
 
         matched_lines = line_q.all()
         run_ids = list(set(r.id for _, r in matched_lines))
+        matched = match_adjustments(
+            [line for line, _ in matched_lines],
+            self.db.query(PayrollAdjustmentDB).filter(PayrollAdjustmentDB.payroll_run_id.in_(run_ids)).all(),
+        )
         run_periods = list(set(r.period_label for _, r in matched_lines))
         if period and period not in run_periods:
             run_periods.append(period)
@@ -3321,7 +3327,7 @@ class ReportsService:
                 }
             es = emp_status_map[eid]
 
-            if ctype == "external_usd":
+            if is_external(line, matched):
                 if is_paid:
                     ext_settled += line_amt
                     es["external_settled"] += line_amt

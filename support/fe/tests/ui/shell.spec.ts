@@ -50,7 +50,7 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
   viewer: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-clients",
-      "contracts-distributors"],
+      "contracts-distributors", "contracts-settings"],
     desk: ["desk-home", "desk-faults"],
   },
 };
@@ -159,7 +159,7 @@ test.describe("common states", () => {
   });
 
   test("no access to a page of the app", async ({ page }) => {
-    await open(page, "/contracts/settings", sessionFor("viewer"));
+    await open(page, "/contracts/billing", sessionFor("viewer"));
     await expect(page.locator("[data-state='no-access']")).toContainText("You do not have access to this page");
     await expect(page.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/contracts/");
   });
@@ -495,6 +495,8 @@ test("served with the same headers as pages.py, and the page runs under its CSP"
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   await answerSession(page, sessionFor("manager", { hrflow_areas: ["hr"] }));
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({ json: { today: "2026-12-27", covered: 0, not_covered: 0, ending: 0, attention: [] } }));
   const response = await page.goto("/contracts/");
   expect(response?.headers()["content-security-policy"]).toBe(PAGE_HEADERS["Content-Security-Policy"]);
   await expect(page.getByTestId("account-button")).toBeVisible();

@@ -8,7 +8,7 @@ Open [prototype.html](prototype.html) in a browser (download it first; GitHub sh
 |---|---|---|
 | [0: Foundations](round-0/README.md) | 38 | Accepted; [Home](round-0/home.md) redesigned |
 | [1: Clients and Contracts](round-1/README.md) | 295 | Accepted, with the [M5 screens](round-1/m5-screens.md) |
-| [2: Finance side, in HRFlow](round-2/README.md) | 7 | Accepted in part |
+| [2: Finance side, in HRFlow](round-2/README.md) | 14 | Accepted, with the [M6 screens](round-2/m6-screens.md) |
 | [3: Installed systems](round-3/README.md) | 49 | Accepted |
 | [4: Support Desk](round-4/README.md) | 87 | Accepted |
 

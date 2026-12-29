@@ -28,6 +28,7 @@ class LineCover:
     starts_on: dt.date | None
     ended_on: dt.date | None
     refused_on: dt.date | None
+    in_subscription: bool  # its support comes with the subscription: there is no free first year to start (CON-11)
 
 
 @dataclass(frozen=True)
@@ -83,7 +84,8 @@ def client_cover(db: Session, client_id: str, *, with_contracts: bool, to_manage
     places = clients.cover_lines(db, line_ids)
     days = {rules.today_in(line.time_zone, at) for line in places.values()}
     lines = [LineCover(line_id, a.result, a.reason_code, a.kind, a.agreement_number if with_contracts else None,
-                       a.covered_until, a.starts_on, a.ended_on, a.refused_on) for line_id, a in answers.items()]
+                       a.covered_until, a.starts_on, a.ended_on, a.refused_on, places[line_id].in_subscription)
+             for line_id, a in answers.items()]
     rows, billed_to = _contracts(db, client_id, at) if with_contracts else ([], [])
     return ClientCover(days.pop() if len(days) == 1 else None, lines, rows, billed_to, of,
                        _manage(db, places, at) if to_manage else None)

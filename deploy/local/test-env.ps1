@@ -320,7 +320,7 @@ function Start-TestEnv {
     Write-Host "`nREADY: $Branch at $Commit" -ForegroundColor Green
     Write-Host "  HRFlow                      $HrflowUrl"
     Write-Host "  Contracts and Support Desk  $SupportUrl"
-    Write-Host '  Sign in on the fake Google page with one of these made-up emails (no password):'
+    Write-Host '  On the fake Google page press a person''s button (older branches: type the email). No password:'
     Write-Host '    test.admin@example.test   everything'
     Write-Host '    test.agent@example.test   Contracts and Support Desk only'
     Write-Host '  The browser warns about the certificate. That is expected here: choose Advanced, then Continue.'

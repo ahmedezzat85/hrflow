@@ -1,7 +1,7 @@
 """A small fake Google for the test stack (HRFLOW-TEST-STACK-ONLY). Never part of a production image.
 
 It plays the three Google parts HRFlow's sign-in uses, for made-up people only:
-  GET  /o/oauth2/v2/auth     sign-in page: type a made-up email, then Continue or Cancel
+  GET  /o/oauth2/v2/auth     sign-in page: pick a made-up test person, or type an email, then Continue or Cancel
   POST /token                code exchange (with PKCE) and refresh-token check
   GET  /oauth2/v1/certs      public keys as certificates (the format google-auth reads)
   GET  /oauth2/v3/certs      the same keys as JWKS
@@ -78,8 +78,36 @@ def _id_token(email: str, name: str) -> str:
     return jwt.encode(claims, KEY, algorithm="RS256", headers={"kid": KID})
 
 
-PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fake Google (test only)</title></head>
+# One button each on the sign-in page. people.sh adds the same people to HRFlow.
+PEOPLE = (
+    ("test.admin@example.test", "Test Admin", "Super-Admin: everything"),
+    ("test.agent@example.test", "Test Agent", "Reads clients and Support tickets, nothing of HRFlow's own"),
+    ("test.leaver@example.test", "Test Leaver", "Support tickets only; the access-removal test archives this person"),
+)
+
+
+def _person_button(email: str, name: str, about: str) -> str:
+    return (f'<button type="submit" name="person" value="{html.escape(email)}">{html.escape(name)}</button>'
+            f"<span>{html.escape(about)}</span>")
+
+
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fake Google (test only)</title>
+<style>
+:root {{ color-scheme: light dark; font-family: system-ui, sans-serif; }}
+body {{ max-width: 26rem; margin: 2rem auto; padding: 0 1rem; }}
+button, input {{ font: inherit; padding: .5rem .75rem; }}
+.people button {{ display: block; width: 100%; margin-top: .75rem; font-weight: 600; cursor: pointer; }}
+.people span {{ display: block; font-size: .85rem; opacity: .75; margin-top: .25rem; }}
+label {{ display: block; margin-bottom: .75rem; }}
+label input {{ display: block; width: 100%; box-sizing: border-box; }}
+</style></head>
 <body><h1>Fake Google sign-in (test stack only)</h1>
+<form class="people" method="post" action="/o/oauth2/v2/auth/decide">
+{hidden}
+<input type="hidden" name="decision" value="allow">
+{people}
+</form>
+<h2>Someone else</h2>
 <form method="post" action="/o/oauth2/v2/auth/decide">
 {hidden}
 <label>Email <input name="email" type="email" required autofocus></label>
@@ -135,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, "PKCE S256 required", "text/plain")
             keep = ("redirect_uri", "state", "code_challenge")
             hidden = "\n".join(f'<input type="hidden" name="{k}" value="{html.escape(q.get(k, ""))}">' for k in keep)
-            return self._send(200, PAGE.format(hidden=hidden), "text/html; charset=utf-8")
+            return self._send(200, PAGE.format(hidden=hidden, people="\n".join(_person_button(*p) for p in PEOPLE)), "text/html; charset=utf-8")
         return self._send(404, {"error": "not_found"})
 
     def do_POST(self):
@@ -153,12 +181,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, "invalid_request", "text/plain")
             if form.get("decision") != "allow":
                 return self._redirect(redirect_uri, {"error": "access_denied", "state": state})
+            name = form.get("name", "").strip()
             email = form.get("email", "").strip().lower()
+            if form.get("person"):
+                chosen = next((p for p in PEOPLE if p[0] == form["person"]), None)
+                if not chosen:
+                    return self._send(400, "unknown test person", "text/plain")
+                email, name = chosen[0], chosen[1]
             if "@" not in email:
                 return self._send(400, "email required", "text/plain")
             code = secrets.token_urlsafe(24)
             with _lock:
-                _codes[_hash(code)] = {"email": email, "name": form.get("name", "").strip() or email,
+                _codes[_hash(code)] = {"email": email, "name": name or email,
                                        "redirect_uri": redirect_uri, "challenge": form.get("code_challenge", ""),
                                        "expires": time.time() + CODE_SECONDS}
             return self._redirect(redirect_uri, {"code": code, "state": state})

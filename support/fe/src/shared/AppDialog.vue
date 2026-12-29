@@ -8,7 +8,9 @@ import { t } from "@/i18n";
 
 import AppIcon from "./AppIcon.vue";
 
-defineProps<{ title: string; text: string; icon: "search" | "edit" | "warning" | "clients" | "box" | "distributors" | "move" | "lock" }>();
+// `locked`: something is being saved. The person cannot close the window until the answer is shown in it.
+const props = defineProps<{ title: string; text: string; locked?: boolean;
+  icon: "search" | "edit" | "warning" | "clients" | "box" | "distributors" | "move" | "lock" }>();
 const emit = defineEmits<{ closed: [] }>();
 
 const COLOURS = {
@@ -38,6 +40,10 @@ function close(): void {
 }
 
 function onClose(): void {
+  if (props.locked) {
+    dialog.value?.showModal(); // the browser can close over a refused Escape (a second press, a phone's back)
+    return;
+  }
   shown.value = false;
   emit("closed");
 }
@@ -52,6 +58,8 @@ defineExpose({ open, close });
     :aria-describedby="`${id}-text`"
     class="dialog w-[40rem] max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
     @close="onClose"
+    @cancel="props.locked && $event.preventDefault()"
+    @keydown.esc="props.locked && $event.preventDefault()"
   >
     <div
       v-if="shown"
@@ -82,6 +90,7 @@ defineExpose({ open, close });
           type="button"
           class="btn-icon"
           :aria-label="t('clientSearch.close')"
+          :disabled="locked"
           @click="close"
         >
           <AppIcon name="close" />

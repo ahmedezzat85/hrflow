@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M8 screens not yet drawn</title>
+<!-- Design mock-ups only, with made-up data. Open from a checkout; add ?m=1 to ?m=8 to see one. -->
+<link rel="stylesheet" href="../../../../fe/src/styles/tokens.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: var(--fs-base)/1.45 var(--font-body); padding: var(--space-4); }
+  section { width: 640px; margin: 0 auto var(--space-8); }
+  .label { font-size: var(--fs-sm); color: var(--text2); margin-bottom: var(--space-2); }
+  .box { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+  .head { padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); }
+  h2 { font: 600 var(--fs-lg) var(--font-head); }
+  .sub, .hint { font-size: var(--fs-sm); color: var(--text2); }
+  .body { padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-3); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  label { display: block; font-size: var(--fs-sm); color: var(--text2); margin-bottom: var(--space-1); }
+  .in { border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 38px; }
+  .tall { min-height: 62px; color: var(--text3); }
+  .seg { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .seg span, .btn, .pill { border: 1px solid var(--border2); border-radius: var(--radius-full); padding: var(--space-1) var(--space-3); font-size: var(--fs-sm); }
+  .seg .on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+  .foot { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: var(--space-2); }
+  .foot .left { margin-right: auto; color: var(--danger); }
+  .btn { border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+  .fill { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .note { background: var(--info-soft); color: var(--info); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); }
+  .warn { background: var(--warning-soft); color: var(--warning); }
+  .bad { background: var(--danger-soft); color: var(--danger); }
+  .card { border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .link { color: var(--accent-text); text-decoration: underline; font-size: var(--fs-sm); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  th, td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text2); font-weight: 500; }
+  b { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<section id="m1">
+  <p class="label">1. SYS-2 · Add a system</p>
+  <div class="box">
+    <div class="head"><h2>Add a system</h2><p class="sub">Cedar Gate Hospital · East wing</p></div>
+    <div class="body">
+      <div><label>Product *</label><div class="in">RadView Worklist and Scanner Connector</div></div>
+      <div class="two">
+        <div><label>Version *</label><div class="in">8.1 (current)</div></div>
+        <div><label>Installed on (optional)</label><div class="in">12 December 2026</div></div>
+      </div>
+      <p class="hint">With a date, the history starts with "First installation". Without one, with "Found on inspection" today.</p>
+      <div><label>Name to tell two systems apart (optional)</label><div class="in tall">e.g. Second server, night shift</div></div>
+      <div class="note">Adding a system does <b>not</b> give it cover. Cover comes only from a contract.</div>
+    </div>
+    <div class="foot"><span class="btn">Cancel</span><span class="btn fill">Add system</span></div>
+  </div>
+</section>
+
+<section id="m2">
+  <p class="label">2. SYS-2 · The system card with last check, and "Edit"</p>
+  <div class="box"><div class="body">
+    <div class="card">
+      <div class="row"><b>RadView Worklist and Scanner Connector</b></div>
+      <p>8.1 · Current · Covered until 30 June 2027</p>
+      <div class="row"><span class="sub">Last change 12 Dec 2026 · Omar · Last checked 20 Dec 2026</span>
+        <span><span class="link">Edit</span> &nbsp; <span class="link">History</span></span></div>
+    </div>
+  </div></div>
+  <p class="label" style="margin-top: var(--space-4)">Edit a system</p>
+  <div class="box">
+    <div class="head"><h2>Edit system</h2><p class="sub">Outpatient clinic · Worklist Connector</p></div>
+    <div class="body">
+      <div><label>Name to tell two systems apart (optional)</label><div class="in">Second server</div></div>
+      <p class="hint">The product and the version are not edited here. The version changes only by a record in the history.</p>
+    </div>
+    <div class="foot"><span class="btn left">No longer in use</span><span class="btn">Cancel</span><span class="btn fill">Save</span></div>
+  </div>
+</section>
+
+<section id="m3">
+  <p class="label">3. SYS-3 · Record a change: found on inspection, and correction</p>
+  <div class="box">
+    <div class="head"><h2>Record a change</h2><p class="sub">Cedar Gate Hospital · Outpatient clinic · Worklist Connector</p></div>
+    <div class="body">
+      <div><label>What happened?</label><div class="seg"><span>First installation</span><span>Upgrade</span><span>Downgrade</span><span class="on">Found on inspection</span><span>Settings change</span><span>Correction</span></div></div>
+      <div class="two">
+        <div><label>Version found *</label><div class="in">7.5 · no longer supported</div></div>
+        <div><label>Date *</label><div class="in">28 December 2026</div></div>
+      </div>
+      <div><label>Note * (required for found on inspection and correction)</label><div class="in tall">The hospital's IT room restored an older copy.</div></div>
+      <div class="note warn">The history says 8.1. After saving, this system shows <b>7.5</b>.</div>
+    </div>
+    <div class="foot"><span class="btn">Cancel</span><span class="btn fill">Save record</span></div>
+  </div>
+  <p class="label" style="margin-top: var(--space-4)">When "Correction" is chosen, one more field</p>
+  <div class="box"><div class="body">
+    <div><label>Which entry was wrong? *</label><div class="in">14 Aug 2026 · Upgrade to 8.0 · Mariam Adel</div></div>
+    <p class="hint">The wrong entry stays, struck through. The correction takes its date.</p>
+  </div></div>
+</section>
+
+<section id="m4">
+  <p class="label">4. SYS-1 · Mark a release, or change it</p>
+  <div class="box">
+    <div class="head"><h2>Change version 8.0</h2><p class="sub">RadView Worklist and Scanner Connector · 3 sites run it</p></div>
+    <div class="body">
+      <div class="two">
+        <div><label>Version number *</label><div class="in">8.0</div></div>
+        <div><label>Release date *</label><div class="in">10 June 2026</div></div>
+      </div>
+      <div><label>State</label><div class="seg"><span>Normal</span><span class="on">Known fault</span><span>No longer supported</span></div></div>
+      <div><label>What is wrong? * (shown to support engineers)</label><div class="in">The connector stops after a night restart.</div></div>
+      <div><label>Fixed in (optional)</label><div class="in">8.1</div></div>
+    </div>
+    <div class="foot"><span class="btn left">Remove (only if no site ever had it)</span><span class="btn">Cancel</span><span class="btn fill">Save</span></div>
+  </div>
+</section>
+
+<section id="m6">
+  <p class="label">6. SYS-6 · Change or stop a follow-up</p>
+  <div class="box">
+    <div class="head"><h2>Change follow-up</h2><p class="sub">Cedar Gate Hospital · Outpatient clinic</p></div>
+    <div class="body">
+      <div><label>Check *</label><div class="in">Check the connector restarts cleanly after the night restart</div></div>
+      <div class="two">
+        <div><label>About</label><div class="in">Worklist Connector</div></div>
+        <div><label>Assigned to *</label><div class="in">Mariam Adel</div></div>
+        <div><label>Next date *</label><div class="in">27 January 2027</div></div>
+        <div><label>Repeat</label><div class="in">Every month</div></div>
+      </div>
+    </div>
+    <div class="foot"><span class="btn left">Stop this follow-up</span><span class="btn">Cancel</span><span class="btn fill">Save</span></div>
+  </div>
+</section>
+
+<section id="m7">
+  <p class="label">7. SYS-5 · Import current systems: the preview</p>
+  <div class="box">
+    <div class="head"><h2>Import</h2><div class="seg" style="margin-top: var(--space-2)"><span>Contracts</span><span class="on">Installed systems</span></div></div>
+    <div class="body">
+      <div class="row"><span>systems-sample.xlsx · 5 rows</span><span class="link">Download the template</span></div>
+      <div class="note bad">1 row has an error. Nothing is saved until the file has no errors and you confirm.</div>
+      <table>
+        <tr><th>Row</th><th>Client · site</th><th>Product</th><th>Version</th><th>Result</th></tr>
+        <tr><td>2</td><td>Cedar Gate Hospital · East wing</td><td>Worklist Connector</td><td>8.1</td><td>New system</td></tr>
+        <tr><td>3</td><td>Nile Reed Clinic · Main site</td><td>Worklist Connector</td><td>8.0</td><td>Already here</td></tr>
+        <tr><td>4</td><td>Sample Scan Center · Main site<br><span class="hint">Similar: Sunfield Scan Center</span></td><td>Dictation</td><td>not known</td><td>Choose: same client, or new</td></tr>
+        <tr><td>5</td><td>Harbor Line Hospital · Annex</td><td>Dictation</td><td>4.8</td><td>New site and product</td></tr>
+        <tr><td>6</td><td>Palm Bay Imaging · Main site</td><td>Enterprise PACS</td><td>13.0</td><td style="color: var(--danger)">Version 13.0 is not in the product's list</td></tr>
+      </table>
+      <p class="hint">Connection details are never imported. They are typed in on the site.</p>
+    </div>
+    <div class="foot"><span class="btn">Choose another file</span><span class="btn fill" style="opacity:.5">Import 3 systems</span></div>
+  </div>
+</section>
+
+<section id="m8">
+  <p class="label">8. SYS-1, SYS-2 · Empty states</p>
+  <div class="box"><div class="body">
+    <div class="row"><b>What is installed here</b><span class="btn">+ Add a system</span></div>
+    <div class="card"><b>Nothing recorded yet</b><p class="sub">This site uses Enterprise PACS and Dictation. Record what is installed.</p></div>
+  </div></div>
+  <div class="box" style="margin-top: var(--space-4)"><div class="body">
+    <div class="row"><b>Versions</b><span class="btn fill">+ Add a version</span></div>
+    <div class="card"><b>No versions yet</b><p class="sub">Add the released versions, so that sites can be recorded and compared.</p></div>
+  </div></div>
+</section>
+
+<script>
+  const one = new URLSearchParams(location.search).get("m");
+  if (one) document.querySelectorAll("section").forEach((s) => { s.hidden = s.id !== "m" + one; });
+</script>
+</body>
+</html>
