@@ -1094,6 +1094,8 @@ class PaymentCreate(PaymentBase):
     related_bill_id: Optional[int] = None
     payment_type_id: Optional[int] = Field(None, description="Incoming payment type for an invoice receipt (defaults by account kind)")
     withheld_amount: float = Field(0.0, ge=0.0, description="Tax the customer withheld on this receipt; settles the invoice without a bank movement (D-024)")
+    paid_by: Optional[str] = Field(None, description="bank_transfer or stripe_link (receipts into a bank account)")
+    stripe_fee: Optional[float] = Field(None, ge=0.0, description="Fee Stripe kept from a stripe_link receipt; posted as a separate bank fee out of the same account")
 
 
 class PaymentResponse(PaymentBase):
@@ -1112,6 +1114,8 @@ class PaymentResponse(PaymentBase):
     reversal_reason: Optional[str] = None
     reversal_date: Optional[str] = None   # the date the reversing ledger row carries (INV-REFUND-1); null for bill payments
     reversal_kind: Optional[str] = None   # refund / correction; null for bill payments
+    paid_by: Optional[str] = None   # bank_transfer / stripe_link; null when not recorded
+    stripe_fee: Optional[float] = None   # the bank fee posted with a stripe_link receipt
 
     class Config:
         from_attributes = True

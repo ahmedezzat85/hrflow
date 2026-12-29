@@ -27,7 +27,7 @@ test.describe('Sales invoice status and safety rules (F1)', () => {
     const accounts = (await page.locator('#paymentBankAccountId option').allTextContents()).join(' ');
     expect(accounts).toContain('USD');
     expect(accounts).not.toContain('EGP');
-    await expect(page.locator('#paymentTypeId')).toContainText('Incoming Transfer');
+    await expect(page.locator('#paymentTypeId')).toContainText('Bank transfer');
     const types = (await page.locator('#paymentTypeId option').allTextContents()).join(' ');
     expect(types).not.toContain('Outgoing');
     await page.click('#invoicePaymentModal .modal-close');

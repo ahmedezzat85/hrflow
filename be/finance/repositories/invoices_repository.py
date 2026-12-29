@@ -348,6 +348,8 @@ class InvoicesRepository:
             if dup:
                 raise ValueError(f"Duplicate payment reference '{ref}' detected. Please review.")
 
+        paid_by, fee = self._check_paid_by_and_fee(data)
+
         invoice, payment = SettlementService(self.db).settle_invoice(
             invoice_id=invoice_id,
             amount=data["amount"],
@@ -358,6 +360,7 @@ class InvoicesRepository:
             withheld_amount=float(data.get("withheld_amount") or 0.0),
         )
         payment.created_by = data.get("created_by")
+        payment.paid_by = paid_by
         self.db.flush()
 
         account =self.db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.id == payment.bank_account_id).first()
@@ -392,11 +395,55 @@ class InvoicesRepository:
         self.db.add(ledger_tx)
         self.db.flush()
         payment.ledger_transaction_id = ledger_tx.id
+        if fee:
+            self._post_stripe_fee(payment, invoice, account, fee, data.get("created_by"))
         LedgerRepository(self.db).recalculate_account_running_balances(account.id, commit=False)
 
         self.db.commit()
         self.db.refresh(payment)
         return payment
+
+    def _check_paid_by_and_fee(self, data: dict):
+        """How a receipt was paid and the Stripe fee (BIL-3c), checked before anything is written."""
+        paid_by = data.get("paid_by") or None
+        if paid_by not in (None, "bank_transfer", "stripe_link"):
+            raise inv_status.ReceiptError("paid_by_invalid", "Paid by must be 'bank_transfer' or 'stripe_link'")
+        fee = round(float(data.get("stripe_fee") or 0.0), 2)
+        if fee and paid_by != "stripe_link":
+            raise inv_status.ReceiptError("fee_needs_stripe_link", "A Stripe fee can only be recorded on a receipt paid by Stripe link")
+        if fee and fee >= round(float(data["amount"]), 2):
+            raise inv_status.ReceiptError("fee_too_large", "The Stripe fee must be less than the amount received")
+        if paid_by:
+            account = self.db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.id == data["bank_account_id"]).first()
+            if account and (account.account_type or "bank").lower() == "cash":
+                raise inv_status.ReceiptError("paid_by_not_allowed", "A receipt into a cash account is neither a bank transfer nor a Stripe link")
+        return paid_by, fee
+
+    def _post_stripe_fee(self, payment: PaymentDB, invoice: SalesInvoiceDB, account: FinanceBankAccountDB,
+                         fee: float, created_by: Optional[str]) -> None:
+        """The fee as its own bank-fee money-out on the receiving account, in the receipt's transaction. It carries no
+        invoice or customer link, so it never counts as money from (or against) the client."""
+        category = self.db.query(TransactionCategoryDB).filter(TransactionCategoryDB.name == "Bank Fees").first()
+        payment_type = self.db.query(PaymentTypeDB).filter(PaymentTypeDB.code == "BANK_FEES").first()
+        fee_tx = LedgerTransactionDB(
+            account_id=account.id,
+            date=payment.payment_date,
+            amount=fee,
+            direction="out",
+            currency=payment.currency,
+            category_id=category.id if category else None,
+            payment_type_id=payment_type.id if payment_type else None,
+            reference=f"FEE-{payment.reference or payment.id}",
+            description=f"Stripe fee on invoice {invoice.invoice_number}",
+            payee_type="none",
+            source="fee",
+            entry_type="bank_fee",
+            running_balance=0.0,
+            created_by=created_by,
+        )
+        self.db.add(fee_tx)
+        self.db.flush()
+        payment.fee_ledger_transaction_id = fee_tx.id
 
     def reverse_payment(
         self, invoice_id: int, payment_id: int, reason: Optional[str] = None, reversed_by: Optional[str] = None,
@@ -414,9 +461,12 @@ class InvoicesRepository:
         """
         from finance.repositories.ledger_repository import LedgerRepository
 
+        # Locked and re-read until commit: a second reversal of the same receipt waits, then sees is_reversed
         payment = (
             self.db.query(PaymentDB)
             .filter(PaymentDB.id == payment_id, PaymentDB.related_invoice_id == invoice_id)
+            .with_for_update()
+            .populate_existing()
             .first()
         )
         if not payment:
@@ -497,6 +547,29 @@ class InvoicesRepository:
         self.db.add(reversal_tx)
         self.db.flush()
         self.last_reversal_ledger_id = reversal_tx.id
+
+        # BIL-3c: the Stripe fee goes back with its receipt, same account and date (the month checked above)
+        self.last_fee_reversal_ledger_id = None
+        fee_tx = payment.fee_ledger_transaction
+        if fee_tx is not None:
+            fee_back = LedgerTransactionDB(
+                account_id=fee_tx.account_id,
+                date=rev_date,
+                amount=fee_tx.amount,
+                direction="in",
+                currency=fee_tx.currency,
+                category_id=fee_tx.category_id,
+                payment_type_id=fee_tx.payment_type_id,
+                reference=f"REV-FEE-{payment.id}",
+                description=f"{label} of the Stripe fee on payment #{payment.id}",
+                payee_type="none",
+                source="fee_reversal",
+                running_balance=0.0,
+                created_by=reversed_by,
+            )
+            self.db.add(fee_back)
+            self.db.flush()
+            self.last_fee_reversal_ledger_id = fee_back.id
         LedgerRepository(self.db).recalculate_account_running_balances(bank_account.id, commit=False)
 
         if invoice.status != inv_status.VOID:

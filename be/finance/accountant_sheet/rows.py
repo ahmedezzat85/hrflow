@@ -39,6 +39,7 @@ REVERSAL_ORIGINALS = {
     "revenue_receipt_reversal": ("revenue_receipt",),
     "insurance_claim_reversal": ("insurance_claim",),
     "cheque_reversal": ("cheque",),
+    "fee_reversal": ("fee",),   # a Stripe fee returned with its receipt (BIL-3c)
 }
 LINK_FIELDS = ("linked_bill_id", "linked_invoice_id", "linked_cheque_id", "linked_transfer_id")
 
@@ -229,6 +230,24 @@ class RowBuilder:
             originals = REVERSAL_ORIGINALS.get(reversal.source)
             if not originals:
                 continue
+            if reversal.source == "fee_reversal":
+                # matched through the receipt, never by amount: two fees are often the same figure
+                payment = self._fee_payment(reversal)
+                original_id = payment.fee_ledger_transaction_id if payment else None
+                if payment is not None and payment.reversal_kind != "refund" and any(t.id == original_id for t in txs):
+                    dropped.update({original_id, reversal.id})
+                continue
+            own = self._reversed_payment(reversal)
+            if own is not None:
+                # its own receipt, never an equal one; a receipt outside this year stays unmatched
+                original = next((t for t in txs if t.id == own.ledger_transaction_id and t.id not in dropped), None)
+                if original is None:
+                    continue
+                if own.reversal_kind == "refund":
+                    self.refunds[reversal.id] = original
+                else:
+                    dropped.update({original.id, reversal.id})
+                continue
             candidates = [
                 t for t in txs
                 if t.id not in dropped and t.source in originals and t.account_id == reversal.account_id
@@ -248,6 +267,18 @@ class RowBuilder:
         if dropped:
             self.notes.append(f"{len(dropped) // 2} reversed entries are left out together with their reversal.")
         return [t for t in txs if t.id not in dropped]
+
+    def _reversed_payment(self, reversal):
+        """The receipt an invoice reversal names ("... of payment #N"); None sends it to the matching by figures."""
+        if reversal.source != "payment_reversal":
+            return None
+        match = re.match(r"(?:Refund|Reversal) of payment #(\d+)", reversal.description or "")
+        payment = self.db.get(PaymentDB, int(match.group(1))) if match else None
+        return payment if payment is not None and payment.ledger_transaction_id else None
+
+    def _fee_payment(self, reversal):
+        match = re.fullmatch(r"REV-FEE-(\d+)", reversal.reference or "")
+        return self.db.get(PaymentDB, int(match.group(1))) if match else None
 
     # ── transfers and cheques ────────────────────────────────────────────────
     def _movement(self, kind: str, legs) -> List[Line]:
@@ -337,6 +368,13 @@ class RowBuilder:
             line.tax = labels.CATEGORY_TAX[labels.MEDICAL]
         elif tx.source in ("invoice_payment", "revenue_receipt"):
             self._receipt(tx, line, column)
+        elif tx.source == "fee_reversal":
+            line.description = f"رد {labels.BANK_FEES} {self._fee_bank(self.local[tx.account_id])}"
+            payment = self._fee_payment(tx)
+            if payment is None or payment.reversal_kind != "refund":
+                line.pending.append("reversal with no matching entry this year")
+            else:
+                line.pending.append("no accountant category")
         elif tx.source == "fee" or tx.entry_type == "bank_fee":
             bank = labels.FEE_BANK_NAMES.get(column if column != "usd" else "", "") or \
                 self._fee_bank(self.local[tx.account_id])

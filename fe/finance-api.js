@@ -471,6 +471,16 @@ if (typeof window !== "undefined") window._withBook = _withBook;
         if (dup) throw new Error(`Duplicate payment reference '${refTrim}' detected. Please review.`);
       }
 
+      // BIL-3c: how it was paid and the Stripe fee (mirrors the server's refusals)
+      const paidBy = payload.paid_by || null;
+      const fee = Math.round(Number(payload.stripe_fee || 0) * 100) / 100;
+      const refuse = (code, message) => { const e = new Error(message); e.detail = { code, message }; throw e; };
+      if (paidBy && paidBy !== "bank_transfer" && paidBy !== "stripe_link") refuse("paid_by_invalid", "Paid by must be 'bank_transfer' or 'stripe_link'");
+      if (fee < 0) refuse("fee_invalid", "The Stripe fee cannot be negative");
+      if (fee && paidBy !== "stripe_link") refuse("fee_needs_stripe_link", "A Stripe fee can only be recorded on a receipt paid by Stripe link");
+      if (fee && fee >= payload.amount) refuse("fee_too_large", "The Stripe fee must be less than the amount received");
+      if (paidBy && recvAccount && (recvAccount.account_type || "bank").toLowerCase() === "cash") refuse("paid_by_not_allowed", "A receipt into a cash account is neither a bank transfer nor a Stripe link");
+
       // Overpayment check: received plus withheld may not exceed the open balance
       const withheldNow = Number(payload.withheld_amount || 0);
       if (inv) {
@@ -497,6 +507,8 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       const newPayment = {
         id: FinanceMockState.payments.length + 1,
         ...payload,
+        paid_by: paidBy,
+        stripe_fee: fee || null,
         withheld_amount: withheldNow,
         bank_account_id: bankId,
         bank_account_name: bank ? bank.account_name : null,
