@@ -1591,6 +1591,73 @@
         "title": "FollowUp",
         "type": "object"
       },
+      "FreeYear": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "line_id",
+          "start_date",
+          "end_date"
+        ],
+        "title": "FreeYear",
+        "type": "object"
+      },
+      "FreeYearRefused": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "free_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Until"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "FreeYearRefused",
+        "type": "object"
+      },
       "GiveGrace": {
         "properties": {
           "covers": {
@@ -2479,6 +2546,45 @@
           "client_id"
         ],
         "title": "NewDeal",
+        "type": "object"
+      },
+      "NewFreeYear": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "line_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Line Id",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "line_id"
+        ],
+        "title": "NewFreeYear",
         "type": "object"
       },
       "NewLine": {
@@ -5617,6 +5723,55 @@
           }
         },
         "summary": "Archive Site"
+      }
+    },
+    "/api/contracts/free-year": {
+      "post": {
+        "description": "One year of cover from the installation date, without a contract. The same id again answers with the year already\nstarted.",
+        "operationId": "start_free_year_api_contracts_free_year_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFreeYear"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeYear"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeYearRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Start Free Year"
       }
     },
     "/api/contracts/import": {

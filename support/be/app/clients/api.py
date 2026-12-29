@@ -10,7 +10,7 @@ from app.clients.guard import Refused as ProductRefused
 from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, NamedClient, clients_by_id, clients_named,
                                        line_clients, lines_at, products_named, sites_of)
 from app.clients.places import Place, client_names, places
-from app.clients.product_lines import line_for
+from app.clients.product_lines import line_for, seen_line, set_installed_on
 from app.clients.product_routes import router as product_router
 from app.clients.record_routes import router as record_router
 from app.clients.records import RecordChanged
@@ -25,4 +25,5 @@ __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "Na
            "import_product", "import_site", "line_clients", "line_for", "lines_at", "lines_in_use", "lock_client",
            "mark_opened", "places", "product_router", "products_named",
            "record_router",
-           "router", "set_guard", "site_time_zones", "sites_of"]
+           "router", "seen_line", "set_guard", "set_installed_on",
+           "site_time_zones", "sites_of"]

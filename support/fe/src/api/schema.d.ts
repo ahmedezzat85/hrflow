@@ -623,6 +623,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/free-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Free Year
+         * @description One year of cover from the installation date, without a contract. The same id again answers with the year already
+         *     started.
+         */
+        post: operations["start_free_year_api_contracts_free_year_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contracts/import": {
         parameters: {
             query?: never;
@@ -1461,6 +1482,32 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FreeYear */
+        FreeYear: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Id */
+            id: string;
+            /** Line Id */
+            line_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
+        /** FreeYearRefused */
+        FreeYearRefused: {
+            /** Detail */
+            detail: string;
+            /** Free Until */
+            free_until?: string | null;
+            /** Installed On */
+            installed_on?: string | null;
+        };
         /** GiveGrace */
         GiveGrace: {
             /** Covers */
@@ -1800,6 +1847,20 @@ export interface components {
             start_date?: string | null;
             /** Total */
             total?: string | null;
+        };
+        /** NewFreeYear */
+        NewFreeYear: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installed On */
+            installed_on?: string | null;
+            /** Line Id */
+            line_id: string;
+            /** Version */
+            version: number;
         };
         /** NewLine */
         NewLine: {
@@ -3657,6 +3718,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_free_year_api_contracts_free_year_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFreeYear"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeYear"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeYearRefused"];
                 };
             };
         };
