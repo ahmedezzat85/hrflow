@@ -9,7 +9,11 @@ import SelectField from "@/shared/SelectField.vue";
 import { moneyText } from "./contract";
 import { amountText, cents, CURRENCIES, priced, splitTotal, type Draft } from "./newContract";
 
-const props = defineProps<{ page: ClientPage; payers: { value: string; label: string }[]; billedTo: string | null }>();
+const props = defineProps<{ payers: { value: string; label: string }[]; billedTo: string | null;
+  page?: ClientPage;
+  /** A renewal (CON-6) names its lines itself: the keys of the draft are then not a site and a product. */
+  named?: { key: string; site: string; product: string }[];
+  hint?: string }>();
 const draft = defineModel<Draft>("draft", { required: true });
 
 const id = useId();
@@ -21,9 +25,9 @@ const shares = computed(() => {
   return total === null ? [] : splitTotal(total, draft.value.ticked.length).map(amountText);
 });
 
-const lines = computed(() => draft.value.ticked.map((key) => {
+const lines = computed(() => props.named ?? draft.value.ticked.map((key) => {
   const [site = "", product = ""] = key.split("|");
-  return { key, site: props.page.sites.find((one) => one.id === site)?.name ?? "",
+  return { key, site: props.page?.sites.find((one) => one.id === site)?.name ?? "",
     product: draft.value.names[product] };
 }));
 
@@ -94,6 +98,12 @@ function typed(key: string, value: string): void {
           autocomplete="off"
           class="field"
         >
+        <p
+          v-if="hint"
+          class="mt-1 text-sm text-ink-muted"
+        >
+          {{ hint }}
+        </p>
         <button
           v-if="lines.length"
           type="button"

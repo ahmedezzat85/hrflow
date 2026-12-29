@@ -16,6 +16,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import { moneyText } from "../contract";
 import NotRenewingDialog from "./NotRenewingDialog.vue";
+import RenewDialog from "./RenewDialog.vue";
 import { endsText, graceText, leftText, open, siteText, TABS, unique, type RenewalList, type RenewalRow, type Tab }
   from "./renewals";
 
@@ -32,6 +33,8 @@ const said = ref<Said | null>(null);
 const unopened = ref(false);
 const stop = ref<InstanceType<typeof NotRenewingDialog> | null>(null);
 const change = ref<InstanceType<typeof DirectCoverDialog> | null>(null);
+const renew = ref<InstanceType<typeof RenewDialog> | null>(null);
+const saved = ref<{ id: string; number: string } | null>(null); // the renewal just saved, named above the list
 let asked = 0;
 
 async function read(): Promise<void> {
@@ -53,11 +56,13 @@ async function read(): Promise<void> {
 onMounted(read);
 watch(tab, () => {
   said.value = null;
+  saved.value = null;
   unopened.value = false;
   void read();
 });
 /** The rows on hand are of another tab: not shown while the new ones are read. */
 const loading = computed(() => shown.value !== tab.value);
+const renewKey = computed(() => (tab.value === "free_year" ? "renewals.renew.make" : "renewals.renew.button"));
 const rows = computed(() => listed.value?.rows ?? []);
 const more = computed(() => (listed.value?.counts[tab.value] ?? 0) > rows.value.length);
 
@@ -88,7 +93,17 @@ function notRenewing(row: RenewalRow): void {
   stop.value?.open(row.client_name, open(row)); // the window names these lines, and only these
 }
 
+function renewed(deal: components["schemas"]["Deal"], client: string, lines: number): void {
+  const title = t(deal.status === "proposed" ? "renewals.renew.savedDeal" : "renewals.renew.savedAgreed",
+    { number: deal.number });
+  said.value = { title, text: lines === 1 ? t("renewals.renew.savedOne", { client })
+    : t("renewals.renew.savedMany", { client, n: String(lines) }) };
+  saved.value = { id: deal.id, number: deal.number };
+  void read();
+}
+
 function takenOff(taken: components["schemas"]["TakenOff"]): void {
+  saved.value = null;
   said.value = { title: t("renewals.stop.done"), text: taken.by
     ? t("renewals.stop.doneBy", { client: taken.client_name, name: taken.by, reason: taken.reason })
     : t("renewals.stop.doneText", { client: taken.client_name, reason: taken.reason }) };
@@ -123,6 +138,7 @@ async function changeEnd(row: RenewalRow): Promise<void> {
 
 function changed(now: Said): void {
   said.value = now;
+  saved.value = null;
   void read();
 }
 
@@ -168,6 +184,13 @@ const heads = computed(() => (tab.value === "yearly" ? ["client", "ends", "lastT
       <p class="text-sm text-text wrap-anywhere">
         {{ said.text }}
       </p>
+      <RouterLink
+        v-if="saved"
+        :to="{ name: 'contracts-contract', params: { id: saved.id } }"
+        class="link text-sm"
+      >
+        {{ t("renewals.renew.open", { number: saved.number }) }}
+      </RouterLink>
     </div>
   </div>
   <p
@@ -356,6 +379,16 @@ const heads = computed(() => (tab.value === "yearly" ? ["client", "ends", "lastT
               >
                 {{ t("renewals.stop.button") }}
               </button>
+              <button
+                v-if="mayWrite && tab !== 'cloud_free' && open(row).length"
+                type="button"
+                class="btn btn-fill btn-row"
+                :aria-label="t('renewals.for', { action: t(renewKey), name: tab === 'yearly'
+                  ? row.client_name : `${row.client_name}, ${row.lines[0]!.product_name}` })"
+                @click="renew?.open(row, tab === 'free_year')"
+              >
+                {{ t(renewKey) }}
+              </button>
             </span>
           </td>
         </tr>
@@ -368,6 +401,12 @@ const heads = computed(() => (tab.value === "yearly" ? ["client", "ends", "lastT
   >
     {{ t("renewals.first", { shown: String(rows.length), count: String(listed.counts[tab]) }) }}
   </p>
+  <RenewDialog
+    v-if="mayWrite"
+    ref="renew"
+    @saved="renewed"
+    @stale="read()"
+  />
   <NotRenewingDialog
     ref="stop"
     @saved="takenOff"
