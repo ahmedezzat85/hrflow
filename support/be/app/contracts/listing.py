@@ -55,8 +55,21 @@ class Listed:
     rows: list[Row]
 
 
-def _standing(agreement: Agreement, has_lines: bool, answers: list[tuple[cover.CoverAnswer, dt.date]]) -> Standing:
-    """`answers`: for each live line, what the rules say today, and that day at its site."""
+Said = tuple[cover.CoverAnswer, dt.date]  # what the rules say today, and that day at the site
+Days = tuple[dt.date, dt.date]  # the first and last day some cover has really counted
+
+
+@dataclass(frozen=True)
+class Judged:
+    """One contract, as the cover rules see it today."""
+
+    places: list[Said]  # one for each product at a site that counts, from all the contract's cover there
+    ran: list[Days]
+    lines: dict[str, tuple[Said, list[Days]]]  # by line id, from that line's own cover only
+
+
+def standing(agreement: Agreement, has_lines: bool, answers: list[Said], ran: list[Days] | None = None) -> Standing:
+    """`ran`: the days any of this cover has counted; "never released" is only for none at all."""
     if agreement.status == "proposed":
         return Standing("none", "not_agreed" if has_lines else "no_products")
     if agreement.status == "lost":
@@ -77,14 +90,15 @@ def _standing(agreement: Agreement, has_lines: bool, answers: list[tuple[cover.C
     starts = [a.starts_on for a, _ in answers if a.reason_code in (cover.NOT_YET, cover.STARTS_LATER)]
     if starts:
         return Standing("waiting", "starts_on", on=min(starts))
-    ended = [(a.ended_on, a.reason_code != cover.NEVER_STARTED) for a, _ in answers if a.ended_on]
+    if ran:  # it has covered: a later period that was never released does not undo that
+        return Standing("none", "ended", on=max(last for _, last in ran))
+    ended = [a.ended_on for a, _ in answers if a.ended_on]
     if ended:
-        on, ran = max(ended)
-        return Standing("none", "ended" if ran else "never_started", on=on)
+        return Standing("none", "never_started", on=max(ended))
     return Standing("none", "none")
 
 
-def _lines(db: Session, agreements: list[Agreement]) -> dict[str, list[AgreementLine]]:
+def lines_shown(db: Session, agreements: list[Agreement]) -> dict[str, list[AgreementLine]]:
     """The lines of these contracts. A lost or cancelled one shows what it was about: its lines are set aside."""
     status = {agreement.id: agreement.status for agreement in agreements}
     lines: dict[str, list[AgreementLine]] = {agreement_id: [] for agreement_id in status}
@@ -95,29 +109,74 @@ def _lines(db: Session, agreements: list[Agreement]) -> dict[str, list[Agreement
     return lines
 
 
-def _answers(db: Session, lines: dict[str, list[AgreementLine]],
-             agreements: list[Agreement],
-             at: dt.datetime | None = None) -> dict[str, list[tuple[cover.CoverAnswer, dt.date]]]:
-    """What the rules say today of each place (a product at the site that counts) of each of these contracts."""
-    joined = clients.cover_lines(db, {line.client_product_id for a in agreements for line in lines[a.id]})
-    families = {(one.counts_at, one.product_id): one.family for one in joined.values()}
+def judged(db: Session, lines: dict[str, list[AgreementLine]],
+           agreements: list[Agreement], each_line: bool = False,
+           at: dt.datetime | None = None) -> dict[str, Judged]:
+    """What the rules say of each of these contracts today, by its id. `lines`: the ones shown.
+
+    For the contract as a whole, lines of one product at one site that counts (also at joined sites) are one place.
+    With `each_line` (the contract's page), each line also gets its own answer, so that one period never shows
+    another's cover. The days covered are of all
+    the contract's cover, also that of lines since set aside.
+    """
+    ids = [agreement.id for agreement in agreements]
+    booked = db.execute(select(AgreementLine.agreement_id, AgreementLine.client_product_id)
+                        .where(AgreementLine.agreement_id.in_(ids))).all()
+    joined = clients.cover_lines(db, {row.client_product_id for row in booked})
+    families = {(place.counts_at, place.product_id): place.family for place in joined.values()}
     found: dict[tuple[str, str], list[cover.Cover]] = {}
     for one in cover.covers(db, {member for family in families.values() for member in family}):
         if one.agreement_id:
             found.setdefault((one.agreement_id, one.row.client_product_id), []).append(one)
 
+    # Grouped once: there are thousands of contracts, and each may only be gone through with its own bookings.
+    booked_by: dict[str, list[str]] = {}
+    for row in booked:
+        booked_by.setdefault(row.agreement_id, []).append(row.client_product_id)
+    # Read once for each zone, so that a line and the banner never stand on two sides of midnight.
+    zones = {place.time_zone for place in joined.values()}
+    today_by_zone = {zone: cover.today_in(zone) if at is None else cover.today_in(zone, at) for zone in zones}
+
     answers = {}
     for agreement in agreements:
-        here = {}  # lines at joined sites are one place and get one answer
-        for line in lines[agreement.id]:
-            place = joined[line.client_product_id]
-            here[place.counts_at, place.product_id] = place
-        answers[agreement.id] = []
-        for place in here.values():
-            today = cover.today_in(place.time_zone) if at is None else cover.today_in(place.time_zone, at)
-            own = [one for member in place.family for one in found.get((agreement.id, member), ())]
-            answers[agreement.id].append((cover.judge(place, own, today, "problem", {}), today))
+        here = {}  # each place this contract has cover or a line at
+        for client_product_id in booked_by.get(agreement.id, ()):
+            site = joined[client_product_id]
+            here[site.counts_at, site.product_id] = site
+        shown = {(joined[line.client_product_id].counts_at, joined[line.client_product_id].product_id)
+                 for line in lines[agreement.id]}
+        places, ran = [], []
+        of_line: dict[str, list[cover.Cover]] = {}
+        line_ran: dict[str, list[Days]] = {}
+        for place, site in here.items():
+            today = today_by_zone[site.time_zone]
+            own = [one for member in site.family for one in found.get((agreement.id, member), ())]
+            if place in shown:
+                places.append((cover.judge(site, own, today, "problem", {}), today))
+            for one in own:
+                of_line.setdefault(one.row.agreement_line_id, []).append(one)
+                if days := cover.days_covered(one, site.time_zone, today):
+                    ran.append(days)
+                    line_ran.setdefault(one.row.agreement_line_id, []).append(days)
+        by_line = {}
+        for line in lines[agreement.id] if each_line else ():
+            site = joined[line.client_product_id]
+            today = today_by_zone[site.time_zone]
+            said = cover.judge(site, of_line.get(line.id, []), today, "problem", {})
+            by_line[line.id] = ((said, today), line_ran.get(line.id, []))
+        answers[agreement.id] = Judged(places, ran, by_line)
     return answers
+
+
+def shown_status(agreement: Agreement, stands: Standing) -> str:
+    """One of TABS: "ended" follows from the dates and is never stored."""
+    ran_out = agreement.status == "active" and stands.note in ("ended", "never_started")
+    return "ended" if ran_out else agreement.status
+
+
+def last_day(agreement: Agreement, lines: list[AgreementLine]) -> dt.date | None:
+    """The latest end: a line added later may run beyond the contract's own dates."""
+    return max(filter(None, [agreement.end_date, *(line.end_date for line in lines)]), default=None)
 
 
 def _matches(number: str, client_id: str, typed: str, found: set[str]) -> bool:
@@ -130,7 +189,7 @@ class _Judged:
 
     agreements: list[Agreement]
     lines: dict[str, list[AgreementLine]]
-    answers: dict[str, list[tuple[cover.CoverAnswer, dt.date]]]
+    answers: dict[str, Judged]
     standings: dict[str, Standing]
     status: dict[str, str]
 
@@ -138,33 +197,33 @@ class _Judged:
 def _judged(db: Session, at: dt.datetime | None = None) -> _Judged:
     agreements = db.scalars(select(Agreement)).all()
     active = [agreement for agreement in agreements if agreement.status == "active"]
-    lines = _lines(db, active)
-    answers = _answers(db, lines, active, at)
-    standings = {a.id: _standing(a, bool(lines[a.id]), answers[a.id]) for a in active}
+    lines = lines_shown(db, active)
+    answers = judged(db, lines, active, at=at)
+    standings = {a.id: standing(a, bool(lines[a.id]), answers[a.id].places, answers[a.id].ran) for a in active}
     status = {a.id: a.status for a in agreements}
-    status.update({key: "ended" for key, one in standings.items() if one.note in ("ended", "never_started")})
+    status.update({a.id: shown_status(a, standings[a.id]) for a in active})
     return _Judged(agreements, lines, answers, standings, status)
 
 
-def _rows(db: Session, judged: _Judged, shown: list[Agreement]) -> list[Row]:
+def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]:
     """Reads and judges only what these rows still need."""
-    lines, answers, standings = judged.lines, judged.answers, judged.standings
-    lines.update(_lines(db, [a for a in shown if a.id not in lines]))
+    lines, answers, standings = judged_all.lines, judged_all.answers, judged_all.standings
+    lines.update(lines_shown(db, [a for a in shown if a.id not in lines]))
     agreed = [a for a in shown if a.status == "agreed"]
-    answers.update(_answers(db, lines, agreed))
+    answers.update(judged(db, lines, agreed))
     places = clients.places(db, {line.client_product_id for a in shown for line in lines[a.id]})
     names = clients.client_names(db, [a.client_id for a in shown])
 
     rows = []
     for agreement in shown:
         own = [places[line.client_product_id] for line in lines[agreement.id]]
-        ends = [line.end_date for line in lines[agreement.id] if line.end_date] + [agreement.end_date]
-        standing = standings.get(agreement.id) or _standing(
-            agreement, bool(lines[agreement.id]), answers.get(agreement.id, []))
+        said = answers.get(agreement.id)
+        stands = standings.get(agreement.id) or standing(
+            agreement, bool(lines[agreement.id]), said.places if said else [], said.ran if said else [])
         rows.append(Row(
-            agreement.id, agreement.number, judged.status[agreement.id], agreement.client_id,
+            agreement.id, agreement.number, judged_all.status[agreement.id], agreement.client_id,
             names[agreement.client_id], tuple(sorted({place.site_name for place in own})),
-            tuple(sorted({place.product_name for place in own})), standing, max(filter(None, ends), default=None),
+            tuple(sorted({place.product_name for place in own})), stands, last_day(agreement, lines[agreement.id]),
             agreement.total, agreement.currency))
     return rows
 
@@ -172,16 +231,16 @@ def _rows(db: Session, judged: _Judged, shown: list[Agreement]) -> list[Row]:
 def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
     """The counts need only the active contracts judged; everything else is read and judged only for the rows that are
     shown. The number of queries does not grow with the number of contracts."""
-    judged = _judged(db)
-    status = judged.status
+    judged_all = _judged(db)
+    status = judged_all.status
     counts = {name: sum(1 for found in status.values() if found == name) for name in TABS}
-    matching = [a for a in judged.agreements if tab is None or status[a.id] == tab]
+    matching = [a for a in judged_all.agreements if tab is None or status[a.id] == tab]
     if typed.strip():
         ids = clients.ids_matching(db, typed)
         matching = [a for a in matching if _matches(a.number, a.client_id, typed, ids)]
     matching.sort(key=lambda a: a.number, reverse=True)
     matching.sort(key=lambda a: TABS.index(status[a.id]))
-    return Listed(counts, len(matching), _rows(db, judged, matching[:MOST_SHOWN]))
+    return Listed(counts, len(matching), _rows(db, judged_all, matching[:MOST_SHOWN]))
 
 
 def _releasable(db: Session, agreements: list[Agreement], at: dt.datetime) -> set[str]:
@@ -197,28 +256,28 @@ def _releasable(db: Session, agreements: list[Agreement], at: dt.datetime) -> se
             if end_date >= cover.today_in(places[line_id].time_zone, at)}
 
 
-def _picked(db: Session, judged: _Judged, show: str, at: dt.datetime) -> list[Agreement]:
+def _picked(db: Session, judged_all: _Judged, show: str, at: dt.datetime) -> list[Agreement]:
     """The one rule behind a dashboard number and its list."""
     if show == "not_covered":
         # Agreed and still waiting. One whose dates passed while it waited has nothing left to release.
-        agreed = [a for a in judged.agreements if judged.status[a.id] == "agreed"]
+        agreed = [a for a in judged_all.agreements if judged_all.status[a.id] == "agreed"]
         releasable = _releasable(db, agreed, at)
-        judged.standings.update({key: Standing("waiting", "waits_release") for key in releasable})
+        judged_all.standings.update({key: Standing("waiting", "waits_release") for key in releasable})
         return [a for a in agreed if a.id in releasable]
     states = ("ending",) if show == "ending" else ("covered", "ending")
-    return [a for a in judged.agreements
-            if judged.status[a.id] == "active" and judged.standings[a.id].state in states]
+    return [a for a in judged_all.agreements
+            if judged_all.status[a.id] == "active" and judged_all.standings[a.id].state in states]
 
 
 def numbers(db: Session, at: dt.datetime) -> dict[str, int]:
-    judged = _judged(db, at)
-    return {show: len(_picked(db, judged, show, at)) for show in SHOWS}
+    judged_all = _judged(db, at)
+    return {show: len(_picked(db, judged_all, show, at)) for show in SHOWS}
 
 
 def behind(db: Session, show: str, at: dt.datetime) -> tuple[int, list[Row]]:
     """The contracts a number counts: how many, and the first of them as the list shows them."""
-    judged = _judged(db, at)
-    found = sorted(_picked(db, judged, show, at), key=lambda a: a.number, reverse=True)
+    judged_all = _judged(db, at)
+    found = sorted(_picked(db, judged_all, show, at), key=lambda a: a.number, reverse=True)
     if show == "ending":  # soonest first
-        found.sort(key=lambda a: (judged.standings[a.id].on, judged.standings[a.id].days))
-    return len(found), _rows(db, judged, found[:MOST_SHOWN])
+        found.sort(key=lambda a: (judged_all.standings[a.id].on, judged_all.standings[a.id].days))
+    return len(found), _rows(db, judged_all, found[:MOST_SHOWN])

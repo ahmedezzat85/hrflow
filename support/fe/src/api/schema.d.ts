@@ -24,46 +24,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agreements/cover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Covered Products
-         * @description Which of a client's products are covered between two days: those cannot be ticked for a new contract.
-         */
-        get: operations["covered_products_api_agreements_cover_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/owners": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Deal Owners
-         * @description Who can be chosen to follow a deal.
-         */
-        get: operations["deal_owners_api_agreements_owners_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/agreements/search": {
         parameters: {
             query?: never;
@@ -136,44 +96,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agreements/{agreement_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel Contract */
-        post: operations["cancel_contract_api_agreements__agreement_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/{agreement_id}/end": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read End
-         * @description What can be ended early, and whether the contract can be cancelled.
-         */
-        get: operations["read_end_api_agreements__agreement_id__end_get"];
-        put?: never;
-        /** End Early */
-        post: operations["end_early_api_agreements__agreement_id__end_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/agreements/{agreement_id}/follow-up": {
         parameters: {
             query?: never;
@@ -184,46 +106,6 @@ export interface paths {
         get?: never;
         /** Save Follow Up */
         put: operations["save_follow_up_api_agreements__agreement_id__follow_up_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/{agreement_id}/lines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Lines
-         * @description The same line ids again, with the same contents, answer with the lines already added.
-         */
-        post: operations["add_lines_api_agreements__agreement_id__lines_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/{agreement_id}/lines/suggestion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Suggest Line Price
-         * @description The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet, in `time_zone`.
-         */
-        get: operations["suggest_line_price_api_agreements__agreement_id__lines_suggestion_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -248,72 +130,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agreements/{agreement_id}/release": {
+    "/api/agreements/{agreement_id}/page": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read Release
-         * @description What waits for release, and the request about it.
-         */
-        get: operations["read_release_api_agreements__agreement_id__release_get"];
+        /** Read Page */
+        get: operations["read_page_api_agreements__agreement_id__page_get"];
         put?: never;
-        /** Release Cover */
-        post: operations["release_cover_api_agreements__agreement_id__release_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/{agreement_id}/release/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ask Release */
-        post: operations["ask_release_api_agreements__agreement_id__release_ask_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/{agreement_id}/release/keep-waiting": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Keep Waiting */
-        post: operations["keep_waiting_api_agreements__agreement_id__release_keep_waiting_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agreements/{agreement_id}/sla": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Contract Policy */
-        get: operations["read_contract_policy_api_agreements__agreement_id__sla_get"];
-        /** Choose Contract Policy */
-        put: operations["choose_contract_policy_api_agreements__agreement_id__sla_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -681,44 +507,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/contracts/free-year": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Free Year
-         * @description One year of cover from the installation date, without a contract. The same id again answers with the year already
-         *     started.
-         */
-        post: operations["start_free_year_api_contracts_free_year_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contracts/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import File */
-        post: operations["import_file_api_contracts_import_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/contracts/import/preview": {
         parameters: {
             query?: never;
@@ -747,139 +535,6 @@ export interface paths {
         get: operations["template_api_contracts_import_template_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contracts/move-client": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Move Client */
-        post: operations["move_client_api_contracts_move_client_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contracts/move-client/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview Move
-         * @description What moving would do. Saves nothing.
-         */
-        post: operations["preview_move_api_contracts_move_client_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dashboard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Dashboard */
-        get: operations["read_dashboard_api_dashboard_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dashboard/contracts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Behind */
-        get: operations["read_behind_api_dashboard_contracts_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/distributors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Distributors */
-        get: operations["read_distributors_api_distributors_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/distributors/{client_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Bought Through */
-        get: operations["read_bought_through_api_distributors__client_id__get"];
-        put?: never;
-        /**
-         * Add Distributor
-         * @description Makes an existing company a distributor. It stays a client too. An archived one is restored first.
-         */
-        post: operations["add_distributor_api_distributors__client_id__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/grace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Grace
-         * @description The client's covers that may get grace today, or already got it.
-         */
-        get: operations["read_grace_api_grace_get"];
-        put?: never;
-        /**
-         * Give Grace
-         * @description Answers with the client's covers as they are now. The same grace sent twice is saved once.
-         */
-        post: operations["give_grace_api_grace_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -927,26 +582,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/manager-decisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Manager Decisions
-         * @description Releases, grace and free cover of one month, newest first.
-         */
-        get: operations["manager_decisions_api_manager_decisions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/products": {
         parameters: {
             query?: never;
@@ -981,122 +616,6 @@ export interface paths {
          */
         put: operations["save_product_settings_api_products__product_id__settings_put"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/renewals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Renewals
-         * @description Cover that ends within 60 days, or ended and was not renewed.
-         */
-        get: operations["read_renewals_api_renewals_get"];
-        put?: never;
-        /**
-         * Renew
-         * @description A new contract or deal for lines of the list. The same id again, with the same contents, answers with what that
-         *     saved, as it is now.
-         */
-        post: operations["renew_api_renewals_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/renewals/not-renewing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Not Renewing
-         * @description Takes lines of one client off the list, with a reason. The same sent twice is saved once.
-         */
-        post: operations["not_renewing_api_renewals_not_renewing_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/renewals/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Prepare Renewal
-         * @description What the form of a renewal of these lines is filled with.
-         */
-        get: operations["prepare_renewal_api_renewals_prepare_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Requests */
-        get: operations["read_requests_api_requests_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/requests/{request_id}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Accept Request */
-        post: operations["accept_request_api_requests__request_id__accept_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/requests/{request_id}/refuse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Refuse Request */
-        post: operations["refuse_request_api_requests__request_id__refuse_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1166,128 +685,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sla": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Sla */
-        get: operations["read_sla_api_sla_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sla/hours": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Change Hours */
-        put: operations["change_hours_api_sla_hours_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sla/hours/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm Hours */
-        post: operations["confirm_hours_api_sla_hours_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sla/policies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Policy
-         * @description The same id again, with the same contents, saves nothing more.
-         */
-        post: operations["add_policy_api_sla_policies_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sla/policies/{policy_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Change Policy */
-        put: operations["change_policy_api_sla_policies__policy_id__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sla/policies/{policy_id}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Archive Policy */
-        post: operations["archive_policy_api_sla_policies__policy_id__archive_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sla/policies/{policy_id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm Policy */
-        post: operations["confirm_policy_api_sla_policies__policy_id__confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/time-zones": {
         parameters: {
             query?: never;
@@ -1327,14 +724,6 @@ export interface components {
              */
             phone: string;
         };
-        /** AddLines */
-        AddLines: {
-            /** Lines */
-            lines: components["schemas"]["AddedLine"][];
-            new_site?: components["schemas"]["AddedSite"] | null;
-            /** Version */
-            version: number;
-        };
         /** AddedClient */
         AddedClient: {
             /**
@@ -1352,141 +741,6 @@ export interface components {
             name: string;
             /** Name Ar */
             name_ar: string | null;
-        };
-        /** AddedLine */
-        AddedLine: {
-            /** Amount */
-            amount: string;
-            /**
-             * Bought
-             * @default not_set
-             * @enum {string}
-             */
-            bought: "not_set" | "direct" | "distributor";
-            /** Distributor Id */
-            distributor_id?: string | null;
-            /** End Date */
-            end_date?: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Product Id */
-            product_id: string;
-            /** Site Id */
-            site_id: string;
-            /**
-             * Starts On
-             * Format: date
-             */
-            starts_on: string;
-        };
-        /** AddedSite */
-        AddedSite: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Time Zone */
-            time_zone: string;
-        };
-        /** Answer */
-        Answer: {
-            /** Reason */
-            reason: string;
-            /** Seen */
-            seen: string;
-            /** Version */
-            version: number;
-        };
-        /** AnswerRefused */
-        AnswerRefused: {
-            /** Detail */
-            detail: string;
-        };
-        /** AskRelease */
-        AskRelease: {
-            /** Reason */
-            reason: string;
-            /** Version */
-            version: number;
-        };
-        /** AttentionItem */
-        AttentionItem: {
-            /** Agreement Id */
-            agreement_id: string | null;
-            /** By */
-            by: string | null;
-            /** Client Id */
-            client_id: string;
-            /** Client Name */
-            client_name: string;
-            /** Days */
-            days: number | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "release_asked" | "follow_up" | "ending" | "released_unpaid";
-            /** Lines */
-            lines: number;
-            /** Number */
-            number: string | null;
-            /** On */
-            on: string | null;
-            /** Sites */
-            sites: string[];
-        };
-        /** Behind */
-        Behind: {
-            /** Rows */
-            rows: components["schemas"]["ListRow"][];
-            /** Total */
-            total: number;
-        };
-        /** Booked */
-        Booked: {
-            /** Agreement Id */
-            agreement_id: string;
-            /** Number */
-            number: string;
-            /** Status */
-            status: string;
-        };
-        /** BoughtLine */
-        BoughtLine: {
-            /** City */
-            city: string | null;
-            /** Client Id */
-            client_id: string;
-            /** Client Name */
-            client_name: string;
-            /** Id */
-            id: string;
-            /** Product Name */
-            product_name: string;
-            /** Site */
-            site: string | null;
-        };
-        /** BoughtThrough */
-        BoughtThrough: {
-            /** Also Client */
-            also_client: boolean;
-            /** Clients */
-            clients: number;
-            /** Lines */
-            lines: components["schemas"]["BoughtLine"][];
-        };
-        /** CancelContract */
-        CancelContract: {
-            /** Reason */
-            reason: string;
-            /** Version */
-            version: number;
         };
         /** ChangedByOther */
         ChangedByOther: {
@@ -1512,19 +766,6 @@ export interface components {
             options: components["schemas"]["Option"][];
             /** Rows */
             rows: number[];
-        };
-        /** ChosenLine */
-        ChosenLine: {
-            /** Agreement Version */
-            agreement_version: number | null;
-            /** Amount */
-            amount?: string | null;
-            /** Client Product Id */
-            client_product_id: string;
-            /** Entitlement Id */
-            entitlement_id: string;
-            /** Version */
-            version: number;
         };
         /** Clash */
         Clash: {
@@ -1591,13 +832,6 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** ClientGrace */
-        ClientGrace: {
-            /** Covers */
-            covers: components["schemas"]["GraceCover"][];
-            /** Longest Days */
-            longest_days: number;
-        };
         /** ClientPage */
         ClientPage: {
             /**
@@ -1621,7 +855,6 @@ export interface components {
             id: string;
             /** Legal Name */
             legal_name: string | null;
-            moved_to?: components["schemas"]["MovedTo"] | null;
             /** Name */
             name: string;
             /** Name Ar */
@@ -1649,8 +882,6 @@ export interface components {
             id: string;
             /** Main Contact */
             main_contact: string | null;
-            /** Moved From */
-            moved_from?: string | null;
             /** Name */
             name: string;
             /** Name Ar */
@@ -1679,16 +910,6 @@ export interface components {
             exact: boolean;
             /** Total */
             total: number;
-        };
-        /** Confirmed */
-        Confirmed: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
         };
         /** Contact */
         Contact: {
@@ -1745,6 +966,26 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ContractLine */
+        ContractLine: {
+            /** Amount */
+            amount: string | null;
+            cover: components["schemas"]["Standing"];
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Id */
+            site_id: string;
+            /** Site Name */
+            site_name: string;
+            /** Start Date */
+            start_date: string | null;
+        };
         /** ContractList */
         ContractList: {
             /** Counts */
@@ -1756,39 +997,53 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** ContractPolicy */
-        ContractPolicy: {
-            /** Archived */
-            archived: boolean;
-            /** Choices */
-            choices: components["schemas"]["Policy"][];
-            /** Name */
-            name: string;
-            /** Policy Id */
-            policy_id: string;
+        /** ContractPage */
+        ContractPage: {
+            /** Billed To Id */
+            billed_to_id: string | null;
+            /** Billed To Name */
+            billed_to_name: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Closed By Name */
+            closed_by_name: string | null;
+            /** Closed On */
+            closed_on: string | null;
+            /** Closed Reason */
+            closed_reason: string | null;
+            cover: components["schemas"]["Standing"];
+            /** Currency */
+            currency: string;
+            /** End Date */
+            end_date: string | null;
+            /** Follow Up On */
+            follow_up_on: string | null;
+            /** History */
+            history: components["schemas"]["HistoryEntry"][];
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["ContractLine"][];
+            /** Number */
+            number: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Pricing */
+            pricing: string;
+            /** Sla Policy Name */
+            sla_policy_name: string | null;
+            /** Start Date */
+            start_date: string | null;
+            /** Status */
+            status: string;
+            /** Total */
+            total: string | null;
             /** Version */
             version: number;
-        };
-        /** CoveredProducts */
-        CoveredProducts: {
-            /** Covered */
-            covered: components["schemas"]["Clash"][];
-        };
-        /** Dashboard */
-        Dashboard: {
-            /** Attention */
-            attention: components["schemas"]["AttentionItem"][];
-            /** Covered */
-            covered: number;
-            /** Ending */
-            ending: number;
-            /** Not Covered */
-            not_covered: number;
-            /**
-             * Today
-             * Format: date
-             */
-            today: string;
         };
         /** Deal */
         Deal: {
@@ -1879,26 +1134,6 @@ export interface components {
              */
             missing: string[];
         };
-        /** DecisionLine */
-        DecisionLine: {
-            /** End Date */
-            end_date: string | null;
-            /** No Days */
-            no_days: boolean;
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
-        };
-        /** DecisionMonth */
-        DecisionMonth: {
-            /** Month */
-            month: string;
-            /** Rows */
-            rows: components["schemas"]["ManagerDecision"][];
-            /** This Month */
-            this_month: string;
-        };
         /** Distributor */
         Distributor: {
             /** Archived */
@@ -1909,67 +1144,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-        };
-        /** DistributorList */
-        DistributorList: {
-            /** Distributors */
-            distributors: components["schemas"]["DistributorRow"][];
-        };
-        /** DistributorRow */
-        DistributorRow: {
-            /** City */
-            city: string | null;
-            /** Clients */
-            clients: number;
-            /** Contact Name */
-            contact_name: string | null;
-            /** Contact Phone */
-            contact_phone: string | null;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Name Ar */
-            name_ar: string | null;
-        };
-        /** EndEarly */
-        EndEarly: {
-            /**
-             * Last Day
-             * Format: date
-             */
-            last_day: string;
-            /** Line Ids */
-            line_ids?: string[] | null;
-            /** Reason */
-            reason: string;
-            /** Version */
-            version: number;
-        };
-        /** EndState */
-        EndState: {
-            /** Can Cancel */
-            can_cancel: boolean;
-            /** Earliest Day */
-            earliest_day: string | null;
-            /** Lines */
-            lines: components["schemas"]["EndableLine"][];
-            /** Version */
-            version: number;
-        };
-        /** EndableLine */
-        EndableLine: {
-            /**
-             * Ends On
-             * Format: date
-             */
-            ends_on: string;
-            /** Line Id */
-            line_id: string;
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
         };
         /**
          * FirstContact
@@ -2011,172 +1185,22 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** FreeYear */
-        FreeYear: {
-            /**
-             * End Date
-             * Format: date
-             */
-            end_date: string;
-            /** Id */
-            id: string;
-            /** Line Id */
-            line_id: string;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-        };
-        /** FreeYearRefused */
-        FreeYearRefused: {
-            /** Detail */
-            detail: string;
-            /** Free Until */
-            free_until?: string | null;
-            /** Installed On */
-            installed_on?: string | null;
-        };
-        /** GiveGrace */
-        GiveGrace: {
-            /** Covers */
-            covers: components["schemas"]["SeenCover"][];
-            /** Reason */
-            reason: string;
-            /**
-             * Until
-             * Format: date
-             */
-            until: string;
-        };
-        /** GraceCover */
-        GraceCover: {
-            /** Agreement Id */
-            agreement_id: string | null;
-            /** Agreement Number */
-            agreement_number: string | null;
-            /**
-             * Earliest Until
-             * Format: date
-             */
-            earliest_until: string;
-            /**
-             * Ends On
-             * Format: date
-             */
-            ends_on: string;
-            /** Entitlement Id */
-            entitlement_id: string;
-            given: components["schemas"]["GraceGiven"] | null;
-            /**
-             * Latest Until
-             * Format: date
-             */
-            latest_until: string;
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
-            /** Version */
-            version: number;
-        };
-        /** GraceGiven */
-        GraceGiven: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /**
-             * Until
-             * Format: date
-             */
-            until: string;
-        };
-        /** GraceRefused */
-        GraceRefused: {
-            /** Detail */
-            detail: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** Hours */
-        Hours: {
-            confirmed: components["schemas"]["Confirmed"] | null;
+        /** HistoryEntry */
+        HistoryEntry: {
+            /** By */
+            by: string | null;
+            /** Kind */
+            kind: string;
             /**
-             * Day End
-             * Format: time
+             * On
+             * Format: date
              */
-            day_end: string;
-            /**
-             * Day Start
-             * Format: time
-             */
-            day_start: string;
-            /** Time Zone */
-            time_zone: string;
-            /** Version */
-            version: number;
-            /** Working Days */
-            working_days: number[];
-        };
-        /** HoursChange */
-        HoursChange: {
-            /**
-             * Day End
-             * Format: time
-             */
-            day_end: string;
-            /**
-             * Day Start
-             * Format: time
-             */
-            day_start: string;
-            /** Reason */
-            reason: string;
-            /** Version */
-            version: number;
-            /** Working Days */
-            working_days: number[];
-        };
-        /** ImportAnswer */
-        ImportAnswer: {
-            /** Already Here */
-            already_here: number;
-            /** Changed */
-            changed: number;
-            /** Contracts Created */
-            contracts_created: number;
-            /** Covered */
-            covered: number;
-            /** Imported */
-            imported: number;
-            /** Not Covered Clients */
-            not_covered_clients: string[];
-            /** Not Covered Yet */
-            not_covered_yet: number;
-            /** Waiting For Manager */
-            waiting_for_manager: number;
-            /** Without Contract */
-            without_contract: number;
-        };
-        /** ImportRequest */
-        ImportRequest: {
-            /** Choices */
-            choices?: {
-                [key: string]: string;
-            };
-            /** File */
-            file: string;
-            /** Id */
-            id: string;
-            /** Seen */
-            seen: string;
+            on: string;
         };
         /** InvoiceAs */
         InvoiceAs: {
@@ -2188,42 +1212,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-        };
-        /**
-         * Join
-         * @description "It is the same place as ...": a site of the duplicate and one of the right client.
-         */
-        Join: {
-            /** Same As */
-            same_as: string;
-            /** Site Id */
-            site_id: string;
-        };
-        /** KeepWaiting */
-        KeepWaiting: {
-            /** Reason */
-            reason: string;
-            /** Request Id */
-            request_id: string;
-            /** Version */
-            version: number;
-        };
-        /** Line */
-        Line: {
-            /** End Date */
-            end_date: string | null;
-            /** No Days */
-            no_days: boolean;
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-            term: components["schemas"]["Term"] | null;
         };
         /**
          * LineChange
@@ -2249,37 +1237,10 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** LineSuggestion */
-        LineSuggestion: {
-            /** Amount */
-            amount: string | null;
-            /** Currency */
-            currency: string;
-            /** Days */
-            days: number;
-            /**
-             * Ends On
-             * Format: date
-             */
-            ends_on: string;
-            /**
-             * Starts On
-             * Format: date
-             */
-            starts_on: string;
-        };
         /** LineTyped */
         LineTyped: {
             /** Amount */
             amount?: string | null;
-            /**
-             * Bought
-             * @default not_set
-             * @enum {string}
-             */
-            bought: "not_set" | "direct" | "distributor";
-            /** Distributor Id */
-            distributor_id?: string | null;
             /** Product Id */
             product_id: string;
             /** Site Id */
@@ -2332,107 +1293,6 @@ export interface components {
             main_seen?: string | null;
             /** Version */
             version: number;
-        };
-        /** ManagerDecision */
-        ManagerDecision: {
-            /** Agreement Id */
-            agreement_id: string | null;
-            /** Agreement Number */
-            agreement_number: string | null;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /** Client Id */
-            client_id: string | null;
-            /** Client Name */
-            client_name: string | null;
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Decision */
-            decision: string;
-            /** Id */
-            id: string;
-            /** Lines */
-            lines: components["schemas"]["DecisionLine"][];
-            /** Reason */
-            reason: string;
-        };
-        /** Move */
-        Move: {
-            /** Duplicate Id */
-            duplicate_id: string;
-            /**
-             * Joins
-             * @default []
-             */
-            joins: components["schemas"]["Join"][];
-            /** Right Id */
-            right_id: string;
-        };
-        /** MovePreview */
-        MovePreview: {
-            /** Billed To */
-            billed_to: number;
-            /** Bought Through */
-            bought_through: number;
-            /** Contracts */
-            contracts: string[];
-            /** Done */
-            done: boolean;
-            duplicate: components["schemas"]["Party"];
-            /** Overlaps */
-            overlaps: components["schemas"]["Overlap"][];
-            /** Preview Id */
-            preview_id: string;
-            right: components["schemas"]["Party"];
-            /** Right Contracts */
-            right_contracts: number;
-            /** Right Sites */
-            right_sites: components["schemas"]["TargetSite"][];
-            /** Seen */
-            seen: components["schemas"]["Seen-Output"][];
-            /** Sites */
-            sites: components["schemas"]["MoveSite"][];
-        };
-        /** MoveRefused */
-        MoveRefused: {
-            /** Detail */
-            detail: string;
-            /**
-             * Overlaps
-             * @default []
-             */
-            overlaps: components["schemas"]["Overlap"][];
-        };
-        /** MoveSite */
-        MoveSite: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Products */
-            products: number;
-            /** Same Name As */
-            same_name_as: string | null;
-        };
-        /** Moved */
-        Moved: {
-            /** Client Id */
-            client_id: string;
-        };
-        /** MovedTo */
-        MovedTo: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
         };
         /**
          * NewClient
@@ -2532,20 +1392,6 @@ export interface components {
             /** Total */
             total?: string | null;
         };
-        /** NewFreeYear */
-        NewFreeYear: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Installed On */
-            installed_on?: string | null;
-            /** Line Id */
-            line_id: string;
-            /** Version */
-            version: number;
-        };
         /** NewLine */
         NewLine: {
             /**
@@ -2569,60 +1415,6 @@ export interface components {
             product_id: string;
             /** Site Id */
             site_id: string;
-        };
-        /** NewPolicy */
-        NewPolicy: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Reason */
-            reason: string;
-            targets: components["schemas"]["Targets"];
-        };
-        /** NewRenewal */
-        NewRenewal: {
-            /**
-             * Agreed
-             * @default false
-             */
-            agreed: boolean;
-            /** Billed To Id */
-            billed_to_id?: string | null;
-            /** Client Id */
-            client_id: string;
-            /**
-             * Currency
-             * @default EGP
-             */
-            currency: string;
-            /**
-             * End Date
-             * Format: date
-             */
-            end_date: string;
-            /** Follow Up On */
-            follow_up_on?: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Lines */
-            lines: components["schemas"]["ChosenLine"][];
-            /** Owner Id */
-            owner_id?: string | null;
-            /**
-             * Pricing
-             * @default total
-             * @enum {string}
-             */
-            pricing: "total" | "per_line";
-            /** Total */
-            total?: string | null;
         };
         /** NewSite */
         NewSite: {
@@ -2651,13 +1443,6 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
-        /** NotRenewing */
-        NotRenewing: {
-            /** Lines */
-            lines: components["schemas"]["SeenLine"][];
-            /** Reason */
-            reason: string;
-        };
         /** Option */
         Option: {
             /** City */
@@ -2666,153 +1451,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-        };
-        /** Overlap */
-        Overlap: {
-            /** Covers */
-            covers: components["schemas"]["OverlapCover"][];
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
-        };
-        /** OverlapCover */
-        OverlapCover: {
-            /** Agreement Id */
-            agreement_id: string | null;
-            /** Agreement Number */
-            agreement_number: string | null;
-            /** Client Name */
-            client_name: string;
-            /** End Date */
-            end_date: string | null;
-            /** Kind */
-            kind: string;
-            /** Line Id */
-            line_id: string;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-        };
-        /** OwnerChoice */
-        OwnerChoice: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-        };
-        /** OwnerChoices */
-        OwnerChoices: {
-            /** Me */
-            me: string;
-            /** People */
-            people: components["schemas"]["OwnerChoice"][];
-        };
-        /** Party */
-        Party: {
-            /** City */
-            city: string | null;
-            /** Contacts */
-            contacts: number;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Product Lines */
-            product_lines: number;
-            /** Sites */
-            sites: number;
-        };
-        /** Policy */
-        Policy: {
-            confirmed: components["schemas"]["Confirmed"] | null;
-            /** Id */
-            id: string;
-            /** Is Default */
-            is_default: boolean;
-            /** Name */
-            name: string;
-            targets: components["schemas"]["Targets"];
-            /** Used By */
-            used_by: number;
-            /** Version */
-            version: number;
-        };
-        /** PolicyChange */
-        PolicyChange: {
-            /** Name */
-            name: string;
-            /** Reason */
-            reason: string;
-            targets: components["schemas"]["Targets"];
-            /** Version */
-            version: number;
-        };
-        /** PolicyChoice */
-        PolicyChoice: {
-            /** Policy Id */
-            policy_id: string;
-            /** Policy Version */
-            policy_version: number;
-            /** Reason */
-            reason: string;
-            /** Version */
-            version: number;
-        };
-        /** Prepared */
-        Prepared: {
-            /** Billed To Id */
-            billed_to_id: string;
-            /** Client Id */
-            client_id: string;
-            /** Client Name */
-            client_name: string;
-            /** Currency */
-            currency: string;
-            /**
-             * End Date
-             * Format: date
-             */
-            end_date: string;
-            /** Last Total */
-            last_total: string | null;
-            /** Lines */
-            lines: components["schemas"]["PreparedLine"][];
-            /** Owner Id */
-            owner_id: string | null;
-        };
-        /** PreparedLine */
-        PreparedLine: {
-            /** Agreement Number */
-            agreement_number: string | null;
-            /** Agreement Version */
-            agreement_version: number | null;
-            /** Amount */
-            amount: string | null;
-            /** Client Product Id */
-            client_product_id: string;
-            /** Currency */
-            currency: string | null;
-            /**
-             * Ends On
-             * Format: date
-             */
-            ends_on: string;
-            /** Entitlement Id */
-            entitlement_id: string;
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
-            /**
-             * Starts On
-             * Format: date
-             */
-            starts_on: string;
-            /** Version */
-            version: number;
         };
         /** PreviewAnswer */
         PreviewAnswer: {
@@ -2824,8 +1462,6 @@ export interface components {
             };
             /** Rows */
             rows: components["schemas"]["Row"][];
-            /** Seen */
-            seen: string;
         };
         /** PreviewRequest */
         PreviewRequest: {
@@ -2895,136 +1531,6 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** Release */
-        Release: {
-            /** Reason */
-            reason: string;
-            /** Request Id */
-            request_id?: string | null;
-            /** Version */
-            version: number;
-        };
-        /** ReleaseKept */
-        ReleaseKept: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /** Reason */
-            reason: string;
-        };
-        /** ReleaseRequest */
-        ReleaseRequest: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /** Id */
-            id: string;
-            /** Out Of Date */
-            out_of_date: boolean;
-            /** Reason */
-            reason: string;
-        };
-        /** ReleaseState */
-        ReleaseState: {
-            kept: components["schemas"]["ReleaseKept"] | null;
-            request: components["schemas"]["ReleaseRequest"] | null;
-            /** Started Before */
-            started_before: boolean;
-            /** Version */
-            version: number;
-            /** Waiting */
-            waiting: components["schemas"]["WaitingLine"][];
-        };
-        /** RenewalLine */
-        RenewalLine: {
-            /** Agreement Id */
-            agreement_id: string | null;
-            /** Agreement Number */
-            agreement_number: string | null;
-            /** Agreement Version */
-            agreement_version: number | null;
-            /** Amount */
-            amount: string | null;
-            /** Days Left */
-            days_left: number;
-            /**
-             * Ends On
-             * Format: date
-             */
-            ends_on: string;
-            /** Entitlement Id */
-            entitlement_id: string;
-            /** Grace Until */
-            grace_until: string | null;
-            /** Kind */
-            kind: string;
-            /** Original Site Id */
-            original_site_id: string;
-            /** Original Site Name */
-            original_site_name: string;
-            /** Product Id */
-            product_id: string;
-            /** Product Name */
-            product_name: string;
-            renewal: components["schemas"]["Booked"] | null;
-            /** Site Id */
-            site_id: string;
-            /** Site Name */
-            site_name: string;
-            /** Version */
-            version: number;
-        };
-        /** RenewalList */
-        RenewalList: {
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /** Rows */
-            rows: components["schemas"]["RenewalRow"][];
-        };
-        /** RenewalRefused */
-        RenewalRefused: {
-            /** Detail */
-            detail: string;
-        };
-        /** RenewalRow */
-        RenewalRow: {
-            /** Client Id */
-            client_id: string;
-            /** Client Name */
-            client_name: string;
-            /** Currency */
-            currency: string | null;
-            /** Lines */
-            lines: components["schemas"]["RenewalLine"][];
-            /** Total */
-            total: string | null;
-        };
-        /** RenewalTaken */
-        RenewalTaken: {
-            /** Agreement Id */
-            agreement_id: string;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /** Detail */
-            detail: string;
-            /** Number */
-            number: string;
-        };
         /**
          * Reopen
          * @description Who follows the deal and when: needed only if the contract has none ("save as agreed").
@@ -3065,52 +1571,6 @@ export interface components {
             start_date: string | null;
             /** Status */
             status: string;
-        };
-        /** Save */
-        Save: {
-            /** Duplicate Id */
-            duplicate_id: string;
-            /**
-             * Joins
-             * @default []
-             */
-            joins: components["schemas"]["Join"][];
-            /** Preview Id */
-            preview_id: string;
-            /** Reason */
-            reason: string;
-            /** Right Id */
-            right_id: string;
-            /** Seen */
-            seen: components["schemas"]["app__contracts__move_routes__Seen"][];
-        };
-        /** Seen */
-        "Seen-Output": {
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: string;
-            /** Version */
-            version: number;
-        };
-        /** SeenCover */
-        SeenCover: {
-            /** Entitlement Id */
-            entitlement_id: string;
-            /** Version */
-            version: number;
-        };
-        /**
-         * SeenLine
-         * @description A line as it was listed.
-         */
-        SeenLine: {
-            /** Agreement Version */
-            agreement_version: number | null;
-            /** Entitlement Id */
-            entitlement_id: string;
-            /** Version */
-            version: number;
         };
         /** SeenVersion */
         SeenVersion: {
@@ -3196,21 +1656,6 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** Sla */
-        Sla: {
-            /** Archived Names */
-            archived_names: string[];
-            hours: components["schemas"]["Hours"];
-            /** Policies */
-            policies: components["schemas"]["Policy"][];
-        };
-        /** SlaRefused */
-        SlaRefused: {
-            /** Detail */
-            detail: string;
-            /** Priority */
-            priority?: string | null;
-        };
         /** Standing */
         Standing: {
             /** Days */
@@ -3224,55 +1669,6 @@ export interface components {
              * @enum {string}
              */
             state: "covered" | "ending" | "waiting" | "none";
-        };
-        /** TakenOff */
-        TakenOff: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /** Client Name */
-            client_name: string;
-            /** Reason */
-            reason: string;
-        };
-        /** Target */
-        Target: {
-            /** First Reply Minutes */
-            first_reply_minutes: number;
-            /** Solution Minutes */
-            solution_minutes: number;
-        };
-        /** TargetSite */
-        TargetSite: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-        };
-        /** Targets */
-        Targets: {
-            critical: components["schemas"]["Target"];
-            high: components["schemas"]["Target"];
-            normal: components["schemas"]["Target"];
-        };
-        /** Term */
-        Term: {
-            /**
-             * End Date
-             * Format: date
-             */
-            end_date: string;
-            /** If Refused */
-            if_refused: string;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
         };
         /** TimeZone */
         TimeZone: {
@@ -3293,78 +1689,6 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
-        };
-        /** Waiting */
-        Waiting: {
-            /** Agreement Id */
-            agreement_id: string | null;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string | null;
-            /** Client Id */
-            client_id: string;
-            /** Client Name */
-            client_name: string;
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: string;
-            /** Lines */
-            lines: components["schemas"]["Line"][];
-            /** Number */
-            number: string | null;
-            /** Out Of Date */
-            out_of_date: boolean;
-            /** Reason */
-            reason: string;
-            /** Seen */
-            seen: string;
-            /** Version */
-            version: number;
-        };
-        /** WaitingLine */
-        WaitingLine: {
-            /** Asked */
-            asked: boolean;
-            /**
-             * End Date
-             * Format: date
-             */
-            end_date: string;
-            /** Product Name */
-            product_name: string;
-            /** Site Name */
-            site_name: string;
-            /**
-             * Starts On
-             * Format: date
-             */
-            starts_on: string;
-        };
-        /** WaitingRequests */
-        WaitingRequests: {
-            /** Requests */
-            requests: components["schemas"]["Waiting"][];
-        };
-        /** Seen */
-        app__contracts__move_routes__Seen: {
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: string;
-            /** Version */
-            version: number;
-        };
-        /** Seen */
-        app__contracts__sla_routes__Seen: {
-            /** Reason */
-            reason: string;
-            /** Version */
-            version: number;
         };
     };
     responses: never;
@@ -3413,59 +1737,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    covered_products_api_agreements_cover_get: {
-        parameters: {
-            query: {
-                client_id: string;
-                start_date: string;
-                end_date: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoveredProducts"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    deal_owners_api_agreements_owners_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OwnerChoices"];
                 };
             };
         };
@@ -3666,125 +1937,6 @@ export interface operations {
             };
         };
     };
-    cancel_contract_api_agreements__agreement_id__cancel_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CancelContract"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    read_end_api_agreements__agreement_id__end_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EndState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    end_early_api_agreements__agreement_id__end_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EndEarly"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
     save_follow_up_api_agreements__agreement_id__follow_up_put: {
         parameters: {
             query?: never;
@@ -3816,86 +1968,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    add_lines_api_agreements__agreement_id__lines_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddLines"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    suggest_line_price_api_agreements__agreement_id__lines_suggestion_get: {
-        parameters: {
-            query: {
-                product_id: string;
-                site_id?: string | null;
-                time_zone?: string | null;
-                end_date?: string | null;
-            };
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineSuggestion"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -3953,7 +2025,7 @@ export interface operations {
             };
         };
     };
-    read_release_api_agreements__agreement_id__release_get: {
+    read_page_api_agreements__agreement_id__page_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3970,7 +2042,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReleaseState"];
+                    "application/json": components["schemas"]["ContractPage"];
                 };
             };
             /** @description Validation Error */
@@ -3980,213 +2052,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    release_cover_api_agreements__agreement_id__release_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Release"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    ask_release_api_agreements__agreement_id__release_ask_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AskRelease"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    keep_waiting_api_agreements__agreement_id__release_keep_waiting_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KeepWaiting"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    read_contract_policy_api_agreements__agreement_id__sla_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractPolicy"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    choose_contract_policy_api_agreements__agreement_id__sla_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agreement_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PolicyChoice"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractPolicy"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
                 };
             };
         };
@@ -4993,81 +2858,6 @@ export interface operations {
             };
         };
     };
-    start_free_year_api_contracts_free_year_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewFreeYear"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FreeYear"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FreeYearRefused"];
-                };
-            };
-        };
-    };
-    import_file_api_contracts_import_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportAnswer"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     check_file_api_contracts_import_preview_post: {
         parameters: {
             query?: never;
@@ -5121,296 +2911,6 @@ export interface operations {
             };
         };
     };
-    move_client_api_contracts_move_client_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Save"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Moved"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MoveRefused"];
-                };
-            };
-        };
-    };
-    preview_move_api_contracts_move_client_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Move"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MovePreview"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MoveRefused"];
-                };
-            };
-        };
-    };
-    read_dashboard_api_dashboard_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dashboard"];
-                };
-            };
-        };
-    };
-    read_behind_api_dashboard_contracts_get: {
-        parameters: {
-            query: {
-                show: "covered" | "not_covered" | "ending";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Behind"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_distributors_api_distributors_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DistributorList"];
-                };
-            };
-        };
-    };
-    read_bought_through_api_distributors__client_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                client_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoughtThrough"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_distributor_api_distributors__client_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                client_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientPage"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_grace_api_grace_get: {
-        parameters: {
-            query: {
-                client_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientGrace"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    give_grace_api_grace_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GiveGrace"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientGrace"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GraceRefused"];
-                };
-            };
-        };
-    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -5449,37 +2949,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    manager_decisions_api_manager_decisions_get: {
-        parameters: {
-            query?: {
-                month?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecisionMonth"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5546,260 +3015,6 @@ export interface operations {
             };
         };
     };
-    read_renewals_api_renewals_get: {
-        parameters: {
-            query?: {
-                tab?: "yearly" | "free_year" | "cloud_free";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenewalList"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    renew_api_renewals_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewRenewal"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Deal"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenewalTaken"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DealRefused"];
-                };
-            };
-        };
-    };
-    not_renewing_api_renewals_not_renewing_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotRenewing"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TakenOff"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenewalRefused"];
-                };
-            };
-        };
-    };
-    prepare_renewal_api_renewals_prepare_get: {
-        parameters: {
-            query: {
-                entitlement_id: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Prepared"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenewalTaken"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenewalRefused"];
-                };
-            };
-        };
-    };
-    read_requests_api_requests_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingRequests"];
-                };
-            };
-        };
-    };
-    accept_request_api_requests__request_id__accept_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Answer"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingRequests"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnswerRefused"];
-                };
-            };
-        };
-    };
-    refuse_request_api_requests__request_id__refuse_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Answer"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingRequests"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnswerRefused"];
-                };
-            };
-        };
-    };
     session_info_api_session_get: {
         parameters: {
             query?: never;
@@ -5856,284 +3071,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedOut"];
-                };
-            };
-        };
-    };
-    read_sla_api_sla_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-        };
-    };
-    change_hours_api_sla_hours_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HoursChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
-                };
-            };
-        };
-    };
-    confirm_hours_api_sla_hours_confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["app__contracts__sla_routes__Seen"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
-                };
-            };
-        };
-    };
-    add_policy_api_sla_policies_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewPolicy"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
-                };
-            };
-        };
-    };
-    change_policy_api_sla_policies__policy_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                policy_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PolicyChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
-                };
-            };
-        };
-    };
-    archive_policy_api_sla_policies__policy_id__archive_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                policy_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["app__contracts__sla_routes__Seen"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
-                };
-            };
-        };
-    };
-    confirm_policy_api_sla_policies__policy_id__confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                policy_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["app__contracts__sla_routes__Seen"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Sla"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedByOther"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlaRefused"];
                 };
             };
         };

@@ -1,0 +1,117 @@
+"""One contract's page (CON-1c): its terms, its lines with what the cover rules say of each today, and its history.
+
+Read only. The history is the contract's events, with the two things that follow from dates and not from a person: the
+day cover started and the day it ended.
+"""
+import datetime as dt
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.clients import api as clients
+from app.contracts import listing
+from app.contracts.deals import UnknownAgreement
+from app.contracts.models import Agreement, Event, SlaPolicy
+from app.contracts.numbering import CAIRO
+from app.service.people import names_of
+
+
+@dataclass(frozen=True)
+class PageLine:
+    id: str
+    site_id: str
+    site_name: str
+    product_id: str
+    product_name: str
+    start_date: dt.date | None
+    end_date: dt.date | None
+    amount: Decimal | None
+    cover: listing.Standing
+
+
+@dataclass(frozen=True)
+class Past:
+    """One line of the history. `kind`: an event kind, or "cover_started" or "cover_ran_out"."""
+
+    on: dt.date
+    kind: str
+    by: str | None = None  # None: not a person, or not in the staff copy
+
+
+@dataclass(frozen=True)
+class Page:
+    id: str
+    number: str
+    version: int
+    status: str  # one of listing.TABS
+    client_id: str
+    client_name: str
+    billed_to_id: str | None
+    billed_to_name: str | None
+    owner_id: str | None
+    owner_name: str | None
+    follow_up_on: dt.date | None
+    currency: str
+    pricing: str
+    total: Decimal | None
+    start_date: dt.date | None
+    end_date: dt.date | None
+    cover: listing.Standing
+    sla_policy_name: str | None
+    closed_reason: str | None
+    closed_by_name: str | None
+    closed_on: dt.date | None
+    lines: list[PageLine]
+    history: list[Past]  # newest first
+
+
+def _history(db: Session, agreement: Agreement, stands: listing.Standing, ran: list[listing.Days]) -> list[Past]:
+    events = db.scalars(select(Event).where(Event.agreement_id == agreement.id).order_by(Event.at, Event.id)).all()
+    names = names_of(db, [event.actor_id for event in events])
+    past = [Past(event.at.astimezone(CAIRO).date(), event.kind, names.get(event.actor_id or "")) for event in events]
+    if ran:  # the earliest day that has arrived, each at its own site
+        past.append(Past(min(first for first, _ in ran), "cover_started"))
+    if stands.note == "ended" and stands.on is not None:
+        past.append(Past(stands.on, "cover_ran_out"))
+    # A stable sort, then reversed: of one day, what was done later is above.
+    return sorted(past, key=lambda one: one.on)[::-1]
+
+
+def contract_page(db: Session, agreement_id: str) -> Page:
+    agreement = db.get(Agreement, agreement_id)
+    if agreement is None:
+        raise UnknownAgreement
+    lines = listing.lines_shown(db, [agreement])
+    # The standing of a proposed, lost or cancelled contract comes from its status, whatever its lines' cover says.
+    said = listing.judged(db, lines, [agreement], each_line=True)[agreement.id]
+    stands = listing.standing(agreement, bool(lines[agreement.id]), said.places, said.ran)
+    places = clients.places(db, {line.client_product_id for line in lines[agreement.id]})
+
+    rows = []
+    for line in lines[agreement.id]:
+        place = places[line.client_product_id]
+        own, ran = said.lines[line.id]
+        rows.append(PageLine(
+            line.id, place.site_id, place.site_name, place.product_id, place.product_name,
+            line.start_date or agreement.start_date, line.end_date or agreement.end_date, line.amount,
+            listing.standing(agreement, True, [own], ran)))
+    rows.sort(key=lambda row: (row.site_name, row.site_id, row.product_name, row.id))
+
+    policy = db.scalar(select(SlaPolicy.name).where(
+        SlaPolicy.id == agreement.sla_policy_id if agreement.sla_policy_id else SlaPolicy.is_default))
+    names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
+    people = names_of(db, [agreement.owner_id, agreement.closed_by])
+    return Page(
+        id=agreement.id, number=agreement.number, version=agreement.version,
+        status=listing.shown_status(agreement, stands),
+        client_id=agreement.client_id, client_name=names[agreement.client_id],
+        billed_to_id=agreement.billed_to_id, billed_to_name=names.get(agreement.billed_to_id or ""),
+        owner_id=agreement.owner_id, owner_name=people.get(agreement.owner_id or ""),
+        follow_up_on=agreement.follow_up_on, currency=agreement.currency, pricing=agreement.pricing,
+        total=agreement.total, start_date=agreement.start_date,
+        end_date=listing.last_day(agreement, lines[agreement.id]), cover=stands, sla_policy_name=policy,
+        closed_reason=agreement.closed_reason, closed_by_name=people.get(agreement.closed_by or ""),
+        closed_on=agreement.closed_at and agreement.closed_at.astimezone(CAIRO).date(),
+        lines=rows, history=_history(db, agreement, stands, said.ran))

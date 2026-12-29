@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The contract list (CON-1c): tabs by status (a dropdown on a phone), search by number or client, one row each.
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
 import ClientInitials from "@/clients/ClientInitials.vue";
@@ -174,9 +174,18 @@ onUnmounted(() => clearTimeout(waiting));
                       class="max-md:hidden"
                     />
                     <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-break-word xl:block">
-                      <bdi class="font-semibold text-ink-strong xl:block">{{ row.client_name }}</bdi>
+                      <RouterLink
+                        :to="{ name: 'contracts-contract', params: { id: row.id } }"
+                        class="link font-semibold xl:block"
+                        :aria-describedby="`number-${row.id}`"
+                      >
+                        <bdi>{{ row.client_name }}</bdi>
+                      </RouterLink>
                       <span class="order-last block w-full text-sm text-ink-muted">
-                        <span class="font-semibold">{{ row.number }}</span> · <bdi>{{ siteSummary(row.sites) }}</bdi>
+                        <span
+                          :id="`number-${row.id}`"
+                          class="font-semibold"
+                        >{{ row.number }}</span> · <bdi>{{ siteSummary(row.sites) }}</bdi>
                       </span>
                       <span :class="['pill inline-block xl:mt-1', STATUS_CHIP[row.status as Status]]">
                         {{ t(`contractList.status.${row.status as Status}`) }}

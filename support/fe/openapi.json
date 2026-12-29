@@ -27,42 +27,6 @@
         "title": "AddClient",
         "type": "object"
       },
-      "AddLines": {
-        "additionalProperties": false,
-        "properties": {
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/AddedLine"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Lines",
-            "type": "array"
-          },
-          "new_site": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AddedSite"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "lines"
-        ],
-        "title": "AddLines",
-        "type": "object"
-      },
       "AddedClient": {
         "properties": {
           "added_at": {
@@ -121,413 +85,6 @@
           "added_by"
         ],
         "title": "AddedClient",
-        "type": "object"
-      },
-      "AddedLine": {
-        "additionalProperties": false,
-        "properties": {
-          "amount": {
-            "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "bought": {
-            "default": "not_set",
-            "enum": [
-              "not_set",
-              "direct",
-              "distributor"
-            ],
-            "title": "Bought",
-            "type": "string"
-          },
-          "distributor_id": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9A-Za-z-]{1,36}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Distributor Id"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "product_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Product Id",
-            "type": "string"
-          },
-          "site_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Site Id",
-            "type": "string"
-          },
-          "starts_on": {
-            "format": "date",
-            "title": "Starts On",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "site_id",
-          "product_id",
-          "amount",
-          "starts_on"
-        ],
-        "title": "AddedLine",
-        "type": "object"
-      },
-      "AddedSite": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 255,
-            "title": "Name",
-            "type": "string"
-          },
-          "time_zone": {
-            "maxLength": 64,
-            "title": "Time Zone",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "time_zone"
-        ],
-        "title": "AddedSite",
-        "type": "object"
-      },
-      "Answer": {
-        "properties": {
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "seen": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Seen",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "seen",
-          "reason"
-        ],
-        "title": "Answer",
-        "type": "object"
-      },
-      "AnswerRefused": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "AnswerRefused",
-        "type": "object"
-      },
-      "AskRelease": {
-        "properties": {
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason"
-        ],
-        "title": "AskRelease",
-        "type": "object"
-      },
-      "AttentionItem": {
-        "properties": {
-          "agreement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Id"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days"
-          },
-          "kind": {
-            "enum": [
-              "release_asked",
-              "follow_up",
-              "ending",
-              "released_unpaid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "lines": {
-            "title": "Lines",
-            "type": "integer"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Number"
-          },
-          "on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "On"
-          },
-          "sites": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Sites",
-            "type": "array"
-          }
-        },
-        "required": [
-          "kind",
-          "client_id",
-          "client_name",
-          "agreement_id",
-          "number",
-          "on",
-          "days",
-          "by",
-          "sites",
-          "lines"
-        ],
-        "title": "AttentionItem",
-        "type": "object"
-      },
-      "Behind": {
-        "properties": {
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/ListRow"
-            },
-            "title": "Rows",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "total",
-          "rows"
-        ],
-        "title": "Behind",
-        "type": "object"
-      },
-      "Booked": {
-        "properties": {
-          "agreement_id": {
-            "title": "Agreement Id",
-            "type": "string"
-          },
-          "number": {
-            "title": "Number",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "agreement_id",
-          "number",
-          "status"
-        ],
-        "title": "Booked",
-        "type": "object"
-      },
-      "BoughtLine": {
-        "properties": {
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site"
-          }
-        },
-        "required": [
-          "id",
-          "client_id",
-          "client_name",
-          "city",
-          "site",
-          "product_name"
-        ],
-        "title": "BoughtLine",
-        "type": "object"
-      },
-      "BoughtThrough": {
-        "properties": {
-          "also_client": {
-            "title": "Also Client",
-            "type": "boolean"
-          },
-          "clients": {
-            "title": "Clients",
-            "type": "integer"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/BoughtLine"
-            },
-            "title": "Lines",
-            "type": "array"
-          }
-        },
-        "required": [
-          "clients",
-          "also_client",
-          "lines"
-        ],
-        "title": "BoughtThrough",
-        "type": "object"
-      },
-      "CancelContract": {
-        "properties": {
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason"
-        ],
-        "title": "CancelContract",
         "type": "object"
       },
       "ChangedByOther": {
@@ -607,55 +164,6 @@
           "chosen"
         ],
         "title": "Choice",
-        "type": "object"
-      },
-      "ChosenLine": {
-        "additionalProperties": false,
-        "properties": {
-          "agreement_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Version"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "client_product_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Client Product Id",
-            "type": "string"
-          },
-          "entitlement_id": {
-            "title": "Entitlement Id",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entitlement_id",
-          "version",
-          "agreement_version",
-          "client_product_id"
-        ],
-        "title": "ChosenLine",
         "type": "object"
       },
       "Clash": {
@@ -788,27 +296,6 @@
         "title": "ClientDetails",
         "type": "object"
       },
-      "ClientGrace": {
-        "properties": {
-          "covers": {
-            "items": {
-              "$ref": "#/components/schemas/GraceCover"
-            },
-            "title": "Covers",
-            "type": "array"
-          },
-          "longest_days": {
-            "title": "Longest Days",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "longest_days",
-          "covers"
-        ],
-        "title": "ClientGrace",
-        "type": "object"
-      },
       "ClientPage": {
         "properties": {
           "added_at": {
@@ -893,16 +380,6 @@
               }
             ],
             "title": "Legal Name"
-          },
-          "moved_to": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MovedTo"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "name": {
             "title": "Name",
@@ -1025,17 +502,6 @@
             ],
             "title": "Main Contact"
           },
-          "moved_from": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Moved From"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1116,32 +582,6 @@
           "exact"
         ],
         "title": "ClientSearchAnswer",
-        "type": "object"
-      },
-      "Confirmed": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          }
-        },
-        "required": [
-          "by",
-          "at"
-        ],
-        "title": "Confirmed",
         "type": "object"
       },
       "Contact": {
@@ -1295,6 +735,81 @@
         "title": "ContactChange",
         "type": "object"
       },
+      "ContractLine": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/Standing"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "site_name",
+          "product_id",
+          "product_name",
+          "start_date",
+          "end_date",
+          "amount",
+          "cover"
+        ],
+        "title": "ContractLine",
+        "type": "object"
+      },
       "ContractList": {
         "properties": {
           "counts": {
@@ -1324,26 +839,188 @@
         "title": "ContractList",
         "type": "object"
       },
-      "ContractPolicy": {
+      "ContractPage": {
         "properties": {
-          "archived": {
-            "title": "Archived",
-            "type": "boolean"
+          "billed_to_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed To Id"
           },
-          "choices": {
+          "billed_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed To Name"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
+          "closed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Reason"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/Standing"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "follow_up_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up On"
+          },
+          "history": {
             "items": {
-              "$ref": "#/components/schemas/Policy"
+              "$ref": "#/components/schemas/HistoryEntry"
             },
-            "title": "Choices",
+            "title": "History",
             "type": "array"
           },
-          "name": {
-            "title": "Name",
+          "id": {
+            "title": "Id",
             "type": "string"
           },
-          "policy_id": {
-            "title": "Policy Id",
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ContractLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
             "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "pricing": {
+            "title": "Pricing",
+            "type": "string"
+          },
+          "sla_policy_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Policy Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           },
           "version": {
             "title": "Version",
@@ -1351,66 +1028,31 @@
           }
         },
         "required": [
+          "id",
+          "number",
           "version",
-          "policy_id",
-          "name",
-          "archived",
-          "choices"
+          "status",
+          "client_id",
+          "client_name",
+          "billed_to_id",
+          "billed_to_name",
+          "owner_id",
+          "owner_name",
+          "follow_up_on",
+          "currency",
+          "pricing",
+          "total",
+          "start_date",
+          "end_date",
+          "cover",
+          "sla_policy_name",
+          "closed_reason",
+          "closed_by_name",
+          "closed_on",
+          "lines",
+          "history"
         ],
-        "title": "ContractPolicy",
-        "type": "object"
-      },
-      "CoveredProducts": {
-        "properties": {
-          "covered": {
-            "items": {
-              "$ref": "#/components/schemas/Clash"
-            },
-            "title": "Covered",
-            "type": "array"
-          }
-        },
-        "required": [
-          "covered"
-        ],
-        "title": "CoveredProducts",
-        "type": "object"
-      },
-      "Dashboard": {
-        "properties": {
-          "attention": {
-            "items": {
-              "$ref": "#/components/schemas/AttentionItem"
-            },
-            "title": "Attention",
-            "type": "array"
-          },
-          "covered": {
-            "title": "Covered",
-            "type": "integer"
-          },
-          "ending": {
-            "title": "Ending",
-            "type": "integer"
-          },
-          "not_covered": {
-            "title": "Not Covered",
-            "type": "integer"
-          },
-          "today": {
-            "format": "date",
-            "title": "Today",
-            "type": "string"
-          }
-        },
-        "required": [
-          "today",
-          "covered",
-          "not_covered",
-          "ending",
-          "attention"
-        ],
-        "title": "Dashboard",
+        "title": "ContractPage",
         "type": "object"
       },
       "Deal": {
@@ -1725,68 +1367,6 @@
         "title": "DealRefused",
         "type": "object"
       },
-      "DecisionLine": {
-        "properties": {
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "no_days": {
-            "title": "No Days",
-            "type": "boolean"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "site_name",
-          "product_name",
-          "end_date",
-          "no_days"
-        ],
-        "title": "DecisionLine",
-        "type": "object"
-      },
-      "DecisionMonth": {
-        "properties": {
-          "month": {
-            "title": "Month",
-            "type": "string"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/ManagerDecision"
-            },
-            "title": "Rows",
-            "type": "array"
-          },
-          "this_month": {
-            "title": "This Month",
-            "type": "string"
-          }
-        },
-        "required": [
-          "month",
-          "this_month",
-          "rows"
-        ],
-        "title": "DecisionMonth",
-        "type": "object"
-      },
       "Distributor": {
         "properties": {
           "archived": {
@@ -1820,204 +1400,6 @@
           "archived"
         ],
         "title": "Distributor",
-        "type": "object"
-      },
-      "DistributorList": {
-        "properties": {
-          "distributors": {
-            "items": {
-              "$ref": "#/components/schemas/DistributorRow"
-            },
-            "title": "Distributors",
-            "type": "array"
-          }
-        },
-        "required": [
-          "distributors"
-        ],
-        "title": "DistributorList",
-        "type": "object"
-      },
-      "DistributorRow": {
-        "properties": {
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "clients": {
-            "title": "Clients",
-            "type": "integer"
-          },
-          "contact_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Name"
-          },
-          "contact_phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Phone"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "name_ar": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name Ar"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "name_ar",
-          "city",
-          "contact_name",
-          "contact_phone",
-          "clients"
-        ],
-        "title": "DistributorRow",
-        "type": "object"
-      },
-      "EndEarly": {
-        "properties": {
-          "last_day": {
-            "format": "date",
-            "title": "Last Day",
-            "type": "string"
-          },
-          "line_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 200,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Line Ids"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "last_day",
-          "reason"
-        ],
-        "title": "EndEarly",
-        "type": "object"
-      },
-      "EndState": {
-        "properties": {
-          "can_cancel": {
-            "title": "Can Cancel",
-            "type": "boolean"
-          },
-          "earliest_day": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Earliest Day"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/EndableLine"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "earliest_day",
-          "can_cancel",
-          "lines"
-        ],
-        "title": "EndState",
-        "type": "object"
-      },
-      "EndableLine": {
-        "properties": {
-          "ends_on": {
-            "format": "date",
-            "title": "Ends On",
-            "type": "string"
-          },
-          "line_id": {
-            "title": "Line Id",
-            "type": "string"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "line_id",
-          "site_name",
-          "product_name",
-          "ends_on"
-        ],
-        "title": "EndableLine",
         "type": "object"
       },
       "FirstContact": {
@@ -2088,229 +1470,6 @@
         "title": "FollowUp",
         "type": "object"
       },
-      "FreeYear": {
-        "properties": {
-          "end_date": {
-            "format": "date",
-            "title": "End Date",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "line_id": {
-            "title": "Line Id",
-            "type": "string"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "line_id",
-          "start_date",
-          "end_date"
-        ],
-        "title": "FreeYear",
-        "type": "object"
-      },
-      "FreeYearRefused": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "free_until": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Free Until"
-          },
-          "installed_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Installed On"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "FreeYearRefused",
-        "type": "object"
-      },
-      "GiveGrace": {
-        "properties": {
-          "covers": {
-            "items": {
-              "$ref": "#/components/schemas/SeenCover"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Covers",
-            "type": "array"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "until": {
-            "format": "date",
-            "title": "Until",
-            "type": "string"
-          }
-        },
-        "required": [
-          "covers",
-          "until",
-          "reason"
-        ],
-        "title": "GiveGrace",
-        "type": "object"
-      },
-      "GraceCover": {
-        "properties": {
-          "agreement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Id"
-          },
-          "agreement_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Number"
-          },
-          "earliest_until": {
-            "format": "date",
-            "title": "Earliest Until",
-            "type": "string"
-          },
-          "ends_on": {
-            "format": "date",
-            "title": "Ends On",
-            "type": "string"
-          },
-          "entitlement_id": {
-            "title": "Entitlement Id",
-            "type": "string"
-          },
-          "given": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GraceGiven"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "latest_until": {
-            "format": "date",
-            "title": "Latest Until",
-            "type": "string"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entitlement_id",
-          "version",
-          "agreement_id",
-          "agreement_number",
-          "site_name",
-          "product_name",
-          "ends_on",
-          "earliest_until",
-          "latest_until",
-          "given"
-        ],
-        "title": "GraceCover",
-        "type": "object"
-      },
-      "GraceGiven": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "until": {
-            "format": "date",
-            "title": "Until",
-            "type": "string"
-          }
-        },
-        "required": [
-          "until",
-          "by",
-          "at"
-        ],
-        "title": "GraceGiven",
-        "type": "object"
-      },
-      "GraceRefused": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "GraceRefused",
-        "type": "object"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2324,185 +1483,35 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
-      "Hours": {
+      "HistoryEntry": {
         "properties": {
-          "confirmed": {
+          "by": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Confirmed"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "By"
           },
-          "day_end": {
-            "format": "time",
-            "title": "Day End",
+          "kind": {
+            "title": "Kind",
             "type": "string"
           },
-          "day_start": {
-            "format": "time",
-            "title": "Day Start",
-            "type": "string"
-          },
-          "time_zone": {
-            "title": "Time Zone",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          },
-          "working_days": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Working Days",
-            "type": "array"
-          }
-        },
-        "required": [
-          "version",
-          "working_days",
-          "day_start",
-          "day_end",
-          "time_zone",
-          "confirmed"
-        ],
-        "title": "Hours",
-        "type": "object"
-      },
-      "HoursChange": {
-        "properties": {
-          "day_end": {
-            "format": "time",
-            "title": "Day End",
-            "type": "string"
-          },
-          "day_start": {
-            "format": "time",
-            "title": "Day Start",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          },
-          "working_days": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 7,
-            "title": "Working Days",
-            "type": "array"
-          }
-        },
-        "required": [
-          "version",
-          "reason",
-          "working_days",
-          "day_start",
-          "day_end"
-        ],
-        "title": "HoursChange",
-        "type": "object"
-      },
-      "ImportAnswer": {
-        "properties": {
-          "already_here": {
-            "title": "Already Here",
-            "type": "integer"
-          },
-          "changed": {
-            "title": "Changed",
-            "type": "integer"
-          },
-          "contracts_created": {
-            "title": "Contracts Created",
-            "type": "integer"
-          },
-          "covered": {
-            "title": "Covered",
-            "type": "integer"
-          },
-          "imported": {
-            "title": "Imported",
-            "type": "integer"
-          },
-          "not_covered_clients": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Not Covered Clients",
-            "type": "array"
-          },
-          "not_covered_yet": {
-            "title": "Not Covered Yet",
-            "type": "integer"
-          },
-          "waiting_for_manager": {
-            "title": "Waiting For Manager",
-            "type": "integer"
-          },
-          "without_contract": {
-            "title": "Without Contract",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "imported",
-          "covered",
-          "waiting_for_manager",
-          "not_covered_yet",
-          "not_covered_clients",
-          "already_here",
-          "changed",
-          "contracts_created",
-          "without_contract"
-        ],
-        "title": "ImportAnswer",
-        "type": "object"
-      },
-      "ImportRequest": {
-        "properties": {
-          "choices": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "maxProperties": 6000,
-            "title": "Choices",
-            "type": "object"
-          },
-          "file": {
-            "maxLength": 6990508,
-            "title": "File",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[0-9a-f-]{36}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "seen": {
-            "maxLength": 64,
-            "title": "Seen",
+          "on": {
+            "format": "date",
+            "title": "On",
             "type": "string"
           }
         },
         "required": [
-          "file",
-          "id",
-          "seen"
+          "on",
+          "kind",
+          "by"
         ],
-        "title": "ImportRequest",
+        "title": "HistoryEntry",
         "type": "object"
       },
       "InvoiceAs": {
@@ -2531,107 +1540,6 @@
           "archived"
         ],
         "title": "InvoiceAs",
-        "type": "object"
-      },
-      "Join": {
-        "description": "\"It is the same place as ...\": a site of the duplicate and one of the right client.",
-        "properties": {
-          "same_as": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Same As",
-            "type": "string"
-          },
-          "site_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Site Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "site_id",
-          "same_as"
-        ],
-        "title": "Join",
-        "type": "object"
-      },
-      "KeepWaiting": {
-        "properties": {
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "request_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Request Id",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason",
-          "request_id"
-        ],
-        "title": "KeepWaiting",
-        "type": "object"
-      },
-      "Line": {
-        "properties": {
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "no_days": {
-            "title": "No Days",
-            "type": "boolean"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          },
-          "term": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Term"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "site_name",
-          "product_name",
-          "start_date",
-          "end_date",
-          "no_days",
-          "term"
-        ],
-        "title": "Line",
         "type": "object"
       },
       "LineChange": {
@@ -2690,48 +1598,6 @@
         "title": "LineChange",
         "type": "object"
       },
-      "LineSuggestion": {
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "currency": {
-            "title": "Currency",
-            "type": "string"
-          },
-          "days": {
-            "title": "Days",
-            "type": "integer"
-          },
-          "ends_on": {
-            "format": "date",
-            "title": "Ends On",
-            "type": "string"
-          },
-          "starts_on": {
-            "format": "date",
-            "title": "Starts On",
-            "type": "string"
-          }
-        },
-        "required": [
-          "currency",
-          "starts_on",
-          "ends_on",
-          "days",
-          "amount"
-        ],
-        "title": "LineSuggestion",
-        "type": "object"
-      },
       "LineTyped": {
         "properties": {
           "amount": {
@@ -2745,28 +1611,6 @@
               }
             ],
             "title": "Amount"
-          },
-          "bought": {
-            "default": "not_set",
-            "enum": [
-              "not_set",
-              "direct",
-              "distributor"
-            ],
-            "title": "Bought",
-            "type": "string"
-          },
-          "distributor_id": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9A-Za-z-]{1,36}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Distributor Id"
           },
           "product_id": {
             "pattern": "^[0-9A-Za-z-]{1,36}$",
@@ -2946,306 +1790,6 @@
           "version"
         ],
         "title": "MainSeen",
-        "type": "object"
-      },
-      "ManagerDecision": {
-        "properties": {
-          "agreement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Id"
-          },
-          "agreement_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Number"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "client_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Id"
-          },
-          "client_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Name"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "decision": {
-            "title": "Decision",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/DecisionLine"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "at",
-          "day",
-          "decision",
-          "client_id",
-          "client_name",
-          "agreement_id",
-          "agreement_number",
-          "lines",
-          "reason",
-          "by"
-        ],
-        "title": "ManagerDecision",
-        "type": "object"
-      },
-      "Move": {
-        "properties": {
-          "duplicate_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Duplicate Id",
-            "type": "string"
-          },
-          "joins": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Join"
-            },
-            "maxItems": 2000,
-            "title": "Joins",
-            "type": "array"
-          },
-          "right_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Right Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "duplicate_id",
-          "right_id"
-        ],
-        "title": "Move",
-        "type": "object"
-      },
-      "MovePreview": {
-        "properties": {
-          "billed_to": {
-            "title": "Billed To",
-            "type": "integer"
-          },
-          "bought_through": {
-            "title": "Bought Through",
-            "type": "integer"
-          },
-          "contracts": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Contracts",
-            "type": "array"
-          },
-          "done": {
-            "title": "Done",
-            "type": "boolean"
-          },
-          "duplicate": {
-            "$ref": "#/components/schemas/Party"
-          },
-          "overlaps": {
-            "items": {
-              "$ref": "#/components/schemas/Overlap"
-            },
-            "title": "Overlaps",
-            "type": "array"
-          },
-          "preview_id": {
-            "title": "Preview Id",
-            "type": "string"
-          },
-          "right": {
-            "$ref": "#/components/schemas/Party"
-          },
-          "right_contracts": {
-            "title": "Right Contracts",
-            "type": "integer"
-          },
-          "right_sites": {
-            "items": {
-              "$ref": "#/components/schemas/TargetSite"
-            },
-            "title": "Right Sites",
-            "type": "array"
-          },
-          "seen": {
-            "items": {
-              "$ref": "#/components/schemas/Seen-Output"
-            },
-            "title": "Seen",
-            "type": "array"
-          },
-          "sites": {
-            "items": {
-              "$ref": "#/components/schemas/MoveSite"
-            },
-            "title": "Sites",
-            "type": "array"
-          }
-        },
-        "required": [
-          "duplicate",
-          "right",
-          "sites",
-          "right_sites",
-          "contracts",
-          "right_contracts",
-          "bought_through",
-          "billed_to",
-          "overlaps",
-          "seen",
-          "preview_id",
-          "done"
-        ],
-        "title": "MovePreview",
-        "type": "object"
-      },
-      "MoveRefused": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "overlaps": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Overlap"
-            },
-            "title": "Overlaps",
-            "type": "array"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "MoveRefused",
-        "type": "object"
-      },
-      "MoveSite": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "products": {
-            "title": "Products",
-            "type": "integer"
-          },
-          "same_name_as": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Same Name As"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "products",
-          "same_name_as"
-        ],
-        "title": "MoveSite",
-        "type": "object"
-      },
-      "Moved": {
-        "properties": {
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "client_id"
-        ],
-        "title": "Moved",
-        "type": "object"
-      },
-      "MovedTo": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "MovedTo",
         "type": "object"
       },
       "NewClient": {
@@ -3449,45 +1993,6 @@
         "title": "NewDeal",
         "type": "object"
       },
-      "NewFreeYear": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "installed_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Installed On"
-          },
-          "line_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Line Id",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "id",
-          "line_id"
-        ],
-        "title": "NewFreeYear",
-        "type": "object"
-      },
       "NewLine": {
         "properties": {
           "bought": {
@@ -3542,141 +2047,6 @@
         "title": "NewLine",
         "type": "object"
       },
-      "NewPolicy": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 60,
-            "title": "Name",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "targets": {
-            "$ref": "#/components/schemas/Targets"
-          }
-        },
-        "required": [
-          "reason",
-          "name",
-          "targets",
-          "id"
-        ],
-        "title": "NewPolicy",
-        "type": "object"
-      },
-      "NewRenewal": {
-        "additionalProperties": false,
-        "properties": {
-          "agreed": {
-            "default": false,
-            "title": "Agreed",
-            "type": "boolean"
-          },
-          "billed_to_id": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9A-Za-z-]{1,36}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Billed To Id"
-          },
-          "client_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Client Id",
-            "type": "string"
-          },
-          "currency": {
-            "default": "EGP",
-            "maxLength": 3,
-            "title": "Currency",
-            "type": "string"
-          },
-          "end_date": {
-            "format": "date",
-            "title": "End Date",
-            "type": "string"
-          },
-          "follow_up_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Follow Up On"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/ChosenLine"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Lines",
-            "type": "array"
-          },
-          "owner_id": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
-          },
-          "pricing": {
-            "default": "total",
-            "enum": [
-              "total",
-              "per_line"
-            ],
-            "title": "Pricing",
-            "type": "string"
-          },
-          "total": {
-            "anyOf": [
-              {
-                "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total"
-          }
-        },
-        "required": [
-          "id",
-          "client_id",
-          "lines",
-          "end_date"
-        ],
-        "title": "NewRenewal",
-        "type": "object"
-      },
       "NewSite": {
         "properties": {
           "address": {
@@ -3721,31 +2091,6 @@
         "title": "NewSite",
         "type": "object"
       },
-      "NotRenewing": {
-        "additionalProperties": false,
-        "properties": {
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/SeenLine"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Lines",
-            "type": "array"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "lines",
-          "reason"
-        ],
-        "title": "NotRenewing",
-        "type": "object"
-      },
       "Option": {
         "properties": {
           "city": {
@@ -3776,454 +2121,6 @@
         "title": "Option",
         "type": "object"
       },
-      "Overlap": {
-        "properties": {
-          "covers": {
-            "items": {
-              "$ref": "#/components/schemas/OverlapCover"
-            },
-            "title": "Covers",
-            "type": "array"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "site_name",
-          "product_name",
-          "covers"
-        ],
-        "title": "Overlap",
-        "type": "object"
-      },
-      "OverlapCover": {
-        "properties": {
-          "agreement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Id"
-          },
-          "agreement_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Number"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "line_id": {
-            "title": "Line Id",
-            "type": "string"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          }
-        },
-        "required": [
-          "client_name",
-          "line_id",
-          "agreement_id",
-          "agreement_number",
-          "kind",
-          "start_date",
-          "end_date"
-        ],
-        "title": "OverlapCover",
-        "type": "object"
-      },
-      "OwnerChoice": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "OwnerChoice",
-        "type": "object"
-      },
-      "OwnerChoices": {
-        "properties": {
-          "me": {
-            "title": "Me",
-            "type": "string"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/OwnerChoice"
-            },
-            "title": "People",
-            "type": "array"
-          }
-        },
-        "required": [
-          "me",
-          "people"
-        ],
-        "title": "OwnerChoices",
-        "type": "object"
-      },
-      "Party": {
-        "properties": {
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "contacts": {
-            "title": "Contacts",
-            "type": "integer"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "product_lines": {
-            "title": "Product Lines",
-            "type": "integer"
-          },
-          "sites": {
-            "title": "Sites",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "city",
-          "sites",
-          "contacts",
-          "product_lines"
-        ],
-        "title": "Party",
-        "type": "object"
-      },
-      "Policy": {
-        "properties": {
-          "confirmed": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Confirmed"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "is_default": {
-            "title": "Is Default",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "targets": {
-            "$ref": "#/components/schemas/Targets"
-          },
-          "used_by": {
-            "title": "Used By",
-            "type": "integer"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "version",
-          "is_default",
-          "confirmed",
-          "used_by",
-          "targets"
-        ],
-        "title": "Policy",
-        "type": "object"
-      },
-      "PolicyChange": {
-        "properties": {
-          "name": {
-            "maxLength": 60,
-            "title": "Name",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "targets": {
-            "$ref": "#/components/schemas/Targets"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason",
-          "name",
-          "targets"
-        ],
-        "title": "PolicyChange",
-        "type": "object"
-      },
-      "PolicyChoice": {
-        "properties": {
-          "policy_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Policy Id",
-            "type": "string"
-          },
-          "policy_version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Policy Version",
-            "type": "integer"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason",
-          "policy_id",
-          "policy_version"
-        ],
-        "title": "PolicyChoice",
-        "type": "object"
-      },
-      "Prepared": {
-        "properties": {
-          "billed_to_id": {
-            "title": "Billed To Id",
-            "type": "string"
-          },
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "currency": {
-            "title": "Currency",
-            "type": "string"
-          },
-          "end_date": {
-            "format": "date",
-            "title": "End Date",
-            "type": "string"
-          },
-          "last_total": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Total"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/PreparedLine"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "owner_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Id"
-          }
-        },
-        "required": [
-          "client_id",
-          "client_name",
-          "currency",
-          "last_total",
-          "billed_to_id",
-          "owner_id",
-          "end_date",
-          "lines"
-        ],
-        "title": "Prepared",
-        "type": "object"
-      },
-      "PreparedLine": {
-        "properties": {
-          "agreement_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Number"
-          },
-          "agreement_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Version"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "client_product_id": {
-            "title": "Client Product Id",
-            "type": "string"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
-          "ends_on": {
-            "format": "date",
-            "title": "Ends On",
-            "type": "string"
-          },
-          "entitlement_id": {
-            "title": "Entitlement Id",
-            "type": "string"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          },
-          "starts_on": {
-            "format": "date",
-            "title": "Starts On",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entitlement_id",
-          "version",
-          "agreement_version",
-          "site_name",
-          "product_name",
-          "agreement_number",
-          "client_product_id",
-          "ends_on",
-          "starts_on",
-          "amount",
-          "currency"
-        ],
-        "title": "PreparedLine",
-        "type": "object"
-      },
       "PreviewAnswer": {
         "properties": {
           "choices": {
@@ -4246,17 +2143,12 @@
             },
             "title": "Rows",
             "type": "array"
-          },
-          "seen": {
-            "title": "Seen",
-            "type": "string"
           }
         },
         "required": [
           "rows",
           "choices",
-          "counts",
-          "seen"
+          "counts"
         ],
         "title": "PreviewAnswer",
         "type": "object"
@@ -4477,423 +2369,6 @@
         "title": "ProductSettings",
         "type": "object"
       },
-      "Release": {
-        "properties": {
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "request_id": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9A-Za-z-]{1,36}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Request Id"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason"
-        ],
-        "title": "Release",
-        "type": "object"
-      },
-      "ReleaseKept": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason",
-          "by",
-          "at"
-        ],
-        "title": "ReleaseKept",
-        "type": "object"
-      },
-      "ReleaseRequest": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "out_of_date": {
-            "title": "Out Of Date",
-            "type": "boolean"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "reason",
-          "by",
-          "at",
-          "out_of_date"
-        ],
-        "title": "ReleaseRequest",
-        "type": "object"
-      },
-      "ReleaseState": {
-        "properties": {
-          "kept": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReleaseKept"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "request": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReleaseRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "started_before": {
-            "title": "Started Before",
-            "type": "boolean"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          },
-          "waiting": {
-            "items": {
-              "$ref": "#/components/schemas/WaitingLine"
-            },
-            "title": "Waiting",
-            "type": "array"
-          }
-        },
-        "required": [
-          "version",
-          "started_before",
-          "waiting",
-          "request",
-          "kept"
-        ],
-        "title": "ReleaseState",
-        "type": "object"
-      },
-      "RenewalLine": {
-        "properties": {
-          "agreement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Id"
-          },
-          "agreement_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Number"
-          },
-          "agreement_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Version"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "days_left": {
-            "title": "Days Left",
-            "type": "integer"
-          },
-          "ends_on": {
-            "format": "date",
-            "title": "Ends On",
-            "type": "string"
-          },
-          "entitlement_id": {
-            "title": "Entitlement Id",
-            "type": "string"
-          },
-          "grace_until": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grace Until"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "original_site_id": {
-            "title": "Original Site Id",
-            "type": "string"
-          },
-          "original_site_name": {
-            "title": "Original Site Name",
-            "type": "string"
-          },
-          "product_id": {
-            "title": "Product Id",
-            "type": "string"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "renewal": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Booked"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "site_id": {
-            "title": "Site Id",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entitlement_id",
-          "version",
-          "agreement_version",
-          "kind",
-          "site_id",
-          "site_name",
-          "original_site_id",
-          "original_site_name",
-          "product_id",
-          "product_name",
-          "agreement_id",
-          "agreement_number",
-          "ends_on",
-          "days_left",
-          "amount",
-          "grace_until",
-          "renewal"
-        ],
-        "title": "RenewalLine",
-        "type": "object"
-      },
-      "RenewalList": {
-        "properties": {
-          "counts": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Counts",
-            "type": "object"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/RenewalRow"
-            },
-            "title": "Rows",
-            "type": "array"
-          }
-        },
-        "required": [
-          "counts",
-          "rows"
-        ],
-        "title": "RenewalList",
-        "type": "object"
-      },
-      "RenewalRefused": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "RenewalRefused",
-        "type": "object"
-      },
-      "RenewalRow": {
-        "properties": {
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/RenewalLine"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "total": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total"
-          }
-        },
-        "required": [
-          "client_id",
-          "client_name",
-          "currency",
-          "total",
-          "lines"
-        ],
-        "title": "RenewalRow",
-        "type": "object"
-      },
-      "RenewalTaken": {
-        "properties": {
-          "agreement_id": {
-            "title": "Agreement Id",
-            "type": "string"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "number": {
-            "title": "Number",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail",
-          "agreement_id",
-          "number",
-          "by",
-          "at"
-        ],
-        "title": "RenewalTaken",
-        "type": "object"
-      },
       "Reopen": {
         "description": "Who follows the deal and when: needed only if the contract has none (\"save as agreed\").",
         "properties": {
@@ -5076,133 +2551,6 @@
           "notes"
         ],
         "title": "Row",
-        "type": "object"
-      },
-      "Save": {
-        "properties": {
-          "duplicate_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Duplicate Id",
-            "type": "string"
-          },
-          "joins": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Join"
-            },
-            "maxItems": 2000,
-            "title": "Joins",
-            "type": "array"
-          },
-          "preview_id": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Preview Id",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "right_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Right Id",
-            "type": "string"
-          },
-          "seen": {
-            "items": {
-              "$ref": "#/components/schemas/app__contracts__move_routes__Seen"
-            },
-            "maxItems": 100000,
-            "title": "Seen",
-            "type": "array"
-          }
-        },
-        "required": [
-          "duplicate_id",
-          "right_id",
-          "seen",
-          "preview_id",
-          "reason"
-        ],
-        "title": "Save",
-        "type": "object"
-      },
-      "Seen-Output": {
-        "properties": {
-          "id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "pattern": "^(client|site|contact|line|agreement|cover)$",
-            "title": "Kind",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "version"
-        ],
-        "title": "Seen",
-        "type": "object"
-      },
-      "SeenCover": {
-        "properties": {
-          "entitlement_id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Entitlement Id",
-            "type": "string"
-          },
-          "version": {
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entitlement_id",
-          "version"
-        ],
-        "title": "SeenCover",
-        "type": "object"
-      },
-      "SeenLine": {
-        "additionalProperties": false,
-        "description": "A line as it was listed.",
-        "properties": {
-          "agreement_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Version"
-          },
-          "entitlement_id": {
-            "title": "Entitlement Id",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "entitlement_id",
-          "version",
-          "agreement_version"
-        ],
-        "title": "SeenLine",
         "type": "object"
       },
       "SeenVersion": {
@@ -5440,58 +2788,6 @@
         "title": "SiteChange",
         "type": "object"
       },
-      "Sla": {
-        "properties": {
-          "archived_names": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Archived Names",
-            "type": "array"
-          },
-          "hours": {
-            "$ref": "#/components/schemas/Hours"
-          },
-          "policies": {
-            "items": {
-              "$ref": "#/components/schemas/Policy"
-            },
-            "title": "Policies",
-            "type": "array"
-          }
-        },
-        "required": [
-          "policies",
-          "archived_names",
-          "hours"
-        ],
-        "title": "Sla",
-        "type": "object"
-      },
-      "SlaRefused": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "priority": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "SlaRefused",
-        "type": "object"
-      },
       "Standing": {
         "properties": {
           "days": {
@@ -5539,127 +2835,6 @@
           "days"
         ],
         "title": "Standing",
-        "type": "object"
-      },
-      "TakenOff": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "client_name",
-          "reason",
-          "at",
-          "by"
-        ],
-        "title": "TakenOff",
-        "type": "object"
-      },
-      "Target": {
-        "properties": {
-          "first_reply_minutes": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 1000000.0,
-            "title": "First Reply Minutes",
-            "type": "integer"
-          },
-          "solution_minutes": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 1000000.0,
-            "title": "Solution Minutes",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "first_reply_minutes",
-          "solution_minutes"
-        ],
-        "title": "Target",
-        "type": "object"
-      },
-      "TargetSite": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "TargetSite",
-        "type": "object"
-      },
-      "Targets": {
-        "properties": {
-          "critical": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "high": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "normal": {
-            "$ref": "#/components/schemas/Target"
-          }
-        },
-        "required": [
-          "critical",
-          "high",
-          "normal"
-        ],
-        "title": "Targets",
-        "type": "object"
-      },
-      "Term": {
-        "properties": {
-          "end_date": {
-            "format": "date",
-            "title": "End Date",
-            "type": "string"
-          },
-          "if_refused": {
-            "title": "If Refused",
-            "type": "string"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          }
-        },
-        "required": [
-          "start_date",
-          "end_date",
-          "if_refused"
-        ],
-        "title": "Term",
         "type": "object"
       },
       "TimeZone": {
@@ -5719,201 +2894,6 @@
         ],
         "title": "ValidationError",
         "type": "object"
-      },
-      "Waiting": {
-        "properties": {
-          "agreement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement Id"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/Line"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Number"
-          },
-          "out_of_date": {
-            "title": "Out Of Date",
-            "type": "boolean"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "seen": {
-            "title": "Seen",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "version",
-          "kind",
-          "client_id",
-          "client_name",
-          "agreement_id",
-          "number",
-          "reason",
-          "by",
-          "at",
-          "out_of_date",
-          "seen",
-          "lines"
-        ],
-        "title": "Waiting",
-        "type": "object"
-      },
-      "WaitingLine": {
-        "properties": {
-          "asked": {
-            "title": "Asked",
-            "type": "boolean"
-          },
-          "end_date": {
-            "format": "date",
-            "title": "End Date",
-            "type": "string"
-          },
-          "product_name": {
-            "title": "Product Name",
-            "type": "string"
-          },
-          "site_name": {
-            "title": "Site Name",
-            "type": "string"
-          },
-          "starts_on": {
-            "format": "date",
-            "title": "Starts On",
-            "type": "string"
-          }
-        },
-        "required": [
-          "site_name",
-          "product_name",
-          "starts_on",
-          "end_date",
-          "asked"
-        ],
-        "title": "WaitingLine",
-        "type": "object"
-      },
-      "WaitingRequests": {
-        "properties": {
-          "requests": {
-            "items": {
-              "$ref": "#/components/schemas/Waiting"
-            },
-            "title": "Requests",
-            "type": "array"
-          }
-        },
-        "required": [
-          "requests"
-        ],
-        "title": "WaitingRequests",
-        "type": "object"
-      },
-      "app__contracts__move_routes__Seen": {
-        "properties": {
-          "id": {
-            "pattern": "^[0-9A-Za-z-]{1,36}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "pattern": "^(client|site|contact|line|agreement|cover)$",
-            "title": "Kind",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "version"
-        ],
-        "title": "Seen",
-        "type": "object"
-      },
-      "app__contracts__sla_routes__Seen": {
-        "properties": {
-          "reason": {
-            "maxLength": 2000,
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "exclusiveMaximum": 2147483648.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason"
-        ],
-        "title": "Seen",
-        "type": "object"
       }
     }
   },
@@ -5970,86 +2950,6 @@
           }
         },
         "summary": "Add Deal"
-      }
-    },
-    "/api/agreements/cover": {
-      "get": {
-        "description": "Which of a client's products are covered between two days: those cannot be ticked for a new contract.",
-        "operationId": "covered_products_api_agreements_cover_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9A-Za-z-]{1,36}$",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "start_date",
-            "required": true,
-            "schema": {
-              "format": "date",
-              "title": "Start Date",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end_date",
-            "required": true,
-            "schema": {
-              "format": "date",
-              "title": "End Date",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveredProducts"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Covered Products"
-      }
-    },
-    "/api/agreements/owners": {
-      "get": {
-        "description": "Who can be chosen to follow a deal.",
-        "operationId": "deal_owners_api_agreements_owners_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OwnerChoices"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Deal Owners"
       }
     },
     "/api/agreements/search": {
@@ -6305,162 +3205,6 @@
         "summary": "Deal Back To Proposed"
       }
     },
-    "/api/agreements/{agreement_id}/cancel": {
-      "post": {
-        "operationId": "cancel_contract_api_agreements__agreement_id__cancel_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelContract"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Cancel Contract"
-      }
-    },
-    "/api/agreements/{agreement_id}/end": {
-      "get": {
-        "description": "What can be ended early, and whether the contract can be cancelled.",
-        "operationId": "read_end_api_agreements__agreement_id__end_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EndState"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read End"
-      },
-      "post": {
-        "operationId": "end_early_api_agreements__agreement_id__end_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EndEarly"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "End Early"
-      }
-    },
     "/api/agreements/{agreement_id}/follow-up": {
       "put": {
         "operationId": "save_follow_up_api_agreements__agreement_id__follow_up_put",
@@ -6518,167 +3262,6 @@
           }
         },
         "summary": "Save Follow Up"
-      }
-    },
-    "/api/agreements/{agreement_id}/lines": {
-      "post": {
-        "description": "The same line ids again, with the same contents, answer with the lines already added.",
-        "operationId": "add_lines_api_agreements__agreement_id__lines_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddLines"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Add Lines"
-      }
-    },
-    "/api/agreements/{agreement_id}/lines/suggestion": {
-      "get": {
-        "description": "The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet, in `time_zone`.",
-        "operationId": "suggest_line_price_api_agreements__agreement_id__lines_suggestion_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "product_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9A-Za-z-]{1,36}$",
-              "title": "Product Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "site_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^[0-9A-Za-z-]{1,36}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Site Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "time_zone",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 64,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Time Zone"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end_date",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End Date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LineSuggestion"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Suggest Line Price"
       }
     },
     "/api/agreements/{agreement_id}/lost": {
@@ -6740,10 +3323,9 @@
         "summary": "Lose Deal"
       }
     },
-    "/api/agreements/{agreement_id}/release": {
+    "/api/agreements/{agreement_id}/page": {
       "get": {
-        "description": "What waits for release, and the request about it.",
-        "operationId": "read_release_api_agreements__agreement_id__release_get",
+        "operationId": "read_page_api_agreements__agreement_id__page_get",
         "parameters": [
           {
             "in": "path",
@@ -6760,7 +3342,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReleaseState"
+                  "$ref": "#/components/schemas/ContractPage"
                 }
               }
             },
@@ -6777,278 +3359,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Read Release"
-      },
-      "post": {
-        "operationId": "release_cover_api_agreements__agreement_id__release_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Release"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Release Cover"
-      }
-    },
-    "/api/agreements/{agreement_id}/release/ask": {
-      "post": {
-        "operationId": "ask_release_api_agreements__agreement_id__release_ask_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AskRelease"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Ask Release"
-      }
-    },
-    "/api/agreements/{agreement_id}/release/keep-waiting": {
-      "post": {
-        "operationId": "keep_waiting_api_agreements__agreement_id__release_keep_waiting_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/KeepWaiting"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Keep Waiting"
-      }
-    },
-    "/api/agreements/{agreement_id}/sla": {
-      "get": {
-        "operationId": "read_contract_policy_api_agreements__agreement_id__sla_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractPolicy"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Contract Policy"
-      },
-      "put": {
-        "operationId": "choose_contract_policy_api_agreements__agreement_id__sla_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agreement_id",
-            "required": true,
-            "schema": {
-              "title": "Agreement Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PolicyChoice"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractPolicy"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Choose Contract Policy"
+        "summary": "Read Page"
       }
     },
     "/api/clients": {
@@ -8156,93 +4467,6 @@
         "summary": "Archive Site"
       }
     },
-    "/api/contracts/free-year": {
-      "post": {
-        "description": "One year of cover from the installation date, without a contract. The same id again answers with the year already\nstarted.",
-        "operationId": "start_free_year_api_contracts_free_year_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewFreeYear"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FreeYear"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FreeYearRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Start Free Year"
-      }
-    },
-    "/api/contracts/import": {
-      "post": {
-        "operationId": "import_file_api_contracts_import_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportAnswer"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Import File"
-      }
-    },
     "/api/contracts/import/preview": {
       "post": {
         "operationId": "check_file_api_contracts_import_preview_post",
@@ -8295,348 +4519,6 @@
         "summary": "Template"
       }
     },
-    "/api/contracts/move-client": {
-      "post": {
-        "operationId": "move_client_api_contracts_move_client_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Save"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Moved"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoveRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Move Client"
-      }
-    },
-    "/api/contracts/move-client/preview": {
-      "post": {
-        "description": "What moving would do. Saves nothing.",
-        "operationId": "preview_move_api_contracts_move_client_preview_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Move"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MovePreview"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoveRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Preview Move"
-      }
-    },
-    "/api/dashboard": {
-      "get": {
-        "operationId": "read_dashboard_api_dashboard_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Dashboard"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Read Dashboard"
-      }
-    },
-    "/api/dashboard/contracts": {
-      "get": {
-        "operationId": "read_behind_api_dashboard_contracts_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "show",
-            "required": true,
-            "schema": {
-              "enum": [
-                "covered",
-                "not_covered",
-                "ending"
-              ],
-              "title": "Show",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Behind"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Behind"
-      }
-    },
-    "/api/distributors": {
-      "get": {
-        "operationId": "read_distributors_api_distributors_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DistributorList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Read Distributors"
-      }
-    },
-    "/api/distributors/{client_id}": {
-      "get": {
-        "operationId": "read_bought_through_api_distributors__client_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "title": "Client Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BoughtThrough"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Bought Through"
-      },
-      "post": {
-        "description": "Makes an existing company a distributor. It stays a client too. An archived one is restored first.",
-        "operationId": "add_distributor_api_distributors__client_id__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "title": "Client Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Distributor"
-      }
-    },
-    "/api/grace": {
-      "get": {
-        "description": "The client's covers that may get grace today, or already got it.",
-        "operationId": "read_grace_api_grace_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9A-Za-z-]{1,36}$",
-              "title": "Client Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientGrace"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Grace"
-      },
-      "post": {
-        "description": "Answers with the client's covers as they are now. The same grace sent twice is saved once.",
-        "operationId": "give_grace_api_grace_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GiveGrace"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientGrace"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GraceRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Give Grace"
-      }
-    },
     "/api/health": {
       "get": {
         "description": "The process is up. Says nothing about the database.",
@@ -8673,54 +4555,6 @@
           }
         },
         "summary": "Ready"
-      }
-    },
-    "/api/manager-decisions": {
-      "get": {
-        "description": "Releases, grace and free cover of one month, newest first.",
-        "operationId": "manager_decisions_api_manager_decisions_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "month",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Month"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionMonth"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Manager Decisions"
       }
     },
     "/api/products": {
@@ -8795,329 +4629,6 @@
         "summary": "Save Product Settings"
       }
     },
-    "/api/renewals": {
-      "get": {
-        "description": "Cover that ends within 60 days, or ended and was not renewed.",
-        "operationId": "read_renewals_api_renewals_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "tab",
-            "required": false,
-            "schema": {
-              "default": "yearly",
-              "enum": [
-                "yearly",
-                "free_year",
-                "cloud_free"
-              ],
-              "title": "Tab",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenewalList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Renewals"
-      },
-      "post": {
-        "description": "A new contract or deal for lines of the list. The same id again, with the same contents, answers with what that\nsaved, as it is now.",
-        "operationId": "renew_api_renewals_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewRenewal"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Deal"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenewalTaken"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Renew"
-      }
-    },
-    "/api/renewals/not-renewing": {
-      "post": {
-        "description": "Takes lines of one client off the list, with a reason. The same sent twice is saved once.",
-        "operationId": "not_renewing_api_renewals_not_renewing_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotRenewing"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TakenOff"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenewalRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Not Renewing"
-      }
-    },
-    "/api/renewals/prepare": {
-      "get": {
-        "description": "What the form of a renewal of these lines is filled with.",
-        "operationId": "prepare_renewal_api_renewals_prepare_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "entitlement_id",
-            "required": true,
-            "schema": {
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 200,
-              "minItems": 1,
-              "title": "Entitlement Id",
-              "type": "array"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Prepared"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenewalTaken"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenewalRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Prepare Renewal"
-      }
-    },
-    "/api/requests": {
-      "get": {
-        "operationId": "read_requests_api_requests_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitingRequests"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Read Requests"
-      }
-    },
-    "/api/requests/{request_id}/accept": {
-      "post": {
-        "operationId": "accept_request_api_requests__request_id__accept_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "request_id",
-            "required": true,
-            "schema": {
-              "title": "Request Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Answer"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitingRequests"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnswerRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Accept Request"
-      }
-    },
-    "/api/requests/{request_id}/refuse": {
-      "post": {
-        "operationId": "refuse_request_api_requests__request_id__refuse_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "request_id",
-            "required": true,
-            "schema": {
-              "title": "Request Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Answer"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitingRequests"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnswerRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Refuse Request"
-      }
-    },
     "/api/session": {
       "get": {
         "description": "The person's name, app permissions and HRFlow areas, and HRFlow's address, for the app shell (SIGN-6b).",
@@ -9173,346 +4684,6 @@
           }
         },
         "summary": "Sign Out Everywhere"
-      }
-    },
-    "/api/sla": {
-      "get": {
-        "operationId": "read_sla_api_sla_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Read Sla"
-      }
-    },
-    "/api/sla/hours": {
-      "put": {
-        "operationId": "change_hours_api_sla_hours_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HoursChange"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Change Hours"
-      }
-    },
-    "/api/sla/hours/confirm": {
-      "post": {
-        "operationId": "confirm_hours_api_sla_hours_confirm_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/app__contracts__sla_routes__Seen"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Confirm Hours"
-      }
-    },
-    "/api/sla/policies": {
-      "post": {
-        "description": "The same id again, with the same contents, saves nothing more.",
-        "operationId": "add_policy_api_sla_policies_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewPolicy"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Add Policy"
-      }
-    },
-    "/api/sla/policies/{policy_id}": {
-      "put": {
-        "operationId": "change_policy_api_sla_policies__policy_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "policy_id",
-            "required": true,
-            "schema": {
-              "title": "Policy Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PolicyChange"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Change Policy"
-      }
-    },
-    "/api/sla/policies/{policy_id}/archive": {
-      "post": {
-        "operationId": "archive_policy_api_sla_policies__policy_id__archive_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "policy_id",
-            "required": true,
-            "schema": {
-              "title": "Policy Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/app__contracts__sla_routes__Seen"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Archive Policy"
-      }
-    },
-    "/api/sla/policies/{policy_id}/confirm": {
-      "post": {
-        "operationId": "confirm_policy_api_sla_policies__policy_id__confirm_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "policy_id",
-            "required": true,
-            "schema": {
-              "title": "Policy Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/app__contracts__sla_routes__Seen"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Sla"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangedByOther"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlaRefused"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "summary": "Confirm Policy"
       }
     },
     "/api/time-zones": {

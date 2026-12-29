@@ -54,7 +54,8 @@ class CoverAnswer:
 # Columns, not Entitlement objects: a session keeps those after a commit and would answer from what it loaded before.
 _READ = (Entitlement.id, Entitlement.client_product_id, Entitlement.site_id, Entitlement.kind, Entitlement.status,
          Entitlement.start_date, Entitlement.end_date, Entitlement.covered_from, Entitlement.capped_on,
-         Entitlement.cancel_kind, Entitlement.not_renewing_at, Entitlement.version)
+         Entitlement.cancel_kind, Entitlement.not_renewing_at, Entitlement.version, Entitlement.agreement_line_id,
+         Entitlement.ended_early_at)
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,21 @@ def covers(db: Session, line_ids) -> list[Cover]:
         .outerjoin(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.client_product_id.in_(set(line_ids)), Entitlement.kind != "on_demand")).all()
     return [Cover(row, row.agreement_id, row.number, bool(row.includes_new_installations)) for row in rows]
+
+
+def days_covered(cover: Cover, time_zone: str, today: dt.date) -> tuple[dt.date, dt.date] | None:
+    """The first and the last day this cover has really counted, up to today at its site. None: it never has.
+
+    Cover ended early or replaced counted up to the day that was done, if it had started by then.
+    """
+    row = cover.row
+    if row.status == "active":
+        last = min(cover.last_day, today)
+    elif row.cancel_kind in ("ended_early", "replaced") and row.ended_early_at is not None:
+        last = min(cover.last_day, row.ended_early_at.astimezone(ZoneInfo(time_zone)).date(), today)
+    else:
+        return None
+    return (row.covered_from, last) if row.covered_from and row.covered_from <= last else None
 
 
 def _answer(result: str, reason_code: str, cover: Cover, **more) -> CoverAnswer:
