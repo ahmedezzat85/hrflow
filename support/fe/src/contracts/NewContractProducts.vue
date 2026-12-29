@@ -18,7 +18,7 @@ import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
 import { dateText } from "./contract";
-import { coveredText, lineKey, type Bought, type Clash, type Draft } from "./newContract";
+import { coveredText, lineKey, purchase, type Bought, type Clash, type Draft } from "./newContract";
 
 type Product = components["schemas"]["Product"];
 interface Row { key: string; name: string; note: string; covered: Clash[]; added: boolean }
@@ -64,8 +64,9 @@ async function load(): Promise<boolean> {
     else {
       products.value = offered.data.products.filter((product) => product.is_supported);
       covered.value = taken.data.covered;
-      // A tick stays only for a line that can still be chosen: not covered, at a site that is there, and a product
-      // the client has there or one that can be added.
+      // A tick stays only for a line that can still be chosen and is still what was ticked: not covered, at a site
+      // that is there, and the same purchase of the client's (or still a product to be added). Otherwise it is taken
+      // away, and staff tick again what they see now.
       const blocked = new Set(taken.data.covered.map((one) => lineKey(one.site_id, one.product_id)));
       const open = new Set(client.data.products.map((line) => lineKey(line.site_id, line.product_id)));
       for (const site of mayChange.value ? client.data.sites : []) {
@@ -73,7 +74,7 @@ async function load(): Promise<boolean> {
       }
       const there = new Set(client.data.sites.map((site) => site.id));
       const kept = draft.value.ticked.filter((key) => open.has(key) && !blocked.has(key)
-        && there.has(key.split("|")[0]!));
+        && there.has(key.split("|")[0]!) && draft.value.seen[key] === purchase(client.data, key));
       dropped.value = kept.length < draft.value.ticked.length;
       draft.value.ticked = kept;
       page.value = shown.value = client.data;
@@ -122,6 +123,7 @@ const sites = computed(() => (shown.value?.sites ?? []).map((site) => ({
 
 function tick(key: string, on: boolean): void {
   dropped.value = false;
+  if (on) draft.value.seen[key] = purchase(shown.value!, key);
   draft.value.ticked = on ? [...draft.value.ticked, key] : draft.value.ticked.filter((one) => one !== key);
 }
 

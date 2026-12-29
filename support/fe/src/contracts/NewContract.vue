@@ -48,7 +48,7 @@ defineExpose({ open });
 
 function choose(client: Draft["client"]): void {
   if (client?.id !== draft.value.client?.id) {
-    draft.value = { ...draft.value, ticked: [], bought: "direct", distributor: null };
+    draft.value = { ...draft.value, ticked: [], seen: {}, bought: "direct", distributor: null };
     page.value = null;
   }
   draft.value.client = client;

@@ -182,6 +182,35 @@ test("a site that is gone takes its ticks with it", async ({ page }) => {
   expect((await chosen(page)).lines).toHaveLength(1);
 });
 
+test("a ticked purchase that is removed or changes meanwhile must be ticked again", async ({ page }) => {
+  const asked = await start(page);
+  await toProducts(page);
+  await box(page, 0, "Example PACS").check();
+  // The client's line is removed; the site and the product in the catalog remain.
+  asked.client = { ...PAGE, products: PAGE.products.slice(1) };
+  await next(page).click();
+  await expect(form(page).getByRole("alert")).toContainText("so it was unticked");
+  await expect(form(page)).toContainText("0 lines of cover ticked.");
+  await expect(page.getByTestId("chosen")).toHaveText("");
+
+  // Ticked again as a new product, then someone records it with another distributor.
+  await page.getByRole("button", { name: "Add another product at Main site" }).click();
+  await box(page, 0, "Example PACS").check();
+  const other = { ...SELLER, id: "00000000-0000-4000-8000-000000000303", name: "Another Example Supplier" };
+  asked.client = PAGE;
+  await back(page);
+  await expect(box(page, 0, "Example PACS")).not.toBeChecked();
+  await box(page, 0, "Example PACS").check();
+  asked.client = { ...PAGE, products: [line("main", "pacs", PACS, other), ...PAGE.products.slice(1)] };
+  await next(page).click();
+  await expect(box(page, 0, "Example PACS")).not.toBeChecked();
+  await expect(form(page)).toContainText("Bought through Another Example Supplier");
+  await expect(page.getByTestId("chosen")).toHaveText("");
+  await box(page, 0, "Example PACS").check();
+  await next(page).click();
+  expect((await chosen(page)).billed_to_id).toBe(other.id);
+});
+
 test("an archived distributor or the client itself is never filled in as payer", async ({ page }) => {
   const gone = { ...SELLER, archived: true };
   const asked = await start(page, { ...PAGE, products: [line("main", "pacs", PACS, gone)] });
@@ -191,6 +220,7 @@ test("an archived distributor or the client itself is never filled in as payer",
   expect((await chosen(page)).billed_to_id).toBeNull();
   asked.client = { ...PAGE, products: [line("main", "pacs", PACS, { ...SELLER, id: CLIENT })] };
   await back(page);
+  await box(page, 0, "Example PACS").check(); // it changed, so it is ticked again
   await page.getByTestId("forget").dispatchEvent("click"); // the window is over the test page
   await next(page).click();
   expect((await chosen(page)).billed_to_id).toBeNull();

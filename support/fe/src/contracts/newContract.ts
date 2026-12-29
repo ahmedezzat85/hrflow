@@ -15,6 +15,7 @@ export interface Draft {
   startsOn: string;
   endsOn: string;
   ticked: string[]; // `lineKey`s
+  seen: Record<string, string>; // the `purchase` of each, as it was on the screen when ticked
   bought: Bought; // for the ticked products the client does not have yet
   distributor: { id: string; name: string } | null;
 }
@@ -27,8 +28,15 @@ export function newDraft(now = new Date()): Draft {
   const end = new Date(`${startsOn}T00:00:00Z`);
   end.setUTCFullYear(end.getUTCFullYear() + 1);
   end.setUTCDate(end.getUTCDate() - 1);
-  return { client: null, startsOn, endsOn: end.toISOString().slice(0, 10), ticked: [], bought: "direct",
+  return { client: null, startsOn, endsOn: end.toISOString().slice(0, 10), ticked: [], seen: {}, bought: "direct",
     distributor: null };
+}
+
+/** What a tick stands for: the product the client has there, and how it was bought, or one that is new to them. */
+export function purchase(client: ClientPage, key: string): string {
+  const has = client.products.find((line) => lineKey(line.site_id, line.product_id) === key);
+  if (!has) return "new";
+  return [has.id, has.bought, has.distributor?.id, has.distributor?.archived].join("|");
 }
 
 /** The ticked lines as the server takes them. A product the client does not have says how it was bought. */
