@@ -115,6 +115,7 @@ const plural = (n: number, one: "errors" | "waits" | "manager" | "new" | "here" 
   t(`import.${one}${n === 1 ? "One" : "Many"}`, { count: String(n) });
 
 const errors = computed(() => count("error"));
+const unchosen = computed(() => (found.value?.choices ?? []).some((choice) => !choice.chosen));
 const standing = computed(() => !mayRelease.value ? 0 : (found.value?.rows ?? []).filter(
   (row) => row.status === "ready" && (row.situation_key === "cloud" || row.situation_key === "free")).length);
 const shown = computed(() => (found.value?.rows ?? []).filter((row) => !errors.value || row.status === "error"));
@@ -200,7 +201,7 @@ const summary = computed(() => {
           <p class="text-lg font-semibold">
             {{ plural(errors, "errors") }}
           </p>
-          <p>{{ t("import.errorsFix") }}</p>
+          <p>{{ t(unchosen ? "import.errorsChoose" : "import.errorsFix") }}</p>
         </div>
       </div>
 

@@ -162,7 +162,8 @@ def test_a_similar_client_is_a_choice_with_the_saved_one_preselected(db, officer
     answer = _preview(officer, *rows)
     [choice] = answer["choices"]
     assert (choice["name"], choice["rows"], choice["chosen"]) == ("Cedar Gate Hosp.", [2, 3], saved.id)
-    assert choice["options"] == [{"id": saved.id, "name": "Cedar Gate Hospital", "city": "Mansoura"}]
+    assert choice["options"] == [{"id": saved.id, "name": "Cedar Gate Hospital", "city": "Mansoura", "code": None,
+                                  "added": None, "sites": []}]
     assert _preview(officer, *rows, choices={choice["key"]: "new"})["choices"][0]["chosen"] == "new"
     for wrong in ({choice["key"]: str(uuid.uuid4())}, {"another name": "new"}):
         assert _post(officer, *rows, choices=wrong).status_code == 409
@@ -181,7 +182,7 @@ def test_two_clients_with_one_name_need_a_person(db, officer, pacs):  # noqa: F8
     answer = _preview(officer, _row())
     assert answer["choices"][0]["chosen"] is None and {o["id"] for o in answer["choices"][0]["options"]} == {
         first.id, second.id}
-    assert _messages(answer) == ["More than one client fits the name Example Hospital. Choose one"]
+    assert _messages(answer) == ["More than one client fits the name Example Hospital. Choose one on this page"]
     assert _statuses(_preview(officer, _row(), choices={"example hospital": second.id})) == ["not_covered_yet"]
 
 
@@ -204,6 +205,47 @@ def test_a_moved_client_and_a_joined_site_lead_to_the_ones_that_took_them_over(d
     answer = _preview(officer, _row(client="Old Name Hospital", site="East wing"),
                       _row(client="Right Hospital", site="Main site", contract_reference="C-2"))
     assert "overlaps row 2" in _messages(answer, 1)[0]
+
+
+def test_the_rows_show_where_they_would_be_saved(db, officer, pacs):  # noqa: F811
+    right = _client(db, "Right Hospital")
+    main = _site(db, right)
+    now = dt.datetime.now(dt.timezone.utc)
+    _client(db, "Old Name Hospital", archived_at=now, moved_to_id=right.id)
+    _site(db, right, "East wing", archived_at=now, merged_into_id=main.id, merged_from=dt.date(2027, 1, 1))
+    answer = _preview(officer, _row(client="Old Name Hospital", site="East wing"),
+                      _row(client="New Clinic", site="First floor", contract_reference="C-2"),
+                      _row(client="NEW CLINIC", site="first floor", contract_reference="C-3", start_date="2029-01-01",
+                           end_date="2029-12-31"))
+    shown = [(r["client"], r["site"], r["file_client"], r["file_site"]) for r in answer["rows"]]
+    assert shown == [("Right Hospital", "Main site", "Old Name Hospital", "East wing"),
+                     ("New Clinic", "First floor", None, None),
+                     ("New Clinic", "First floor", "NEW CLINIC", "first floor")]
+
+
+def test_clients_of_one_name_and_city_can_be_told_apart(db, officer, pacs):  # noqa: F811
+    first, second = _client(db, "Example Hospital", city="A"), _client(db, "Example Hospital", city="A")
+    _site(db, first, "North wing")
+    options = _preview(officer, _row())["choices"][0]["options"]
+    by_id = {o["id"]: o for o in options}
+    assert [(by_id[c.id]["code"], by_id[c.id]["sites"]) for c in (first, second)] == [
+        (first.id[:8], ["North wing"]), (second.id[:8], [])]
+    assert all(o["added"] for o in options)
+    second.city = "B"
+    db.commit()
+    assert {(o["code"], o["added"]) for o in _preview(officer, _row())["choices"][0]["options"]} == {(None, None)}
+
+
+def test_the_grace_day_and_the_free_year_end_of_the_file_are_shown(db, officer, pacs):  # noqa: F811
+    grace = dict(situation="Expired, in grace", reason="Signing")
+    free = dict(situation="Free first year", contract_reference=None, currency=None, amount=None,
+                start_date="2027-02-01")
+    rows = _preview(officer, _row(**grace, grace_end_date="2028-01-05"),
+                    _row(site="B", **grace, grace_end_date="2028-01-30"),
+                    _row(site="C", **free, end_date="2027-03-01"), _row(site="D", **free, end_date=None),
+                    _row(site="E", **free, end_date="soon"))["rows"]
+    assert [r["grace_end_date"] for r in rows[:2]] == ["2028-01-05", "2028-01-30"]
+    assert [r["end_date"] for r in rows[2:]] == ["2027-03-01", "2028-01-31", None]
 
 
 def test_archived_client_and_site_are_not_quietly_used(db, officer, pacs):  # noqa: F811
@@ -487,10 +529,10 @@ def test_a_stale_new_client_is_refused_once_the_name_is_saved(db, officer, pacs)
     assert _preview(officer, *rows)["choices"] == []
 
 
-def test_a_free_first_year_shows_its_own_end_and_refuses_another(db, officer, pacs):  # noqa: F811
+def test_a_free_first_year_shows_the_end_of_the_file_or_its_own_and_refuses_another(db, officer, pacs):  # noqa: F811
     free = dict(situation="Free first year", contract_reference=None, currency=None, amount=None, start_date="2028-03-14")
     answer = _preview(officer, _row(**free, end_date=None), _row(site="Two", **free | {"end_date": "2029-03-13"}),
                       _row(site="Three", **free | {"end_date": "2030-01-01"}))
-    assert [row["end_date"] for row in answer["rows"]] == ["2029-03-13"] * 3
+    assert [row["end_date"] for row in answer["rows"]] == ["2029-03-13", "2029-03-13", "2030-01-01"]
     assert _statuses(answer)[2] == "error" and "error" not in _statuses(answer)[:2]
     assert _messages(answer, 2) == ["A free first year ends on 13/03/2029. Leave it empty or type that day"]

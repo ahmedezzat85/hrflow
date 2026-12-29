@@ -93,6 +93,34 @@ def seen_token(found: Preview, file_sha: str, choices: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
 
 
+def typed_names(rows: Sequence[PreviewRow]) -> dict[str, str]:
+    """The spelling a new client is saved with: the first one in the rows that are saved."""
+    typed: dict[str, str] = {}
+    for found in rows:
+        row = found.row
+        for name in (row.client, row.bought_through, row.billed_to, row.payer):
+            if key := clean_name(name):
+                typed.setdefault(key, name)
+    return typed
+
+
+def destinations(db: Session, found: Preview) -> dict[int, tuple[str | None, str | None]]:
+    """Row number to the client and site the row would be saved at, as they are named there."""
+    clients_saved = clients.client_names(db, {f.client_id for f in found.rows})
+    sites_saved = clients.site_names(db, {f.site_id for f in found.rows if f.site_id})
+    saving = [f for f in found.rows if f.status not in ("already_here", "changed")]
+    typed = typed_names(saving)
+    new_sites: dict[tuple, str | None] = {}
+    named = {}
+    for f in [*saving, *(f for f in found.rows if f not in saving)]:
+        key = clean_name(f.row.client)
+        client = clients_saved.get(f.client_id) or typed.get(key, f.row.client)
+        site = sites_saved.get(f.site_id) or new_sites.setdefault((f.client_id or key, clean_name(f.row.site)),
+                                                                  f.row.site)
+        named[f.row.number] = client, site
+    return named
+
+
 def preview(db: Session, rows: Sequence[ImportRow], choices: dict[str, str], *, can_release: bool) -> Preview:
     matched = [PreviewRow(row) for row in rows]
     ids, asked = _match_clients(db, rows, choices)
@@ -163,7 +191,7 @@ def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, st
         for row in used[key]:
             column = next(c for c in ("client", "bought_through", "billed_to") if clean_name(getattr(row, c)) == key)
             if chosen is None:
-                row.wrong(column, f"More than one client fits the name {name}. Choose one")
+                row.wrong(column, f"More than one client fits the name {name}. Choose one on this page")
             elif not options and any(c.archived for c in meant[key]):
                 row.wrong(column, "A client with this name is archived. Restore it first")
     return ids, asked

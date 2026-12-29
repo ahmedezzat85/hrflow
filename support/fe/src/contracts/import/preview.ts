@@ -22,6 +22,12 @@ export function dates(row: Row): string {
   return "";
 }
 
+/** The last day of grace the file asks for. */
+export function grace(row: Row): string {
+  return row.situation_key === "grace" && row.grace_end_date
+    ? t("import.graceThrough", { date: day(row.grace_end_date) }) : "";
+}
+
 const NO_PRICE = ["cloud", "free", "free_first_year"];
 
 /** "EGP 90,000". The amount stays text, so that no digit is lost. */
@@ -48,6 +54,21 @@ export function problem({ column, message }: Row["problems"][number]): { label: 
   const [, label = message, rest = ""] = /^(.*?)\.\s+(.*)$/s.exec(message) ?? [];
   const named = column && !label.toLowerCase().includes(column.toLowerCase()) ? column : "";
   return { label, more: [named, rest].filter(Boolean).join(" · ") };
+}
+
+/** What tells a client option apart: its city, and for two of one name and city also when it was added, its sites
+ * and the start of its ID. */
+export function optionNote(o: Choice["options"][number]): string {
+  const parts = [o.city ? t("import.cityInHrflow", { city: o.city }) : t("import.inHrflow")];
+  if (o.code) {
+    if (o.added) parts.push(t("import.added", { date: day(o.added) }));
+    if (o.sites?.length) {
+      const more = o.sites.length > 3 ? ` +${o.sites.length - 3}` : "";
+      parts.push(t("import.sites", { names: `${o.sites.slice(0, 3).join(", ")}${more}` }));
+    }
+    parts.push(t("import.code", { code: o.code }));
+  }
+  return parts.join(" · ");
 }
 
 /** "2", "2 and 3", "2, 3 and 7". */

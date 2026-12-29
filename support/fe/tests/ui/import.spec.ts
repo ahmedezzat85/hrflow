@@ -12,7 +12,7 @@ type Row = components["schemas"]["Row"];
 
 const row = (number: number, more: Partial<Row> = {}): Row => ({
   number, client: "Example Hospital", site: "Main site", product: "Example Archive", situation: "Not invoiced yet",
-  situation_key: "not_invoiced", reference: null, start_date: "2026-07-01", end_date: "2027-06-30", currency: "EGP",
+  situation_key: "not_invoiced", reference: null, file_client: null, file_site: null, grace_end_date: null, start_date: "2026-07-01", end_date: "2027-06-30", currency: "EGP",
   amount: "90000.00", status: "ready", problems: [], notes: [], ...more,
 });
 const cloud = (number: number, status = "ready") => row(number, {
@@ -25,7 +25,7 @@ const answer = (rows: Row[], chosen?: string): Answer => ({
   seen: "0".repeat(64),
   choices: chosen === undefined ? [] : [{
     key: "example hosp", name: "Example Hosp.", rows: [2, 3], chosen,
-    options: [{ id: "c1", name: "Example Hospital", city: "Mansoura" }],
+    options: [{ id: "c1", name: "Example Hospital", city: "Mansoura", code: null, added: null, sites: [] }],
   }],
 });
 const good = () => [
@@ -244,4 +244,31 @@ test("leaving the page while the file is read sends nothing", async ({ page }) =
   await page.evaluate(() => window.dispatchEvent(new Event("read-now")));
   await page.waitForTimeout(300);
   expect(state.sent).toBe(0);
+});
+
+test("the destination, the grace day and clients of one name are told apart", async ({ page }) => {
+  const body = answer([
+    row(2, { file_client: "Old Name Hospital", file_site: "East wing" }),
+    row(3, { situation: "Expired, in grace", situation_key: "grace", grace_end_date: "2027-07-30", status: "error",
+      problems: [{ column: "Client", message: "More than one client fits the name Twin. Choose one on this page" }] }),
+  ]);
+  const twin = (id: string, sites: string[]) =>
+    ({ id, name: "Twin", city: "Cairo", code: id, added: "2026-03-03", sites });
+  body.choices = [{ key: "twin", name: "Twin", rows: [3], chosen: null,
+    options: [twin("aaaa1111", ["Main site"]), twin("bbbb2222", [])] }];
+  await open(page, [{ body }]);
+  await pick(page);
+  await expect(page.getByText("Choose which client is meant below.")).toBeVisible();
+  await expect(page.getByText("More than one client is called “Twin”. Choose one.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /added 3 Mar 2026 · sites: Main site · ID aaaa1111/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /ID bbbb2222/ })).toBeVisible();
+  await expect(line(page, 3)).toContainText("Grace through 30 Jul 2027");
+});
+
+test("a row saved elsewhere than the file says shows both", async ({ page }) => {
+  await open(page, [{ body: answer([row(2, { client: "Right Hospital", file_client: "Old Name Hospital",
+    file_site: "East wing" })]) }]);
+  await pick(page);
+  await expect(line(page, 2)).toContainText("Right Hospital");
+  await expect(line(page, 2)).toContainText(/In the file: Old Name Hospital\s*\/\s*East wing/);
 });

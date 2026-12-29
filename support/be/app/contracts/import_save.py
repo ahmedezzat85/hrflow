@@ -26,7 +26,7 @@ from app.clients import api as clients
 from app.contracts import deals, events, numbering
 from app.contracts.cover import today_in
 from app.contracts.free_year import free_year_end
-from app.contracts.import_preview import Preview, PreviewRow, payload_hash, preview, reference_key, seen_token
+from app.contracts.import_preview import Preview, PreviewRow, payload_hash, preview, reference_key, seen_token, typed_names
 from app.contracts.import_rows import CONTRACT, ImportRow
 from app.contracts.releasing import release_facts
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
@@ -139,7 +139,7 @@ def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients
 
 def _save_records(db: Session, rows: list[_Row]) -> bool:
     """The missing clients, their sites and the products used there. True if anything was added or filled in."""
-    typed: dict[str, str] = {}
+    typed = typed_names([item.found for item in rows])
     ids: dict[str, str] = {}
     client_names = set()
     for item in rows:
@@ -147,10 +147,8 @@ def _save_records(db: Session, rows: list[_Row]) -> bool:
         client_names.add(clean_name(row.client))
         for name, known in ((row.client, f.client_id), (row.bought_through, f.distributor_id),
                             (row.billed_to, None), (row.payer, f.payer_id)):
-            if key := clean_name(name):
-                typed.setdefault(key, name)
-                if known:
-                    ids[key] = known
+            if known and (key := clean_name(name)):
+                ids[key] = known
     new = [key for key in typed if key not in ids]
     changed = bool(new)
     for key in new:

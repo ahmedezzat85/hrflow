@@ -3,7 +3,7 @@
 // On a phone each row is a card; the table roles are written out because the cards change how rows are drawn.
 import { t } from "@/i18n";
 
-import { dates, price, problem, statusNotes, type Row } from "./preview";
+import { dates, grace, price, problem, statusNotes, type Row } from "./preview";
 
 defineProps<{ rows: Row[] }>();
 
@@ -77,6 +77,14 @@ const SMALL = "block text-xs text-ink-muted";
             <span :class="SMALL">
               <bdi v-if="row.site">{{ row.site }}</bdi><template v-else>{{ t("import.siteEmpty") }}</template>
             </span>
+            <span
+              v-if="row.file_client || row.file_site"
+              :class="SMALL"
+            >
+              {{ t("import.inFile") }} <bdi v-if="row.file_client">{{ row.file_client }}</bdi>
+              <template v-if="row.file_client && row.file_site"> / </template>
+              <bdi v-if="row.file_site">{{ row.file_site }}</bdi>
+            </span>
           </td>
           <td
             role="cell"
@@ -112,6 +120,10 @@ const SMALL = "block text-xs text-ink-muted";
               :class="CELL_LABEL"
             >{{ t("import.datesPrice") }}</span>
             <span class="block">{{ dates(row) }}</span>
+            <span
+              v-if="grace(row)"
+              class="block"
+            >{{ grace(row) }}</span>
             <span :class="SMALL">{{ price(row) }}</span>
           </td>
           <td

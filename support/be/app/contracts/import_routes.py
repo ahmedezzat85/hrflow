@@ -7,19 +7,22 @@ never logged.
 import base64
 import datetime as dt
 import hashlib
+from collections import Counter
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from platform_kit.names import clean_name
+
 from app.contracts.free_year import free_year_end
 from app.contracts.import_file import MAX_BYTES, ImportFileError, read_sheet
 from app.clients import api as clients
 from app.contracts import import_save
-from app.contracts.import_preview import UnknownChoice, preview, seen_token
-from app.contracts.import_rows import ImportRow, check_rows
-from app.contracts.import_template import SITUATIONS, build_template
+from app.contracts.import_preview import Preview, UnknownChoice, destinations, preview, seen_token
+from app.contracts.import_rows import CAIRO, ImportRow, check_rows
+from app.contracts.import_template import SITUATIONS, TITLES, build_template
 from app.contracts.money import CURRENCIES
 from app.service.sign_in import SignedIn, require_permission
 
@@ -43,14 +46,17 @@ class Problem(BaseModel):
 
 class Row(BaseModel):
     number: int
-    client: str | None
+    client: str | None  # where the row would be saved
     site: str | None
+    file_client: str | None  # what the file says, when that differs
+    file_site: str | None
     product: str | None
     situation: str | None
     situation_key: str | None  # the same, as a code the screen can test
     reference: str | None
     start_date: dt.date | None
     end_date: dt.date | None
+    grace_end_date: dt.date | None
     currency: str | None
     amount: str | None  # exact, as text
     status: str
@@ -62,6 +68,10 @@ class Option(BaseModel):
     id: str
     name: str
     city: str | None
+    # Only where another offered client has the same name and city:
+    code: str | None = None
+    added: dt.date | None = None
+    sites: list[str] = Field(default_factory=list)
 
 
 class Choice(BaseModel):
@@ -97,8 +107,9 @@ class ImportAnswer(BaseModel):
 
 
 def _end(row: ImportRow) -> dt.date | None:
-    """The end to show: a free first year has its own, whether or not the file gives it."""
-    if row.situation == "free_first_year" and row.start_date:
+    """The end to show: what the file says; a free first year that gives none has its own."""
+    omitted = row.end_date is None and not any(p.column == TITLES["end_date"] for p in row.problems)
+    if row.situation == "free_first_year" and row.start_date and omitted:
         return free_year_end(row.start_date)
     return row.end_date
 
@@ -107,6 +118,23 @@ def _end(row: ImportRow) -> dt.date | None:
 def template(_who: SignedIn = Depends(WRITE)):
     return Response(build_template(CURRENCIES), media_type=XLSX,
                     headers={"Content-Disposition": 'attachment; filename="contracts-import.xlsx"'})
+
+
+def _options(found: Preview, hints: dict) -> list[Choice]:
+    answer = []
+    for choice in found.choices:
+        same = Counter((clean_name(o.name), clean_name(o.city)) for o in choice.options)
+        options = []
+        for o in choice.options:
+            option = Option(id=o.id, name=o.name, city=o.city)
+            if same[clean_name(o.name), clean_name(o.city)] > 1 and o.id in hints:
+                added, sites = hints[o.id]
+                option = option.model_copy(update={"code": o.id[:8], "sites": sites,
+                                                   "added": added.astimezone(CAIRO).date()})
+            options.append(option)
+        answer.append(Choice(key=choice.key, name=choice.name, rows=choice.rows, chosen=choice.chosen,
+                             options=options))
+    return answer
 
 
 def _data(body: PreviewRequest) -> bytes:
@@ -132,8 +160,12 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
             found = preview(db, rows, body.choices, can_release=RELEASE in who.permissions)
         except UnknownChoice:
             raise HTTPException(status_code=409, detail="choices out of date")
+        named = destinations(db, found)
+        choices = _options(found, clients.client_hints(db, {o.id for c in found.choices for o in c.options}))
     titles = {s.key: s.title for s in SITUATIONS}
-    answer = [Row(number=f.row.number, client=f.row.client, site=f.row.site, product=f.row.product,
+    answer = [Row(number=f.row.number, client=(to := named[f.row.number])[0], site=to[1], product=f.row.product,
+                  file_client=f.row.client if f.row.client != to[0] else None,
+                  file_site=f.row.site if f.row.site != to[1] else None, grace_end_date=f.row.grace_end_date,
                   situation=titles.get(f.row.situation), situation_key=f.row.situation,
                   reference=f.row.reference, start_date=f.row.start_date,
                   end_date=_end(f.row), currency=f.row.currency,
@@ -145,9 +177,7 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
         counts[row.status] = counts.get(row.status, 0) + 1
     return PreviewAnswer(
         rows=answer, counts=counts, seen=seen_token(found, hashlib.sha256(data).hexdigest(), body.choices),
-        choices=[Choice(key=c.key, name=c.name, rows=c.rows, chosen=c.chosen,
-                        options=[Option(id=o.id, name=o.name, city=o.city) for o in c.options])
-                 for c in found.choices])
+        choices=choices)
 
 
 @router.post("", response_model=ImportAnswer)

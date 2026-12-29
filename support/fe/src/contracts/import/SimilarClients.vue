@@ -5,7 +5,7 @@ import { ref, watch } from "vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 
-import { NEW_CLIENT, rowList, type Choice } from "./preview";
+import { NEW_CLIENT, optionNote, rowList, type Choice } from "./preview";
 
 const props = defineProps<{ choices: Choice[]; disabled: boolean }>();
 defineEmits<{ choose: [key: string, value: string] }>();
@@ -20,7 +20,7 @@ const options = (choice: Choice) => [
   ...choice.options.map((o) => ({
     value: o.id,
     title: t("import.useClient", { name: o.name }),
-    note: o.city ? t("import.cityInHrflow", { city: o.city }) : t("import.inHrflow"),
+    note: optionNote(o),
   })),
   {
     value: NEW_CLIENT,
@@ -53,6 +53,12 @@ const options = (choice: Choice) => [
       <legend class="sr-only">
         {{ choice.name }}
       </legend>
+      <p
+        v-if="!choice.chosen"
+        class="font-semibold text-ink-strong md:col-span-2"
+      >
+        {{ t("import.chooseOne", { name: choice.name }) }}
+      </p>
       <label
         v-for="option in options(choice)"
         :key="option.value"

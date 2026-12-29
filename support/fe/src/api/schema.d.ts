@@ -3088,12 +3088,18 @@ export interface components {
         };
         /** Option */
         Option: {
+            /** Added */
+            added?: string | null;
             /** City */
             city: string | null;
+            /** Code */
+            code?: string | null;
             /** Id */
             id: string;
             /** Name */
             name: string;
+            /** Sites */
+            sites?: string[];
         };
         /** Overlap */
         Overlap: {
@@ -3491,6 +3497,12 @@ export interface components {
             currency: string | null;
             /** End Date */
             end_date: string | null;
+            /** File Client */
+            file_client: string | null;
+            /** File Site */
+            file_site: string | null;
+            /** Grace End Date */
+            grace_end_date: string | null;
             /** Notes */
             notes: string[];
             /** Number */
