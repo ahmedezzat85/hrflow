@@ -17,7 +17,8 @@ import { refusedText, sent } from "./dealSteps";
 type State = components["schemas"]["ReleaseState"];
 type Mode = "release" | "ask" | "answer";
 
-const props = defineProps<{ contract: ContractPage; refresh: () => Promise<ContractPage | null> }>();
+// `numbered`: shown away from the contract's own page, where each band has to say which contract it is about.
+const props = defineProps<{ contract: ContractPage; refresh: () => Promise<ContractPage | null>; numbered?: boolean }>();
 const emit = defineEmits<{ unread: [] }>();
 
 const REFUSED: Record<string, () => string> = {
@@ -93,11 +94,11 @@ const lines = computed(() => {
   const waiting = seen.value?.waiting ?? [];
   return mode.value === "answer" && !outOfDate.value ? waiting.filter((line) => line.asked) : waiting;
 });
-/** Lines that start on different days are named one by one, each with its own day: no one date is true of them all. */
-const ownDays = computed(() => (new Set(lines.value.map((line) => line.starts_on)).size > 1
-  ? lines.value.map((line) => t("release.lineFrom",
-    { site: line.site_name, product: line.product_name, date: dateText(line.starts_on, "long") }))
-  : []));
+/** Every line the window's answer touches is named, each with its own day. */
+const named = computed(() => lines.value.map((line) => t("release.lineFrom",
+  { site: line.site_name, product: line.product_name, date: dateText(line.starts_on, "long") })));
+/** Then no one date is true of them all. */
+const ownDays = computed(() => new Set(lines.value.map((line) => line.starts_on)).size > 1);
 const summary = computed(() => {
   const count = String(lines.value.length);
   const sites = siteSummary([...new Set(lines.value.map((line) => line.site_name))]);
@@ -106,7 +107,7 @@ const summary = computed(() => {
     { label: t("release.releases"), value: whole ? t("release.whole")
       : lines.value.length === 1 ? t("release.oneLine") : t("release.someLines", { count }) },
     { label: t("release.where"), value: `${count} · ${sites}` },
-    { label: t("release.starts"), value: ownDays.value.length ? t("release.ownDays")
+    { label: t("release.starts"), value: ownDays.value ? t("release.ownDays")
       : lines.value[0] ? dateText(lines.value[0].starts_on, "long") : "" },
   ];
 });
@@ -138,6 +139,7 @@ async function submit(keep = false): Promise<void> {
   const request_id = which === "answer" ? shown.request?.id : undefined;
   const starts = summary.value[2]!.value;
   const each = ownDays.value;
+  const released = named.value;
   busy.value = true;
   const answer = await sent(which === "ask"
     ? api.POST("/api/agreements/{agreement_id}/release/ask", { params, body })
@@ -155,8 +157,8 @@ async function submit(keep = false): Promise<void> {
   if ("ok" in answer) {
     dialog.value?.close();
     if (which !== "ask" && !keep) {
-      done.value = { title: t("release.done"), lines: each,
-        text: each.length ? t("release.doneEach") : t("release.doneText", { date: starts }) };
+      done.value = { title: t("release.done"), lines: released,
+        text: each ? t("release.doneEach") : t("release.doneText", { date: starts }) };
     }
     if (!now) emit("unread");
   } else if ("other" in answer) changedByOther.value = true;
@@ -167,7 +169,7 @@ async function submit(keep = false): Promise<void> {
   }
 }
 
-defineExpose({ headerAction, open });
+defineExpose({ action, headerAction, open });
 </script>
 
 <template>
@@ -177,6 +179,12 @@ defineExpose({ headerAction, open });
       role="status"
       class="rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink"
     >
+      <p
+        v-if="numbered"
+        class="text-sm"
+      >
+        {{ contract.number }}
+      </p>
       <p class="font-semibold">
         {{ done.title }}
       </p>
@@ -188,8 +196,8 @@ defineExpose({ headerAction, open });
         class="text-sm wrap-anywhere"
       >
         <li
-          v-for="each in done.lines"
-          :key="each"
+          v-for="(each, at) in done.lines"
+          :key="at"
         >
           <bdi>{{ each }}</bdi>
         </li>
@@ -215,6 +223,12 @@ defineExpose({ headerAction, open });
       data-testid="release-asked"
     >
       <div class="min-w-0 wrap-anywhere">
+        <p
+          v-if="numbered"
+          class="text-sm"
+        >
+          {{ contract.number }}
+        </p>
         <p class="font-semibold">
           {{ t("release.asked", { name: name(request.by) }) }}
         </p>
@@ -239,6 +253,12 @@ defineExpose({ headerAction, open });
       class="card p-4 wrap-anywhere"
       data-testid="release-kept"
     >
+      <p
+        v-if="numbered"
+        class="text-sm"
+      >
+        {{ contract.number }}
+      </p>
       <p class="font-semibold text-ink-strong">
         {{ t("release.kept") }}
       </p>
@@ -252,6 +272,10 @@ defineExpose({ headerAction, open });
       data-testid="release-added"
     >
       <p class="min-w-0 font-semibold wrap-anywhere">
+        <span
+          v-if="numbered"
+          class="block text-sm font-normal"
+        >{{ contract.number }}</span>
         {{ waits === 1 ? t("release.oneWaits") : t("release.waits", { count: String(waits) }) }}
       </p>
       <button
@@ -315,13 +339,12 @@ defineExpose({ headerAction, open });
           </div>
         </dl>
         <ul
-          v-if="ownDays.length"
           class="grid gap-1 text-sm wrap-anywhere"
           :aria-label="t('release.where')"
         >
           <li
-            v-for="each in ownDays"
-            :key="each"
+            v-for="(each, at) in named"
+            :key="at"
           >
             <bdi>{{ each }}</bdi>
           </li>
