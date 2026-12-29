@@ -9,6 +9,7 @@ from datetime import datetime
 from sqlalchemy import (
     Column,
     Integer,
+    JSON,
     String,
     Float,
     Text,
@@ -217,6 +218,7 @@ class SalesInvoiceDB(Base):
     expected_bank_account_id = Column(Integer, ForeignKey("finance_bank_accounts.id", ondelete="SET NULL"), nullable=True, index=True)
     revenue_channel = Column(String(50), nullable=True, index=True)  # local_egp | overseas_usd | cash | intercompany_transfer_us | other
     notes = Column(Text, nullable=True)
+    payment_link = Column(String(500), nullable=True)  # an https address shown on the invoice (BIL-2a)
     void_reason = Column(Text, nullable=True)
     voided_by = Column(String(255), nullable=True)
     voided_at = Column(DateTime, nullable=True)
@@ -640,6 +642,9 @@ class PaymentDB(Base):
     ledger_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     created_by = Column(String(255), nullable=True)  # who recorded the payment (activity timeline)
+    # Receipts (BIL-3c): bank_transfer or stripe_link, and the money-out row of the Stripe fee
+    paid_by = Column(String(20), nullable=True)
+    fee_ledger_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="SET NULL"), nullable=True)
     # YYNNNN paper number of a statutory remittance (D-063); NULL for bill and receipt payments, which share their document's
     voucher_number = Column(String(12), nullable=True)
 
@@ -649,6 +654,7 @@ class PaymentDB(Base):
               sqlite_where=text("voucher_number IS NOT NULL"), postgresql_where=text("voucher_number IS NOT NULL")),
         CheckConstraint(_one_of("direction", ("incoming", "outgoing")), name="ck_finance_payments_direction"),
         CheckConstraint("reversal_kind IS NULL OR " + _one_of("reversal_kind", ("refund", "correction")), name="ck_finance_payments_reversal_kind"),
+        CheckConstraint("paid_by IS NULL OR " + _one_of("paid_by", ("bank_transfer", "stripe_link")), name="ck_finance_payments_paid_by"),
     )
 
     ledger_transaction = relationship("LedgerTransactionDB", foreign_keys=[ledger_transaction_id])
@@ -1312,6 +1318,101 @@ class PayrollTaxSettingsDB(Base):
 
 # The closed-reconciliation-month lock on every ledger row (before_flush hook); imported here so it is
 # registered wherever the finance models are loaded.
+# --- Billing through Finance (BIL-1a) ----------------------------------------------------------------------------------
+# What other company services asked Finance to invoice. Nothing here is deleted.
+
+BILLING_REQUEST_STATES = ("waiting_payer", "waiting_link", "drafted", "refused", "withdrawn")
+BILLING_KINDS = ("contract", "added_lines", "existing_invoice")
+BILLING_DIFFERENCE_KINDS = ("missing_in_finance", "unknown_to_contracts", "state_differs", "cover_not_started",
+                            "message_parked")
+
+
+class BillingRequestDB(Base):
+    """One request, unique by source and request id: a repeat of its message changes nothing. `version` is the record
+    version of the last `billing.state` sent back."""
+    __tablename__ = "finance_billing_requests"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source = Column(String(32), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    kind = Column(String(20), nullable=False)
+    agreement_number = Column(String(20), nullable=False)
+    payer_id = Column(String(36), nullable=False)
+    request = Column(JSON, nullable=False)  # the message's payload as received
+    state = Column(String(20), nullable=False)
+    invoice_id = Column(Integer, ForeignKey("finance_sales_invoices.id", ondelete="SET NULL"), nullable=True, index=True)
+    earlier_invoices = Column(JSON, nullable=False, default=list, server_default=text("'[]'"))  # numbers replaced
+    closed_by_name = Column(String(255), nullable=True)  # who refused, or withdrew
+    closed_at = Column(DateTime, nullable=True)
+    closed_reason = Column(Text, nullable=True)
+    cancelled_by_name = Column(String(255), nullable=True)  # the contract was cancelled in the other service
+    cancelled_at = Column(DateTime, nullable=True)
+    cancel_reason = Column(Text, nullable=True)
+    version = Column(Integer, nullable=False, default=0, server_default="0")
+    received_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("source", "request_id", name="uq_finance_billing_requests_source_request"),
+        CheckConstraint(_one_of("kind", BILLING_KINDS), name="ck_finance_billing_requests_kind"),
+        CheckConstraint(_one_of("state", BILLING_REQUEST_STATES), name="ck_finance_billing_requests_state"),
+        Index("ix_finance_billing_requests_payer", "source", "payer_id"),
+        Index("ix_finance_billing_requests_state", "state"),
+    )
+
+    invoice = relationship("SalesInvoiceDB", foreign_keys=[invoice_id])
+
+
+class PayerMatchDB(Base):
+    """Which customer a payer of another service is (BIL-7). Several payers may be one customer."""
+    __tablename__ = "finance_payer_matches"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source = Column(String(32), nullable=False)
+    payer_id = Column(String(36), nullable=False)
+    customer_id = Column(Integer, ForeignKey("finance_customers.id", ondelete="RESTRICT"), nullable=False, index=True)
+    matched_by = Column(String(255), nullable=False)
+    matched_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (UniqueConstraint("source", "payer_id", name="uq_finance_payer_matches_source_payer"),)
+
+    customer = relationship("CustomerDB")
+
+
+class BillingDifferenceDB(Base):
+    """A difference the daily check found (BIL-6). It stays, with the day first seen, until a check finds the two agree."""
+    __tablename__ = "finance_billing_differences"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source = Column(String(32), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    kind = Column(String(30), nullable=False)
+    source_side = Column(JSON, nullable=True)
+    finance_side = Column(JSON, nullable=True)
+    first_seen_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    last_seen_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    resolved_at = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(_one_of("kind", BILLING_DIFFERENCE_KINDS), name="ck_finance_billing_differences_kind"),
+        Index("uq_finance_billing_differences_open", "source", "request_id", "kind", unique=True,
+              sqlite_where=text("resolved_at IS NULL"), postgresql_where=text("resolved_at IS NULL")),
+    )
+
+
+class BillingCheckDB(Base):
+    """One run of the daily check, so the page can say when the last good one was."""
+    __tablename__ = "finance_billing_checks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source = Column(String(32), nullable=False)
+    started_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    finished_at = Column(DateTime, nullable=True)
+    ok = Column(Boolean, nullable=True)
+    error = Column(String(200), nullable=True)  # a short reason, never a payload
+
+    __table_args__ = (Index("ix_finance_billing_checks_source_started", "source", "started_at"),)
+
+
 import finance.period_lock  # noqa: E402,F401
 # The automatic audit trail of finance records (after_flush hook, audit 2026-11 H-4).
 import finance.audit_trail  # noqa: E402,F401

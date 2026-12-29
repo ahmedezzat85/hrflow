@@ -110,7 +110,7 @@ def test_the_migration_matches_the_models(migrated):
         engine.dispose()
     modelled = {str(k.name) for t in tables for k in Base.metadata.tables[t].constraints
                 if isinstance(k, CheckConstraint)}
-    assert found == modelled and len(tables) == 13
+    assert found == modelled and len(tables) == 17
 
 
 def test_the_seeds_are_there_and_not_confirmed(db):  # noqa: F811

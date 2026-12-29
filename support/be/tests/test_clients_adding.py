@@ -200,7 +200,8 @@ def test_the_conflict_names_who_added_the_contact_not_who_saved_before(db, edito
     assert _more(editor, now, str(uuid.uuid4()), phone=now["phone"], contact_name="Dr. Example").status_code == 200
     r = second.put(f"/api/clients/{page['id']}", json={"name": NAME, "city": "Cairo", "version": now["version"]})
     assert r.status_code == 409 and r.json()["saved_by"] != "Other Example", r.json()
-    first, last = _audit(db, "clients.client")[0], _audit(db, "clients.client")[-1]
+    rows = [row for row in _audit(db, "clients.client") if row.entity_id == page["id"]]  # other tests' rows stay
+    first, last = rows[0], rows[-1]
     assert last.actor_person_id == first.actor_person_id, "the one who added the client, then its contact"
     assert (last.action, last.changes) == ("update", {})
 

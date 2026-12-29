@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from platform_kit import context
 
-from app.contracts.models import MANAGER_KINDS, OTHER_KINDS, Event
+from app.contracts.models import MANAGER_KINDS, MESSAGE_KINDS, OTHER_KINDS, Event
 from app.service import audit
 
 
@@ -26,6 +26,18 @@ def record(db: Session, kind: str, *, detail: dict | None = None, note: str | No
     if kind not in OTHER_KINDS:
         raise ValueError(f"not an event kind without a manager's reason: {kind}")
     event = Event(kind=kind, actor_id=_person(), detail=audit.plain(detail or {}), note=note, **ids)
+    db.add(event)
+    db.flush()
+    return event
+
+
+def from_message(db: Session, kind: str, *, actor_id: str | None = None, detail: dict | None = None,
+                 **ids: str | None) -> Event:
+    """An event of what HRFlow's message said (M6). No person is signed in here; `actor_id` is HRFlow's person, when
+    the message names one."""
+    if kind not in MESSAGE_KINDS:
+        raise ValueError(f"not an event kind of a message: {kind}")
+    event = Event(kind=kind, actor_id=actor_id, detail=audit.plain(detail or {}), **ids)
     db.add(event)
     db.flush()
     return event

@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "billing.requested.v1",
+  "title": "Contracts asks Finance for an invoice, or to link one it already has (BIL-1b, BIL-3d). The record id is the request id. Of people, only who asked is named. A line's amount is empty only when an existing invoice is linked.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "agreement_number",
+    "client_name",
+    "payer",
+    "currency",
+    "lines",
+    "asked_by",
+    "note",
+    "replaces",
+    "existing_invoice_number",
+    "agreement_id",
+    "asked_at"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "contract",
+        "added_lines",
+        "existing_invoice"
+      ]
+    },
+    "agreement_number": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "client_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "payer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "merged_ids",
+        "name",
+        "name_ar",
+        "legal_name",
+        "tax_number",
+        "address",
+        "city"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "merged_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 200
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "name_ar": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 0,
+          "maxLength": 255
+        },
+        "legal_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 0,
+          "maxLength": 255
+        },
+        "tax_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 0,
+          "maxLength": 50
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 0,
+          "maxLength": 100
+        }
+      }
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement_line_id",
+          "product_id",
+          "product_name",
+          "site_name",
+          "description",
+          "period_start",
+          "period_end",
+          "amount"
+        ],
+        "properties": {
+          "agreement_line_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "product_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "product_name": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 255
+          },
+          "site_name": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "period_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "period_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{1,12}\\.\\d{2}$"
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 500
+    },
+    "asked_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 255
+        }
+      }
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 0,
+      "maxLength": 2000
+    },
+    "replaces": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "existing_invoice_number": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "agreement_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "asked_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "existing_invoice"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "existing_invoice_number": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "existing_invoice_number": {
+        "type": "null"
+      },
+      "lines": {
+        "items": {
+          "properties": {
+            "amount": {
+              "type": "string",
+              "pattern": "^\\d{1,12}\\.\\d{2}$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

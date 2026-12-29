@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "billing.cancelled.v1",
+  "title": "The contract of a request that is still out was cancelled (BIL-2b). The record id is the request id. It can arrive before its request: a receiver that does not know the request answers that it could not apply it (503), never success, so it is sent again.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "reason",
+    "cancelled_by"
+  ],
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "cancelled_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 255
+        }
+      }
+    }
+  }
+}
