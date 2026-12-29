@@ -13,6 +13,8 @@ import { useArchiving } from "./archiving";
 import type { ClientPage } from "./client";
 import { coverGroup, type CoverFilter, type LineCover } from "./cover";
 import CoverStatus from "./CoverStatus.vue";
+import { dayAfter, type LineManage } from "./directCover";
+import DirectCoverDialog from "./DirectCoverDialog.vue";
 import type { Said } from "./form";
 import ProductLineForm from "./ProductLineForm.vue";
 import { dateText } from "./products";
@@ -26,12 +28,57 @@ const props = defineProps<{
   cover: ReadonlyMap<string, LineCover>;
   reading: boolean;
   filter: CoverFilter;
+  /** What a manager may do about cover, line by line (CON-13); null for everyone else. */
+  manage: LineManage[] | null;
 }>();
-const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said] }>();
+const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said]; covered: []; stale: [] }>();
 
 const ROW_BUTTON = "btn btn-outline btn-row";
 const CELL = "block min-w-0 py-1 break-words md:table-cell md:border-t md:border-fv-line md:px-3 md:py-2.5 md:align-middle md:first:pl-4 md:last:pr-4";
 const HEAD = "table-head first:pl-4 last:pr-4";
+
+interface Action { key: string; label: string; fill?: boolean; run: () => void }
+
+const dialog = ref<InstanceType<typeof DirectCoverDialog> | null>(null);
+const manageOf = computed(() => new Map((props.manage ?? []).map((one) => [one.line_id, one])));
+/** The buttons on a line's cover: answer a subscription, change or end what stands, or give cover where there is none. */
+function actions(line: Line): Action[] {
+  const found = manageOf.value.get(line.id);
+  if (!found) return [];
+  const asked = { clientName: props.client.name, productName: line.product_name, today: found.today,
+    siteName: props.client.sites.find((site) => site.id === line.site_id)?.name ?? "" };
+  const stands = found.direct.map((cover): Action => ({
+    key: cover.id,
+    fill: cover.status === "to_confirm",
+    label: cover.status === "to_confirm" ? t("direct.confirmOrRefuse")
+      : found.direct.length > 1 ? t("direct.changeFrom", { date: dateText(cover.start_date) }) : t("direct.change"),
+    run: () => dialog.value?.open({ ...asked, cover, kind: cover.kind as "cloud" | "free",
+      others: found.direct.filter((one) => one.id !== cover.id),
+      mode: cover.status === "to_confirm" ? "confirm" : "change", mayRefuse: true }),
+  }));
+  // New cover can be given where days are still free: none runs open-ended already, and the line is not covered, is on
+  // grace, or has direct cover whose days end or have not begun. The server has the last word.
+  const cover = props.cover.get(line.id);
+  const taken = found.direct.some((one) => one.status === "to_confirm" || (!one.end_date && one.start_date <= found.today));
+  const free = found.direct.length > 0 || (cover?.result === "covered" && cover.kind === "grace")
+    || (cover?.result === "not_covered" && cover.reason_code !== "waits_release" && cover.reason_code !== "waits_manager");
+  if (taken || !free) return stands;
+  const running = found.direct.find((one) => one.start_date <= found.today && one.end_date);
+  const from = running?.end_date ? dayAfter(running.end_date) : undefined;
+  const kind = found.in_subscription ? "cloud" as const : "free" as const;
+  return [...stands, { key: "give", label: t(kind === "cloud" ? "direct.setCloud" : "direct.giveFree"),
+    run: () => dialog.value?.open({ ...asked, kind, mode: "give",
+      line: { id: line.id, version: line.version, today: found.today, from } }) }];
+}
+const decidedElsewhere = (line: Line): boolean => !props.manage && props.cover.get(line.id)?.result === "to_confirm";
+/** Whether the last column has anything to show. */
+const hasActions = computed(() => props.mayChange || !!props.manage
+  || [...props.cover.values()].some((cover) => cover.result === "to_confirm"));
+
+function covered(said: Said): void {
+  emit("said", said);
+  emit("covered");
+}
 
 const severalSites = computed(() => props.client.sites.length > 1);
 const lines = (client: ClientPage): Line[] => client.products.map((line) => ({ ...line, name: line.product_name }));
@@ -169,10 +216,10 @@ function askFor(line: Line): void {
             {{ t("cover.today") }}
           </th>
           <th
-            v-if="mayChange"
+            v-if="hasActions"
             role="columnheader"
             scope="col"
-            :class="[HEAD, 'md:w-44']"
+            :class="[HEAD, manage ? 'md:w-80' : 'md:w-44']"
           >
             <span class="sr-only">{{ t("client.actions") }}</span>
           </th>
@@ -218,34 +265,55 @@ function askFor(line: Line): void {
             >{{ t("cover.failed") }}</span>
           </td>
           <td
-            v-if="mayChange"
+            v-if="hasActions"
             role="cell"
             :class="[CELL, 'max-md:pt-2 md:text-right']"
           >
-            <span class="inline-flex gap-2">
+            <span class="inline-flex flex-wrap items-center gap-2 md:justify-end">
               <button
-                :id="`edit-${line.id}`"
+                v-for="action in actions(line)"
+                :key="action.key"
                 type="button"
-                :class="ROW_BUTTON"
-                :aria-label="t('client.editRow', { name: line.product_name })"
-                @click="form?.open(line.site_id, line.id)"
+                :class="action.fill ? 'btn btn-fill btn-row' : ROW_BUTTON"
+                :aria-label="t('direct.for', { action: action.label, product: line.product_name })"
+                @click="action.run()"
               >
-                {{ t("client.editShort") }}
+                {{ action.label }}
               </button>
-              <button
-                type="button"
-                :class="ROW_BUTTON"
-                :aria-label="t('client.archiveRow', { name: line.product_name })"
-                @click="askFor(line)"
-              >
-                {{ t("client.archiveShort") }}
-              </button>
+              <span
+                v-if="decidedElsewhere(line)"
+                class="text-sm text-ink-muted"
+              >{{ t("direct.managerDecides") }}</span>
+              <template v-if="mayChange">
+                <button
+                  :id="`edit-${line.id}`"
+                  type="button"
+                  :class="ROW_BUTTON"
+                  :aria-label="t('client.editRow', { name: line.product_name })"
+                  @click="form?.open(line.site_id, line.id)"
+                >
+                  {{ t("client.editShort") }}
+                </button>
+                <button
+                  type="button"
+                  :class="ROW_BUTTON"
+                  :aria-label="t('client.archiveRow', { name: line.product_name })"
+                  @click="askFor(line)"
+                >
+                  {{ t("client.archiveShort") }}
+                </button>
+              </template>
             </span>
           </td>
         </tr>
       </tbody>
     </table>
   </section>
+  <DirectCoverDialog
+    ref="dialog"
+    @saved="covered"
+    @stale="$emit('stale')"
+  />
   <ProductLineForm
     ref="form"
     :client="client"

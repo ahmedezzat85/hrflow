@@ -759,6 +759,20 @@
             "title": "Lines",
             "type": "array"
           },
+          "manage": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LineManage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manage"
+          },
           "of": {
             "$ref": "#/components/schemas/PageStamp"
           }
@@ -768,7 +782,8 @@
           "lines",
           "contracts",
           "billed_to",
-          "of"
+          "of",
+          "manage"
         ],
         "title": "ClientCover",
         "type": "object"
@@ -2342,6 +2357,54 @@
         "title": "DirectCover",
         "type": "object"
       },
+      "DirectRow": {
+        "description": "Cloud or free cover that can still be changed, ended or answered (CON-13).",
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "kind",
+          "status",
+          "start_date",
+          "end_date"
+        ],
+        "title": "DirectRow",
+        "type": "object"
+      },
       "DirectWaiting": {
         "properties": {
           "added_by": {
@@ -2419,6 +2482,11 @@
             "title": "Site Name",
             "type": "string"
           },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -2436,6 +2504,7 @@
           "bought",
           "distributor_name",
           "added_on",
+          "start_date",
           "added_by",
           "answer_by",
           "late_working_days"
@@ -3517,6 +3586,38 @@
           "refused_on"
         ],
         "title": "LineCover",
+        "type": "object"
+      },
+      "LineManage": {
+        "properties": {
+          "direct": {
+            "items": {
+              "$ref": "#/components/schemas/DirectRow"
+            },
+            "title": "Direct",
+            "type": "array"
+          },
+          "in_subscription": {
+            "title": "In Subscription",
+            "type": "boolean"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "today",
+          "in_subscription",
+          "direct"
+        ],
+        "title": "LineManage",
         "type": "object"
       },
       "LineStamp": {

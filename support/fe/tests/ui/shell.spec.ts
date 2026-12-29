@@ -36,7 +36,7 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
   },
   manager: {
     strip: ["contracts", "desk"],
-    contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
+    contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-waiting", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-import", "contracts-settings"],
     desk: ["desk-new", "desk-home", "desk-faults", "desk-decisions", "desk-settings"],
   },

@@ -57,7 +57,7 @@ def test_cover_of_each_line_and_the_contracts(db, client, line, products, seller
         (running.number, "active", [main]), (later.number, "agreed", ["East wing"]), (over.number, "ended", [main])]
     assert found["billed_to"] == sorted([seller.name, client.name], key=str.casefold)
     # Nothing else is sent: no amounts.
-    assert set(found) == {"day", "lines", "contracts", "billed_to", "of"}
+    assert set(found) == {"day", "lines", "contracts", "billed_to", "of", "manage"}
     assert {key for row in found["lines"] for key in row} == LINE_KEYS
     assert {key for row in found["contracts"] for key in row} == CONTRACT_KEYS
     assert found["day"] == TODAY.isoformat()

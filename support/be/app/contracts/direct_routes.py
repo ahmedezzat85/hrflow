@@ -88,6 +88,7 @@ class DirectWaiting(BaseModel):
     bought: str
     distributor_name: str | None
     added_on: dt.date
+    start_date: dt.date  # the day work could start, at the site; confirming from a later day leaves a gap
     added_by: str | None  # a name, when we know it
     answer_by: dt.date
     late_working_days: int  # 0: not late

@@ -74,6 +74,9 @@ const filter = ref<CoverFilter>("all");
 const { cover, lines: coverLines, state: coverState, read: readCover } = useCover(client, readAgain, () => {
   filter.value = "all"; // a changed line is never left hidden behind a tab
 });
+// Cover is given and ended in the Contracts app only, and never for an archived client.
+const mayActOnCover = computed(() => route.name === "contracts-client" && !client.value?.archived_at);
+const toConfirm = computed(() => cover.value?.lines.some((line) => line.result === "to_confirm") ?? false);
 const mainContact = computed(() => client.value?.contacts.find((c) => c.is_main)?.name);
 // The label stays outside the name, so that an Arabic name keeps its own direction.
 const headLine = computed(() => [
@@ -229,6 +232,21 @@ const headLine = computed(() => [
         {{ t("states.retry") }}
       </button>
     </div>
+    <div
+      v-if="toConfirm && route.name === 'contracts-client' && !client.archived_at"
+      class="clear-both mt-4 flex items-start gap-3 rounded-xl bg-warning-soft p-4"
+      data-testid="client-to-confirm"
+    >
+      <span class="mt-0.5 text-warning"><AppIcon name="clock" /></span>
+      <div class="min-w-0">
+        <p class="font-semibold text-warning">
+          {{ t("direct.banner") }}
+        </p>
+        <p class="text-sm">
+          {{ t("direct.bannerText") }}
+        </p>
+      </div>
+    </div>
     <CoverSummary
       v-if="cover"
       v-model="filter"
@@ -243,8 +261,11 @@ const headLine = computed(() => [
       :cover="coverLines"
       :reading="coverState === 'loading'"
       :filter="filter"
+      :manage="mayActOnCover ? cover?.manage ?? null : null"
       @changed="show"
       @said="said = $event"
+      @covered="readCover()"
+      @stale="readAgain(client.id); readCover()"
     />
     <ClientContracts
       v-if="cover"

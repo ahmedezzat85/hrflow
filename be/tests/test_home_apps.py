@@ -111,8 +111,9 @@ def test_app_menus_match_the_support_site():
         items = []
         for item in re.findall(r"\{ name:.*?\}", body, re.S):
             path = re.search(r'path: "([^"]*)"', item).group(1)
-            rule = re.search(r"rule: (has|anyOf)\(([^)]*)\)|rule: (contractsRead)", item)
-            keys = "contracts." if rule.group(3) else tuple(re.findall(r'"([^"]+)"', rule.group(2)))
+            rule = re.search(r"rule: (has|anyOf|allOf)\(([^)]*)\)|rule: (contractsRead)", item)
+            kind = set if rule.group(1) == "allOf" else tuple
+            keys = "contracts." if rule.group(3) else kind(re.findall(r'"([^"]+)"', rule.group(2)))
             items.append((path, keys, "primary: true" in item))
         found[app] = tuple(items)
     assert found == _APP_MENUS
