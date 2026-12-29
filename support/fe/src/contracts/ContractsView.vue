@@ -14,9 +14,10 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { dateText, moneyText, siteSummary, STATUS_CHIP, TABS, type ContractList, type Status } from "./contract";
+import { dateText, moneyText, siteSummary, STATUS_CHIP, TABS, type ContractList, type ListRow, type Status } from "./contract";
 import CoverState from "./CoverState.vue";
 import NewContract from "./NewContract.vue";
+import QuickView from "./QuickView.vue";
 
 const WAIT_MS = 250;
 const router = useRouter();
@@ -24,6 +25,17 @@ const session = useSession();
 const mayAdd = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const mayContract = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
 const newContract = ref<InstanceType<typeof NewContract> | null>(null);
+const quick = ref<InstanceType<typeof QuickView> | null>(null);
+/** A plain click on a wider screen opens the quick view; a phone, a new tab or window go to the page. */
+function peek(event: MouseEvent, row: ListRow, go: (event: MouseEvent) => unknown): void {
+  const plain = event.button === 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+  if (!plain || !window.matchMedia("(min-width: 48rem)").matches) {
+    void go(event);
+    return;
+  }
+  event.preventDefault();
+  quick.value?.open(row);
+}
 const tab = ref<Status | "">("");
 const text = ref("");
 const listed = ref<ContractList | null>(null);
@@ -70,6 +82,10 @@ onUnmounted(() => clearTimeout(waiting));
     <NewContract
       v-if="mayContract"
       ref="newContract"
+    />
+    <QuickView
+      ref="quick"
+      @changed="load"
     />
     <ErrorState
       v-if="failed"
@@ -202,11 +218,18 @@ onUnmounted(() => clearTimeout(waiting));
                     />
                     <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-break-word xl:block">
                       <RouterLink
+                        v-slot="{ href, navigate }"
                         :to="{ name: 'contracts-contract', params: { id: row.id } }"
-                        class="link font-semibold xl:block"
-                        :aria-describedby="`number-${row.id}`"
+                        custom
                       >
-                        <bdi>{{ row.client_name }}</bdi>
+                        <a
+                          :href="href"
+                          class="link font-semibold xl:block"
+                          :aria-describedby="`number-${row.id}`"
+                          @click="peek($event, row, navigate)"
+                        >
+                          <bdi>{{ row.client_name }}</bdi>
+                        </a>
                       </RouterLink>
                       <span class="order-last block w-full text-sm text-ink-muted">
                         <span

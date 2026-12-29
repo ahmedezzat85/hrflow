@@ -1,0 +1,233 @@
+<script setup lang="ts">
+// A contract's quick view (CON-1c): a panel at the side of the list, on screens wider than a phone. It shows the
+// same facts as the contract's page, with the first sites only, and a proposed deal can be marked as agreed here.
+import { computed, ref, useId } from "vue";
+import { RouterLink } from "vue-router";
+
+import { api } from "@/api/client";
+import ClientInitials from "@/clients/ClientInitials.vue";
+import { t } from "@/i18n";
+import AppIcon from "@/shared/AppIcon.vue";
+import { useSession } from "@/shared/session";
+import ErrorState from "@/shared/states/ErrorState.vue";
+import LoadingState from "@/shared/states/LoadingState.vue";
+
+import { contractFacts, periodText, STATUS_CHIP, type ContractPage, type ListRow, type Status } from "./contract";
+import ContractHistory from "./ContractHistory.vue";
+import CoverState from "./CoverState.vue";
+import DealStep from "./DealStep.vue";
+import { liveLines } from "./dealSteps";
+import SignedFile from "./SignedFile.vue";
+
+const FIRST_SITES = 4;
+/** The page writes the dates under its heading; here they are the first of the terms. */
+const facts = (c: ContractPage) => [
+  { label: t("quickView.period"), value: periodText(c.start_date, c.end_date) || t("contractList.noDate") },
+  ...contractFacts(c),
+];
+
+const emit = defineEmits<{ changed: [] }>();
+const id = useId();
+const session = useSession();
+const dialog = ref<HTMLDialogElement | null>(null);
+const row = ref<ListRow | null>(null);
+const contract = ref<ContractPage | null>(null);
+const failed = ref(false);
+const stepForm = ref<InstanceType<typeof DealStep> | null>(null);
+let asked = 0;
+
+const may = (permission: string) => session.person?.permissions.has(permission) ?? false;
+
+async function read(): Promise<ContractPage | null> {
+  const mine = ++asked;
+  const agreement_id = row.value!.id;
+  const { data } = await api.GET("/api/agreements/{agreement_id}/page", { params: { path: { agreement_id } } })
+    .catch(() => ({ data: undefined }));
+  if (mine !== asked || !data) {
+    if (mine === asked && !contract.value) failed.value = true;
+    return null;
+  }
+  contract.value = data;
+  return data;
+}
+
+function load(): void {
+  failed.value = false;
+  void read();
+}
+
+function open(chosen: ListRow): void {
+  row.value = chosen;
+  contract.value = null;
+  dialog.value?.showModal();
+  load();
+}
+
+function closed(): void {
+  asked++;
+  row.value = contract.value = null;
+}
+
+const sites = computed(() => {
+  const all = contract.value?.lines ?? [];
+  // A cancelled line is no part of the contract, unless nothing else is left to show.
+  const lines = contract.value && liveLines(contract.value).length ? liveLines(contract.value) : all;
+  const found = new Map<string, { name: string; products: string[] }>();
+  for (const line of lines) {
+    const site = found.get(line.site_id) ?? { name: line.site_name, products: [] };
+    site.products.push(line.product_name);
+    found.set(line.site_id, site);
+  }
+  return [...found].map(([key, site]) => ({ key, ...site }));
+});
+const rest = computed(() => sites.value.slice(FIRST_SITES));
+const restLines = computed(() => rest.value.reduce((sum, site) => sum + site.products.length, 0));
+
+defineExpose({ open });
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    :aria-labelledby="`${id}-title`"
+    class="m-0 ml-auto h-dvh max-h-none w-[36rem] max-w-full border-0 border-l border-fv-line bg-surface p-0 text-left
+      text-text shadow-dialog backdrop:bg-fv-scrim"
+    @close="closed"
+    @click.self="dialog?.close()"
+  >
+    <div
+      v-if="row"
+      class="flex h-full flex-col"
+      data-testid="quick-view"
+    >
+      <div class="dialog-head">
+        <ClientInitials
+          :id="row.client_id"
+          :name="row.client_name"
+        />
+        <div class="min-w-0 grow">
+          <h2
+            :id="`${id}-title`"
+            class="dialog-title wrap-anywhere"
+          >
+            <bdi>{{ contract?.client_name ?? row.client_name }}</bdi>
+          </h2>
+          <p class="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            {{ row.number }}
+            <span :class="['pill', STATUS_CHIP[(contract?.status ?? row.status) as Status]]">
+              {{ t(`contractList.status.${(contract?.status ?? row.status) as Status}`) }}
+            </span>
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-icon"
+          :aria-label="t('clientSearch.close')"
+          @click="dialog?.close()"
+        >
+          <AppIcon name="close" />
+        </button>
+      </div>
+
+      <div class="dialog-body min-h-0 grow overflow-y-auto">
+        <ErrorState
+          v-if="failed"
+          @retry="load"
+        />
+        <LoadingState v-else-if="!contract" />
+        <div
+          v-else
+          class="grid gap-4"
+        >
+          <CoverState
+            :cover="contract.cover"
+            banner
+          />
+          <dl class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5">
+            <template
+              v-for="fact in facts(contract)"
+              :key="fact.label"
+            >
+              <dt class="text-sm text-ink-muted">
+                {{ fact.label }}
+              </dt>
+              <dd class="min-w-0 font-semibold text-ink-strong wrap-anywhere">
+                <bdi>{{ fact.value }}</bdi>
+              </dd>
+            </template>
+          </dl>
+
+          <section>
+            <h3 class="mb-2 font-semibold text-ink-strong">
+              {{ t("contractPage.covered") }}
+            </h3>
+            <p
+              v-if="!sites.length"
+              class="text-sm text-ink-muted"
+            >
+              {{ t("contractList.noProducts") }}
+            </p>
+            <ul class="grid gap-2">
+              <li
+                v-for="site in sites.slice(0, FIRST_SITES)"
+                :key="site.key"
+                class="card p-3 wrap-anywhere"
+              >
+                <p class="font-semibold text-ink-strong">
+                  <bdi>{{ site.name }}</bdi>
+                </p>
+                <p
+                  v-for="(product, i) in site.products"
+                  :key="i"
+                  class="text-sm text-ink-muted"
+                >
+                  <bdi>{{ product }}</bdi>
+                </p>
+              </li>
+            </ul>
+            <p
+              v-if="rest.length"
+              class="mt-2 text-sm text-ink-muted"
+            >
+              {{ t("quickView.more", { sites: String(rest.length), lines: String(restLines) }) }}
+            </p>
+          </section>
+
+          <SignedFile
+            :key="contract.id"
+            :agreement-id="contract.id"
+            :where="`${contract.number} · ${contract.client_name}`"
+            :may-write="false"
+          />
+          <ContractHistory :history="contract.history" />
+        </div>
+      </div>
+
+      <div class="dialog-foot justify-start! flex-wrap">
+        <button
+          v-if="contract?.status === 'proposed' && may('contracts.agreement.write')"
+          type="button"
+          class="btn btn-fill"
+          @click="stepForm?.open('agree')"
+        >
+          {{ t("dealStep.agree.button") }}
+        </button>
+        <RouterLink
+          :to="{ name: 'contracts-contract', params: { id: row.id } }"
+          class="btn btn-outline"
+        >
+          {{ t("quickView.full") }}
+        </RouterLink>
+      </div>
+    </div>
+  </dialog>
+  <DealStep
+    v-if="contract && may('contracts.agreement.write')"
+    :key="contract.id"
+    ref="stepForm"
+    :contract="contract"
+    :refresh="read"
+    @done="emit('changed')"
+    @unread="load"
+  />
+</template>
