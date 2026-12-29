@@ -127,10 +127,20 @@ def test_a_day_that_turns_over_while_saving_gives_no_grace(manager, db, covered,
 
     event.listen(Event, "before_insert", midnight)  # the last thing written
     try:
-        assert _give(manager, offered, day(20)).status_code == 409
+        response = _give(manager, offered, day(20))
+        assert (response.status_code, response.json()) == (409, {"detail": "the day changed"})
     finally:
         event.remove(Event, "before_insert", midnight)
     assert _given(db) == [] and _count(db, Event) == events_before
+
+
+def test_two_covers_of_one_zone_are_judged_on_one_day(manager, db, covered, monkeypatch):  # noqa: F811
+    offered = _grace(manager, covered("A", "B"))["covers"]
+    looks = iter([TODAY])  # midnight passes right after the first look
+    monkeypatch.setattr(grace, "today_in", lambda zone: next(looks, day(1)))
+    response = _give(manager, offered, day(20))
+    assert (response.status_code, response.json()) == (409, {"detail": "the day changed"})
+    assert _given(db) == []
 
 
 def test_grace_is_given_once_and_a_second_press_saves_nothing_more(manager, db, covered):  # noqa: F811

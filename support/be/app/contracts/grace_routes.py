@@ -14,6 +14,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
 from app.contracts import deals, decisions, grace
+from app.contracts.cover import DayChanged
 from app.contracts.models import Entitlement
 from app.service.api import ChangedByOther, Storable, changed_by_other
 from app.service.sign_in import require_permission
@@ -119,6 +120,8 @@ def give_grace(new: GiveGrace, request: Request):
         except grace.ChangedCover as changed:
             db.rollback()  # gives the client's row free
             return changed_by_other(db, Entitlement, changed.cover_id)
+        except DayChanged:
+            raise HTTPException(status_code=409, detail="the day changed")
         except StaleDataError:
             db.rollback()
             return changed_by_other(db, Entitlement, next(iter(wanted)))

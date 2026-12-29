@@ -11,7 +11,7 @@ from platform_kit import context
 
 from app.clients import api as clients
 from app.contracts import events
-from app.contracts.cover import today_in
+from app.contracts.cover import DayChanged, today_in
 from app.contracts.deals import guard_of
 from app.contracts.free_year import free_year_end
 from app.contracts.import_preview import CANCELLED_AFTER_GIVING, counts_as_cover
@@ -28,10 +28,6 @@ class MayNotSaveDate(Exception):
 
 # The last date any cover may be typed with. A later saved installation date is a mistake on the client's page.
 LAST_DATE = dt.date(2100, 12, 31)
-
-
-class DayChanged(Exception):
-    """Midnight passed at the site between checking the dates and saving: what was allowed may not be any more."""
 
 
 class Refused(Exception):

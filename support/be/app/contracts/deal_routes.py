@@ -21,6 +21,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
 from app.contracts import deals, ending_early, listing, releasing
+from app.contracts.cover import DayChanged
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
@@ -242,6 +243,8 @@ def _save(request: Request, agreement_id: str, step):
         except clients.RecordChanged as changed:
             db.rollback()  # gives the client's row free
             return changed_by_other(db, changed.model, changed.record_id)
+        except DayChanged:
+            raise HTTPException(status_code=409, detail="the day changed")
         except (StaleDataError, deals.SavedOtherwise):
             db.rollback()
             return _changed(db, agreement_id)
