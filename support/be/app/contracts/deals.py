@@ -295,6 +295,10 @@ def change(db: Session, agreement_id: str, version: int, terms: Terms, *, may_ad
     total, amounts = _priced(terms)
     _fill(agreement, terms, total)
     added = _set_lines(db, agreement, terms, amounts, may_add_products)
+    # The terms are typed anew, so a line cancelled under the old ones is no part of them. History keeps it.
+    for line in db.scalars(select(AgreementLine).where(
+            AgreementLine.agreement_id == agreement.id, AgreementLine.state == "void")):
+        line.state = "removed"
     _check_renewed(db, agreement)
     record_event(db, "deal_saved", agreement, added=added)
     return agreement
