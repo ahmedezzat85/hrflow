@@ -15,10 +15,13 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import ImportedRequests from "./ImportedRequests.vue";
+
 type Row = components["schemas"]["DirectWaiting"];
 
 const rows = ref<Row[] | null>(null);
 const failed = ref(false);
+const imported = ref(0); // requests an import left waiting, shown above
 const said = ref<Said | null>(null);
 const dialog = ref<InstanceType<typeof DirectCoverDialog> | null>(null);
 let asked = 0;
@@ -59,7 +62,11 @@ function saved(now: Said): void {
 </script>
 
 <template>
-  <p class="mb-4 text-ink-muted">
+  <ImportedRequests @count="imported = $event" />
+  <p
+    v-if="!imported || rows?.length"
+    class="mb-4 text-ink-muted"
+  >
     {{ t("waiting.text") }}
   </p>
   <div role="status">
@@ -81,12 +88,12 @@ function saved(now: Said): void {
   />
   <LoadingState v-else-if="!rows" />
   <EmptyState
-    v-else-if="rows.length === 0"
+    v-else-if="rows.length === 0 && !imported"
     :title="t('waiting.empty')"
     :text="t('waiting.emptyText')"
   />
   <div
-    v-else
+    v-else-if="rows.length"
     class="card overflow-hidden"
   >
     <table
