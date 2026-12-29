@@ -100,7 +100,8 @@ async function readPayers(found: Prepared): Promise<{ value: string; label: stri
   if (!by.has(found.billed_to_id)) {
     const other = (await api.GET("/api/clients/{client_id}",
       { params: { path: { client_id: found.billed_to_id } } })).data;
-    if (other) by.set(other.id, other.name);
+    if (!other) return null; // nobody is billed who is not shown by name
+    by.set(other.id, other.name);
   }
   return [...by].map(([value, label]) => ({ value, label }));
 }
@@ -118,7 +119,9 @@ async function prepare(): Promise<boolean> {
     const { data, error, response } = await api.GET("/api/renewals/prepare",
       { params: { query: { entitlement_id: wanted } } });
     if (mine !== visit) return false;
-    if (data) {
+    // Moved to another client since the list was read: the form would name one client and save for another.
+    if (data && data.client_id !== client.value.id) gone.value = t("renewals.renew.moved");
+    else if (data) {
       found = data;
       names = await readPayers(data);
     } else if (response.status === 409) taken(error as components["schemas"]["RenewalTaken"]);

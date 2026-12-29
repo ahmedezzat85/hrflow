@@ -177,3 +177,35 @@ test("who may only read cannot renew", async ({ page }) => {
   await setUp(page, "viewer");
   await expect(page.getByRole("button", { name: /^Renew/ })).toHaveCount(0);
 });
+
+test("lines that are another client's by now are not renewed under the name on the screen", async ({ page }) => {
+  const state = await setUp(page);
+  await page.route("**/api/renewals/prepare?*", (r) => r.fulfill({ json: { ...prepared(["f1"]), client_id: "c2",
+    client_name: "Other Example Clinic" } }));
+  await page.getByRole("button", { name: /^Free first year/ }).click();
+  await page.getByRole("button", { name: /^Make a contract/ }).click();
+  await expect(dialog(page)).toContainText("Nothing was saved");
+  await expect(dialog(page).getByRole("button", { name: /^(Next|Save)/ })).toHaveCount(0);
+  const before = state.reads;
+  await press(page, "Load the latest");
+  await expect.poll(() => state.reads).toBeGreaterThan(before);
+  expect(state.sent).toEqual([]);
+});
+
+test("a payer whose name could not be read is never billed unseen", async ({ page }) => {
+  const state = await setUp(page);
+  await page.route("**/api/renewals/prepare?*", (r) =>
+    r.fulfill({ json: { ...prepared(["e1", "e2"]), billed_to_id: "old-payer" } }));
+  let works = false;
+  await page.route("**/api/clients/old-payer", (r) => r.fulfill(works
+    ? { json: { id: "old-payer", name: "Example Old Payer", products: [] } } : { status: 500, json: {} }));
+  await page.getByRole("button", { name: /^Renew/ }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText("could not be read");
+  await press(page, "Next: prices");
+  await expect(dialog(page).getByRole("alert")).toContainText("could not be read");
+  await expect(dialog(page).getByRole("checkbox")).toHaveCount(2); // still on the lines
+  works = true;
+  await press(page, "Next: prices");
+  await expect(dialog(page)).toContainText("Example Old Payer");
+  expect(state.sent).toEqual([]);
+});
