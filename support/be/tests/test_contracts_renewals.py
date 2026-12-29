@@ -5,15 +5,16 @@ import threading
 import pytest
 from sqlalchemy import select
 
-from app.contracts import ending, releasing, renewals, starting
-from app.clients.models import ClientSite
+from app.contracts import ending, moving, releasing, renewals, starting
+from app.clients.models import ClientProduct, ClientSite
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, SlaPolicy
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
-from tests.test_clients_products import client, products, seller  # noqa: F401
+from tests.test_clients_products import _new_client, client, products, seller  # noqa: F401
 from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contracts_cover import _active, _product_line
 from tests.test_contracts_deals import OFFICER, READ, WRITE, _count, _id, _new, _ok, _step, _why, officer  # noqa: F401
+from tests.test_contracts_move import _move
 from tests.test_contracts_release import _covers, _do, contract, manager  # noqa: F401
 
 TODAY = dt.date(2027, 3, 15)  # the sites' date in every test
@@ -25,7 +26,7 @@ URL = "/api/renewals"
 def site_date(monkeypatch):
     """Today at every site. A test may move it."""
     day = [TODAY]
-    for module in (releasing, starting, ending):
+    for module in (releasing, starting, ending, moving):
         monkeypatch.setattr(module, "today_in", lambda zone, *at: day[0])
     return day
 
@@ -259,6 +260,22 @@ def test_lines_with_different_ends_start_after_each_and_end_together(officer, ma
     assert _lines(officer)[0]["agreement_version"] == seen[0]["agreement_version"] + 1
     _ok(_do(manager, new))
     assert _lines(officer) == []
+
+
+def test_cover_of_a_joined_site_is_renewed_at_the_site_that_counts(officer, manager, client, db,  # noqa: F811
+                                                                  running):  # noqa: F811
+    old = running("A")
+    right = _new_client(db, "Right Example Hosp. (made-up)")
+    _ok(_move(manager, client, right, [(client.main_site, right.main_site)]))
+    seen = _lines(officer)
+    assert [(line["site_id"], line["original_site_id"]) for line in seen] == [(right.main_site, client.main_site)]
+    assert _ok(_prepare(officer, seen))["client_id"] == right.id
+    new = _ok(_renew(officer, right, seen))
+    [cover] = _covers(db, new)
+    line = db.get(ClientProduct, cover.client_product_id)
+    assert (cover.site_id, line.site_id, line.archived_at) == (right.main_site, right.main_site, None)
+    assert [each["renewal"]["number"] for each in _lines(officer)] == [new["number"]]
+    assert _covers(db, old)[0].site_id == client.main_site  # the old cover stays where it was made
 
 
 def test_renewed_late_the_yearly_date_does_not_move(officer, client, db, running, site_date):  # noqa: F811

@@ -291,7 +291,9 @@ def _renewable(db: Session, of: dict, at: dt.datetime) -> dict[str, EndingCover]
         raise deals.Refused("not on the list")
     if any(on_list[i].kind not in RENEWABLE for i in of):
         raise deals.Refused("cannot be renewed")
-    if not {line_id for line_id, _ in of.values()} <= set(clients.lines_in_use(db, on_list[next(iter(of))].client_id)):
+    in_use = clients.cover_lines(db, clients.lines_in_use(db, on_list[next(iter(of))].client_id))
+    renewed = clients.cover_lines(db, [line_id for line_id, _ in of.values()]).values()
+    if not {(r.counts_at, r.product_id) for r in renewed} <= {(u.site_id, u.product_id) for u in in_use.values()}:
         raise deals.Refused("product removed")
     return {i: on_list[i] for i in of}
 
@@ -370,11 +372,13 @@ def renew(db: Session, agreement_id: str, chosen: Sequence[Chosen], terms: deals
     wanted = {c.entitlement_id for c in chosen}
     client_id, of = _of(db, wanted)
     deals.lock_clients(db, client_id, terms.billed_to_id)  # first: two renewals at once take turns
-    places = clients.places(db, [line_id for line_id, _ in of.values()])
+    # Booked at the site that counts: a joined site's own line is archived (CON-12).
+    renewed = clients.cover_lines(db, [line_id for line_id, _ in of.values()])
+    at = {cover_id: renewed[line_id] for cover_id, (line_id, _) in of.items()}
 
     def with_lines(starts: dict[str, dt.date]) -> deals.Terms:
-        lines = tuple(deals.Line(places[of[c.entitlement_id][0]].site_id, places[of[c.entitlement_id][0]].product_id,
-                                 c.amount, start_date=starts[c.entitlement_id],
+        lines = tuple(deals.Line(at[c.entitlement_id].counts_at, at[c.entitlement_id].product_id, c.amount,
+                                 start_date=starts[c.entitlement_id],
                                  renews_entitlement_id=c.entitlement_id) for c in chosen)
         return replace(terms, start_date=min(starts.values()), lines=lines)
 
