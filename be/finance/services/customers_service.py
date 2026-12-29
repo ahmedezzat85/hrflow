@@ -24,7 +24,9 @@ class CustomersService:
     def __init__(self, repo: CustomersRepository):
         self.repo = repo
 
-    def to_response(self, customer: CustomerDB, receivables: Optional[List[dict]] = None) -> CustomerResponse:
+    def to_response(
+        self, customer: CustomerDB, receivables: Optional[List[dict]] = None, last_invoiced_on: Optional[str] = None
+    ) -> CustomerResponse:
         return CustomerResponse(
             id=customer.id,
             name=customer.name,
@@ -45,6 +47,7 @@ class CustomersService:
             notes=customer.notes,
             is_active=customer.is_active,
             receivables=receivables or [],
+            last_invoiced_on=last_invoiced_on,
             created_at=customer.created_at,
         )
 
@@ -58,7 +61,11 @@ class CustomersService:
         customers = self.repo.list_all(is_active=is_active, search=search, limit=limit, offset=offset)
         customer_ids = [c.id for c in customers]
         receivables_map = self.repo.get_open_receivables_for_customers(customer_ids)
-        return [self.to_response(c, receivables=receivables_map.get(c.id, [])) for c in customers]
+        last_map = self.repo.get_last_invoiced_dates(customer_ids)
+        return [
+            self.to_response(c, receivables=receivables_map.get(c.id, []), last_invoiced_on=last_map.get(c.id))
+            for c in customers
+        ]
 
     def get_customer(self, customer_id: int) -> CustomerResponse:
         customer = self.repo.get_by_id(customer_id)
@@ -68,7 +75,11 @@ class CustomersService:
                 detail=f"Customer with ID {customer_id} not found",
             )
         receivables_map = self.repo.get_open_receivables_for_customers([customer_id])
-        return self.to_response(customer, receivables=receivables_map.get(customer_id, []))
+        return self.to_response(
+            customer,
+            receivables=receivables_map.get(customer_id, []),
+            last_invoiced_on=self.repo.get_last_invoiced_dates([customer_id]).get(customer_id),
+        )
 
     def _validate_commission(self, data: dict, current: Optional[CustomerDB] = None) -> None:
         """A commission rate needs a salesperson, and a newly chosen salesperson must exist and be active."""
