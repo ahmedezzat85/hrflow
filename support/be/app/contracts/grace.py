@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from platform_kit import context
 
@@ -57,6 +57,7 @@ class Candidate:
     """A cover that may get grace now, or got it."""
 
     entitlement_id: str
+    line_id: str  # the client's product line
     version: int
     agreement_id: str | None  # None: a free first year
     agreement_number: str | None
@@ -66,6 +67,7 @@ class Candidate:
     earliest_until: dt.date
     latest_until: dt.date
     given: Given | None
+    ended: bool  # the cover's last day is past, where it is
 
 
 def _latest(source: Entitlement, renewal: Entitlement | None, contract_ends: dt.date | None) -> dt.date:
@@ -129,6 +131,20 @@ def _ended_as_a_whole(db: Session, covers: Sequence[Entitlement]) -> dict[str, d
                                   Agreement.end_scheduled_on.is_not(None))).all())
 
 
+def kept(db: Session, time_zones: dict[str, str]) -> dict[str, tuple[dt.date, dt.date]]:
+    """For a contract's page: the first and last day of the grace that counts, or will, for these agreement lines (each
+    with its site's time zone). Grace that is over, cancelled, waiting for a manager or replaced whole says nothing."""
+    source = aliased(Entitlement)
+    rows = db.execute(select(source.agreement_line_id, Entitlement).join(source, Entitlement.grace_for_id == source.id)
+                      .where(source.agreement_line_id.in_(time_zones), Entitlement.status == "active"))
+    found = {}
+    for line_id, grace in rows:
+        last = min(grace.end_date, grace.capped_on or dt.date.max)
+        if last >= max(grace.covered_from, today_in(time_zones[line_id])):
+            found[line_id] = (grace.covered_from, last)
+    return found
+
+
 def candidates(db: Session, client_id: str) -> list[Candidate]:
     """For the screens: the client's covers that may get grace today, and those of the same days that had it."""
     line_ids = clients.lines_in_use(db, client_id)
@@ -151,10 +167,11 @@ def candidates(db: Session, client_id: str) -> list[Candidate]:
         place, grace = places[cover.client_product_id], given.get(cover.id)
         agreement_id, number = agreements.get(cover.agreement_line_id, (None, None))
         found.append(Candidate(
-            cover.id, cover.version, agreement_id, number, place.site_name, place.product_name, cover.end_date,
+            cover.id, cover.client_product_id, cover.version, agreement_id, number, place.site_name, place.product_name, cover.end_date,
             _earliest(cover, today[cover.id]), latest[cover.id],
             None if grace is None else Given(min(grace.end_date, grace.capped_on or dt.date.max),
-                                             names.get(grace.created_by), grace.created_at)))
+                                             names.get(grace.created_by), grace.created_at),
+            today[cover.id] > cover.end_date))
     return sorted(found, key=lambda c: (c.ends_on, c.site_name, c.product_name, c.entitlement_id))
 
 

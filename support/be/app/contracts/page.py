@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.contracts import listing
+from app.contracts import grace, listing
 from app.contracts.deals import UnknownAgreement
 from app.contracts.models import Agreement, AgreementLine, Event, SlaPolicy
 from app.contracts.numbering import CAIRO
@@ -29,6 +29,8 @@ class PageLine:
     end_date: dt.date | None
     amount: Decimal | None
     cover: listing.Standing
+    grace_from: dt.date | None  # grace now or ahead: kept beside the contract's term, which it does not change
+    grace_until: dt.date | None
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,8 @@ def contract_page(db: Session, agreement_id: str) -> Page:
     counting = clients.cover_lines(db, booked)
     site_names = clients.site_names(db, {one.counts_at for one in counting.values()})
 
+    kept = grace.kept(db, {line.id: counting[line.client_product_id].time_zone for line in lines[agreement.id]})
+
     rows = []
     for line in [*lines[agreement.id], *cancelled]:
         place = places[line.client_product_id]
@@ -109,7 +113,7 @@ def contract_page(db: Session, agreement_id: str) -> Page:
         rows.append(PageLine(
             line.id, site_id, site_names[site_id], place.product_id, place.product_name,
             line.start_date or agreement.start_date, line.end_date or agreement.end_date, line.amount,
-            says))
+            says, *kept.get(line.id, (None, None))))
     rows.sort(key=lambda row: (row.site_name, row.site_id, row.product_name, row.id))
 
     policy = db.scalar(select(SlaPolicy.name).where(
