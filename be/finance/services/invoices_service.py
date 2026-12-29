@@ -217,6 +217,8 @@ class InvoicesService:
             reversal_reason=payment.reversal_reason,
             reversal_date=payment.reversal_date,
             reversal_kind=payment.reversal_kind,
+            paid_by=payment.paid_by,
+            stripe_fee=payment.fee_ledger_transaction.amount if payment.fee_ledger_transaction else None,
             created_at=payment.created_at,
         )
 
@@ -505,7 +507,12 @@ class InvoicesService:
             self.repo.db.rollback()
             raise HTTPException(status_code=400, detail=str(e))
 
-        self._audit("invoice.payment_recorded", actor, invoice_id, f"payment #{payment.id}; amount: {payment.amount}; received: {payment.payment_date}")
+        details = f"payment #{payment.id}; amount: {payment.amount}; received: {payment.payment_date}"
+        if payment.paid_by:
+            details += f"; paid by: {payment.paid_by}"
+        if payment.fee_ledger_transaction:
+            details += f"; stripe fee: {payment.fee_ledger_transaction.amount}; fee ledger row #{payment.fee_ledger_transaction_id}"
+        self._audit("invoice.payment_recorded", actor, invoice_id, details)
         return self._payment_to_response(payment)
 
     def reverse_payment(
@@ -546,6 +553,9 @@ class InvoicesService:
             f"payment #{payment.id}; kind: {payment.reversal_kind}; reversal_date: {payment.reversal_date}; "
             f"ledger row #{getattr(self.repo, 'last_reversal_ledger_id', None)}"
         )
+        fee_row = getattr(self.repo, "last_fee_reversal_ledger_id", None)
+        if fee_row:
+            details += f"; fee ledger row #{fee_row}"
         if reason and reason.strip():
             details += f"; reason: {reason.strip()}"
         try:

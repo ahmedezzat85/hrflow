@@ -658,6 +658,7 @@ class PaymentDB(Base):
     )
 
     ledger_transaction = relationship("LedgerTransactionDB", foreign_keys=[ledger_transaction_id])
+    fee_ledger_transaction = relationship("LedgerTransactionDB", foreign_keys=[fee_ledger_transaction_id])
     sales_invoice = relationship("SalesInvoiceDB", back_populates="payments", foreign_keys=[related_invoice_id])
     bill = relationship("BillDB", back_populates="payments", foreign_keys=[related_bill_id])
     bank_account = relationship("FinanceBankAccountDB", back_populates="payments")

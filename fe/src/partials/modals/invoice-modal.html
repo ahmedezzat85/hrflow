@@ -161,22 +161,27 @@
       </div>
       <div class="form-grid">
         <div class="form-field">
-          <label for="paymentAmount">Amount <span class="req">*</span></label>
+          <label for="paymentAmount">Amount received <span class="req">*</span></label>
           <input type="number" id="paymentAmount" placeholder="0.00" min="0.01" step="0.01" required>
         </div>
         <div class="form-field">
-          <label for="paymentDate">Payment Date <span class="req">*</span></label>
+          <label for="paymentDate">Date <span class="req">*</span></label>
           <input type="date" id="paymentDate" required>
         </div>
-        <div class="form-field full">
-          <label for="paymentBankAccountId">Receiving company bank account <span class="req">*</span></label>
+        <div class="form-field">
+          <label for="paymentTypeId">Paid by <span class="req">*</span></label>
+          <select id="paymentTypeId" onchange="onReceiptPaidByChange()"></select>
+        </div>
+        <div class="form-field">
+          <label for="paymentBankAccountId">Into account <span class="req">*</span></label>
           <select id="paymentBankAccountId" onchange="onReceiptAccountChange()" required>
             <option value="">— Select account —</option>
           </select>
         </div>
-        <div class="form-field">
-          <label for="paymentTypeId">Payment type</label>
-          <select id="paymentTypeId"></select>
+        <div class="form-field full" id="paymentStripeFeeField">
+          <label for="paymentStripeFee">Stripe fee <small>only for Stripe</small></label>
+          <input type="number" id="paymentStripeFee" placeholder="0" min="0" step="0.01" disabled aria-describedby="paymentStripeFeeHint">
+          <span class="fv-sub" id="paymentStripeFeeHint">The invoice is credited with the whole amount received. The fee is recorded separately, so the client does not look short.</span>
         </div>
         <div class="form-field" id="paymentWithheldField" style="display:none;">
           <label for="paymentWithheldAmount">Tax withheld by customer</label>

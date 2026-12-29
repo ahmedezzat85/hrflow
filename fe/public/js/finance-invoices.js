@@ -893,6 +893,8 @@ async function openPaymentModal(invoiceId) {
   }
   document.getElementById("paymentDate").value = new Date().toISOString().split("T")[0];
   document.getElementById("paymentReference").value = "";
+  document.getElementById("paymentStripeFee").value = "";
+  document.getElementById("paymentTypeId").innerHTML = "";   // each receipt starts on the account's first way to pay
 
   const accSel = document.getElementById("paymentBankAccountId");
   if (accSel) {
@@ -932,10 +934,27 @@ async function _refreshReceiptPaymentTypes() {
     const types = await FinanceApi.getPaymentTypes({ is_active: true });
     const allowed = _RECEIPT_TYPE_CODES[kind] || [];
     const list = (types || []).filter((t) => allowed.includes(t.code));
-    typeSel.innerHTML = list.map((t) => `<option value="${t.id}" data-code="${t.code}">${FinanceFormat.escapeHtml(t.name)}</option>`).join("");
+    // BIL-3c: "Paid by". An incoming transfer into a bank account is a bank transfer or a Stripe link.
+    const chosen = typeSel.value;
+    typeSel.innerHTML = list.flatMap((t) => (t.code === "INBOUND_TRANS"
+      ? [["bank_transfer", "Bank transfer"], ["stripe_link", "Stripe link"]]
+      : [["", t.name]]
+    ).map(([paidBy, label]) => `<option value="${paidBy || t.code}" data-type-id="${t.id}" data-code="${t.code}" data-paid-by="${paidBy}">${FinanceFormat.escapeHtml(label)}</option>`)).join("");
+    if (Array.from(typeSel.options).some((o) => o.value === chosen)) typeSel.value = chosen;
   } catch (_) {
     typeSel.innerHTML = "";
   }
+  onReceiptPaidByChange();
+}
+
+// The Stripe fee can be typed only for a Stripe link; any other way to pay clears it
+function onReceiptPaidByChange() {
+  const fee = document.getElementById("paymentStripeFee");
+  if (!fee) return;
+  const stripe = document.getElementById("paymentTypeId")?.selectedOptions[0]?.dataset.paidBy === "stripe_link";
+  fee.disabled = !stripe;
+  if (!stripe) fee.value = "";
+  FinanceForm.clearFieldError("paymentStripeFee");
 }
 
 function onReceiptAccountChange() {
@@ -987,8 +1006,18 @@ async function _saveInvoicePaymentImpl() {
     method: (document.getElementById("paymentTypeId")?.selectedOptions[0]?.dataset.code === "CASH") ? "cash" : "bank_transfer",
     reference: document.getElementById("paymentReference").value.trim(),
   };
-  const paymentTypeId = document.getElementById("paymentTypeId")?.value;
-  if (paymentTypeId) payload.payment_type_id = parseInt(paymentTypeId, 10);
+  const paidOption = document.getElementById("paymentTypeId")?.selectedOptions[0];
+  if (paidOption) payload.payment_type_id = parseInt(paidOption.dataset.typeId, 10);
+  if (paidOption?.dataset.paidBy) payload.paid_by = paidOption.dataset.paidBy;
+  if (payload.paid_by === "stripe_link") {
+    const feeValue = document.getElementById("paymentStripeFee").value.trim();
+    const fee = feeValue === "" ? 0 : Number(feeValue);
+    if (!Number.isFinite(fee) || fee < 0 || (fee > 0 && fee >= amount)) {
+      FinanceForm.showFieldError("paymentStripeFee", "Enter a fee from 0 up to less than the amount received.");
+      return;
+    }
+    if (fee > 0) payload.stripe_fee = fee;
+  }
   const withheldAmount = parseFloat(document.getElementById("paymentWithheldAmount")?.value) || 0;
   if (withheldAmount > 0) payload.withheld_amount = withheldAmount;
 
@@ -1111,7 +1140,7 @@ function updateInvoiceRefundConsequence() {
   const account = p.bank_account_name || "the receiving account";
   const verb = kind === "refund" ? "refund" : "reversal";
   document.getElementById("invoiceRefundConsequence").textContent =
-    `This posts a ${verb} of ${FinanceFormat.formatMoney(p.amount, p.currency)} out of ${account} dated ${date}, restores the outstanding balance on the invoice, and writes an audit entry. Nothing is deleted; the original receipt stays in the ledger.`;
+    `This posts a ${verb} of ${FinanceFormat.formatMoney(p.amount, p.currency)} out of ${account} dated ${date}, ${p.stripe_fee ? `puts the Stripe fee of ${FinanceFormat.formatMoney(p.stripe_fee, p.currency)} back into it, ` : ""}restores the outstanding balance on the invoice, and writes an audit entry. Nothing is deleted; the original receipt stays in the ledger.`;
   const reason = document.getElementById("invoiceRefundReason").value.trim();
   document.getElementById("invoiceRefundSubmitBtn").disabled = !reason;
 }
@@ -1557,6 +1586,7 @@ window.confirmVoidInvoice = confirmVoidInvoice;
 window.openPaymentModal = openPaymentModal;
 window.closeInvoicePaymentModal = closeInvoicePaymentModal;
 window.saveInvoicePayment = saveInvoicePayment;
+window.onReceiptPaidByChange = onReceiptPaidByChange;
 window.sendInvoiceAction = sendInvoiceAction;
 window.sendInvoiceReminderAction = sendInvoiceReminderAction;
 window.reversePaymentAction = reversePaymentAction;
