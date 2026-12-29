@@ -87,7 +87,10 @@ for (const theme of THEMES) {
 test("not renewing needs a reason and sends what was seen", async ({ page }) => {
   const state = await setUp(page, "officer");
   await stops(page).first().click();
-  await expect(dialog(page)).toContainText("مستشفى المثال · AGR-2026-0001 · 2 lines in 2 sites");
+  await expect(dialog(page)).toContainText("مستشفى المثال");
+  await expect(dialog(page).getByTestId("stop-lines").getByRole("listitem")).toHaveText([
+    "AGR-2026-0001 · Main site · Example Viewer · ends 15 January 2027",
+    "AGR-2026-0001 · East (was Main site) · Example Viewer · ends 15 January 2027"]);
   await dialog(page).getByRole("button", { name: "Take off the list" }).click();
   expect(state.sent).toEqual([]);
   await dialog(page).getByLabel(/^Why/).fill("  Site closed ");
@@ -129,4 +132,23 @@ test("a manager changes the end date in the window of the client's page", async 
   await page.getByRole("button", { name: /^Change the end date/ }).click();
   await expect(dialog(page)).toContainText("Harbor Example Hospital · Main site · Example Viewer");
   await expect(dialog(page).getByLabel(/^Ends/)).toHaveValue("2026-11-30");
+});
+
+test("grace that has not begun is only given; a booked line is not named as leaving the list", async ({ page }) => {
+  await setUp(page);
+  await page.route("**/api/renewals?*", (r) => r.fulfill({ json: { counts: { yearly: 2, free_year: 0, cloud_free: 0 },
+    rows: [
+      row("Ahead Example Clinic", [line({ entitlement_id: "g1", days_left: 10, grace_until: "2027-04-24" })]),
+      row("Half Booked Center", [
+        line({ entitlement_id: "b1", renewal: { agreement_id: "a9", number: "AGR-2026-0040", status: "agreed" } }),
+        line({ entitlement_id: "b2", agreement_id: "a2", agreement_number: "AGR-2026-0002" })]),
+    ] } }));
+  await page.reload();
+  await expect(rows(page).nth(0)).toContainText("grace given until 24 April 2027");
+  await expect(rows(page).nth(0)).not.toContainText("in grace");
+  await stops(page).nth(1).click();
+  await expect(dialog(page).getByTestId("stop-lines").getByRole("listitem")).toHaveText(
+    ["AGR-2026-0002 · Main site · Example Viewer · ends 15 January 2027"]);
+  await expect(dialog(page)).not.toContainText("AGR-2026-0001");
+  await expect(dialog(page)).not.toContainText("AGR-2026-0040");
 });

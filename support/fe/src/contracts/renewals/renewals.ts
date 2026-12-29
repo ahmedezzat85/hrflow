@@ -41,11 +41,16 @@ export function siteText(line: RenewalLine): string {
     : t("renewals.joined", { site: line.site_name, was: line.original_site_name });
 }
 
+/** Grace counts from the day after the cover ends: a line that has not ended is not in grace yet, it only has it. */
 export function graceText(row: RenewalRow): string {
-  const until = row.lines.map((line) => line.grace_until).filter((day): day is string => !!day).sort();
-  if (!until.length) return "";
-  const date = dateText(until[0]!, "long");
-  if (row.lines.length === 1) return t("renewals.grace", { date });
-  return until.length === 1 ? t("renewals.graceOne", { date })
-    : t("renewals.graceSome", { n: String(until.length), date });
+  const said = (lines: RenewalLine[], one: "grace" | "graceAhead"): string => {
+    const until = lines.map((line) => line.grace_until).filter((day): day is string => !!day).sort();
+    if (!until.length) return "";
+    const date = dateText(until[0]!, "long");
+    if (row.lines.length === 1) return t(`renewals.${one}`, { date });
+    return until.length === 1 ? t(`renewals.${one}One`, { date })
+      : t(`renewals.${one}Some`, { n: String(until.length), date });
+  };
+  return [said(row.lines.filter((line) => line.days_left < 0), "grace"),
+    said(row.lines.filter((line) => line.days_left >= 0), "graceAhead")].filter(Boolean).join(" · ");
 }

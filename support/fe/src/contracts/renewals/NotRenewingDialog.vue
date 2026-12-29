@@ -9,7 +9,8 @@ import AppDialog from "@/shared/AppDialog.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
-import type { RenewalLine } from "./renewals";
+import { dateText } from "../contract";
+import { siteText, type RenewalLine } from "./renewals";
 
 type TakenOff = components["schemas"]["TakenOff"];
 
@@ -80,6 +81,10 @@ async function save(): Promise<void> {
   busy.value = false;
 }
 
+const named = (line: RenewalLine): string => [line.agreement_number ?? t("renewals.stop.noContract"), siteText(line),
+  line.product_name, t(line.days_left < 0 ? "renewals.stop.ended" : "renewals.stop.ends",
+    { date: dateText(line.ends_on, "long") })].join(" · ");
+
 const next = computed(() => [t("renewals.stop.leaves"), t("renewals.stop.coverSame"), t("renewals.stop.later")]);
 </script>
 
@@ -101,6 +106,23 @@ const next = computed(() => [t("renewals.stop.leaves"), t("renewals.stop.coverSa
         :title="t('renewals.stop.notSaved')"
         :text="problem"
       />
+      <div>
+        <p class="field-label">
+          {{ t("renewals.stop.which") }}
+        </p>
+        <ul
+          class="card divide-y divide-fv-line text-sm"
+          data-testid="stop-lines"
+        >
+          <li
+            v-for="line in lines"
+            :key="line.entitlement_id"
+            class="px-3 py-2 wrap-anywhere"
+          >
+            <bdi>{{ named(line) }}</bdi>
+          </li>
+        </ul>
+      </div>
       <label class="block">
         <span class="field-label">{{ t("renewals.stop.why") }} <span class="field-note">{{ t("client.required") }}</span></span>
         <textarea

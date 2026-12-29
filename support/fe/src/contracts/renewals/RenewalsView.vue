@@ -85,10 +85,7 @@ function booked(row: RenewalRow): { id: string; text: string }[] {
 }
 
 function notRenewing(row: RenewalRow): void {
-  const lines = open(row);
-  const rest = tab.value !== "yearly" ? where(row)
-    : [...contracts(row).map((one) => one.number), linesText({ ...row, lines })].join(" · ");
-  stop.value?.open(`${row.client_name} · ${rest}`, lines);
+  stop.value?.open(row.client_name, open(row)); // the window names these lines, and only these
 }
 
 function takenOff(taken: components["schemas"]["TakenOff"]): void {
