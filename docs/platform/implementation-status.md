@@ -58,20 +58,20 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M2 | SIGN-6d Apps on HRFlow's left strip | S | 0 | Accepted | [#307](https://github.com/ahmedezzat85/hrflow/pull/307) | Admin portal: Contracts and Support Desk on the strip above HRFlow's areas, only for people whose `/api/auth/me` apps list them, opening their first permitted page; the logo opens Home for people who have it and closes the phone drawer. Employee portal: Apps links in the side menu (owner's interim choice). People without app permissions and link off: strip and menus as today (D-010, D-015). 22 Playwright tests (each suggested role, keyboard, Home and Back, today's mocks unchanged, light and dark, 390 wide); 111 with the related navigation specs |
 | M2 | SIGN-6e What waits on each card | S | 0 | Accepted | [#308](https://github.com/ahmedezzat85/hrflow/pull/308) | 21 HRFlow tests: each count follows the rule of its approve button, 403 without an approving key, a failing count marks only its card, the route is not mounted with the link off. 25 browser tests: each role, malformed or missing cards, Try again, each line opens a page the person can use. Full HRFlow suite: 1933 passed |
 | M2 | Sign-in review fixes (access removed during sign-in, clean-up) | M | - | Accepted | [#314](https://github.com/ahmedezzat85/hrflow/pull/314) | New race tests on both sides, each failing before the fix. HRFlow's race tests need PostgreSQL and are skipped on GitHub; they ran locally |
-| M3 | SIGN-6f Home page redesign | M | 0 (D-088) | Merged | [#345](https://github.com/ahmedezzat85/hrflow/pull/345) | In the pull request description |
-| M3 | MSG-3a Base for M3 | M | - | Merged | [#326](https://github.com/ahmedezzat85/hrflow/pull/326) | In the pull request description |
-| M3 | MSG-3b HRFlow sends its changes | M | - | Merged | [#328](https://github.com/ahmedezzat85/hrflow/pull/328) | In the pull request description |
-| M3 | MSG-3c Support keeps copies | S | - | Merged | [#330](https://github.com/ahmedezzat85/hrflow/pull/330) | In the pull request description |
-| M3 | MSG-3d Send everything and repair | M | - | Merged | [#334](https://github.com/ahmedezzat85/hrflow/pull/334) | In the pull request description |
-| M3 | CLI-1a Search for clients | S | - | Merged | [#327](https://github.com/ahmedezzat85/hrflow/pull/327) | In the pull request description |
-| M3 | CLI-1b Search box and client page | M | 1 | Merged | [#333](https://github.com/ahmedezzat85/hrflow/pull/333), [#338](https://github.com/ahmedezzat85/hrflow/pull/338) | In the pull request descriptions |
-| M3 | CLI-2 Sites and contacts | M | 1 | Merged | [#340](https://github.com/ahmedezzat85/hrflow/pull/340) | In the pull request description |
-| M3 | CLI-3a Similar clients | S | - | Merged | [#329](https://github.com/ahmedezzat85/hrflow/pull/329) | In the pull request description |
-| M3 | CLI-3c Add a client | M | 1 | Merged | [#339](https://github.com/ahmedezzat85/hrflow/pull/339) | In the pull request description |
-| M3 | CLI-4 Supported products | S | 1 | Merged | [#336](https://github.com/ahmedezzat85/hrflow/pull/336) | In the pull request description |
-| M3 | LOOK-1 Same look as HRFlow | M | 0, 1 | Merged | [#342](https://github.com/ahmedezzat85/hrflow/pull/342), [#346](https://github.com/ahmedezzat85/hrflow/pull/346), [#354](https://github.com/ahmedezzat85/hrflow/pull/354) | In the pull request descriptions |
-| M3 | CLI-6 Products a client uses | M | 1 (not drawn) | Merged | [#344](https://github.com/ahmedezzat85/hrflow/pull/344) | In the pull request description |
-| M3 | CLI-5 Distributors | S | 1 | Merged | [#357](https://github.com/ahmedezzat85/hrflow/pull/357) | In the pull request description |
+| M3 | SIGN-6f Home page redesign | M | 0 (D-088) | Accepted | [#345](https://github.com/ahmedezzat85/hrflow/pull/345) | In the pull request description |
+| M3 | MSG-3a Base for M3 | M | - | Accepted | [#326](https://github.com/ahmedezzat85/hrflow/pull/326) | In the pull request description |
+| M3 | MSG-3b HRFlow sends its changes | M | - | Accepted | [#328](https://github.com/ahmedezzat85/hrflow/pull/328) | In the pull request description |
+| M3 | MSG-3c Support keeps copies | S | - | Accepted | [#330](https://github.com/ahmedezzat85/hrflow/pull/330) | In the pull request description |
+| M3 | MSG-3d Send everything and repair | M | - | Accepted | [#334](https://github.com/ahmedezzat85/hrflow/pull/334) | In the pull request description |
+| M3 | CLI-1a Search for clients | S | - | Accepted | [#327](https://github.com/ahmedezzat85/hrflow/pull/327) | In the pull request description |
+| M3 | CLI-1b Search box and client page | M | 1 | Accepted | [#333](https://github.com/ahmedezzat85/hrflow/pull/333), [#338](https://github.com/ahmedezzat85/hrflow/pull/338) | In the pull request descriptions |
+| M3 | CLI-2 Sites and contacts | M | 1 | Accepted | [#340](https://github.com/ahmedezzat85/hrflow/pull/340) | In the pull request description |
+| M3 | CLI-3a Similar clients | S | - | Accepted | [#329](https://github.com/ahmedezzat85/hrflow/pull/329) | In the pull request description |
+| M3 | CLI-3c Add a client | M | 1 | Accepted | [#339](https://github.com/ahmedezzat85/hrflow/pull/339) | In the pull request description |
+| M3 | CLI-4 Supported products | S | 1 | Accepted | [#336](https://github.com/ahmedezzat85/hrflow/pull/336) | In the pull request description |
+| M3 | LOOK-1 Same look as HRFlow | M | 0, 1 | Accepted | [#342](https://github.com/ahmedezzat85/hrflow/pull/342), [#346](https://github.com/ahmedezzat85/hrflow/pull/346), [#354](https://github.com/ahmedezzat85/hrflow/pull/354) | In the pull request descriptions |
+| M3 | CLI-6 Products a client uses | M | 1 (not drawn) | Accepted | [#344](https://github.com/ahmedezzat85/hrflow/pull/344) | In the pull request description |
+| M3 | CLI-5 Distributors | S | 1 | Accepted | [#357](https://github.com/ahmedezzat85/hrflow/pull/357) | In the pull request description |
 | M4 | LAP-1 Laptop installation | M | - | Planned | | |
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |
@@ -145,6 +145,8 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 
 M2 demo (plan section 7) ran on the test stack at 276d8be on 2026-12-27: all six steps passed. The owner accepted M2 on 2026-12-28, after the sign-in fixes of #314 were merged.
 
+M3 demo (plan section 8): the owner ran it on the test stack and accepted M3 on 2026-12-29.
+
 ## Checkpoints
 
 What each one shows is in the [implementation plan](implementation-plan.md), section 2a. States: Planned, Ready for you, Good, Fixes needed.
@@ -154,7 +156,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 3.0 | Good | 2026-12-28 | "3.0 and 3.2 look good" |
 | 3.1 | Fixes needed | 2026-12-28 | The new apps must look like HRFlow: done in LOOK-1, then the dropdowns and page layout. A second look at 3.1 is not recorded |
 | 3.2 | Good | 2026-12-28 | "3.0 and 3.2 look good" |
-| M3 demo | Ready for you | 2026-12-29 | |
+| M3 demo | Good | 2026-12-29 | "Demo accepted" |
 | 5.1 | Planned | | |
 | 5.2 | Planned | | |
 | M5 demo | Planned | | |
