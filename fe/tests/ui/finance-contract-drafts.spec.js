@@ -99,6 +99,50 @@ test('a cancelled contract is flagged and its reason is filled in', async ({ pag
   await expect(draftRow(page)).toHaveCount(0);
 });
 
+test('the account, channel and notes are kept on the draft', async ({ page }) => {
+  await open(page);
+  await makeDraft(page);
+  await draftRow(page).locator('.btn-review-draft').click();
+  const account = await page.locator('#contractDraftAccount option').nth(1).getAttribute('value');
+  await page.locator('#contractDraftAccount').selectOption(account);
+  await page.locator('#contractDraftChannel').selectOption('local_egp');
+  await page.locator('#contractDraftNotes').fill('Made-up note');
+  await page.locator('#contractDraftLink').fill('HTTPS://pay.example.test/a');
+  await page.locator('#contractDraftSaveBtn').click();
+  // the scheme is saved in lower case
+  await expect(page.locator('#contractDraftError')).toBeHidden();
+  await expect(window_(page)).toBeHidden();
+  await draftRow(page).locator('.btn-review-draft').click();
+  await expect(page.locator('#contractDraftAccount')).toHaveValue(account);
+  await expect(page.locator('#contractDraftChannel')).toHaveValue('local_egp');
+  await expect(page.locator('#contractDraftNotes')).toHaveValue('Made-up note');
+  await expect(page.locator('#contractDraftLink')).toHaveValue('https://pay.example.test/a');
+});
+
+test('the drawer drops the last invoice\'s link when the next one fails to load', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { FinanceMockState.invoices[0].payment_link = 'https://pay.example.test/a'; });
+  await page.evaluate(() => FinanceDrawer.open('invoice', FinanceMockState.invoices[0].id));
+  await expect(page.locator('#financeDrawerLinksSection a')).toBeVisible();
+  await page.evaluate(() => { FinanceApi.getEntityActivity = () => Promise.reject(new Error('Made-up failure')); });
+  page.removeAllListeners('console'); // the failure is logged on purpose
+  await page.evaluate(() => FinanceDrawer.open('invoice', FinanceMockState.invoices[1].id));
+  await expect(page.locator('#financeDrawerLinksSection')).toBeHidden();
+  await expect(page.locator('#financeDrawerLinksSection a')).toHaveCount(0);
+});
+
+test('a line keeps its product when the product list did not load', async ({ page }) => {
+  await open(page, { query: '/?mock=admin' });
+  const product = await page.evaluate(() => {
+    const invoice = FinanceMockState.invoices.find((i) => i.status === 'draft');
+    Object.assign(invoice.lines[0], { product_id: 4242, product_name: 'Example Viewer' });
+    FinanceApi.getProducts = () => Promise.reject(new Error('Made-up failure'));
+    openEditInvoiceModal(invoice.id);
+    return '4242';
+  });
+  await expect(page.locator('#invoiceLinesBody .inv-product').first()).toHaveValue(product);
+});
+
 test('a waiting request can be refused', async ({ page }) => {
   await open(page);
   const waiting = page.locator('#financeWaitingTableBody tr');

@@ -36,10 +36,29 @@
             <label for="contractDraftWht">Withholding tax (%)</label>
             <input type="number" id="contractDraftWht" min="0" max="100" step="0.01">
           </div>
+          <div class="form-field">
+            <label for="contractDraftAccount">Expected receiving account</label>
+            <select id="contractDraftAccount"></select>
+          </div>
+          <div class="form-field">
+            <label for="contractDraftChannel">Revenue channel</label>
+            <select id="contractDraftChannel">
+              <option value="">— Unspecified —</option>
+              <option value="local_egp">Local EGP</option>
+              <option value="overseas_usd">Overseas USD</option>
+              <option value="cash">Cash</option>
+              <option value="intercompany_transfer_us">Intercompany Transfer (US)</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
           <div class="form-field full">
             <label for="contractDraftLink">Stripe payment link <small>optional</small></label>
             <input type="url" id="contractDraftLink" maxlength="500" placeholder="Paste the link if they will pay by card" aria-describedby="contractDraftLinkHint">
             <span class="fv-sub" id="contractDraftLinkHint">Shown on the invoice. Leave empty for bank transfer.</span>
+          </div>
+          <div class="form-field full">
+            <label for="contractDraftNotes">Notes</label>
+            <textarea id="contractDraftNotes" rows="2" placeholder="Optional notes for this invoice..."></textarea>
           </div>
         </div>
         <h4 class="fv-pick-head">Line items <span class="fv-sub">from the contract</span></h4>

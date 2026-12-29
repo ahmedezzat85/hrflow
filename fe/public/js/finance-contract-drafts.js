@@ -65,6 +65,9 @@ const FinanceContracts = (() => {
     el("contractDraftVat").value = draft.vat_rate || 0;
     el("contractDraftWht").value = draft.withholding_tax_rate || 0;
     el("contractDraftLink").value = draft.payment_link || "";
+    el("contractDraftChannel").value = draft.revenue_channel || "";
+    el("contractDraftNotes").value = draft.notes || "";
+    await _fillAccounts();
     el("contractDraftLines").innerHTML = (draft.lines || []).map((ln) => `
       <tr>
         <td data-label="Product"><div class="fv-cell-main__text"><span class="fv-strong">${esc(ln.product_name || _productName(ln.product_id) || "No product")}</span><span class="fv-sub">${esc(ln.description)}</span></div></td>
@@ -76,6 +79,19 @@ const FinanceContracts = (() => {
     });
     totals();
     openModal("contractDraftModal");
+  }
+
+  // The saved account stays chosen when the list did not load or no longer has it: a save must not clear it
+  async function _fillAccounts() {
+    const accounts = await FinanceApi.getAccounts({ is_active: true }).catch(() => []);
+    const options = [new Option("— Any / Unspecified —", "")]
+      .concat((accounts || []).map((a) => new Option(`${a.account_name} (${a.currency})`, String(a.id))));
+    const saved = draft.expected_bank_account_id ? String(draft.expected_bank_account_id) : "";
+    if (saved && !options.some((o) => o.value === saved)) {
+      options.push(new Option(draft.expected_bank_account_name || `Account ${saved}`, saved));
+    }
+    el("contractDraftAccount").replaceChildren(...options);
+    el("contractDraftAccount").value = saved;
   }
 
   function _productName(id) {
@@ -114,14 +130,20 @@ const FinanceContracts = (() => {
     }
     if (!issued || !due) return fail("contractDraftError", "Enter the issue date and the due date.");
     if (due < issued) return fail("contractDraftError", "Due date cannot precede issue date.");
-    if (link && !link.startsWith("https://")) return fail("contractDraftError", "The payment link must start with https://");
+    if (link && !/^https:\/\//i.test(link)) return fail("contractDraftError", "The payment link must start with https://");
     const payload = {
       issue_date: issued,
       due_date: due,
       vat_rate: parseFloat(el("contractDraftVat").value) || 0,
       withholding_tax_rate: parseFloat(el("contractDraftWht").value) || 0,
       payment_link: link || null,
+      notes: el("contractDraftNotes").value.trim(),
     };
+    // Sent only when changed: an account or channel saved earlier is not checked again for an unrelated edit
+    const account = Number(el("contractDraftAccount").value) || null;
+    if (account !== (draft.expected_bank_account_id || null)) payload.expected_bank_account_id = account;
+    const channel = el("contractDraftChannel").value || null;
+    if (channel !== (draft.revenue_channel || null)) payload.revenue_channel = channel;
     if (number) payload.invoice_number = number;
     setBusy(true);
     try {

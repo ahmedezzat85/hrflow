@@ -1612,6 +1612,12 @@ const FinanceDrawer = {
   },
 
   async load(entityType, entityId) {
+    // The record before must not leave its payment link behind while this one loads, or if it fails to
+    const links = document.getElementById("financeDrawerLinksSection");
+    if (links) {
+      links.style.display = "none";
+      links.innerHTML = "";
+    }
     const loading = document.getElementById("financeDrawerLoading");
     if (loading) loading.style.display = "block";
 

@@ -704,7 +704,7 @@ def _https_link(value: Optional[str]) -> Optional[str]:
     if (parts is None or parts.scheme != "https" or not parts.hostname or "@" in parts.netloc or "\\" in link
             or len(link) > 500 or any(c.isspace() or not c.isprintable() for c in link)):
         raise ValueError("The payment link must be an https:// address of at most 500 characters")
-    return link
+    return "https" + link[len("https"):]  # stored in lower case: the screens accept only "https://"
 
 
 class SalesInvoiceCreate(SalesInvoiceBase):

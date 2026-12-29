@@ -162,6 +162,30 @@ def test_the_payment_link_must_be_https(make, api, admin_cookies, link):  # noqa
     assert created.status_code == 422
 
 
+def test_the_account_channel_and_notes_are_set_before_issue(make, api, admin_cookies):  # noqa: F811
+    from finance.models import FinanceBankAccountDB
+
+    with make() as db:
+        account = FinanceBankAccountDB(account_name=f"Example {uuid.uuid4().hex[:8]}", account_number="EX-2",
+                                       currency="USD", account_type="bank", current_balance=0.0, is_active=True)
+        db.add(account)
+        db.commit()
+        account_id = account.id
+    _m, _row, invoice = _draft(make, currency="USD")
+    saved = _put(api, admin_cookies, invoice.id, expected_bank_account_id=account_id, revenue_channel="overseas_usd",
+                 notes="Made-up note")
+    assert saved.status_code == 200, saved.text
+    now = api.get(f"{INVOICES}/{invoice.id}", cookies=admin_cookies).json()
+    assert (now["expected_bank_account_id"], now["revenue_channel"], now["notes"]) == (
+        account_id, "overseas_usd", "Made-up note")
+
+
+def test_the_scheme_of_a_payment_link_is_stored_in_lower_case(make, api, admin_cookies):  # noqa: F811
+    _m, _row, invoice = _draft(make)
+    saved = _put(api, admin_cookies, invoice.id, payment_link="HTTPS://Pay.example.test/AbC")
+    assert saved.json()["payment_link"] == "https://Pay.example.test/AbC"
+
+
 def test_the_payment_link_can_be_cleared(make, api, admin_cookies):  # noqa: F811
     _m, _row, invoice = _draft(make)
     assert _put(api, admin_cookies, invoice.id, payment_link=" https://pay.example.test/a ").json()["payment_link"] == (

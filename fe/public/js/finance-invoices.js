@@ -564,9 +564,11 @@ async function _loadInvoiceProducts() {
   }
 }
 
-function _productOptionsHtml(selectedId) {
-  const sel = selectedId ? Number(selectedId) : null;
+function _productOptionsHtml(line) {
+  const sel = line && line.product_id ? Number(line.product_id) : null;
   const opts = (_invoiceProducts || []).filter((p) => p.is_active || p.id === sel);
+  // The line's product stays chosen when the list did not load: a save must not clear it
+  if (sel && !opts.some((p) => p.id === sel)) opts.push({ id: sel, name: line.product_name || `Product ${sel}`, is_active: true });
   return '<option value="">No product</option>' + opts.map((p) => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${escapeHtml(p.name)}${p.is_active ? "" : " (inactive)"}</option>`).join("");
 }
 
@@ -597,7 +599,7 @@ function addInvoiceLine(data) {
   const tbody = document.getElementById("invoiceLinesBody");
   const tr = document.createElement("tr");
   tr.innerHTML = `
-    <td><select class="form-control inv-product" style="font-size:0.85rem;" aria-label="Product" onchange="onInvoiceLineProductChanged(this)">${_productOptionsHtml(data && data.product_id)}</select></td>
+    <td><select class="form-control inv-product" style="font-size:0.85rem;" aria-label="Product" onchange="onInvoiceLineProductChanged(this)">${_productOptionsHtml(data)}</select></td>
     <td><input type="text" class="form-control" style="font-size:0.85rem;" aria-label="Description" placeholder="Description" value="${escapeHtml((data && data.description) || "")}" oninput="_updateInvoiceTotals()"></td>
     <td><input type="number" class="form-control inv-qty" style="font-size:0.85rem;" aria-label="Quantity" placeholder="Qty" value="${(data && data.quantity) || 1}" min="0.001" step="0.001" oninput="_autoComputeLineTotal(this); _updateInvoiceTotals();"></td>
     <td><input type="number" class="form-control inv-price" style="font-size:0.85rem;" aria-label="Unit price" placeholder="Unit price" value="${(data && data.unit_price) || 0}" min="0" step="0.01" oninput="_autoComputeLineTotal(this); _updateInvoiceTotals();"></td>

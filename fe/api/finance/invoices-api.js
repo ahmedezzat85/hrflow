@@ -227,6 +227,7 @@
         ["customer_id", "currency", "invoice_number", "issue_date", "vat_rate", "withholding_tax_rate", "lines"].forEach((k) => delete payload[k]);
       }
       // BIL-2a: a payment link is https only; a draft from Contracts keeps its customer, currency and lines
+      if (payload.payment_link) payload = { ...payload, payment_link: payload.payment_link.replace(/^https:/i, "https:") };
       if (payload.payment_link && !/^https:\/\/[^\s@\\]+$/.test(payload.payment_link)) throw new Error("The payment link must be an https:// address of at most 500 characters");
       if (inv.contract && inv.status === "draft") {
         const norm = (rows) => JSON.stringify((rows || []).map((l) => [String(l.description).trim(), Number(l.quantity), Number(l.unit_price), l.product_id || 0, Number(l.line_total || l.quantity * l.unit_price)]).sort());
