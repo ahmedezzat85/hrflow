@@ -56,6 +56,8 @@ class Line:
     amount: Decimal | None = None
     bought: str = "not_set"  # with `distributor_id`: how it was bought, for a product the client does not have yet
     distributor_id: str | None = None
+    start_date: dt.date | None = None  # a renewed line: the day after what it renews; fixed once saved
+    renews_entitlement_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,8 @@ def _priced(terms: Terms) -> tuple[Decimal | None, list[Decimal | None]]:
 def _check(terms: Terms, proposed: bool) -> None:
     if terms.start_date and terms.end_date and terms.end_date < terms.start_date:
         raise Refused("end before start")
+    if terms.end_date and any(line.start_date and line.start_date > terms.end_date for line in terms.lines):
+        raise Refused("end before start")
     if len({(line.site_id, line.product_id) for line in terms.lines}) != len(terms.lines):
         raise Refused("product twice")
     if proposed and (terms.owner_id is None or terms.follow_up_on is None):
@@ -132,7 +136,7 @@ def _check_owner(db: Session, owner_id: str | None, before: str | None = None) -
         raise Refused("owner cannot be chosen")
 
 
-def _lock_clients(db: Session, client_id: str, billed_to_id: str | None) -> None:
+def lock_clients(db: Session, client_id: str, billed_to_id: str | None) -> None:
     for locked in sorted({client_id, billed_to_id or client_id}):
         try:
             clients.lock_client(db, locked)
@@ -175,6 +179,7 @@ def _set_lines(db: Session, agreement: Agreement, terms: Terms, amounts: list[De
             if product_line not in had:
                 added[typed.site_id, typed.product_id] = purchase(typed)
             db.add(AgreementLine(agreement_id=agreement.id, client_product_id=product_line, amount=amount,
+                                 start_date=typed.start_date, renews_entitlement_id=typed.renews_entitlement_id,
                                  created_by=context.current_actor().person_id))
         else:
             line.amount = amount
@@ -207,7 +212,9 @@ def record_event(db: Session, kind: str, agreement: Agreement, note: str | None 
               "site_name": place.site_name, "product_id": place.product_id, "product_name": place.product_name,
               "amount": line.amount}
              # A line with days of its own (added later, imported) says them; the others have the contract's.
-             | ({"start_date": line.start_date, "end_date": line.end_date} if line.start_date else {})
+             | ({"start_date": line.start_date, "end_date": line.end_date or agreement.end_date}
+                if line.start_date else {})
+             | ({"renews_entitlement_id": line.renews_entitlement_id} if line.renews_entitlement_id else {})
              for line, place in lines_of(db, agreement.id)]
     names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
     facts = {name: getattr(agreement, name) for name in
@@ -245,7 +252,7 @@ def create(db: Session, agreement_id: str, client_id: str, terms: Terms, *, agre
            may_add_products: bool = True) -> Agreement:
     """A new deal, or with `agreed` a contract agreed at once. The browser makes the id, so a second press of Save finds
     what the first one saved."""
-    _lock_clients(db, client_id, terms.billed_to_id)
+    lock_clients(db, client_id, terms.billed_to_id)
     _check(terms, proposed=not agreed)  # before comparing: two lines of one product must not pass as one
     saved = db.get(Agreement, agreement_id)
     if saved is not None:
@@ -272,7 +279,7 @@ def _open(db: Session, agreement_id: str, version: int, status: str, payer: str 
     client_id = db.scalar(select(Agreement.client_id).where(Agreement.id == agreement_id))
     if client_id is None:
         raise UnknownAgreement
-    _lock_clients(db, client_id, payer)
+    lock_clients(db, client_id, payer)
     agreement = changes.touch_agreement(db, agreement_id, version)
     if agreement.status != status:
         raise Refused("wrong status")
@@ -287,8 +294,18 @@ def change(db: Session, agreement_id: str, version: int, terms: Terms, *, may_ad
     total, amounts = _priced(terms)
     _fill(agreement, terms, total)
     added = _set_lines(db, agreement, terms, amounts, may_add_products)
+    _check_renewed(db, agreement)
     record_event(db, "deal_saved", agreement, added=added)
     return agreement
+
+
+def _check_renewed(db: Session, agreement: Agreement) -> None:
+    """A renewed line keeps the day it starts, so the contract's dates must still hold it."""
+    starts = [line.start_date for line in _live_lines(db, agreement.id) if line.renews_entitlement_id]
+    if starts and agreement.start_date and agreement.start_date > min(starts):
+        raise Refused("renewal starts are fixed")
+    if starts and agreement.end_date and agreement.end_date < max(starts):
+        raise Refused("end before start")
 
 
 def follow_up(db: Session, agreement_id: str, version: int, owner_id: str, follow_up_on: dt.date) -> Agreement:

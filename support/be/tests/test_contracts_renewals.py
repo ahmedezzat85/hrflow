@@ -1,18 +1,19 @@
 """CON-6: the Renewals list and "Not renewing". Made-up clients, people, products and reasons only."""
 import datetime as dt
+import threading
 
 import pytest
 from sqlalchemy import select
 
-from app.contracts import ending, releasing, starting
+from app.contracts import ending, releasing, renewals, starting
 from app.clients.models import ClientSite
-from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
+from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, SlaPolicy
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import client, products, seller  # noqa: F401
 from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contracts_cover import _active, _product_line
-from tests.test_contracts_deals import OFFICER, READ, WRITE, _count, _id, _new, _ok, _why, officer  # noqa: F401
+from tests.test_contracts_deals import OFFICER, READ, WRITE, _count, _id, _new, _ok, _step, _why, officer  # noqa: F401
 from tests.test_contracts_release import _covers, _do, contract, manager  # noqa: F401
 
 TODAY = dt.date(2027, 3, 15)  # the sites' date in every test
@@ -211,3 +212,157 @@ def test_a_line_of_a_joined_site_is_shown_at_the_site_that_counts(officer, db, c
     assert (line["site_id"], line["original_site_id"], line["original_site_name"]) == (
         client.main_site, old.id, "Old branch")
     assert line["site_name"] != "Old branch"
+
+
+# ---- Renewing --------------------------------------------------------------------------------------------------------
+
+def _body(lines, **changed) -> dict:
+    return {"id": _id(), "agreed": True, "billed_to_id": None, "total": "900.00",
+            "end_date": str(TODAY + dt.timedelta(days=385)), "owner_id": OTHER["public_id"],
+            "follow_up_on": str(TODAY), "lines": [{"entitlement_id": line["entitlement_id"], "version": line["version"],
+                                                   "agreement_version": line["agreement_version"]} for line in lines]
+            } | changed
+
+
+def _renew(browser, client, lines, **changed):  # noqa: F811
+    return browser.post(URL, json=_body(lines, billed_to_id=client.id) | changed)
+
+
+def _prepare(browser, lines):
+    return browser.get(URL + "/prepare", params={"entitlement_id": [line["entitlement_id"] for line in lines]})
+
+
+def test_the_form_is_filled_from_the_old_contracts(officer, client, running):  # noqa: F811
+    running("A", days=10), running("B", days=20)
+    found = _ok(_prepare(officer, _lines(officer)))
+    assert (found["client_id"], found["billed_to_id"], found["currency"], found["last_total"]) == (
+        client.id, client.id, "EGP", "2000.00")
+    assert found["end_date"] == str(renewals._year_from(TODAY + dt.timedelta(days=11)))
+    assert [(line["starts_on"], line["amount"]) for line in found["lines"]] == [
+        (str(TODAY + dt.timedelta(days=11)), "1000.00"), (str(TODAY + dt.timedelta(days=21)), "1000.00")]
+    assert renewals._year_from(dt.date(2028, 2, 29)) == dt.date(2029, 2, 28)
+
+
+def test_lines_with_different_ends_start_after_each_and_end_together(officer, manager, client, db,  # noqa: F811
+                                                                    running):  # noqa: F811
+    first, second = running("A", days=10), running("B", days=20)
+    seen = _lines(officer)
+    old = [(c.id, c.end_date, c.status) for c in _covers(db, first) + _covers(db, second)]
+    new = _ok(_renew(officer, client, seen))
+    assert (new["status"], new["start_date"], new["end_date"]) == (
+        "agreed", str(TODAY + dt.timedelta(days=11)), str(TODAY + dt.timedelta(days=385)))
+    assert sorted((c.start_date, c.status) for c in _covers(db, new)) == [
+        (TODAY + dt.timedelta(days=11), "waiting"), (TODAY + dt.timedelta(days=21), "waiting")]
+    assert [(c.id, c.end_date, c.status) for c in _covers(db, first) + _covers(db, second)] == old
+    assert [line["renewal"]["number"] for line in _lines(officer)] == [new["number"]] * 2
+    # A screen that showed the old contracts before is told.
+    assert _lines(officer)[0]["agreement_version"] == seen[0]["agreement_version"] + 1
+    _ok(_do(manager, new))
+    assert _lines(officer) == []
+
+
+def test_renewed_late_the_yearly_date_does_not_move(officer, client, db, running, site_date):  # noqa: F811
+    running("A", days=20)
+    site_date[0] = TODAY + dt.timedelta(days=80)
+    new = _ok(_renew(officer, client, _lines(officer)))
+    assert new["start_date"] == str(TODAY + dt.timedelta(days=21))
+
+
+def test_a_line_is_renewed_once_until_that_renewal_is_lost(officer, client, running):  # noqa: F811
+    running("A")
+    seen = _lines(officer)
+    body = _body(seen, agreed=False, billed_to_id=client.id)
+    deal = _ok(officer.post(URL, json=body))
+    assert _ok(officer.post(URL, json=body)) == deal  # the second press
+    assert officer.post(URL, json=body | {"total": "1.00"}).status_code == 409
+    for answer in (_renew(officer, client, seen), _prepare(officer, seen)):
+        assert answer.status_code == 409
+        assert (answer.json()["detail"], answer.json()["number"]) == ("already renewed", deal["number"])
+    _ok(_step(officer, deal, "lost", reason="They want other terms"))
+    [line] = _lines(officer)
+    assert line["renewal"] is None
+    _ok(_renew(officer, client, [line]))
+
+
+def test_a_cancelled_renewal_frees_the_line(officer, manager, client, running):  # noqa: F811
+    running("A")
+    new = _ok(_renew(officer, client, _lines(officer)))
+    _ok(_step(manager, new, "cancel", reason="Made by mistake"))
+    assert _lines(officer)[0]["renewal"] is None
+
+
+def test_two_people_renewing_at_once_make_one_renewal(app, hrflow, officer, client, db, running):  # noqa: F811
+    running("A")
+    seen = _lines(officer)
+    other = _signed_in(app, hrflow, dict(OTHER, permissions=[READ, WRITE]))
+    start, answers = threading.Barrier(2), []
+
+    def press(browser):
+        start.wait()
+        answers.append(_renew(browser, client, seen).status_code)
+
+    threads = [threading.Thread(target=press, args=(browser,)) for browser in (officer, other)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(answers) == [200, 409]
+    assert _count(db, AgreementLine, AgreementLine.renews_entitlement_id.is_not(None)) == 1
+
+
+def test_what_cannot_be_renewed_saves_nothing(officer, client, db, running, products):  # noqa: F811
+    deal = running("A", days=20)
+    seen = _lines(officer)
+    before = _count(db, Agreement)
+    assert _why(_renew(officer, client, seen, end_date=str(TODAY + dt.timedelta(days=20)))) == "end before start"
+    line = _product_line(db, client, products("C"))
+    _active(db, line, "cloud", start=START, end=TODAY)
+    db.commit()
+    assert _why(_renew(officer, client, _lines(officer, "cloud_free"))) == "cannot be renewed"
+    [cover] = _covers(db, deal)
+    cover.end_date -= dt.timedelta(days=5)
+    db.commit()
+    assert _renew(officer, client, seen).status_code == 409
+    assert _renew(officer, client, seen + seen).status_code == 422
+    now = _lines(officer)
+    _ok(_take(officer, now))
+    db.expire_all()
+    taken = now[0] | {"version": db.get(Entitlement, cover.id).version,
+                      "agreement_version": db.get(Agreement, deal["id"]).version}
+    assert _why(_renew(officer, client, [taken])) == "not on the list"
+    assert _count(db, Agreement) == before
+
+
+def test_a_renewal_deal_keeps_the_day_its_lines_start(officer, client, running):  # noqa: F811
+    running("A", days=20)
+    deal = _ok(_renew(officer, client, _lines(officer), agreed=False))
+    terms = {"version": deal["version"], "owner_id": deal["owner_id"], "follow_up_on": deal["follow_up_on"],
+             "billed_to_id": client.id, "total": "950.00", "start_date": deal["start_date"],
+             "end_date": deal["end_date"],
+             "lines": [{"site_id": line["site_id"], "product_id": line["product_id"]} for line in deal["lines"]]}
+    url = f"/api/agreements/{deal['id']}"
+    late = str(TODAY + dt.timedelta(days=22))
+    assert _why(officer.put(url, json=terms | {"start_date": late})) == "renewal starts are fixed"
+    _ok(officer.put(url, json=terms))
+    assert _lines(officer)[0]["renewal"]["agreement_id"] == deal["id"]
+
+
+def test_a_special_sla_policy_goes_on_to_the_renewal(officer, client, db, running):  # noqa: F811
+    old = running("A", days=20)
+    policy = SlaPolicy(name="Made-up fast answers", is_default=False)
+    db.add(policy)
+    db.commit()
+    db.get(Agreement, old["id"]).sla_policy_id = policy.id
+    db.commit()
+    new = _ok(_renew(officer, client, _lines(officer)))
+    db.expire_all()
+    assert db.get(Agreement, new["id"]).sla_policy_id == policy.id
+
+
+@pytest.mark.parametrize("permissions", [[READ], [WRITE]])
+def test_renewing_needs_both_rights(app, hrflow, officer, client, running, permissions):  # noqa: F811
+    running("A")
+    seen = _lines(officer)
+    browser = _signed_in(app, hrflow, dict(OTHER, permissions=permissions))
+    assert _prepare(browser, seen).status_code == 403
+    assert _renew(browser, client, seen).status_code == 403
