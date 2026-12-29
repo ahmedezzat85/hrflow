@@ -1071,7 +1071,13 @@
     "needsCheck": "Tick that the file has no patient information.",
     "tooLarge": "The file is larger than 20 MB.",
     "notPdf": "Only a PDF file can be added.",
-    "failed": "Not saved. Try again."
+    "failed": "Not saved. Try again.",
+    "optional": "Optional. PDF only, up to 20 MB.",
+    "neededWithFile": "Needed only when you attach a file.",
+    "remove": "Remove the file",
+    "needsCheckOrRemove": "Tick that the file has no patient information, or remove the file.",
+    "sending": "Contract saved. Uploading the file…",
+    "savedWithout": "The contract was saved, but the file was not added. Add it here."
   },
   "dashboard": {
     "heading": "This week",
