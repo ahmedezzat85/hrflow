@@ -1577,7 +1577,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "release_asked" | "follow_up" | "ending" | "released_unpaid";
+            kind: "release_asked" | "import_asked" | "cloud_to_confirm" | "follow_up" | "ending" | "released_unpaid";
             /** Lines */
             lines: number;
             /** Number */

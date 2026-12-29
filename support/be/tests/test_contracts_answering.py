@@ -606,3 +606,27 @@ def test_cover_of_the_other_site_takes_no_day_of_grace_before_the_join(db, app, 
     starting.cap_graces(db, [_the_grace(db).client_product_id])  # any later look gives the same
     db.commit()
     assert _the_grace(db).capped_on == last
+
+
+def test_the_dashboard_lists_what_waits_to_who_may_answer_it(db, app, hrflow, manager, client, asked,  # noqa: F811
+                                                             products):  # noqa: F811
+    line = ClientProduct(id=str(uuid.uuid4()), client_id=client.id, site_id=client.main_site,
+                         product_id=products("Example subscription"))
+    db.add(line)
+    db.flush()
+    db.add(Entitlement(client_product_id=line.id, site_id=line.site_id, product_id=line.product_id,
+                       guard_site_id=line.site_id, kind="cloud", start_date=dt.date(2027, 1, 1), status="to_confirm",
+                       created_by="u-1001"))
+    db.commit()
+
+    def items(browser) -> list[tuple]:
+        answer = browser.get("/api/dashboard")
+        assert answer.status_code == 200, answer.text
+        return sorted((i["kind"], i["client_name"], i["number"] is None) for i in answer.json()["attention"]
+                      if i["kind"] in ("import_asked", "cloud_to_confirm"))
+
+    assert items(manager) == [("cloud_to_confirm", client.name, True), ("import_asked", "Free Hospital", True),
+                              ("import_asked", "Grace Hospital", False)]
+    without = [right for right in ANSWERER["permissions"] if right != "contracts.client.read"]
+    other = ANSWERER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13c", "permissions": without}
+    assert items(_signed_in(app, hrflow, other)) == []

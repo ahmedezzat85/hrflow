@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.contracts import cover, listing
+from app.contracts import answering, cover, direct_cover, listing
 from app.contracts.ending import ending_soon, without_archived
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, ManagerRequest
 from app.contracts.numbering import CAIRO
@@ -24,15 +24,16 @@ CLIENTS = "contracts.client.read"
 @dataclass(frozen=True)
 class Item:
     """One line of "Needs attention". `on`: the day asked, the follow-up date, the last day of cover, or the day of the
-    release. Without a contract (a free year, cloud or free cover that ends) there is no number: open the client."""
+    release, or the day a subscription was added. Without a contract (a free year, cloud or free cover) there is no
+    number: open the client."""
 
-    kind: str  # release_asked, follow_up, ending, released_unpaid
+    kind: str  # release_asked, import_asked, cloud_to_confirm, follow_up, ending, released_unpaid
     client_id: str
     agreement_id: str | None = None
     number: str | None = None
     on: dt.date | None = None
     days: int | None = None  # ending: days left, 0 is today
-    by: str | None = None  # release_asked: who asked
+    by: str | None = None  # who asked; cloud_to_confirm: who added the product
     sites: tuple[str, ...] = ()
     lines: int = 0
     client_name: str = ""
@@ -65,6 +66,18 @@ def _release_asked(db: Session) -> list[Item]:
         Item("release_asked", agreement.client_id, agreement.id, agreement.number,
              request.asked_at.astimezone(CAIRO).date(), by=names.get(request.asked_by))
         for request, agreement in asked])
+
+
+def _import_asked(db: Session) -> list[Item]:
+    """Grace and free cover that an import left for a manager."""
+    return [Item("import_asked", r.client_id, r.agreement_id, r.number, r.at.astimezone(CAIRO).date(), by=r.by,
+                 sites=tuple(sorted({line.site_name for line in r.lines})), lines=len(r.lines))
+            for r in answering.waiting(db)]
+
+
+def _cloud_to_confirm(db: Session) -> list[Item]:
+    return [Item("cloud_to_confirm", row["client_id"], on=row["added_on"], by=row["added_by"],
+                 sites=(row["site_name"],), lines=1) for row in direct_cover.waiting(db)]
 
 
 def _follow_ups(db: Session, at: dt.datetime) -> list[Item]:
@@ -113,6 +126,8 @@ def attention(db: Session, permissions: frozenset[str], at: dt.datetime) -> list
     items: list[Item] = []
     if RELEASE in permissions:
         items += _release_asked(db)
+    if RELEASE in permissions and CLIENTS in permissions:  # both answers name the client (app/contracts routes)
+        items += _import_asked(db) + _cloud_to_confirm(db)
     if WRITE in permissions:
         # A line without a contract opens the client, so it is only for who may see clients.
         items += _follow_ups(db, at) + [i for i in _ending(db, at) if i.agreement_id or CLIENTS in permissions]

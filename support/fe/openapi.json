@@ -330,6 +330,8 @@
           "kind": {
             "enum": [
               "release_asked",
+              "import_asked",
+              "cloud_to_confirm",
               "follow_up",
               "ending",
               "released_unpaid"
