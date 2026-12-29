@@ -5,6 +5,7 @@ import ContractsView from "./ContractsView.vue";
 import ContractView from "./ContractView.vue";
 import DashboardView from "./dashboard/DashboardView.vue";
 import ImportPage from "./import/ImportPage.vue";
+import RenewalsView from "./renewals/RenewalsView.vue";
 import SettingsPage from "./SettingsPage.vue";
 import WaitingView from "./WaitingView.vue";
 
@@ -12,6 +13,7 @@ mountApp("contracts", {
   "contracts-home": DashboardView,
   "contracts-list": ContractsView,
   "contracts-contract": ContractView,
+  "contracts-renewals": RenewalsView,
   "contracts-import": ImportPage,
   "contracts-settings": SettingsPage,
   "contracts-waiting": WaitingView
