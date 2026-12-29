@@ -10,7 +10,7 @@ StaleDataError. The caller commits.
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -62,6 +62,7 @@ class Policy:
     confirmed: Confirmed | None
     used_by: int  # contracts that name it, lost and cancelled ones not counted
     targets: Targets
+    archived: bool
 
 
 @dataclass(frozen=True)
@@ -88,20 +89,21 @@ def _confirmations(db: Session, rows) -> list[Confirmed | None]:
     return [Confirmed(names.get(row.confirmed_by), row.confirmed_at) if row.confirmed_at else None for row in rows]
 
 
-def policies(db: Session) -> list[Policy]:
-    """The policies that can be chosen: the default one first, then by name. One query, so that a policy's version, its
-    "confirmed" mark and its times are of the same moment."""
+def policies(db: Session, keep: str | None = None) -> list[Policy]:
+    """The policies that can be chosen, and the policy `keep` even when archived: the default one first, then by name.
+    One query, so that a policy's name, version, "confirmed" mark and times are of the same moment."""
     used = (select(func.count()).where(Agreement.sla_policy_id == SlaPolicy.id, Agreement.status.not_in(CLOSED))
             .correlate(SlaPolicy).scalar_subquery())
     found = db.execute(select(SlaPolicy, SlaTarget, used).join(SlaTarget, SlaTarget.policy_id == SlaPolicy.id)
-                       .where(SlaPolicy.archived_at.is_(None))
+                       .where(or_(SlaPolicy.archived_at.is_(None), SlaPolicy.id == keep))
                        .order_by(SlaPolicy.is_default.desc(), func.lower(SlaPolicy.name))
                        .execution_options(populate_existing=True)).all()
     rows, targets, used_by = {}, {}, {}
     for row, target, count in found:
         rows[row.id], used_by[row.id] = row, count
         targets.setdefault(row.id, {})[target.priority] = (target.first_reply_minutes, target.solution_minutes)
-    return [Policy(row.id, row.name, row.version, row.is_default, confirmed, used_by[row.id], targets[row.id])
+    return [Policy(row.id, row.name, row.version, row.is_default, confirmed, used_by[row.id], targets[row.id],
+                   row.archived_at is not None)
             for row, confirmed in zip(rows.values(), _confirmations(db, rows.values()))]
 
 
@@ -178,9 +180,11 @@ def _seen(row, version: int) -> None:
         raise StaleDataError("changed meanwhile")
 
 
-def _repeated(db: Session, kind: str, version: int, why: str, **facts: str) -> bool:
+def _repeated(db: Session, kind: str, version: int, why: str, agreement_id: str | None = None, **facts) -> bool:
     """The same press again: this person already did this, with this reason, on the version they saw."""
-    wanted = [Event.detail[key].astext == value for key, value in facts.items()]
+    wanted = [Event.detail[key].astext == str(value) for key, value in facts.items()]
+    if agreement_id:
+        wanted.append(Event.agreement_id == agreement_id)
     return db.scalar(select(Event.id).where(
         Event.kind == kind, Event.actor_id == context.current_actor().person_id, Event.manager_reason == why.strip(),
         Event.detail["seen_version"].astext == str(version), *wanted).limit(1)) is not None
@@ -315,8 +319,9 @@ def choose(db: Session, agreement_id: str, version: int, policy_id: str, policy_
         raise StaleDataError("the contract was changed meanwhile")
     before = policy_of(db, agreement, hold=True)
     if before.id == policy_id:  # nothing to save
-        if agreement.version == version or _repeated(db, "contract_policy_changed", version, why,
-                                                     to_policy_id=policy_id):
+        if agreement.version == version or _repeated(
+                db, "contract_policy_changed", version, why, agreement_id=agreement_id, to_policy_id=policy_id,
+                to_policy_version=policy_version):
             return
         raise StaleDataError("the contract was changed meanwhile")
     changes.touch_agreement(db, agreement_id, version)

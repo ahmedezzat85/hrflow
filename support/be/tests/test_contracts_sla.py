@@ -5,7 +5,7 @@ Tickets come with M9, which stores its own copy of the times: a change here cann
 import uuid
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import event as sql_event, select, text
 
 from app.contracts.models import Agreement, Event, SlaPolicy, SlaTarget
 from app.service.models import AuditLog
@@ -212,7 +212,8 @@ def test_wrong_support_hours_are_refused(manager, changes, why):
     assert (answer.status_code, answer.json()["detail"]) == (422, why)
 
 
-def test_only_a_manager_changes_and_only_who_sees_contracts_reads(app, hrflow, staff, officer, client, products):  # noqa: F811
+def test_only_a_manager_changes_and_only_who_sees_contracts_reads(
+        app, hrflow, staff, officer, client, products):  # noqa: F811
     deal = _ok(_new(officer, client, products("A")))
     looker = _signed_in(app, hrflow, LOOKER)
     for browser in (looker, officer):
@@ -315,3 +316,42 @@ def test_only_the_same_choice_again_counts_as_done(manager, app, hrflow, officer
     assert manager.put(address, json=body | {"reason": "Another made-up reason"}).status_code == 409
     assert other.put(address, json=body).status_code == 409
     assert len(_events(db, "contract_policy_changed")) == 1
+
+
+def test_a_choice_on_one_contract_is_no_repeat_for_another_or_for_another_policy_version(
+        manager, app, hrflow, officer, db, client, products):  # noqa: F811
+    other = _signed_in(app, hrflow, SECOND_MANAGER)
+    priority = _named(_ok(_add(manager)), "Priority")
+    first, second = (f"/api/agreements/{_ok(_new(officer, client, products(code)))['id']}/sla" for code in "AB")
+    version = _ok(manager.get(first))["version"]
+    assert _ok(manager.get(second))["version"] == version
+    _ok(other.put(second, json=_choice(version, priority)))  # another person assigns B
+    assert manager.put(second, json=_choice(version, priority)).status_code == 409
+    _ok(manager.put(first, json=_choice(version, priority)))  # the same start version and reason, on A
+    assert manager.put(second, json=_choice(version, priority)).status_code == 409
+    assert manager.put(first, json=_choice(version, priority, policy_version=99)).status_code == 409
+    _ok(manager.put(first, json=_choice(version, priority)))
+    assert len(_events(db, "contract_policy_changed")) == 2
+
+
+def test_the_contract_screen_reads_its_policy_and_the_choices_at_once(
+        manager, officer, app, client, products):  # noqa: F811
+    priority = _named(_ok(_add(manager)), "Priority")
+    address = _contract_of(officer, client, products)
+    _ok(manager.put(address, json=_choice(_ok(manager.get(address))["version"], priority)))
+    _ok(_act(manager, priority, "archive"))
+    read = []
+
+    def note(conn, cursor, statement, *args):
+        if "FROM contracts.sla_policy" in statement:
+            read.append(statement)
+
+    engine = app.state.sessions.kw["bind"]
+    sql_event.listen(engine, "before_cursor_execute", note)
+    try:
+        answer = _ok(manager.get(address))
+    finally:
+        sql_event.remove(engine, "before_cursor_execute", note)
+    assert (answer["name"], answer["archived"], [c["name"] for c in answer["choices"]]) == (
+        "Priority", True, ["Standard"])
+    assert len(read) == 1

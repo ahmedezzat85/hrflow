@@ -146,10 +146,12 @@ def _contract(db, agreement_id: str) -> dict:
     agreement = db.get(Agreement, agreement_id)
     if agreement is None:
         raise HTTPException(status_code=404, detail="not found")
-    policy = sla.policy_of(db, agreement)
-    return {"version": agreement.version, "policy_id": policy.id, "name": policy.name,
-            "archived": policy.archived_at is not None,
-            "choices": [] if agreement.status in sla.CLOSED else [_policy(p) for p in sla.policies(db)]}
+    found = sla.policies(db, keep=agreement.sla_policy_id)  # one reading for the current policy and the choices
+    named = agreement.sla_policy_id
+    policy = next(p for p in found if (p.id == named if named else p.is_default))
+    choices = [] if agreement.status in sla.CLOSED else [_policy(p) for p in found if not p.archived]
+    return {"version": agreement.version, "policy_id": policy.id, "name": policy.name, "archived": policy.archived,
+            "choices": choices}
 
 
 def _conflict(db, model, record_id: str) -> JSONResponse:
