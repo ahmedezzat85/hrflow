@@ -173,7 +173,7 @@ def _set_lines(db: Session, agreement: Agreement, terms: Terms, amounts: list[De
             if product_line is None:
                 raise MayNotAddProducts
             if product_line not in had:
-                added[typed.site_id, typed.product_id] = _purchase(typed)
+                added[typed.site_id, typed.product_id] = purchase(typed)
             db.add(AgreementLine(agreement_id=agreement.id, client_product_id=product_line, amount=amount,
                                  created_by=context.current_actor().person_id))
         else:
@@ -184,7 +184,7 @@ def _set_lines(db: Session, agreement: Agreement, terms: Terms, amounts: list[De
     return added
 
 
-def _purchase(line: Line) -> dict:
+def purchase(line: Line) -> dict:
     """How a product was bought, as it is stored: a distributor counts only when bought through one."""
     return {"bought": line.bought,
             "distributor_id": (line.distributor_id or None) if line.bought == "distributor" else None}
@@ -198,13 +198,16 @@ def _fill(agreement: Agreement, terms: Terms, total: Decimal | None) -> None:
 
 
 def record_event(db: Session, kind: str, agreement: Agreement, note: str | None = None,
-                 cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None) -> None:
+                 cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None,
+                 request: dict | None = None) -> None:
     """The facts of the contract as they are now, names included, for its history. `cover`: the rows this step made or
-    cancelled. `added`: see `_set_lines`."""
+    cancelled. `added`: see `_set_lines`. `request`: what was sent, where a second press is known by it (CON-4)."""
     held = {row.agreement_line_id: row.id for row in cover or ()}
     lines = [{"line_id": line.id, "entitlement_id": held.get(line.id), "site_id": place.site_id,
               "site_name": place.site_name, "product_id": place.product_id, "product_name": place.product_name,
               "amount": line.amount}
+             # A line with days of its own (added later, imported) says them; the others have the contract's.
+             | ({"start_date": line.start_date, "end_date": line.end_date} if line.start_date else {})
              for line, place in lines_of(db, agreement.id)]
     names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
     facts = {name: getattr(agreement, name) for name in
@@ -214,6 +217,7 @@ def record_event(db: Session, kind: str, agreement: Agreement, note: str | None 
               for (site_id, product_id), how in (added or {}).items()]
     events.record(db, kind, note=note, client_id=agreement.client_id, agreement_id=agreement.id,
                   detail=facts | ({"added": bought} if bought else {}) |
+                  ({"request": request} if request else {}) |
                   {"lines": lines, "client_name": names[agreement.client_id],
                                    "billed_to_name": names.get(agreement.billed_to_id)})
 
@@ -224,7 +228,7 @@ def _bought_as_before(db: Session, agreement_id: str, terms: Terms) -> bool:
     first = db.scalar(select(Event.detail).where(Event.agreement_id == agreement_id).order_by(Event.at).limit(1))
     added = {(row["site_id"], row["product_id"]): {"bought": row["bought"], "distributor_id": row["distributor_id"]}
              for row in first.get("added", ())}
-    return all(added.get((line.site_id, line.product_id)) in (None, _purchase(line)) for line in terms.lines)
+    return all(added.get((line.site_id, line.product_id)) in (None, purchase(line)) for line in terms.lines)
 
 
 def _same(db: Session, agreement: Agreement, client_id: str, terms: Terms, agreed: bool) -> bool:
@@ -314,7 +318,7 @@ def _clash(line: clients.CoverLine, row) -> Clash:
     return Clash(row.site_id, line.product_id, row.kind, row.id, row.number, row.start_date, row.end_date)
 
 
-def _clashes(db: Session, line: clients.CoverLine, start: dt.date, end: dt.date) -> list[Clash]:
+def clashes_of(db: Session, line: clients.CoverLine, start: dt.date, end: dt.date) -> list[Clash]:
     """Standing cover of this product at this place on any of these days: every line of the family, also at sites joined
     into it and also before the day of the join, where the database does not compare the two sites (CON-12)."""
     return [_clash(line, row) for row in _standing(db, line.family, start, end)]
@@ -361,7 +365,7 @@ def _agree(db: Session, agreement: Agreement, added: dict[tuple[str, str], dict]
         raise Refused("product twice")  # two lines of what has become one site
     periods = [(line, place, line.start_date or agreement.start_date, line.end_date or agreement.end_date)
                for line, place in lines]
-    clashes = [clash for _, place, start, end in periods for clash in _clashes(db, joined[place.id], start, end)]
+    clashes = [clash for _, place, start, end in periods for clash in clashes_of(db, joined[place.id], start, end)]
     if clashes:
         raise Refused("already covered", clashes=tuple(clashes))
     agreement.status = "agreed"

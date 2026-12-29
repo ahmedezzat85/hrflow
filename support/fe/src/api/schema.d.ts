@@ -191,6 +191,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/{agreement_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Lines
+         * @description The same line ids again, with the same contents, answer with the lines already added.
+         */
+        post: operations["add_lines_api_agreements__agreement_id__lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/lines/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Line Price
+         * @description The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet, in `time_zone`.
+         */
+        get: operations["suggest_line_price_api_agreements__agreement_id__lines_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreements/{agreement_id}/lost": {
         parameters: {
             query?: never;
@@ -1100,6 +1140,14 @@ export interface components {
              */
             phone: string;
         };
+        /** AddLines */
+        AddLines: {
+            /** Lines */
+            lines: components["schemas"]["AddedLine"][];
+            new_site?: components["schemas"]["AddedSite"] | null;
+            /** Version */
+            version: number;
+        };
         /** AddedClient */
         AddedClient: {
             /**
@@ -1117,6 +1165,47 @@ export interface components {
             name: string;
             /** Name Ar */
             name_ar: string | null;
+        };
+        /** AddedLine */
+        AddedLine: {
+            /** Amount */
+            amount: string;
+            /**
+             * Bought
+             * @default not_set
+             * @enum {string}
+             */
+            bought: "not_set" | "direct" | "distributor";
+            /** Distributor Id */
+            distributor_id?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
+        /** AddedSite */
+        AddedSite: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Time Zone */
+            time_zone: string;
         };
         /** AskRelease */
         AskRelease: {
@@ -1855,6 +1944,25 @@ export interface components {
             site_id: string;
             /** Version */
             version: number;
+        };
+        /** LineSuggestion */
+        LineSuggestion: {
+            /** Amount */
+            amount: string | null;
+            /** Currency */
+            currency: string;
+            /** Days */
+            days: number;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
         };
         /** LineTyped */
         LineTyped: {
@@ -2986,6 +3094,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    add_lines_api_agreements__agreement_id__lines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLines"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    suggest_line_price_api_agreements__agreement_id__lines_suggestion_get: {
+        parameters: {
+            query: {
+                product_id: string;
+                site_id?: string | null;
+                time_zone?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineSuggestion"];
                 };
             };
             /** @description Unprocessable Entity */

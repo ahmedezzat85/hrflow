@@ -56,6 +56,12 @@ def site_time_zones(db: Session, site_ids: set[str]) -> dict[str, str]:
     return dict(db.execute(select(ClientSite.id, ClientSite.time_zone).where(ClientSite.id.in_(site_ids))).all())
 
 
+def site_zone(db: Session, client_id: str, site_id: str) -> str | None:
+    """The time zone of this client's site. None: not a site of this client, or archived: no line can be added there."""
+    return db.scalar(select(ClientSite.time_zone).where(
+        ClientSite.id == site_id, ClientSite.client_id == client_id, ClientSite.archived_at.is_(None)))
+
+
 def check(change: str, db: Session, *args) -> None:
     """Call before the change, with the client's row locked."""
     if _guard is None:
