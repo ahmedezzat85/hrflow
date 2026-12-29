@@ -213,6 +213,9 @@ def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]
     answers.update(judged(db, lines, agreed))
     places = clients.places(db, {line.client_product_id for a in shown for line in lines[a.id]})
     names = clients.client_names(db, [a.client_id for a in shown])
+    # A site joined into another goes by the name of the one it counts at now.
+    counting = clients.cover_lines(db, places)
+    site_names = clients.site_names(db, {one.counts_at for one in counting.values()})
 
     rows = []
     for agreement in shown:
@@ -222,7 +225,7 @@ def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]
             agreement, bool(lines[agreement.id]), said.places if said else [], said.ran if said else [])
         rows.append(Row(
             agreement.id, agreement.number, judged_all.status[agreement.id], agreement.client_id,
-            names[agreement.client_id], tuple(sorted({place.site_name for place in own})),
+            names[agreement.client_id], tuple(sorted({site_names[counting[line.client_product_id].counts_at] for line in lines[agreement.id]})),
             tuple(sorted({place.product_name for place in own})), stands, last_day(agreement, lines[agreement.id]),
             agreement.total, agreement.currency))
     return rows

@@ -433,7 +433,8 @@
       "lost": "the deal was lost",
       "cancelled": "contract cancelled on {date}",
       "ended": "contract ended on {date}",
-      "none": "no cover"
+      "none": "no cover",
+      "line_cancelled": "cancelled before it started; the total was not changed"
     },
     "noSite": "No site yet",
     "sites": "{count} sites",
@@ -586,6 +587,7 @@
       "contract_cancelled": "Cancelled",
       "cover_ended": "Cover ended early",
       "contract_policy_changed": "SLA policy changed",
+      "import_refused": "Imported cover refused",
       "cover_started": "Cover started",
       "cover_ran_out": "Cover ended",
       "other": "Changed"

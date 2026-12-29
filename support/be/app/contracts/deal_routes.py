@@ -411,6 +411,7 @@ class ContractPage(BaseModel):
 @router.get("/{agreement_id}/page", response_model=ContractPage)
 def read_page(agreement_id: str, request: Request, _who: SignedIn = Depends(READ)):
     with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # one snapshot for all it says
         try:
             if "\0" in agreement_id:
                 raise deals.UnknownAgreement

@@ -152,3 +152,17 @@ test("the list opens a contract from the keyboard", async ({ page }) => {
   await expect(main(page)).toContainText("AGR-2026-0311");
   await expect(page).toHaveURL(new RegExp(`/contracts/contracts/${ID}$`));
 });
+
+test("a cancelled line keeps its share in sight, and a refused import is named", async ({ page }) => {
+  await answer(page, { ...AGREED, status: "active", cover: cover("covered", "until", "2027-11-30"),
+    lines: [line(1, "Main branch", PACS, { cover: cover("covered", "until", "2027-11-30"), amount: "500.00" }),
+            line(2, "Main branch", "Example Worklist Connector",
+                 { cover: cover("none", "line_cancelled"), amount: "500.00" })],
+    total: "1000.00", history: [{ on: "2026-12-21", kind: "import_refused", by: "Dina Example" },
+                                { on: "2026-12-02", kind: "deal_saved", by: null }] });
+  await page.getByRole("button", { name: "Show the split" }).click();
+  await expect(page.getByTestId("contract-line")).toHaveCount(2);
+  await expect(page.getByTestId("contract-line").nth(1)).toContainText("cancelled before it started");
+  await expect(page.getByTestId("contract-line").nth(1)).toContainText("EGP 500");
+  await expect(main(page)).toContainText("Imported cover refused by Dina Example");
+});

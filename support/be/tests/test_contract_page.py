@@ -7,15 +7,15 @@ import pytest
 from sqlalchemy import select
 
 from app.clients.models import ClientProduct, ClientSite
-from app.contracts import cover
-from app.contracts.models import AgreementLine, Entitlement
+from app.contracts import cover, listing
+from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
 from app.service import audit
 from app.service.models import StaffRef
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import _new_client, client, products  # noqa: F401
 from tests.test_clients_search import READER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
-from tests.test_contracts_deals import LOOKER, OFFICER, _new, _ok, _step, officer  # noqa: F401
+from tests.test_contracts_deals import LOOKER, OFFICER, _new, _ok, _second_site, _step, officer  # noqa: F401
 from tests.test_contracts_list import DAY, TODAY, _activate, _cancel, _contract, _search, pinned_today  # noqa: F401
 from tests.test_contracts_move import _covered, _line, _move, duplicate, manager  # noqa: F401
 from tests.test_contracts_tables import _cover
@@ -179,4 +179,62 @@ def test_a_line_of_a_joined_site_is_shown_where_it_counts(db, manager, client, d
 
     [line] = _ok(manager.get(f"/api/agreements/{agreement_id}/page"))["lines"]
     db.rollback()
-    assert (line["site_id"], line["site_name"]) == (client.main_site, db.get(ClientSite, client.main_site).name)
+    name = db.get(ClientSite, client.main_site).name
+    assert (line["site_id"], line["site_name"]) == (client.main_site, name)
+    [row] = _search(manager)["rows"]
+    assert row["sites"] == [name]
+
+
+def test_the_list_names_joined_sites_once(db, manager, client, duplicate, products):  # noqa: F811
+    annex = _second_site(db, duplicate, "Made-up old branch")
+    first = _line(manager, db, duplicate, products("Example PACS"))
+    second = _line(manager, db, duplicate, products("Example RIS"), site=annex)
+    deal = _ok(_new(manager, duplicate, lines=[
+        {"site_id": line.site_id, "product_id": line.product_id} for line in (first, second)]))
+    _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site), (annex, client.main_site)]))
+
+    [row] = _search(manager)["rows"]
+    db.rollback()
+    assert (row["number"], row["sites"]) == (deal["number"], [db.get(ClientSite, client.main_site).name])
+
+
+def _meanwhile(monkeypatch, do):
+    """Someone else commits between the page's read of the contract and its read of the lines."""
+    real = listing.lines_shown
+
+    def then(*args):
+        monkeypatch.setattr(listing, "lines_shown", real)
+        do()
+        return real(*args)
+
+    monkeypatch.setattr(listing, "lines_shown", then)
+
+
+def test_the_page_is_one_picture_of_a_changing_deal(db, officer, client, products, monkeypatch):  # noqa: F811
+    deal = _contract(officer, client, products("Example PACS"))
+    before = _page(officer, deal)
+
+    def change():
+        db.rollback()
+        agreement = db.get(Agreement, deal["id"])
+        agreement.total = agreement.total + 1000
+        line = db.query(AgreementLine).filter(AgreementLine.agreement_id == agreement.id).one()
+        line.amount = agreement.total
+        db.add(Event(kind="deal_saved", agreement_id=agreement.id, actor_id=OFFICER["public_id"], detail={}))
+        db.commit()
+
+    _meanwhile(monkeypatch, change)
+    assert _page(officer, deal) == before
+    assert _page(officer, deal)["version"] == before["version"] + 1
+
+
+def test_the_page_is_one_picture_while_a_client_is_moved(db, manager, client, duplicate, products,  # noqa: F811
+                                                       monkeypatch):
+    old = _line(manager, db, duplicate, products("Example PACS"))
+    _covered(db, old, kind="annual")
+    agreement_id = db.scalar(select(AgreementLine.agreement_id).where(AgreementLine.client_product_id == old.id))
+    before = _page(manager, {"id": agreement_id})
+
+    _meanwhile(monkeypatch, lambda: _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site)])))
+    assert _page(manager, {"id": agreement_id}) == before
+    assert _page(manager, {"id": agreement_id})["client_id"] == client.id

@@ -1,5 +1,6 @@
 """CON-5b: ending cover before its date, and cancelling a contract that never started. Made-up data only."""
 import datetime as dt
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import event, select
@@ -268,3 +269,16 @@ def test_only_a_manager_who_can_read_may_end_or_cancel(manager, app, hrflow, db,
     assert other.post(f"/api/agreements/{deal['id']}/end", json=body | {"last_day": str(TODAY)}).status_code == 403
     assert other.post(f"/api/agreements/{deal['id']}/cancel", json=body).status_code == 403
     assert [c.status for c in _covers(db, deal)] == ["waiting"]
+
+
+def test_the_page_keeps_a_cancelled_line_and_its_share_in_sight(manager, db, running):  # noqa: F811
+    deal = running("A", "B", start=TODAY + dt.timedelta(days=10))
+    chosen = _ending(manager, deal)["lines"][0]["line_id"]
+    after = _ok(_end(manager, deal, TODAY + dt.timedelta(days=5), line_ids=[chosen]))
+    assert (after["status"], after["total"]) == ("active", deal["total"])
+
+    page = _ok(manager.get(f"/api/agreements/{deal['id']}/page"))
+    shares = {line["id"]: line for line in page["lines"]}
+    assert len(shares) == 2 and sum(Decimal(line["amount"]) for line in shares.values()) == Decimal(page["total"])
+    assert shares[chosen]["cover"] == {"state": "none", "note": "line_cancelled", "on": None, "days": None}
+    assert [line["cover"]["note"] for key, line in shares.items() if key != chosen] != ["line_cancelled"]
