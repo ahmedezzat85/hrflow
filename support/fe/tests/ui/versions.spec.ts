@@ -9,12 +9,12 @@ const LONG = "RadView Example Worklist and Scanner Connector with Long-Term Imag
 
 interface Release {
   id: string; number: string; released_on: string; note: string | null; state: string; fault: string | null;
-  fixed_in_id: string | null; current: boolean; version: number;
+  fixed_in_id: string | null; current: boolean; sites: number; version: number;
 }
 
 const release = (number: string, more: Partial<Release> = {}): Release => ({
   id: `r-${number}`, number, released_on: "2026-06-10", note: null, state: "normal", fault: null, fixed_in_id: null,
-  current: false, version: 1, ...more,
+  current: false, sites: 0, version: 1, ...more,
 });
 const releases = (): Release[] => [
   release("8.1", { current: true }),
@@ -24,12 +24,13 @@ const releases = (): Release[] => [
 
 async function open(page: Page, person: SessionReply, path = "/contracts/settings", list = releases()) {
   const state = {
-    releases: list, canAdd: true, saveStatus: 200, detail: "x", onSave: () => {},
+    releases: list, canAdd: true, installed: 0, saveStatus: 200, detail: "x", onSave: () => {},
     saves: [] as { path: string; body: unknown }[],
   };
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-  const versions = () => ({ id: "1", name: LONG, code: "EX-1", can_add: state.canAdd, releases: state.releases });
+  const versions = () => ({ id: "1", name: LONG, code: "EX-1", can_add: state.canAdd, releases: state.releases,
+    installed_sites: state.installed, recorded_sites: state.installed && 6, behind_sites: state.installed && 4, unrecorded_sites: state.installed && 1 });
   await page.route("**/api/session", (route) => json(route, 200, person));
   await page.route("**/api/products", (route) => json(route, 200, { products: [
     { id: "1", name: LONG, code: "EX-1", is_supported: true, included_in_subscription: false, invoice_as: null,
@@ -219,4 +220,16 @@ test("a long product name fits a phone", async ({ page }) => {
   await panel(page).getByRole("button", { name: "Add a version" }).click();
   await expect(form(page)).toBeVisible();
   expect(await form(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("the panel says where the product is installed, and what a new version would do", async ({ page }) => {
+  const state = await open(page, manager, "/contracts/settings", [release("8.1", { current: true, sites: 3 }),
+    release("8.0", { sites: 1 })]);
+  state.installed = 7;
+  await openVersions(page);
+  await expect(panel(page).getByTestId("installed")).toHaveText("Installed at 7 sites · 4 behind · 1 site not recorded");
+  await expect(row(page, "8.1")).toContainText("3 sites");
+  await expect(row(page, "8.0")).toContainText("1 site");
+  await panel(page).getByRole("button", { name: "Add a version" }).click();
+  await expect(form(page)).toContainText("would then show as behind: 6.");
 });
