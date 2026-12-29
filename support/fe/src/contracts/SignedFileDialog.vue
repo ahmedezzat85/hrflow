@@ -34,6 +34,7 @@ defineExpose({ open });
 
 function choose(chosen: File | undefined): void {
   if (!chosen || busy.value) return;
+  checked.value = false; // the tick is a statement about one file
   problem.value = chosen.size > MOST_BYTES ? t("signedFile.tooLarge")
     : chosen.name.toLowerCase().endsWith(".pdf") ? "" : t("signedFile.notPdf");
   file.value = problem.value ? null : chosen;
@@ -126,6 +127,7 @@ async function save(): Promise<void> {
           <input
             v-model="checked"
             type="checkbox"
+            :disabled="!file"
             class="mt-1 size-4 shrink-0"
           >
           <span>

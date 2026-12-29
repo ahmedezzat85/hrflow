@@ -71,6 +71,35 @@ test("a file that is not a PDF, or too large, is not sent", async ({ page }) => 
   await expect(window.getByRole("button", { name: "Upload" })).toBeDisabled();
 });
 
+test("the tick is for one file: another choice or drop clears it", async ({ page }) => {
+  await answer(page, []);
+  await card(page).getByRole("button", { name: "Add signed file" }).click();
+  const window = page.getByRole("dialog");
+  const field = window.locator("input[type=file]");
+  const tick = window.getByRole("checkbox");
+  const upload = window.getByRole("button", { name: "Upload" });
+  await expect(tick).toBeDisabled();
+  await field.setInputFiles(PDF);
+  await tick.check();
+  await field.setInputFiles({ ...PDF, name: "other.pdf" });
+  await expect(tick).not.toBeChecked();
+  await expect(upload).toBeDisabled();
+  await tick.check();
+  const dropped = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["%PDF-1.4"], "dropped.pdf", { type: "application/pdf" }));
+    return data;
+  });
+  await window.getByTestId("drop-file").dispatchEvent("drop", { dataTransfer: dropped });
+  await expect(window).toContainText("dropped.pdf");
+  await expect(tick).not.toBeChecked();
+  await expect(upload).toBeDisabled();
+  await tick.check();
+  await field.setInputFiles({ ...PDF, name: "made-up.docx" });
+  await expect(tick).not.toBeChecked();
+  await expect(tick).toBeDisabled();
+});
+
 test("a refused file is named, and nothing else changes", async ({ page }) => {
   await answer(page, [], "officer", (r) => json(r, { detail: "did not pass the check" }, 422));
   await send(page);
