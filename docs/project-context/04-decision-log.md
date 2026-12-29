@@ -873,3 +873,11 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** Home is used for a few seconds. The first layout looked empty with one or two apps and gave no difference between apps.
 - **Consequence:** No new token. Counts for Contracts and Support Desk still wait for HRFlow to be able to ask Support.
 - **Related References:** `docs/platform/mocks/round-0/home.md`, `docs/platform/m3-story-plans.md`.
+
+### D-089 — A Pay Change Inside a Payroll Period Gives One Line at the Later Rate
+
+- **Status:** Accepted by the owner, December 29, 2026.
+- **Decision:** When two compensation rows of one component overlap a payroll period, the run takes one line for that component from the row with the later start date, for the full period, and adds the warning `PAY_CHANGED_IN_PERIOD` with both amounts. The warning does not block submission.
+- **Reason:** A raise dated after the 1st made two base lines, which `uq_payroll_lines_base_pay` refused, so the month could not be saved. No proration (D-045).
+- **Consequence:** A mid-month raise pays the new rate for the whole month unless the amount is changed by hand.
+- **Related References:** `be/finance/services/payroll_service.py`; `be/tests/test_payroll_mid_month_raise.py`.

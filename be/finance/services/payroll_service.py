@@ -624,6 +624,28 @@ class PayrollService:
                 })
                 continue
 
+            # A pay change inside the period leaves two rows of one component: one line each, at the later rate
+            # (no proration, D-045), with a warning so the amount can be checked.
+            latest: Dict[str, Any] = {}
+            for comp in sorted(comps, key=lambda c: (c.component_type, c.effective_start_date)):
+                earlier = latest.get(comp.component_type)
+                latest[comp.component_type] = comp
+                if earlier is None:
+                    continue
+                label = "External" if comp.component_type == "external_usd" else "Internal"
+                exceptions.append({
+                    "id": f"exc-paychange-{emp.id}-{comp.component_type}",
+                    "employee_id": emp.id,
+                    "employee_name": emp.name,
+                    "severity": "warning",
+                    "code": "PAY_CHANGED_IN_PERIOD",
+                    "title": "Pay Changed During This Period",
+                    "description": f"{label} pay of {emp.name} changed on {comp.effective_start_date} from {float(earlier.amount or 0.0):,.2f} to {float(comp.amount or 0.0):,.2f} USD. The full period uses {float(comp.amount or 0.0):,.2f}; check the amount.",
+                    "correction_path": f"/admin?section=salary&employee_id={emp.id}",
+                    "is_resolved": False,
+                })
+            comps = list(latest.values())
+
             has_external_route = any(c.component_type == "external_usd" for c in comps)
             if has_external_route and not iban:
                 exceptions.append({
