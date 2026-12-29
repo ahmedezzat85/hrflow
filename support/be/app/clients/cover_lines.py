@@ -1,7 +1,8 @@
 """What the contracts module needs to know of product lines to answer "is it covered?" (CON-3a): the site that counts,
 its time zone and every line that holds the same product there, also at sites joined into it (CON-12)."""
 import datetime as dt
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from sqlalchemy import Date, cast, null, or_, select
 from sqlalchemy.orm import Session
@@ -42,6 +43,13 @@ class CoverLine:
     installed_on: dt.date | None
     in_subscription: bool  # support is included in the subscription, so there is no free first year
     joined_from: dt.date | None = None  # the day of the last join into `counts_at`; None: its site was not joined
+    # For each line of the family: its site and those it was joined into, each with the day from which.
+    paths: Mapping[str, Mapping[str, dt.date]] = field(default_factory=dict, compare=False)
+
+    def shared_from(self, one: str, other: str) -> dt.date:
+        """The first day two lines of the family are at one place. `date.min`: they always were."""
+        first, second = self.paths[one], self.paths[other]
+        return min(max(first[site], second[site]) for site in first.keys() & second.keys())
 
 
 def lines_in_use(db: Session, client_id: str) -> list[str]:
@@ -55,6 +63,32 @@ def archived_among(db: Session, line_ids) -> set[str]:
     return set(db.scalars(select(ClientProduct.id).join(Client, Client.id == ClientProduct.client_id).where(
         ClientProduct.id.in_(set(line_ids)),
         or_(ClientProduct.archived_at.is_not(None), Client.archived_at.is_not(None)))))
+
+
+def gone_among(db: Session, lines: dict[str, CoverLine]) -> set[str]:
+    """Which of these lines can take no more cover: archived, or of an archived client. Except a line that joining its
+    site retired (CON-12: at the same moment as the site), when its product has such a line or one in use at the site it
+    was joined into, and so on up to the site that counts today. A line removed before the join stays removed."""
+    ids = {member for line in lines.values() for member in (line.id, *line.family)}
+    found = db.execute(select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id,
+                              ClientProduct.archived_at, ClientSite.merged_into_id,
+                              ClientSite.archived_at.label("site_archived_at"),
+                              Client.archived_at.label("client_archived_at"))
+                       .join(ClientSite, ClientSite.id == ClientProduct.site_id)
+                       .join(Client, Client.id == ClientProduct.client_id).where(ClientProduct.id.in_(ids))).all()
+    at: dict[tuple[str, str], list] = {}
+    for row in found:
+        at.setdefault((row.site_id, row.product_id), []).append(row)
+
+    def usable(row) -> bool:
+        if row.client_archived_at is not None:
+            return False
+        if row.archived_at is None:
+            return True
+        return (row.merged_into_id is not None and row.archived_at == row.site_archived_at
+                and any(usable(after) for after in at.get((row.merged_into_id, row.product_id), ())))
+
+    return {row.id for row in found if row.id in lines and not usable(row)}
 
 
 def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
@@ -88,18 +122,32 @@ def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
     # Everything is looked up by key: a client may have thousands of sites, so no list is gone through per line.
     wanted = {(counts_at[row.site_id], row.product_id) for row in lines}
     ats, products = {at for at, _ in wanted}, {product_id for _, product_id in wanted}
+    parents = {row.id: (row.merged_into_id, row.merged_from) for row in db.execute(
+        select(ClientSite.id, ClientSite.merged_into_id, ClientSite.merged_from)
+        .where(ClientSite.id.in_(list(at_of)), ClientSite.merged_into_id.is_not(None)))}
+
+    def path(site: str) -> dict[str, dt.date]:
+        found, day = {site: dt.date.min}, dt.date.min
+        while site in parents:
+            site, since = parents[site]
+            day = found[site] = max(day, since)
+        return found
+
     families: dict[tuple[str, str], list[str]] = {}
+    paths: dict[tuple[str, str], dict] = {}
     for line_id, site_id, product_id in db.execute(
             select(ClientProduct.id, ClientProduct.site_id, ClientProduct.product_id)
             .where(ClientProduct.site_id.in_([site for at, site in sites if at in ats]),
                    ClientProduct.product_id.in_(products))):
         if (at_of[site_id], product_id) in wanted:
             families.setdefault((at_of[site_id], product_id), []).append(line_id)
+            paths.setdefault((at_of[site_id], product_id), {})[line_id] = path(site_id)
     family = {key: tuple(sorted(members)) for key, members in families.items()}  # one tuple, shared by its lines
 
     return {row.id: CoverLine(row.id, row.client_id, row.site_id, counts_at[row.site_id], row.product_id,
                               zones[counts_at[row.site_id]], family[counts_at[row.site_id], row.product_id],
-                              row.installed_on, bool(row.included_in_subscription), joined_from[row.site_id])
+                              row.installed_on, bool(row.included_in_subscription), joined_from[row.site_id],
+                              paths[counts_at[row.site_id], row.product_id])
             for row in lines}
 
 

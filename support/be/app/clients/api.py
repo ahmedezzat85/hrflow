@@ -1,7 +1,7 @@
 """What the clients module offers. Other modules import only this (tools/check_boundaries.py)."""
 from app.clients.changing import UnknownClient
-from app.clients.cover_lines import (CoverLine, PageStamp, archived_among, bought_through, cover_lines, lines_in_use,
-                                     page_stamp)
+from app.clients.cover_lines import (CoverLine, PageStamp, archived_among, bought_through, cover_lines, gone_among,
+                                     lines_in_use, page_stamp)
 from app.clients.distributor_routes import router as distributor_router
 from app.clients.guard import DayChanged, Line, set_guard, site_time_zones, site_zone
 from app.clients.import_save import add_client as import_client
@@ -27,8 +27,8 @@ from app.clients.similar import find_similar, find_similar_names
 __all__ = ["CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient",
            "MoveSite", "NamedClient", "PageStamp", "Place", "ProductRefused", "RecordChanged", "Seen", "UnknownClient",
            "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
-           "clients_named",
-           "cover_lines", "distributor_router", "find_clients", "find_similar", "find_similar_names", "ids_matching",
+           "clients_named", "cover_lines", "distributor_router", "find_clients", "find_similar",
+           "find_similar_names", "gone_among", "ids_matching",
            "import_client", "import_product", "import_site", "line_clients", "line_for", "lines_at",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
            "move_records", "page_stamp", "places", "product_router", "products_named", "record_router", "router",

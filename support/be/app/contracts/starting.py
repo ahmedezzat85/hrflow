@@ -173,16 +173,21 @@ def ask_again(db: Session, covers: dict[str, Entitlement], before: dict[str, int
 
 def cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
     """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back."""
-    last_day = renewal.covered_from - dt.timedelta(days=1)
     for grace in graces:
-        if _replaces(grace, line, renewal, renewal.covered_from):
-            grace.capped_on = last_day
+        if first := _replaces(grace, line, renewal, renewal.covered_from):
+            grace.capped_on = first - dt.timedelta(days=1)
 
 
-def _replaces(grace: Entitlement, line: clients.CoverLine, renewal: Entitlement, covered_from: dt.date) -> bool:
-    return (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
-            and (renewal.end_date is None or grace.start_date <= renewal.end_date)
-            and min(grace.end_date, grace.capped_on or dt.date.max) >= covered_from)
+def _replaces(grace: Entitlement, line: clients.CoverLine, renewal: Entitlement,
+              covered_from: dt.date) -> dt.date | None:
+    """The first day of the grace that the renewal replaces; None: none. Across joined sites (CON-12) a renewal counts
+    only from the day both are one place: days before it, and cover that ended before it, take nothing from a grace."""
+    if grace.client_product_id not in line.family or grace.grace_for_id == renewal.id:
+        return None
+    first = max(covered_from, line.shared_from(grace.client_product_id, renewal.client_product_id))
+    if renewal.end_date is not None and max(first, grace.start_date) > renewal.end_date:
+        return None
+    return first if min(grace.end_date, grace.capped_on or dt.date.max) >= first else None
 
 
 def grace_last_days(db: Session, graces: list[Entitlement],
@@ -206,7 +211,7 @@ def last_days_among(lines: dict[str, clients.CoverLine], active: list[Entitlemen
     last = {}
     for grace in graces:
         line = lines[grace.client_product_id]
-        ends = [first - dt.timedelta(days=1) for r, first in renewals
-                if r.client_product_id in line.family and _replaces(grace, line, r, first)]
+        ends = [day - dt.timedelta(days=1) for r, first in renewals
+                if r.client_product_id in line.family and (day := _replaces(grace, line, r, first))]
         last[grace.id] = min(grace.end_date, grace.capped_on or dt.date.max, *ends)
     return last
