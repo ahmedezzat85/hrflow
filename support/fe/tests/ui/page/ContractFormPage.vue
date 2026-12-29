@@ -17,6 +17,13 @@ const chosen = ref("");
     >
       New contract
     </button>
+    <button
+      type="button"
+      data-testid="forget"
+      @click="chosen = ''"
+    >
+      Forget
+    </button>
     <output data-testid="chosen">{{ chosen }}</output>
     <NewContract
       ref="form"

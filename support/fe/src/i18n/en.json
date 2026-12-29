@@ -723,6 +723,8 @@
     }
   },
   "newContract": {
+    "dropped": "Some of what you ticked can no longer be chosen, so it was unticked. Check the ticks.",
+    "tooMany": "A contract can have up to {most} lines, and {count} are ticked. Untick some, or make a second contract.",
     "title": "New contract",
     "step": "Step {step} of 5",
     "steps": "Steps",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The new contract form (CON-1d), in a window over the list: the client, then sites and products. Prices, dates, the
-// check and saving follow in the next part; until then nothing in the app opens this window.
+// check and saving follow in the next part; until then nothing in the app opens this window. What opens it must
+// show only with "contracts.agreement.write".
 import { computed, ref } from "vue";
 
 import ClientPicker from "@/clients/ClientPicker.vue";
@@ -9,7 +10,7 @@ import { t } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
 import AppIcon from "@/shared/AppIcon.vue";
 
-import { billedDefault, draftLines, newDraft, type Draft, type DraftLine } from "./newContract";
+import { billedDefault, draftLines, MOST_LINES, newDraft, type Draft, type DraftLine } from "./newContract";
 import NewContractProducts from "./NewContractProducts.vue";
 
 const emit = defineEmits<{
@@ -19,14 +20,24 @@ const emit = defineEmits<{
 const STEPS = ["client", "products", "prices", "dates", "check"] as const;
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
 const picker = ref<InstanceType<typeof ClientPicker> | null>(null);
+const products = ref<InstanceType<typeof NewContractProducts> | null>(null);
 const step = ref<1 | 2>(1);
+let visit = 0; // which time step 2 is shown: a late answer of an earlier one hands nothing on
 const draft = ref<Draft>(newDraft());
 const page = ref<ClientPage | null>(null); // the client as step 2 last read it
 const missing = ref(""); // why "Next" did not go on
 
 const subtitle = computed(() => t("newContract.step", { step: String(step.value) }));
 
+function back(): void {
+  visit += 1;
+  step.value = 1;
+  page.value = null;
+  missing.value = "";
+}
+
 async function open(): Promise<void> {
+  visit += 1;
   step.value = 1;
   draft.value = newDraft();
   page.value = null;
@@ -53,9 +64,17 @@ async function next(): Promise<void> {
     else if ((await picker.value?.finish()) ?? true) step.value = 2;
     return;
   }
-  if (!page.value) return;
+  if (!page.value || page.value.archived_at) return;
+  // The client and the cover are read once more: what was ticked may no longer stand.
+  const mine = visit;
+  if (!await products.value?.load() || mine !== visit || !page.value) return;
   const lines = draftLines(draft.value, page.value);
-  if (lines.some((line) => line.bought === "distributor" && !line.distributor_id)) {
+  if (lines.length > MOST_LINES) {
+    missing.value = t("newContract.tooMany", { most: String(MOST_LINES), count: String(lines.length) });
+    return;
+  }
+  if (lines.some((line) => line.bought === "distributor"
+    && (!line.distributor_id || line.distributor_id === page.value!.id))) {
     missing.value = t("newContract.needDistributor");
     return;
   }
@@ -112,6 +131,7 @@ async function next(): Promise<void> {
         </div>
         <NewContractProducts
           v-if="step === 2"
+          ref="products"
           v-model:draft="draft"
           v-model:page="page"
         />
@@ -131,7 +151,7 @@ async function next(): Promise<void> {
         v-if="step > 1"
         type="button"
         class="btn btn-outline mr-auto"
-        @click="step = 1; missing = ''"
+        @click="back"
       >
         {{ t("newContract.back") }}
       </button>
@@ -145,7 +165,7 @@ async function next(): Promise<void> {
       <button
         type="button"
         class="btn btn-fill"
-        :disabled="step === 2 && !page"
+        :disabled="step === 2 && (!page || !!page.archived_at)"
         @click="next"
       >
         {{ t(step === 1 ? "newContract.nextProducts" : "newContract.nextPrices") }}

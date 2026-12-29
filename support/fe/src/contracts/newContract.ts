@@ -42,13 +42,17 @@ export function draftLines(draft: Draft, client: ClientPage): DraftLine[] {
   });
 }
 
-/** Who pays unless staff say otherwise: the distributor the ticked products came through, else the client. When they
- *  came through different ones, nothing is filled in. */
+export const MOST_LINES = 200; // as the server takes (deal_routes.py)
+
+/** Who pays unless staff say otherwise: the distributor the ticked products came through, else the client. Nothing is
+ *  filled in when they came through different ones, or one of them is archived or the client itself. */
 export function billedDefault(draft: Draft, client: ClientPage): string | null {
   const payers = new Set(draftLines(draft, client).map((line) => {
     const has = client.products.find((one) => one.site_id === line.site_id && one.product_id === line.product_id);
-    if (has) return has.distributor?.id ?? client.id;
-    return line.distributor_id ?? client.id;
+    const seller: { id: string; archived?: boolean } | null = has ? has.distributor
+      : line.distributor_id ? draft.distributor : null;
+    if (!seller) return client.id;
+    return seller.archived || seller.id === client.id ? null : seller.id;
   }));
   if (payers.size === 0) return client.id;
   return payers.size === 1 ? [...payers][0]! : null;

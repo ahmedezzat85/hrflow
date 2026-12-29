@@ -31,17 +31,23 @@ const session = useSession();
 const mayChange = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const products = ref<Product[]>([]); // HRFlow's supported, active products
 const covered = ref<Clash[]>([]);
+const shown = ref<ClientPage | null>(null); // stays on screen while it is read again; `page` does not
 const failed = ref(false);
-const loading = ref(true);
+const dropped = ref(false); // a tick was taken away: it is covered by now, or can no longer be chosen
 const more = ref<string[]>([]); // sites showing the products the client does not use there
 const siteForm = ref<InstanceType<typeof SiteForm> | null>(null);
 const picker = ref<InstanceType<typeof DistributorPicker> | null>(null);
 let gone = false;
+let turn = 0; // only the latest read counts
 onBeforeUnmount(() => (gone = true));
 
-async function load(): Promise<void> {
+/** Reads the client, the products and the cover again. Until that has worked there is no `page`, so nothing can be
+ *  handed on from an older reading. True: the client is active and every tick still stands. */
+async function load(): Promise<boolean> {
+  const mine = ++turn;
+  let stands = false;
+  page.value = null;
   const client_id = draft.value.client!.id;
-  loading.value = true;
   failed.value = false;
   try {
     const [client, offered, taken] = await Promise.all([
@@ -50,51 +56,72 @@ async function load(): Promise<void> {
       api.GET("/api/agreements/cover",
         { params: { query: { client_id, start_date: draft.value.startsOn, end_date: draft.value.endsOn } } }),
     ]);
-    if (gone) return;
-    if (!client.data || !offered.data || !taken.data) failed.value = true;
+    if (gone || mine !== turn) return false;
+    if (!client.data || !offered.data || !taken.data) {
+      failed.value = true;
+      shown.value = null;
+    }
     else {
       products.value = offered.data.products.filter((product) => product.is_supported);
       covered.value = taken.data.covered;
-      // What was ticked and is covered by now is no longer part of the contract.
+      // A tick stays only for a line that can still be chosen: not covered, at a site that is there, and a product
+      // the client has there or one that can be added.
       const blocked = new Set(taken.data.covered.map((one) => lineKey(one.site_id, one.product_id)));
-      draft.value.ticked = draft.value.ticked.filter((key) => !blocked.has(key));
-      page.value = client.data;
+      const open = new Set(client.data.products.map((line) => lineKey(line.site_id, line.product_id)));
+      for (const site of mayChange.value ? client.data.sites : []) {
+        for (const product of products.value) open.add(lineKey(site.id, product.id));
+      }
+      const there = new Set(client.data.sites.map((site) => site.id));
+      const kept = draft.value.ticked.filter((key) => open.has(key) && !blocked.has(key)
+        && there.has(key.split("|")[0]!));
+      dropped.value = kept.length < draft.value.ticked.length;
+      draft.value.ticked = kept;
+      page.value = shown.value = client.data;
+      stands = !dropped.value && !client.data.archived_at;
     }
   } catch {
+    if (mine !== turn) return false;
     failed.value = true;
+    shown.value = null;
   }
-  loading.value = false;
+  return stands;
 }
 onMounted(load);
+defineExpose({ load });
 
-const empty = computed(() => page.value?.products.length === 0); // nothing yet: every product is offered
+// One answer about cover for every row, whether the client has the product yet or not.
+const coverOf = (key: string) => covered.value.filter((one) => lineKey(one.site_id, one.product_id) === key);
+
+const empty = computed(() => shown.value?.products.length === 0); // nothing yet: every product is offered
 const nameOf = (product: Product) => product.name.trim() || product.code;
 
 function rows(siteId: string): Row[] {
-  const client = page.value!;
+  const client = shown.value!;
   const used = client.products.filter((line) => line.site_id === siteId);
   const found: Row[] = used.map((line) => {
     const key = lineKey(siteId, line.product_id);
     return { key, name: line.product_name, added: false,
       note: line.distributor ? t("newContract.through", { name: line.distributor.name }) : boughtText(line.bought),
-      covered: covered.value.filter((one) => lineKey(one.site_id, one.product_id) === key) };
+      covered: coverOf(key) };
   });
   for (const product of mayChange.value ? products.value : []) {
     const key = lineKey(siteId, product.id);
-    const shown = empty.value || more.value.includes(siteId) || draft.value.ticked.includes(key);
-    if (shown && !used.some((line) => line.product_id === product.id)) {
-      found.push({ key, name: nameOf(product), note: empty.value ? "" : t("newContract.newHere"), covered: [], added: true });
+    const listed = empty.value || more.value.includes(siteId) || draft.value.ticked.includes(key);
+    if (listed && !used.some((line) => line.product_id === product.id)) {
+      found.push({ key, name: nameOf(product), note: empty.value ? "" : t("newContract.newHere"),
+        covered: coverOf(key), added: true });
     }
   }
   return found;
 }
-const sites = computed(() => (page.value?.sites ?? []).map((site) => ({
-  ...site, rows: rows(site.id), used: page.value!.products.some((line) => line.site_id === site.id),
+const sites = computed(() => (shown.value?.sites ?? []).map((site) => ({
+  ...site, rows: rows(site.id), used: shown.value!.products.some((line) => line.site_id === site.id),
   others: mayChange.value && !empty.value && !more.value.includes(site.id)
     && products.value.some((product) => !rows(site.id).some((row) => row.key === lineKey(site.id, product.id))),
 })));
 
 function tick(key: string, on: boolean): void {
+  dropped.value = false;
   draft.value.ticked = on ? [...draft.value.ticked, key] : draft.value.ticked.filter((one) => one !== key);
 }
 
@@ -108,19 +135,26 @@ const count = computed(() => draft.value.ticked.length);
     <h3 class="font-semibold text-ink-strong">
       {{ t("newContract.what") }}
     </h3>
-    <LoadingState v-if="loading" />
     <ErrorState
-      v-else-if="failed"
+      v-if="failed"
       @retry="load"
     />
+    <LoadingState v-else-if="!shown" />
     <p
-      v-else-if="page?.archived_at"
+      v-else-if="shown.archived_at"
       role="alert"
       class="mt-2 text-sm text-text"
     >
-      {{ t("clientSearch.isArchived", { name: page.name }) }}
+      {{ t("clientSearch.isArchived", { name: shown.name }) }}
     </p>
     <template v-else>
+      <p
+        v-if="dropped"
+        role="alert"
+        class="my-2 text-sm text-fv-area-danger-ink"
+      >
+        {{ t("newContract.dropped") }}
+      </p>
       <p class="mb-3 text-sm text-ink-muted">
         {{ empty
           ? t(mayChange ? "newContract.noProducts" : "newContract.noProductsReadOnly")
@@ -129,10 +163,10 @@ const count = computed(() => draft.value.ticked.length);
       <fieldset
         v-for="site in sites"
         :key="site.id"
-        class="mb-4"
+        class="mb-4 min-w-0"
         data-testid="contract-site"
       >
-        <legend class="mb-2 text-sm font-semibold text-ink-strong">
+        <legend class="mb-2 max-w-full text-sm font-semibold text-ink-strong wrap-anywhere">
           <bdi>{{ site.name }}</bdi>
           <span
             v-if="site.used"
@@ -153,11 +187,11 @@ const count = computed(() => draft.value.ticked.length);
             :disabled="row.covered.length > 0"
             @change="tick(row.key, ($event.target as HTMLInputElement).checked)"
           >
-          <span class="min-w-0">
-            <bdi class="block break-words font-semibold">{{ row.name }}</bdi>
+          <span class="min-w-0 wrap-anywhere">
+            <bdi class="block font-semibold">{{ row.name }}</bdi>
             <span
               v-if="row.note"
-              class="block break-words text-sm text-ink-muted"
+              class="block text-sm text-ink-muted"
             >{{ row.note }}</span>
             <span
               v-for="(clash, n) in row.covered"
@@ -169,7 +203,7 @@ const count = computed(() => draft.value.ticked.length);
         <button
           v-if="site.others"
           type="button"
-          class="btn btn-outline"
+          class="btn btn-outline max-w-full wrap-anywhere"
           @click="more = [...more, site.id]"
         >
           <AppIcon name="plus" />{{ t("newContract.addProduct", { site: site.name }) }}
@@ -200,7 +234,7 @@ const count = computed(() => draft.value.ticked.length);
         />
         <p
           v-if="draft.bought === 'distributor'"
-          class="mt-2 text-sm text-text"
+          class="mt-2 text-sm text-text wrap-anywhere"
         >
           <bdi v-if="draft.distributor">{{ draft.distributor.name }}</bdi>
           <button
@@ -227,13 +261,13 @@ const count = computed(() => draft.value.ticked.length);
       </p>
       <SiteForm
         ref="siteForm"
-        :client="page!"
-        @changed="page = $event"
+        :client="shown!"
+        @changed="load"
       />
       <DistributorPicker
         ref="picker"
-        :client="page!.id"
-        :text="page!.name"
+        :client="shown!.id"
+        :text="shown!.name"
         @choose="draft.distributor = { id: $event.id, name: $event.name }"
       />
     </template>
