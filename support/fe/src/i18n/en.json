@@ -1110,6 +1110,51 @@
     "fromNoEnd": "Covered from {from}, with no end date.",
     "fromUntil": "Covered from {from} until {date}."
   },
+  "imported": {
+    "heading": "Imported cover to answer",
+    "kind": {
+      "grace": "Grace period",
+      "free": "Free cover"
+    },
+    "oneLine": "1 line",
+    "lines": "{count} lines",
+    "askedBy": "{name} asked on {date}",
+    "askedOn": "Asked on {date}",
+    "answer": "Answer",
+    "answerFor": "Answer for {client}",
+    "title": "Answer the request",
+    "cover": "Cover asked for",
+    "from": "Cover from {from}",
+    "fromTo": "Cover from {from} to {to}",
+    "noDays": "Accepting gives no day of grace: other cover replaces it.",
+    "term": {
+      "kept": "Its term, {from} to {to}, is over: refusing keeps it in the history.",
+      "cancelled": "Its term, {from} to {to}: accepting starts it, refusing cancels it.",
+      "noChange": "Its term, {from} to {to}, is no longer waiting and does not change."
+    },
+    "outOfDate": "What was asked about has changed, so it can only be refused.",
+    "reason": "Reason for your answer",
+    "reasonNote": "Saved in the history with your name. Do not write patient information.",
+    "next": "What happens next",
+    "nextAccept": "Accept: the cover above starts, on the dates shown.",
+    "nextRefuse": "Refuse: the cover asked for is cancelled.",
+    "cancel": "Cancel",
+    "refuse": "Refuse",
+    "accept": "Accept",
+    "done": {
+      "accept": "Accepted for {client}.",
+      "refuse": "Refused for {client}."
+    },
+    "problem": {
+      "title": "Not saved",
+      "reasonNeeded": "Write the reason.",
+      "changed": "This changed while you were reading. Check it again, then answer.",
+      "refused": "It can no longer be answered this way. Check it again.",
+      "gone": "Someone else has answered it, or it is no longer waiting.",
+      "notAllowed": "You are not allowed to answer this.",
+      "failed": "Not saved. Try again."
+    }
+  },
   "waiting": {
     "text": "New cloud subscriptions. Work can already start. Oldest first.",
     "empty": "Nothing is waiting",
@@ -1226,6 +1271,58 @@
     "period": "Period",
     "mixed": "The cover is not the same on every line. Each line says its own.",
     "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
+    },
+  "release": {
+    "releases": "Releases",
+    "whole": "The whole contract",
+    "oneLine": "1 line",
+    "someLines": "{count} lines",
+    "where": "Lines and sites",
+    "starts": "Cover starts",
+    "ownDays": "Each line has its own day",
+    "lineFrom": "{site} · {product}: from {date}",
+    "needed": "Write the reason.",
+    "hint": "Saved in the history with your name. Do not write patient information.",
+    "now": {
+      "button": "Release cover early",
+      "added": "Release the added lines",
+      "title": "Release cover early",
+      "why": "Why release before payment?",
+      "next": "Each of these lines is covered from its day above. Payment is still expected.",
+      "send": "Release cover"
+    },
+    "ask": {
+      "button": "Ask for early release",
+      "title": "Ask for early release",
+      "why": "Why should cover start before payment?",
+      "next": "A manager answers, and you see the answer on this page. The lines asked for are not covered until then.",
+      "send": "Send request"
+    },
+    "answer": {
+      "button": "Answer",
+      "title": "Answer the request",
+      "why": "Reason for your answer",
+      "next": "Release: each of these lines is covered from its day above, and payment is still expected. Keep waiting: nothing changes, and your reason is shown.",
+      "send": "Release",
+      "keep": "Keep waiting"
+    },
+    "asked": "{name} asks for early release",
+    "managerAnswers": "A manager answers.",
+    "kept": "Not released yet",
+    "oneWaits": "1 line added later is not covered yet",
+    "waits": "{count} lines added later are not covered yet",
+    "outOfDate": "What was asked for has changed since. Releasing now releases all that waits today, and closes the request.",
+    "done": "Released",
+    "doneText": "Cover starts: {date}. Payment is still expected.",
+    "doneEach": "Each line is covered from its own day. Payment is still expected.",
+    "unread": "What waits for release could not be read.",
+    "again": "Try again",
+    "refused": {
+      "already_answered": "This request has already been answered.",
+      "request_is_out_of_date": "What was asked for has changed. Close this window and look again.",
+      "nothing_to_release": "Nothing waits for release any more.",
+      "already_asked": "Someone has already asked. Close this window to see it."
+    }
   },
   "freeYear": {
     "title": "Start the free year",
@@ -1274,8 +1371,5 @@
     "ownStarts": "These lines start on their own day:",
     "onDeal": "Already on this deal",
     "stale": "This deal was changed meanwhile. Close this window, check the page and open it again."
-  },
-  "release": {
-    "lineFrom": "{site} · {product}: from {date}"
   }
 }

@@ -18,6 +18,7 @@ import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
 import NewContract from "./NewContract.vue";
+import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
 
 const route = useRoute();
@@ -29,6 +30,7 @@ const stepForm = ref<InstanceType<typeof DealStep> | null>(null);
 const followUpForm = ref<InstanceType<typeof FollowUpForm> | null>(null);
 const dealForm = ref<InstanceType<typeof NewContract> | null>(null);
 const dealSaved = ref(false);
+const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
@@ -144,41 +146,51 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             <span class="md:hidden">{{ contract.number }} · </span>{{ subtitle }}
           </p>
         </div>
-        <div
-          v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
-          class="flex flex-wrap gap-2"
-          data-testid="deal-actions"
-        >
-          <template v-if="contract.status === 'proposed'">
-            <button
-              type="button"
-              class="btn btn-outline"
-              @click="stepForm?.open('lost')"
-            >
-              {{ t("dealStep.lost.button") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline"
-              @click="followUpForm?.open()"
-            >
-              {{ t("dealStep.edit.title") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-fill"
-              @click="stepForm?.open('agree')"
-            >
-              {{ t("dealStep.agree.button") }}
-            </button>
-          </template>
-          <button
-            v-else
-            type="button"
-            class="btn btn-outline"
-            @click="stepForm?.open('back')"
+        <div class="flex flex-wrap justify-end gap-2 empty:hidden">
+          <div
+            v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
+            class="flex flex-wrap gap-2"
+            data-testid="deal-actions"
           >
-            {{ t("dealStep.back.button") }}
+            <template v-if="contract.status === 'proposed'">
+              <button
+                type="button"
+                class="btn btn-outline"
+                @click="stepForm?.open('lost')"
+              >
+                {{ t("dealStep.lost.button") }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline"
+                @click="followUpForm?.open()"
+              >
+                {{ t("dealStep.edit.title") }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-fill"
+                @click="stepForm?.open('agree')"
+              >
+                {{ t("dealStep.agree.button") }}
+              </button>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="btn btn-outline"
+              @click="stepForm?.open('back')"
+            >
+              {{ t("dealStep.back.button") }}
+            </button>
+          </div>
+          <button
+            v-if="release?.headerAction"
+            type="button"
+            class="btn btn-fill"
+            @click="release.open()"
+          >
+            {{ release.headerAction.label }}
           </button>
         </div>
       </div>
@@ -203,6 +215,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
       >
         {{ t("editDeal.saved") }}
       </div>
+      <ReleaseActions
+        :key="`release-${contract.id}`"
+        ref="release"
+        class="mt-4"
+        :contract="contract"
+        :refresh="refresh"
+        @unread="state = 'error'"
+      />
 
       <CoverState
         class="mt-4"
