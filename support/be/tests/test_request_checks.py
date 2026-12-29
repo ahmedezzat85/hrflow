@@ -252,6 +252,8 @@ SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}/sla": 200,
     "/api/dashboard": 200,
     "/api/dashboard/contracts": 200,
+    "/api/desk/products": 200,
+    "/api/desk/products/{product_id}/releases": 404,  # no such product here
     "/api/agreements/clients": 200,
     "/api/grace": 403,  # these two need the release right, which the person here lacks
     "/api/manager-decisions": 403,
@@ -300,7 +302,8 @@ def test_no_get_route_writes_except_the_listed_sign_in_ones(app_engine, sign_in,
     writes = _writes(app_engine)
     signed_in = _browser(app)
     _sign_in(signed_in, hrflow, person=dict(MONA, permissions=[*MONA["permissions"], "contracts.client.read", "contracts.client.write",
-                                                  "contracts.agreement.read", "contracts.agreement.write"]))
+                                                  "contracts.agreement.read", "contracts.agreement.write",
+                                                  "desk.ticket.read"]))
     assert writes, "the sign-in callback writes the session: the detector must see it"
 
     routes = [r.path for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods
