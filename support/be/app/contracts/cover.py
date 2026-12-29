@@ -77,8 +77,10 @@ class DayChanged(Exception):
     is to be saved; the routes answer 409 "the day changed"."""
 
 
-def today_in(time_zone: str) -> dt.date:
-    return dt.datetime.now(ZoneInfo(time_zone)).date()
+def today_in(time_zone: str, at: dt.datetime | None = None) -> dt.date:
+    """The day in this zone, now or at the instant `at`: one request gives all its sites the same instant."""
+    zone = ZoneInfo(time_zone)
+    return (at.astimezone(zone) if at else dt.datetime.now(zone)).date()
 
 
 def includes(cover: Cover, work_kind: str) -> bool:

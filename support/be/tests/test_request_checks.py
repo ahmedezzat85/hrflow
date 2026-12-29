@@ -248,6 +248,8 @@ SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}/lines/suggestion": 422,  # the agreement here is not active
     "/api/agreements/{agreement_id}/release": 200,
     "/api/agreements/{agreement_id}/sla": 200,
+    "/api/dashboard": 200,
+    "/api/dashboard/contracts": 200,
     "/api/clients/added-last": 200,
     "/api/grace": 403,  # these two need the release right, which the person here lacks
     "/api/manager-decisions": 403,
@@ -273,6 +275,7 @@ QUERIES = {
     "/api/session/start": {"next": "/desk"},
     "/api/agreements/{agreement_id}/lines/suggestion": {"product_id": "x"},
     "/api/agreements/cover": {"client_id": "x", "start_date": "2027-01-01", "end_date": "2027-12-31"},
+    "/api/dashboard/contracts": {"show": "covered"},
 }
 
 
