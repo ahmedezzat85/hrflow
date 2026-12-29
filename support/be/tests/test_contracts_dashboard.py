@@ -150,6 +150,24 @@ def test_an_agreement_whose_dates_passed_while_it_waited_is_not_counted(officer,
     assert [row["number"] for row in rows] == [deal["number"]]  # the Agreed tab is as before
 
 
+def test_a_later_period_waits_behind_cover_that_awaits_approval(officer, manager, db, contract):  # noqa: F811
+    deal = contract(start=100, end=465)
+    db.rollback()
+    line = db.scalar(select(AgreementLine).where(AgreementLine.agreement_id == deal["id"]))
+    used = db.get(ClientProduct, line.client_product_id)
+    with audit.reason(db, "Made-up reason"):  # as an officer's import leaves an earlier term in grace
+        db.add(Entitlement(
+            id=str(uuid.uuid4()), client_product_id=used.id, site_id=used.site_id, product_id=used.product_id,
+            guard_site_id=used.site_id, kind="free", start_date=TODAY - 10 * DAY, end_date=TODAY + 50 * DAY,
+            status="pending_approval", created_by=OFFICER["public_id"]))
+        db.commit()
+    assert _numbers(_read(manager)) == (0, 1, 0)
+    [row] = _ok(manager.get("/api/dashboard/contracts", params={"show": "not_covered"}))["rows"]
+    assert (row["number"], row["cover"]["note"]) == (deal["number"], "waits_release")
+    _release(manager, deal)
+    assert _numbers(_read(manager))[1] == 0
+
+
 @pytest.mark.parametrize("order", (1, -1))
 def test_the_fewest_days_left_counts_where_two_sites_end_on_one_date(monkeypatch, db, order):  # noqa: F811
     def ends(site, days):

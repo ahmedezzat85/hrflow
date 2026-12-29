@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import cover
-from app.contracts.models import Agreement, AgreementLine
+from app.contracts.models import Agreement, AgreementLine, Entitlement
 from app.contracts.numbering import CAIRO
 
 TABS = ("proposed", "agreed", "active", "ended", "lost", "cancelled")  # also the order of the whole list
@@ -150,7 +150,7 @@ def _rows(db: Session, judged: _Judged, shown: list[Agreement]) -> list[Row]:
     """Reads and judges only what these rows still need."""
     lines, answers, standings = judged.lines, judged.answers, judged.standings
     lines.update(_lines(db, [a for a in shown if a.id not in lines]))
-    agreed = [a for a in shown if a.status == "agreed" and a.id not in answers]
+    agreed = [a for a in shown if a.status == "agreed"]
     answers.update(_answers(db, lines, agreed))
     places = clients.places(db, {line.client_product_id for a in shown for line in lines[a.id]})
     names = clients.client_names(db, [a.client_id for a in shown])
@@ -184,15 +184,27 @@ def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
     return Listed(counts, len(matching), _rows(db, judged, matching[:MOST_SHOWN]))
 
 
+def _releasable(db: Session, agreements: list[Agreement], at: dt.datetime) -> set[str]:
+    """Those of these contracts with waiting cover that has not ended at its site: what a release can still give. Asked
+    of the cover itself, because the answer for a place can put an import's pending approval before a later period."""
+    waiting = db.execute(
+        select(AgreementLine.agreement_id, Entitlement.client_product_id, Entitlement.end_date)
+        .join(Entitlement, Entitlement.agreement_line_id == AgreementLine.id)
+        .where(AgreementLine.agreement_id.in_([a.id for a in agreements]), AgreementLine.state == "live",
+               Entitlement.status == "waiting")).all()
+    places = clients.cover_lines(db, {line_id for _, line_id, _ in waiting})
+    return {agreement_id for agreement_id, line_id, end_date in waiting
+            if end_date >= cover.today_in(places[line_id].time_zone, at)}
+
+
 def _picked(db: Session, judged: _Judged, show: str, at: dt.datetime) -> list[Agreement]:
     """The one rule behind a dashboard number and its list."""
     if show == "not_covered":
         # Agreed and still waiting. One whose dates passed while it waited has nothing left to release.
         agreed = [a for a in judged.agreements if judged.status[a.id] == "agreed"]
-        judged.lines.update(_lines(db, agreed))
-        judged.answers.update(_answers(db, judged.lines, agreed, at))
-        return [a for a in agreed
-                if _standing(a, bool(judged.lines[a.id]), judged.answers[a.id]).state == "waiting"]
+        releasable = _releasable(db, agreed, at)
+        judged.standings.update({key: Standing("waiting", "waits_release") for key in releasable})
+        return [a for a in agreed if a.id in releasable]
     states = ("ending",) if show == "ending" else ("covered", "ending")
     return [a for a in judged.agreements
             if judged.status[a.id] == "active" and judged.standings[a.id].state in states]
