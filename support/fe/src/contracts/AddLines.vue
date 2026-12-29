@@ -18,7 +18,7 @@ import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import { dateText, type ContractPage } from "./contract";
-import { liveLines, sent } from "./dealSteps";
+import { sent } from "./dealSteps";
 import { amountText, cents, coveredText, type Bought, type Clash } from "./newContract";
 
 type Product = components["schemas"]["Product"];
@@ -377,7 +377,7 @@ defineExpose({ open });
             {{ suggested[row.product]!.amount === null
               ? t("addLines.noSuggestion", { days: String(suggested[row.product]!.days) })
               : t("addLines.suggested", { currency: suggested[row.product]!.currency,
-                amount: String(suggested[row.product]!.amount), days: String(suggested[row.product]!.days) }) }}
+                                          amount: String(suggested[row.product]!.amount), days: String(suggested[row.product]!.days) }) }}
           </p>
         </div>
         <div>
@@ -425,7 +425,7 @@ defineExpose({ open });
             {{ t("dealStep.next") }}
           </p>
           <p>{{ t("addLines.next") }}</p>
-          <p>{{ t("addLines.old", { count: String(liveLines(contract).length) }) }}</p>
+          <p>{{ t("addLines.old") }}</p>
         </div>
       </fieldset>
     </form>

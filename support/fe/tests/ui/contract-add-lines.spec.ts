@@ -91,7 +91,7 @@ test("a product is added with the suggested price, which can be changed", async 
 test("a new site goes with its lines, priced in its time zone", async ({ page }) => {
   const { sent, asked } = await open(page);
   await button(page).click();
-  await window_(page).getByRole("button", { name: "Site" }).click();
+  await window_(page).getByRole("combobox", { name: "Site", exact: true }).click();
   await page.getByRole("option", { name: "A new site" }).click();
   await window_(page).getByRole("checkbox", { name: /Example PACS/ }).check();
   await expect(window_(page).getByLabel(/^Price of/)).toHaveValue("23600.00");
@@ -125,6 +125,6 @@ test("changed by someone else: nothing more can be sent", async ({ page }) => {
 test("offered only on an active contract, to those who write contracts", async ({ page }) => {
   await open(page, { status: "agreed" });
   await expect(button(page)).toHaveCount(0);
-  await open(page, { role: "agent" });
+  await open(page, { role: "viewer" });
   await expect(button(page)).toHaveCount(0);
 });

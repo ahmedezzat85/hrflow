@@ -1357,7 +1357,7 @@
     "endsHint": "The contract ends on {date}. A line cannot end later.",
     "distributorNeeded": "Choose the distributor.",
     "next": "Each new line waits for its own release or payment.",
-    "old": "The {count} old lines, their dates and cover do not change.",
+    "old": "The lines already on the contract, their dates and cover do not change.",
     "send": "Add to contract",
     "dayChanged": "The day changed. Check the prices and save again.",
     "refused": {
