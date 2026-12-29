@@ -76,25 +76,25 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M4 | LAP-2 Remote access | M | - | Planned | | |
 | M4 | LAP-3 Failure tests | M | - | Planned | | |
 | M4 | LAP-4 Backups and alerts | S | - | Planned | | |
-| M5 | CON-1a Base for M5 | M | - | Planned | | |
-| M5 | CON-1b Deals and their rules | M | - | Planned | | |
-| M5 | CON-1c Contract list and page | M | 1 | Planned | | |
-| M5 | CON-1d New contract, step by step | M | 1 | Planned | | |
-| M5 | CON-2 Prices | S | - | Planned | | |
-| M5 | CON-3a Cover rules | M | - | Planned | | |
-| M5 | CON-3b Cover on the client's page | S | 1 | Planned | | |
-| M5 | CON-4 Add a site or product during the year | M | 1 | Planned | | |
-| M5 | CON-5a Early release and grace | M | 1 | Planned | | |
-| M5 | CON-5b End cover before its date | S | 1 | Planned | | |
-| M5 | CON-6 Renewals | M | 1 | Planned | | |
-| M5 | CON-7 SLA policies and support hours | M | 1 | Planned | | |
-| M5 | CON-8 Contracts dashboard | M | 1 | Planned | | |
-| M5 | CON-9a Read and check the spreadsheet | M | 1 | Planned | | |
-| M5 | CON-9b Import | M | 1 | Planned | | |
-| M5 | CON-10 Contract documents | S | 1 | Planned | | |
-| M5 | CON-11 Free first year | S | 1 | Planned | | |
-| M5 | CON-12 Move a duplicate client | M | 1 | Planned | | |
-| M5 | CON-13 Cover without a contract | M | 1 | Planned | | |
+| M5 | CON-1a Base for M5 | M | - | Merged | [#349](https://github.com/ahmedezzat85/hrflow/pull/349) | In the pull request descriptions |
+| M5 | CON-1b Deals and their rules | M | - | Merged | [#351](https://github.com/ahmedezzat85/hrflow/pull/351) | In the pull request descriptions |
+| M5 | CON-1c Contract list and page | M | 1 | Merged | [#353](https://github.com/ahmedezzat85/hrflow/pull/353), [#359](https://github.com/ahmedezzat85/hrflow/pull/359), [#384](https://github.com/ahmedezzat85/hrflow/pull/384), [#393](https://github.com/ahmedezzat85/hrflow/pull/393), [#396](https://github.com/ahmedezzat85/hrflow/pull/396), [#409](https://github.com/ahmedezzat85/hrflow/pull/409) | In the pull request descriptions |
+| M5 | CON-1d New contract, step by step | M | 1 | Merged | [#361](https://github.com/ahmedezzat85/hrflow/pull/361), [#382](https://github.com/ahmedezzat85/hrflow/pull/382), [#386](https://github.com/ahmedezzat85/hrflow/pull/386) | In the pull request descriptions |
+| M5 | CON-2 Prices | S | - | Merged | [#347](https://github.com/ahmedezzat85/hrflow/pull/347) | In the pull request descriptions |
+| M5 | CON-3a Cover rules | M | - | Merged | [#350](https://github.com/ahmedezzat85/hrflow/pull/350) | In the pull request descriptions |
+| M5 | CON-3b Cover on the client's page | S | 1 | Merged | [#356](https://github.com/ahmedezzat85/hrflow/pull/356) | In the pull request descriptions |
+| M5 | CON-4 Add a site or product during the year | M | 1 | Merged | [#372](https://github.com/ahmedezzat85/hrflow/pull/372), [#417](https://github.com/ahmedezzat85/hrflow/pull/417) | In the pull request descriptions |
+| M5 | CON-5a Early release and grace | M | 1 | Merged | [#362](https://github.com/ahmedezzat85/hrflow/pull/362), [#364](https://github.com/ahmedezzat85/hrflow/pull/364), [#369](https://github.com/ahmedezzat85/hrflow/pull/369), [#406](https://github.com/ahmedezzat85/hrflow/pull/406), [#415](https://github.com/ahmedezzat85/hrflow/pull/415), [#418](https://github.com/ahmedezzat85/hrflow/pull/418), [#419](https://github.com/ahmedezzat85/hrflow/pull/419) | In the pull request descriptions |
+| M5 | CON-5b End cover before its date | S | 1 | Merged | [#367](https://github.com/ahmedezzat85/hrflow/pull/367), [#369](https://github.com/ahmedezzat85/hrflow/pull/369), [#414](https://github.com/ahmedezzat85/hrflow/pull/414) | In the pull request descriptions |
+| M5 | CON-6 Renewals | M | 1 | Merged | [#374](https://github.com/ahmedezzat85/hrflow/pull/374), [#377](https://github.com/ahmedezzat85/hrflow/pull/377), [#410](https://github.com/ahmedezzat85/hrflow/pull/410), [#421](https://github.com/ahmedezzat85/hrflow/pull/421) | In the pull request descriptions |
+| M5 | CON-7 SLA policies and support hours | M | 1 | Merged | [#370](https://github.com/ahmedezzat85/hrflow/pull/370), [#405](https://github.com/ahmedezzat85/hrflow/pull/405), [#411](https://github.com/ahmedezzat85/hrflow/pull/411) | In the pull request descriptions |
+| M5 | CON-8 Contracts dashboard | M | 1 | Merged | [#373](https://github.com/ahmedezzat85/hrflow/pull/373), [#380](https://github.com/ahmedezzat85/hrflow/pull/380), [#397](https://github.com/ahmedezzat85/hrflow/pull/397) | In the pull request descriptions |
+| M5 | CON-9a Read and check the spreadsheet | M | 1 | Merged | [#348](https://github.com/ahmedezzat85/hrflow/pull/348), [#352](https://github.com/ahmedezzat85/hrflow/pull/352), [#358](https://github.com/ahmedezzat85/hrflow/pull/358), [#385](https://github.com/ahmedezzat85/hrflow/pull/385) | In the pull request descriptions |
+| M5 | CON-9b Import | M | 1 | Merged | [#365](https://github.com/ahmedezzat85/hrflow/pull/365), [#376](https://github.com/ahmedezzat85/hrflow/pull/376), [#391](https://github.com/ahmedezzat85/hrflow/pull/391), [#408](https://github.com/ahmedezzat85/hrflow/pull/408) | In the pull request descriptions |
+| M5 | CON-10 Contract documents | S | 1 | Merged | [#392](https://github.com/ahmedezzat85/hrflow/pull/392), [#395](https://github.com/ahmedezzat85/hrflow/pull/395) | In the pull request descriptions. Built; a file cannot be opened until it is checked (the scanner choice stays open) |
+| M5 | CON-11 Free first year | S | 1 | Merged | [#368](https://github.com/ahmedezzat85/hrflow/pull/368), [#402](https://github.com/ahmedezzat85/hrflow/pull/402) | In the pull request descriptions |
+| M5 | CON-12 Move a duplicate client | M | 1 | Merged | [#371](https://github.com/ahmedezzat85/hrflow/pull/371), [#375](https://github.com/ahmedezzat85/hrflow/pull/375), [#378](https://github.com/ahmedezzat85/hrflow/pull/378), [#383](https://github.com/ahmedezzat85/hrflow/pull/383) | In the pull request descriptions |
+| M5 | CON-13 Cover without a contract | M | 1 | Merged | [#360](https://github.com/ahmedezzat85/hrflow/pull/360), [#381](https://github.com/ahmedezzat85/hrflow/pull/381), [#387](https://github.com/ahmedezzat85/hrflow/pull/387) | In the pull request descriptions |
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
@@ -158,8 +158,8 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 3.2 | Good | 2026-12-28 | "3.0 and 3.2 look good" |
 | M3 demo | Good | 2026-12-29 | "Demo accepted" |
 | 5.1 | Good | 2026-12-29 | "I tested and accepted it for now." A closer look at some text and a few small things comes later; none block |
-| 5.2 | Planned | | |
-| M5 demo | Planned | | |
+| 5.2 | Ready for you | 2026-12-29 | Waiting. It is covered by the M5 demo |
+| M5 demo | Ready for you | 2026-12-29 | Waiting for the owner |
 | 6.1 | Planned | | |
 | M6 demo | Planned | | |
 | 8.1 | Planned | | |
@@ -180,3 +180,15 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 ## Notes for M3
 
 - The detailed plans and the owner's four decisions (D-080) are in [m3-story-plans.md](m3-story-plans.md). Some screens are not drawn yet (section 5).
+
+## Notes for M5
+
+- All M5 stories are merged; none is Accepted. The final demo (the [story plan](m5-story-plans.md), section 8) is waiting for the owner.
+- CON-10: the virus scanner choice stays open and does not block (owner, 2026-12-29). A file cannot be opened until it is checked.
+
+Screen follow-ups for later (none blocks the demo):
+
+- Renewal: "Save as agreed" does not keep the chosen Owner; the contract shows "Not set".
+- Renewals on a phone: the card reads "EGP 12,000before tax" (a space is missing).
+- Early release band: a space is missing before "A manager answers."
+- After a new deal is marked as agreed, the "Deal saved" and "Marked as agreed" messages stack.

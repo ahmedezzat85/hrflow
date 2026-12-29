@@ -1,6 +1,6 @@
 # M5 story plans: contracts and cover
 
-**Status:** Written December 28, 2026. The owner accepted the five decisions in section 1 the same day (D-084). No M5 code is written. Coding starts after M3 is accepted and the owner gives the go-ahead.
+**Status:** Written December 28, 2026. The owner accepted the five decisions in section 1 the same day (D-084). All M5 stories are merged; progress is in [implementation-status.md](implementation-status.md).
 **Read first:** [architecture-plan.md](architecture-plan.md) (section 4 and "Clients, products and payers"), [implementation-plan.md](implementation-plan.md) (M5), [M5 screens](mocks/round-1/m5-screens.md) (approved December 28, 2026, D-087).
 
 This page splits the 13 M5 stories into 19 small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
@@ -119,7 +119,7 @@ Answers of the owner:
 
 - **A line with cover is locked:** its product and site cannot change, and it cannot be removed while cover runs or is booked.
 - **Currencies:** EGP (filled in) and USD. The list is in `app/contracts/money.py`; the database checks only the form, so another currency needs no migration.
-- **No virus scanner.** CON-10 is on hold until the owner decides what replaces it. No file can be opened without a scan.
+- **Virus scanner:** the choice stays open and does not block M5 (December 29, 2026). CON-10 is built; a file cannot be opened until it is checked.
 
 Defaults until the owner says otherwise:
 
@@ -220,7 +220,7 @@ For the tests of CON-12: a joined subscription product that is missing on the de
 
 ### CON-10 Contract documents (S)
 
-**On hold** (owner, December 28, 2026): there will be no virus scanner, and what replaces it is not decided.
+**Built.** The virus scanner choice stays open and does not block (owner, December 29, 2026). A file cannot be opened until it is checked.
 
 - **Delivers:** the signed file on the contract page, and in the form of CON-1d.
 - **Rules:** uses the file storage of BASE-5. PDF only, up to 20 MB; the accepted screen says 4 MB, which is too small for a scanned contract. Replacing a file keeps the earlier one, shown under "Earlier versions" with date and person. The form asks to check that no patient information is in the file.
