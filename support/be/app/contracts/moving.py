@@ -278,7 +278,7 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
         clients.move_records(db, duplicate_id, right_id, days)
         # Both sides now count at one place: cover there replaces grace from now, and a grace that waits for a manager
         # and gets shorter is asked again.
-        cap_graces(db, set(moved), given_before=dict(days.values()))
+        cap_graces(db, set(moved))
     if days != _days(right, joins):  # midnight passed at a site while saving: nothing is committed yet
         raise DayChanged
     return right_id

@@ -1,14 +1,13 @@
 """CON-9b: answering what an import left waiting, through the API. Made-up clients and products only."""
 import datetime as dt
 import uuid
-from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import event, select
 from sqlalchemy.engine import Engine
 
 from app.clients.models import Client, ClientProduct, ClientSite
-from app.contracts import answering, cover, decisions
+from app.contracts import answering, cover, decisions, moving, starting
 from app.contracts.models import Agreement, Entitlement, Event, ManagerRequest
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import client, products  # noqa: F401  (fixtures)
@@ -550,7 +549,14 @@ def _the_grace(db) -> Entitlement:  # noqa: F811
     return db.scalars(select(Entitlement).where(Entitlement.kind == "grace")).one()
 
 
-def test_a_join_keeps_the_shorter_grace_it_lists(db, app, hrflow, officer, manager, pacs, client):  # noqa: F811
+@pytest.fixture()
+def joined_on(monkeypatch):
+    """A move joins sites on this day, whatever the clock says."""
+    monkeypatch.setattr(moving, "today_in", lambda _zone: dt.date(2026, 12, 29))
+
+
+def test_a_join_keeps_the_shorter_grace_it_lists(db, app, hrflow, officer, manager, pacs, client,  # noqa: F811
+                                                 joined_on):
     renewal = _renewal(db, _right_line(db, client, pacs), dt.date(2026, 12, 29))
     _old, new = _joined(db, app, hrflow, officer, manager, client, _grace())
     assert [line["end_date"] for line in new["lines"]] == ["2026-12-28"] and not new["out_of_date"]
@@ -576,19 +582,27 @@ def test_an_answer_on_another_last_day_of_grace_is_not_taken(db, officer, manage
     assert _send(manager, listed, how).status_code == 200
 
 
-def test_a_join_leaves_the_days_of_a_grace_already_given(db, app, hrflow, officer, manager, pacs,  # noqa: F811
-                                                         client):  # noqa: F811
-    _renewal(db, _right_line(db, client, pacs), dt.date(2026, 1, 1))
-
+@pytest.mark.parametrize("start,end,last", (
+    (dt.date(2026, 1, 1), None, dt.date(2026, 12, 28)),  # running all along: replaces only from the day of joining
+    (dt.date(2026, 1, 1), dt.date(2026, 12, 20), None),  # over before the sites were one
+    (dt.date(2026, 12, 12), None, dt.date(2026, 12, 28)),
+))
+def test_cover_of_the_other_site_takes_no_day_of_grace_before_the_join(db, app, hrflow, officer,  # noqa: F811
+                                                                       manager, pacs, client,  # noqa: F811
+                                                                       joined_on, start, end, last):
+    renewal = _renewal(db, _right_line(db, client, pacs), start)
+    renewal.end_date = end
+    db.commit()
     _import(officer, _grace())
     [request] = _waiting(manager)
+    assert _send(manager, request, "accept").status_code == 200  # given while the sites were two
     duplicate = db.get(Client, request["client_id"])
     [theirs] = db.scalars(select(ClientSite.id).where(ClientSite.client_id == duplicate.id)).all()
-    assert _send(manager, request, "accept").status_code == 200
     db.get(ClientSite, client.main_site).name = "Head office"
     db.commit()
     mover = _signed_in(app, hrflow, MOVER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13d"})
     _ok(_move(mover, duplicate, client, [(theirs, client.main_site)]))
-    yesterday = dt.datetime.now(ZoneInfo("Africa/Cairo")).date() - dt.timedelta(days=1)
-    end = dt.date(2026, 12, 30)
-    assert _the_grace(db).capped_on == (yesterday if yesterday <= end else None)
+    assert _the_grace(db).capped_on == last
+    starting.cap_graces(db, [_the_grace(db).client_product_id])  # any later look gives the same
+    db.commit()
+    assert _the_grace(db).capped_on == last
