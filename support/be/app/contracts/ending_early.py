@@ -20,13 +20,12 @@ from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
 from app.clients import api as clients
 from app.contracts import changes, deals, events
-from app.contracts.cover import today_in
+from app.contracts.cover import DayChanged, today_in
 from app.contracts.models import Agreement, AgreementLine, Entitlement, ManagerRequest, ManagerRequestTarget
 
 RUNNING = ("agreed", "active")
@@ -88,7 +87,9 @@ def _lines(db: Session, agreement_id: str, *, lock: bool = False) -> list[_Line]
         graces_wanted = graces_wanted.with_for_update().execution_options(populate_existing=True)
     graces = {grace.grace_for_id: grace for grace in db.scalars(graces_wanted)}
     places = clients.cover_lines(db, {cover.client_product_id for _, cover in rows})
-    return [_Line(line, places[cover.client_product_id], today_in(places[cover.client_product_id].time_zone), cover,
+    # Each zone's day is read once: two lines of one zone must not be judged on different days.
+    days = {zone: today_in(zone) for zone in {place.time_zone for place in places.values()}}
+    return [_Line(line, places[cover.client_product_id], days[places[cover.client_product_id].time_zone], cover,
                   graces.get(cover.id)) for line, cover in rows]
 
 
@@ -209,8 +210,8 @@ def _apply(db: Session, agreement: Agreement, chosen: list[_Line], every: list[_
             "lines": [_record(f, places[f.cover.client_product_id], *before[f.cover.id]) for f in changed]})
     # The last thing before the caller saves, the event written too: the day all was decided by must still be that day.
     # Raising here makes the caller roll the whole transaction back.
-    if any(today_in(found.place.time_zone) != found.today for found in every):
-        raise StaleDataError("the day changed while this was being saved")
+    if any(today_in(zone) != day for zone, day in {(found.place.time_zone, found.today) for found in every}):
+        raise DayChanged
 
 
 def end_early(db: Session, agreement_id: str, version: int, last_day: dt.date, reason: str,

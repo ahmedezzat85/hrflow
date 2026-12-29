@@ -116,6 +116,33 @@ def test_grace_is_offered_only_from_30_days_before_the_end_until_30_days_after(m
     _ok(_give(manager, seen, end + dt.timedelta(days=30)))
 
 
+def test_a_day_that_turns_over_while_saving_gives_no_grace(manager, db, covered, site_date, monkeypatch):  # noqa: F811
+    offered = _grace(manager, covered())["covers"]
+    events_before = _count(db, Event)
+    today = [TODAY]
+    monkeypatch.setattr(grace, "today_in", lambda zone: today[0])
+
+    def midnight(*_):
+        today[0] = day(1)
+
+    event.listen(Event, "before_insert", midnight)  # the last thing written
+    try:
+        response = _give(manager, offered, day(20))
+        assert (response.status_code, response.json()) == (409, {"detail": "the day changed"})
+    finally:
+        event.remove(Event, "before_insert", midnight)
+    assert _given(db) == [] and _count(db, Event) == events_before
+
+
+def test_two_covers_of_one_zone_are_judged_on_one_day(manager, db, covered, monkeypatch):  # noqa: F811
+    offered = _grace(manager, covered("A", "B"))["covers"]
+    looks = iter([TODAY])  # midnight passes right after the first look
+    monkeypatch.setattr(grace, "today_in", lambda zone: next(looks, day(1)))
+    response = _give(manager, offered, day(20))
+    assert (response.status_code, response.json()) == (409, {"detail": "the day changed"})
+    assert _given(db) == []
+
+
 def test_grace_is_given_once_and_a_second_press_saves_nothing_more(manager, db, covered):  # noqa: F811
     deal = covered()
     offered = _grace(manager, deal)["covers"]

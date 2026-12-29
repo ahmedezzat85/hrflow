@@ -72,6 +72,11 @@ class Cover:
         return min(self.row.end_date or dt.date.max, self.row.capped_on or dt.date.max)
 
 
+class DayChanged(Exception):
+    """Midnight passed at a site between checking the dates and saving: what was allowed may not be any more. Nothing
+    is to be saved; the routes answer 409 "the day changed"."""
+
+
 def today_in(time_zone: str) -> dt.date:
     return dt.datetime.now(ZoneInfo(time_zone)).date()
 

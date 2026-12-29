@@ -215,7 +215,7 @@ def test_what_is_over_is_neither_offered_nor_touched(manager, db, contract, site
 def test_a_day_that_turns_over_while_saving_refuses_all_of_it(manager, db, running, monkeypatch, path,  # noqa: F811
                                                               when):
     tomorrow = TODAY + dt.timedelta(days=1)
-    deal = running(start=tomorrow)  # released, starts tomorrow
+    deal = running("A", "B", start=tomorrow)  # released, starts tomorrow; two lines of one zone
     body = {"version": _ending(manager, deal)["version"], "reason": "At midnight"}
     if path == "end":
         body["last_day"] = str(TODAY)
@@ -230,12 +230,13 @@ def test_a_day_that_turns_over_while_saving_refuses_all_of_it(manager, db, runni
     if when == "as the event is written":
         event.listen(Event, "before_insert", midnight)
     try:
-        assert manager.post(f"/api/agreements/{deal['id']}/{path}", json=body).status_code == 409
+        response = manager.post(f"/api/agreements/{deal['id']}/{path}", json=body)
+        assert (response.status_code, response.json()) == (409, {"detail": "the day changed"})
     finally:
         if event.contains(Event, "before_insert", midnight):
             event.remove(Event, "before_insert", midnight)
-    [cover] = _covers(db, deal)
-    assert (cover.status, cover.end_date, _agreement(db, deal).status) == ("active", END, "active")
+    assert [(c.status, c.end_date) for c in _covers(db, deal)] == [("active", END)] * 2
+    assert _agreement(db, deal).status == "active"
     assert _count(db, Event, Event.kind.in_(("cover_ended", "contract_cancelled"))) == 0
 
 

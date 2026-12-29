@@ -19,13 +19,12 @@ from dataclasses import dataclass
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.exc import StaleDataError
 
 from platform_kit import context
 
 from app.clients import api as clients
 from app.contracts import changes, deals, events
-from app.contracts.cover import today_in
+from app.contracts.cover import DayChanged, today_in
 from app.contracts.listing import ENDING_DAYS
 from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event
 from app.service.people import names_of
@@ -198,7 +197,9 @@ def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> No
             raise ChangedCover(source.id)
     in_use = set(clients.lines_in_use(db, client_id))
     lines = clients.cover_lines(db, {source.client_product_id for source in sources})
-    today = {source.id: today_in(lines[source.client_product_id].time_zone) for source in sources}
+    # Each zone's day is read once: two covers of one zone must not be judged on different days.
+    days = {zone: today_in(zone) for zone in {lines[source.client_product_id].time_zone for source in sources}}
+    today = {source.id: days[lines[source.client_product_id].time_zone] for source in sources}
     if not all(source.client_product_id in in_use and _can_have_grace(source, today[source.id]) for source in sources):
         raise deals.Refused("no grace for this cover")
     if len({source.end_date for source in sources}) != 1:
@@ -230,6 +231,9 @@ def give(db: Session, wanted: dict[str, int], until: dt.date, reason: str) -> No
             start_date=start, end_date=until, covered_from=start, status="active",
             created_by=context.current_actor().person_id))
     _record(db, client_id, contracts.pop(), sources, graces, until, why)
+    # Midnight may pass between looking and writing: checked after the whole decision, its event included, is written.
+    if any(today_in(zone) != day for zone, day in days.items()):
+        raise DayChanged
 
 
 def _record(db: Session, client_id: str, contract: tuple[str, str] | None, sources: list[Entitlement],
