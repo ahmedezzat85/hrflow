@@ -45,6 +45,52 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     expect(result.charge.variance_amount).toBe(30);
   });
 
+  const receipt = { name: 'slack-receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 receipt') };
+  const chargeThree = (page) => page.evaluate(() => {
+    const c = FinanceMockState.subscriptionCharges.find((x) => x.id === 3);
+    return { status: c.status, proof: c.proof_status, files: (c.attachments || []).map((a) => a.file_name) };
+  });
+
+  test('the settle dialog attaches an optional receipt in the same step', async ({ page }) => {
+    const missingBefore = Number(await page.locator('#subChgCountProofs').textContent());
+    await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+    await page.selectOption('#subSettleMode', 'already_paid_bill');
+    await page.setInputFiles('#subSettleFile', receipt);
+    await page.click('#subSettleSaveBtn');
+    await expect(page.locator('#subSettleModal')).not.toBeVisible();
+    await expect(page.locator('#subChgCountExpected')).toHaveText('0');
+    await expect(page.locator('#subChgCountProofs')).toHaveText(String(missingBefore - 1));
+    expect(await chargeThree(page)).toEqual({ status: 'settled', proof: 'attached', files: ['slack-receipt.pdf'] });
+  });
+
+  test('settling without a file still works, and a file picked then cancelled is not kept', async ({ page }) => {
+    await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+    await page.setInputFiles('#subSettleFile', receipt);
+    await page.click('#subSettleModal button:has-text("Cancel")');
+    await expect(page.locator('#subSettleModal')).not.toBeVisible();
+    await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+    await expect(page.locator('#subSettleModal')).toBeVisible();
+    expect(await page.locator('#subSettleFile').evaluate((el) => el.files.length)).toBe(0);
+    await page.selectOption('#subSettleMode', 'already_paid_bill');
+    await page.click('#subSettleSaveBtn');
+    await expect(page.locator('#subSettleModal')).not.toBeVisible();
+    expect(await chargeThree(page)).toEqual({ status: 'settled', proof: 'pending', files: [] });
+  });
+
+  test('a failed upload keeps the charge settled and offers the proof dialog again', async ({ page }) => {
+    await page.evaluate(() => { FinanceApi.uploadSubscriptionChargeProof = async () => { throw new Error('storage is down'); }; });
+    await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+    await page.selectOption('#subSettleMode', 'already_paid_bill');
+    await page.setInputFiles('#subSettleFile', receipt);
+    await page.click('#subSettleSaveBtn');
+    await expect(page.locator('#subProofModal')).toBeVisible();
+    await expect(page.locator('#subProofChargeId')).toHaveValue('3');
+    await expect(page.locator('#subSettleModal')).not.toBeVisible();
+    await expect(page.locator('#subChgCountExpected')).toHaveText('0');
+    expect((await chargeThree(page)).status).toBe('settled');
+    await page.click('#subProofModal button:has-text("Cancel")');
+  });
+
   test('proofs missing are listed, never block, and can be marked unavailable with a reason', async ({ page }) => {
     await page.click('#financeSubChargePills [data-filter="proofs_missing"]');
     const rows = page.locator('#financeSubChargesBody tr');

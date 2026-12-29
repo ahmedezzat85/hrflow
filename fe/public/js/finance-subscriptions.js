@@ -658,6 +658,11 @@ async function openSubscriptionSettleModal(chargeId) {
   document.getElementById("subSettleMode").value = "link_ledger";
   document.getElementById("subSettleAmount").value = c.expected_amount != null ? c.expected_amount : c.amount;
   document.getElementById("subSettleVarianceReason").value = "";
+  document.getElementById("subSettleFile").value = "";
+  const attached = (c.attachments || []).length;
+  const fileNote = document.getElementById("subSettleFileNote");
+  fileNote.textContent = attached ? `${attached} ${attached === 1 ? "file is" : "files are"} already attached to this charge. A new file is added to ${attached === 1 ? "it" : "them"}.` : "";
+  fileNote.style.display = attached ? "" : "none";
   if (!FinanceState.accounts || !FinanceState.accounts.length) FinanceState.accounts = await FinanceApi.getAccounts();
   const esc = FinanceUI.esc;
   const accounts = (FinanceState.accounts || []).filter((a) => a.is_active && a.currency === c.currency);
@@ -697,13 +702,28 @@ async function saveSubscriptionSettle() {
     const amt = document.getElementById("subSettleAmount").value;
     if (amt) payload.amount = parseFloat(amt);
   }
+  const file = document.getElementById("subSettleFile").files[0];
   const btn = document.getElementById("subSettleSaveBtn");
   if (btn) btn.disabled = true;
   try {
     await FinanceApi.settleSubscriptionCharge(id, payload);
-    toast("Charge settled.", "fa-solid fa-circle-check");
+    // The charge is settled from here on: a failed upload must not read as a failed settlement, nor invite a second one
+    let uploadError = null;
+    if (file) {
+      try {
+        await FinanceApi.uploadSubscriptionChargeProof(id, file);
+      } catch (err) {
+        uploadError = err;
+      }
+    }
     closeModal("subSettleModal");
     await loadFinanceSubscriptions();
+    if (uploadError) {
+      openSubscriptionProofModal(id);
+      toast(`The charge is settled, but the file was not attached: ${uploadError.message || "upload failed"}. Try attaching it again here.`, "fa-solid fa-triangle-exclamation");
+    } else {
+      toast(file ? "Charge settled and file attached." : "Charge settled.", "fa-solid fa-circle-check");
+    }
   } catch (err) {
     toast(err.message || "Could not settle the charge", "fa-solid fa-triangle-exclamation");
   } finally {
