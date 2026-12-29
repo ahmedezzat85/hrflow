@@ -1110,6 +1110,51 @@
     "fromNoEnd": "Covered from {from}, with no end date.",
     "fromUntil": "Covered from {from} until {date}."
   },
+  "imported": {
+    "heading": "Imported cover to answer",
+    "kind": {
+      "grace": "Grace period",
+      "free": "Free cover"
+    },
+    "oneLine": "1 line",
+    "lines": "{count} lines",
+    "askedBy": "{name} asked on {date}",
+    "askedOn": "Asked on {date}",
+    "answer": "Answer",
+    "answerFor": "Answer for {client}",
+    "title": "Answer the request",
+    "cover": "Cover asked for",
+    "from": "Cover from {from}",
+    "fromTo": "Cover from {from} to {to}",
+    "noDays": "Accepting gives no day of grace: other cover replaces it.",
+    "term": {
+      "kept": "Its term, {from} to {to}, is over: refusing keeps it in the history.",
+      "cancelled": "Its term, {from} to {to}: accepting starts it, refusing cancels it.",
+      "noChange": "Its term, {from} to {to}, is no longer waiting and does not change."
+    },
+    "outOfDate": "What was asked about has changed, so it can only be refused.",
+    "reason": "Reason for your answer",
+    "reasonNote": "Saved in the history with your name. Do not write patient information.",
+    "next": "What happens next",
+    "nextAccept": "Accept: the cover above starts, on the dates shown.",
+    "nextRefuse": "Refuse: the cover asked for is cancelled.",
+    "cancel": "Cancel",
+    "refuse": "Refuse",
+    "accept": "Accept",
+    "done": {
+      "accept": "Accepted for {client}.",
+      "refuse": "Refused for {client}."
+    },
+    "problem": {
+      "title": "Not saved",
+      "reasonNeeded": "Write the reason.",
+      "changed": "This changed while you were reading. Check it again, then answer.",
+      "refused": "It can no longer be answered this way. Check it again.",
+      "gone": "Someone else has answered it, or it is no longer waiting.",
+      "notAllowed": "You are not allowed to answer this.",
+      "failed": "Not saved. Try again."
+    }
+  },
   "waiting": {
     "text": "New cloud subscriptions. Work can already start. Oldest first.",
     "empty": "Nothing is waiting",
