@@ -87,22 +87,37 @@ const rows = computed(() => {
   return all.map((row) => ({ ...row, covered: newSite.value ? [] : (covered.value ?? []).filter((clash) =>
     clash.site_id === siteId.value && clash.product_id === row.product) }));
 });
-const chosen = computed(() => rows.value.filter((row) => ticked.value.includes(row.product) && !row.covered.length));
+// Every ticked line: one found to be covered stays, and stops the save until the person unticks it or changes the date.
+const chosen = computed(() => rows.value.filter((row) => ticked.value.includes(row.product)));
+const clashing = computed(() => chosen.value.some((row) => row.covered.length > 0));
 const anyNew = computed(() => chosen.value.some((row) => !has(row.product)));
 const boughtOptions = (["direct", "distributor", "not_set"] as const).map((value) => ({ value, label: boughtText(value) }));
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+/** Today where the site is: the day a new line starts there, as the server judges it. */
+const todayAt = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
+const coverFailed = ref(false);
+let checking = 0; // only the latest answer counts
+
+/** What already covers the site's products from the day a new line would start there to the chosen end. */
 async function readCover(): Promise<void> {
-  const mine = opening;
-  const end = ends.value;
-  const start = [today(), props.contract.start_date ?? ""].sort().at(-1)!;
+  const mine = ++checking;
   covered.value = null;
-  if (!end || end < start) return;
+  coverFailed.value = false;
+  if (!client.value || !ends.value) return;
+  if (newSite.value) {
+    covered.value = [];
+    return;
+  }
+  const site = sites.value.find((one) => one.id === siteId.value)!;
+  const start = [todayAt(site.time_zone), props.contract.start_date ?? ""].sort().at(-1)!;
+  if (ends.value < start) return;
   const { data } = await api.GET("/api/agreements/cover",
-    { params: { query: { client_id: props.contract.client_id, start_date: start, end_date: end } } })
+    { params: { query: { client_id: props.contract.client_id, start_date: start, end_date: ends.value } } })
     .catch(() => ({ data: undefined }));
-  if (mine === opening && end === ends.value && data) covered.value = data.covered;
+  if (mine !== checking) return;
+  if (data) covered.value = data.covered;
+  else coverFailed.value = true;
 }
 
 /** Asks the server for the first day and the price of each ticked line, as the site and end date are now. */
@@ -126,8 +141,7 @@ async function suggest(): Promise<void> {
     if (!typed.value.has(product)) prices.value[product] = data.amount === null ? "" : String(data.amount);
   }));
 }
-watch([siteId, zone, ends], () => { problem.value = ""; void suggest(); });
-watch(ends, () => void readCover());
+watch([siteId, zone, ends], () => { problem.value = ""; void suggest(); void readCover(); });
 
 function choose(site: string): void {
   siteId.value = site;
@@ -149,6 +163,8 @@ async function open(): Promise<void> {
   version.value = props.contract.version;
   client.value = null;
   covered.value = null;
+  checking += 1;
+  coverFailed.value = false;
   ticked.value = [];
   typed.value = new Set();
   prices.value = {};
@@ -183,7 +199,7 @@ const money = (value: string) => {
   const found = cents(value);
   return found === null ? null : amountText(found);
 };
-const ready = computed(() => !!client.value && chosen.value.length > 0
+const ready = computed(() => !!client.value && covered.value !== null && !clashing.value && chosen.value.length > 0
   && chosen.value.every((row) => suggested.value[row.product] && money(prices.value[row.product] ?? "") !== null));
 
 function clashText(clashes: Clash[]): string {
@@ -331,14 +347,14 @@ defineExpose({ open });
           >
             <label
               :class="['flex items-start gap-3 rounded-lg border p-3 wrap-anywhere',
-                       ticked.includes(row.product) && !row.covered.length ? 'border-accent bg-accent-soft' : 'border-fv-line',
+                       ticked.includes(row.product) ? 'border-accent bg-accent-soft' : 'border-fv-line',
                        row.covered.length ? 'text-ink-muted' : 'cursor-pointer']"
             >
               <input
                 type="checkbox"
                 class="mt-1"
-                :checked="ticked.includes(row.product) && !row.covered.length"
-                :disabled="row.covered.length > 0"
+                :checked="ticked.includes(row.product)"
+                :disabled="row.covered.length > 0 && !ticked.includes(row.product)"
                 @change="tick(row.product, ($event.target as HTMLInputElement).checked)"
               >
               <span class="min-w-0">
@@ -352,6 +368,27 @@ defineExpose({ open });
             </label>
           </li>
         </ul>
+        <p
+          v-if="clashing"
+          role="alert"
+          class="text-sm text-danger"
+        >
+          {{ t("addLines.clashing") }}
+        </p>
+        <p
+          v-if="coverFailed"
+          role="alert"
+          class="text-sm text-danger"
+        >
+          {{ t("addLines.coverFailed") }}
+          <button
+            type="button"
+            class="link ml-2"
+            @click="readCover()"
+          >
+            {{ t("states.retry") }}
+          </button>
+        </p>
         <div
           v-for="row in chosen"
           :key="row.product"

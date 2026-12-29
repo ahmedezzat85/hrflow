@@ -1359,6 +1359,8 @@
     "next": "Each new line waits for its own release or payment.",
     "old": "The lines already on the contract, their dates and cover do not change.",
     "send": "Add to contract",
+    "clashing": "A ticked product is already covered for these dates. Untick it or change the end day.",
+    "coverFailed": "Could not check what is already covered. Nothing can be added until it is checked.",
     "dayChanged": "The day changed. Check the prices and save again.",
     "refused": {
       "ended": "This contract was ended early and takes no more lines.",

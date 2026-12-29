@@ -128,3 +128,36 @@ test("offered only on an active contract, to those who write contracts", async (
   await open(page, { role: "viewer" });
   await expect(button(page)).toHaveCount(0);
 });
+
+test("a clash that arrives late keeps both ticks and saves nothing until the person unticks it", async ({ page }) => {
+  const { sent } = await open(page);
+  await page.clock.setFixedTime("2026-12-29T12:00:00Z");
+  // The site is a day ahead of Cairo: cover is checked from its day.
+  await page.route("**/api/clients/client-1", (route) => route.fulfill({ json: { ...client, products: [],
+    sites: [{ ...client.sites[0], time_zone: "Pacific/Kiritimati" }] } }));
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  let asked = "";
+  await page.route("**/api/agreements/cover?*", async (route) => {
+    asked = route.request().url();
+    await held;
+    await route.fulfill({ json: { covered: [{ site_id: "site-1", product_id: "pacs", kind: "annual",
+      number: "AGR-2026-0287", end_date: "2027-04-30" }] } });
+  });
+  await button(page).click();
+  const pacs = window_(page).getByRole("checkbox", { name: /Example PACS/ });
+  await pacs.check();
+  await dictation(page).check();
+  await expect(send(page)).toBeDisabled(); // not checked yet
+  answer();
+  await expect(window_(page)).toContainText("Untick it or change the end day.");
+  await expect(pacs).toBeChecked();
+  await expect(dictation(page)).toBeChecked();
+  await expect(send(page)).toBeDisabled();
+  expect(asked).toContain("start_date=2026-12-30");
+  expect(sent).toEqual([]);
+  await pacs.uncheck();
+  await send(page).click();
+  await expect(window_(page)).toBeHidden();
+  expect(sent[0]!.lines.map((line) => line.product_id)).toEqual(["dictation"]);
+});
