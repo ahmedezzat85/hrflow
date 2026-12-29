@@ -37,12 +37,19 @@ test.describe('Invoice receipt reversal with a date and a kind (INV-REFUND-1)', 
     await expect(page.locator('#financeDrawerRelatedList .related-record-card').first()).toBeVisible();
   }
 
+  // The dialog moves the cursor to the date shortly after it opens. Text typed into another field at that moment is lost,
+  // so wait for the cursor before filling anything.
+  async function openRefundDialog(page) {
+    await page.locator('#financeDrawerRelatedList .btn-reverse-receipt').first().click();
+    await expect(page.locator('#invoiceRefundDate')).toBeFocused();
+  }
+
   const today = () => new Date().toISOString().slice(0, 10);
 
   test('The dialog asks for kind, date and a required reason, and states the consequence', async ({ page }) => {
     await payInvoiceInFull(page, 'REFUND-DLG-1');
     await openReceiptsInDrawer(page);
-    await page.locator('#financeDrawerRelatedList .btn-reverse-receipt').first().click();
+    await openRefundDialog(page);
 
     const modal = page.locator('#invoiceRefundModal');
     await expect(modal).toBeVisible();
@@ -74,7 +81,7 @@ test.describe('Invoice receipt reversal with a date and a kind (INV-REFUND-1)', 
   test('A date before the receipt or in the future is blocked and nothing is reversed', async ({ page }) => {
     await payInvoiceInFull(page, 'REFUND-DATE-1');
     await openReceiptsInDrawer(page);
-    await page.locator('#financeDrawerRelatedList .btn-reverse-receipt').first().click();
+    await openRefundDialog(page);
     const modal = page.locator('#invoiceRefundModal');
     await modal.locator('#invoiceRefundReason').fill('Wrong date test');
 
@@ -114,7 +121,7 @@ test.describe('Invoice receipt reversal with a date and a kind (INV-REFUND-1)', 
   test('A refund shows "Refunded on <date>" with its reason, reopens the invoice and offers Void', async ({ page }) => {
     await payInvoiceInFull(page, 'REFUND-FLOW-1');
     await openReceiptsInDrawer(page);
-    await page.locator('#financeDrawerRelatedList .btn-reverse-receipt').first().click();
+    await openRefundDialog(page);
 
     const modal = page.locator('#invoiceRefundModal');
     await modal.locator('#invoiceRefundKindRefund').check();
@@ -147,7 +154,7 @@ test.describe('Invoice receipt reversal with a date and a kind (INV-REFUND-1)', 
   test('"Entered by mistake" is stored as a correction and shown as Reversed', async ({ page }) => {
     await payInvoiceInFull(page, 'REFUND-CORR-1');
     await openReceiptsInDrawer(page);
-    await page.locator('#financeDrawerRelatedList .btn-reverse-receipt').first().click();
+    await openRefundDialog(page);
     const modal = page.locator('#invoiceRefundModal');
     await modal.locator('#invoiceRefundKindCorrection').check();
     await modal.locator('#invoiceRefundReason').fill('Posted twice');
