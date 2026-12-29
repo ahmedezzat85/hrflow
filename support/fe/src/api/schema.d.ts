@@ -1956,6 +1956,10 @@ export interface components {
             cover: components["schemas"]["Standing"];
             /** End Date */
             end_date: string | null;
+            /** Grace From */
+            grace_from: string | null;
+            /** Grace Until */
+            grace_until: string | null;
             /** Id */
             id: string;
             /** Product Id */
@@ -2440,6 +2444,8 @@ export interface components {
             product_name: string;
             /** Site Name */
             site_name: string;
+            /** Starts On */
+            starts_on: string | null;
         };
         /**
          * FirstContact
@@ -2530,6 +2536,8 @@ export interface components {
              * Format: date
              */
             earliest_until: string;
+            /** Ended */
+            ended: boolean;
             /**
              * Ends On
              * Format: date
@@ -2543,6 +2551,8 @@ export interface components {
              * Format: date
              */
             latest_until: string;
+            /** Line Id */
+            line_id: string;
             /** Product Name */
             product_name: string;
             /** Site Name */

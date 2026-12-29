@@ -37,6 +37,7 @@ class Endable:
     site_name: str
     product_name: str
     ends_on: dt.date  # the last day it counts now, grace included
+    starts_on: dt.date | None  # None: not released or paid. An end before this day cancels the line
 
 
 @dataclass(frozen=True)
@@ -252,7 +253,8 @@ def state(db: Session, agreement_id: str) -> EndState:
     every = _lines(db, agreement_id) if agreement.status in RUNNING else []
     open_ones = [found for found in every if found.counts()]
     places = {line.id: place for line, place in deals.lines_of(db, agreement_id)}
-    lines = sorted((Endable(f.line.id, places[f.line.id].site_name, places[f.line.id].product_name, f.ends_on())
+    lines = sorted((Endable(f.line.id, places[f.line.id].site_name, places[f.line.id].product_name, f.ends_on(),
+                            f.cover.covered_from)
                     for f in open_ones), key=lambda e: (e.site_name, e.product_name, e.line_id))
     return EndState(agreement.version, max((f.today for f in open_ones), default=None),
                     agreement.status in RUNNING and not any(f.started(f.today) for f in every), lines)

@@ -1392,6 +1392,30 @@
             ],
             "title": "End Date"
           },
+          "grace_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace From"
+          },
+          "grace_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Until"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1434,7 +1458,9 @@
           "start_date",
           "end_date",
           "amount",
-          "cover"
+          "cover",
+          "grace_from",
+          "grace_until"
         ],
         "title": "ContractLine",
         "type": "object"
@@ -2931,13 +2957,26 @@
           "site_name": {
             "title": "Site Name",
             "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
           }
         },
         "required": [
           "line_id",
           "site_name",
           "product_name",
-          "ends_on"
+          "ends_on",
+          "starts_on"
         ],
         "title": "EndableLine",
         "type": "object"
@@ -3136,6 +3175,10 @@
             "title": "Earliest Until",
             "type": "string"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "ends_on": {
             "format": "date",
             "title": "Ends On",
@@ -3160,6 +3203,10 @@
             "title": "Latest Until",
             "type": "string"
           },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
           "product_name": {
             "title": "Product Name",
             "type": "string"
@@ -3175,6 +3222,7 @@
         },
         "required": [
           "entitlement_id",
+          "line_id",
           "version",
           "agreement_id",
           "agreement_number",
@@ -3183,7 +3231,8 @@
           "ends_on",
           "earliest_until",
           "latest_until",
-          "given"
+          "given",
+          "ended"
         ],
         "title": "GraceCover",
         "type": "object"

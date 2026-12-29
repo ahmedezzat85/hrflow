@@ -42,6 +42,7 @@ async function open(page: Page, manager: boolean, app = "contracts") {
   await page.route(`**/api/clients/${ID}**`, (r) => r.request().url().endsWith("/opened")
     ? r.fulfill({ status: 204 }) : json(r, client));
   await answerCover(page, () => server.cover);
+  await page.route("**/api/grace**", (r) => json(r, { longest_days: 14, covers: [] }));
   await page.route("**/api/agreements/*/page", (r) => json(r, CONTRACT, server.failPage ? 500 : 200));
   await page.route("**/api/agreements/*/release**", (r) => {
     if (r.request().method() === "GET") return json(r, server.state);

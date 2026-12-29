@@ -36,6 +36,7 @@ class GraceGiven(BaseModel):
 
 class GraceCover(BaseModel):
     entitlement_id: str
+    line_id: str
     version: int
     agreement_id: str | None
     agreement_number: str | None
@@ -45,6 +46,7 @@ class GraceCover(BaseModel):
     earliest_until: dt.date
     latest_until: dt.date
     given: GraceGiven | None
+    ended: bool
 
 
 class ClientGrace(BaseModel):

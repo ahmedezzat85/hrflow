@@ -174,6 +174,7 @@ class EndableLine(BaseModel):
     site_name: str
     product_name: str
     ends_on: dt.date
+    starts_on: dt.date | None
 
 
 class EndState(BaseModel):
@@ -412,6 +413,8 @@ class ContractLine(BaseModel):
     end_date: dt.date | None
     amount: Decimal | None
     cover: Standing
+    grace_from: dt.date | None
+    grace_until: dt.date | None
 
 
 class HistoryEntry(BaseModel):
