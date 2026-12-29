@@ -55,6 +55,19 @@
     const acc = _accountOf(sub);
     return { ...c, subscription_name: sub.name, vendor_name: sub.vendor_name, proof_expected: !!sub.proof_expected, proof_source: sub.proof_source, payment_account_id: sub.payment_account_id || null, payment_account_name: acc ? acc.account_name : null, book_code: acc ? acc.book_code : "local" };
   };
+  // Same amount, same account, within 7 days, not linked to a charge: one that names the vendor first (as the server does)
+  const _refuseRecordedPayment = (sub, acc, amount, onDate) => {
+    const day = Date.parse(onDate);
+    const names = [sub && sub.name, sub && sub.vendor_name].filter(Boolean).map((n) => n.toLowerCase());
+    const named = (t) => names.some((n) => String(t.description || "").toLowerCase().includes(n));
+    const same = (FinanceMockState.transactions || []).filter((t) => t.account_id === acc.id && t.direction === "out" && !t.linked_transfer_id && !t.linked_bill_id
+      && Math.abs(Number(t.amount) - amount) < 0.01 && Math.abs(Date.parse(t.date) - day) <= 7 * 86400000
+      && !(FinanceMockState.subscriptionCharges || []).some((x) => x.linked_transaction_id === t.id)).sort((a, b) => named(b) - named(a))[0];
+    if (!same) return;
+    const e = new Error("A payment of the same amount is already recorded around this date.");
+    e.detail = { code: "possible_duplicate_payment", message: e.message, transaction: { id: same.id, date: same.date, amount: same.amount, currency: acc.currency, description: same.description || "" } };
+    throw e;
+  };
   const _advanceRenewal = (c) => {
     const sub = (FinanceMockState.subscriptions || []).find((s) => s.id === c.subscription_id);
     if (!sub) return;
@@ -141,7 +154,8 @@
         const acc = (FinanceMockState.accounts || []).find((a) => a.id === Number(accId));
         if (!acc) throw new Error("bank_account_id is required: the subscription has no paying account");
         actual = Number(payload.amount != null ? payload.amount : (c.expected_amount != null ? c.expected_amount : c.amount));
-        if (Number(acc.current_balance || 0) < actual) throw new Error(`Account '${acc.account_name}' balance is below the payment.`);
+        if (!payload.confirm_duplicate) _refuseRecordedPayment(sub, acc, actual, payload.payment_date || c.billing_date);
+        if (acc.visibility !== "partial" && Number(acc.current_balance || 0) < actual) throw new Error(`Account '${acc.account_name}' balance is below the payment.`);
         acc.current_balance = round(Number(acc.current_balance) - actual, 2);
         c.linked_bill_id = Math.max(0, ...(FinanceMockState.bills || []).map((b) => b.id)) + 1;
       } else {
@@ -284,15 +298,27 @@
       const billingDate = (data instanceof FormData ? data.get("billing_date") : data.billing_date) || new Date().toISOString().split("T")[0];
       const currency = (data instanceof FormData ? data.get("currency") : data.currency) || (sub ? sub.currency : "USD");
       const note = (data instanceof FormData ? data.get("note") : data.note) || "";
-      const bankId = (data instanceof FormData ? data.get("bank_account_id") : data.bank_account_id);
-      const createBill = data instanceof FormData ? (data.get("create_bill") === "true" || data.get("create_bill") === "1") : Boolean(data.create_bill);
+      const field = (name) => (data instanceof FormData ? data.get(name) : data[name]);
+      const recordedTxId = Number(field("ledger_transaction_id")) || null; // already in the ledger: nothing more is recorded
+      const bankId = recordedTxId ? null : field("bank_account_id");
+      const createBill = !recordedTxId && ["true", "1"].includes(String(field("create_bill")));
+      const payingAccount = bankId ? (FinanceMockState.accounts || []).find((a) => a.id === parseInt(bankId, 10)) : null;
+      if (payingAccount && String(field("confirm_duplicate")) !== "true") {
+        if ((FinanceMockState.subscriptionCharges || []).some((c) => sub && c.subscription_id === sub.id && c.status === "settled" && c.linked_transaction_id
+          && c.billing_date === billingDate && c.currency === currency && Math.abs(Number(c.amount) - amount) < 0.01)) {
+          const e = new Error(`This subscription already has a charge of ${amount.toFixed(2)} ${currency} for ${billingDate}. Record another payment only if it was charged twice.`);
+          e.detail = { code: "charge_already_logged", message: e.message };
+          throw e;
+        }
+        _refuseRecordedPayment(sub, payingAccount, amount, billingDate);
+      }
       const varianceReason = (data instanceof FormData ? data.get("variance_reason") : data.variance_reason) || null;
 
       const baseRate = sub ? Number(sub.amount || 0) : amount;
       const varianceAmount = round(amount - baseRate, 2);
 
       let linkedBillId = null;
-      if (createBill || (sub && sub.auto_generate_bill)) {
+      if (createBill) {
         linkedBillId = (FinanceMockState.bills || []).length + 1;
         const newBill = {
           id: linkedBillId,
@@ -305,13 +331,13 @@
           legal_entity: "Voyance Health Inc",
           issue_date: billingDate,
           due_date: billingDate,
-          status: "approved",
+          status: bankId ? "paid" : "approved",
           approval_status: "auto",
           currency,
           subtotal: amount,
           tax_amount: 0.0,
           total: amount,
-          amount_paid: 0.0,
+          amount_paid: bankId ? amount : 0.0,
           notes: `Recurring charge for subscription: ${sub ? sub.name : "Subscription"}`,
           created_at: new Date().toISOString(),
           created_by: "system",
@@ -345,7 +371,7 @@
         amount,
         currency,
         create_bill: Boolean(linkedBillId),
-        linked_transaction_id: bankId ? Date.now() : null,
+        linked_transaction_id: recordedTxId || (bankId ? Date.now() : null),
         linked_bill_id: linkedBillId,
         variance_amount: varianceAmount,
         variance_reason: varianceReason,
@@ -355,7 +381,18 @@
       };
 
       if (!FinanceMockState.subscriptionCharges) FinanceMockState.subscriptionCharges = [];
-      FinanceMockState.subscriptionCharges.unshift(newCharge);
+      const expectedId = Number(field("expected_charge_id")) || null;
+      const expected = String(field("settle_expected")) === "false" ? null : FinanceMockState.subscriptionCharges.find((c) => c.status === "expected" && c.subscription_id === newCharge.subscription_id
+        && (expectedId ? c.id === expectedId : c.billing_date === billingDate));
+      const proof = attachments.length ? "attached" : "pending";
+      if (expected) {
+        // the expected charge keeps its own billing date, so its cycle is not generated again
+        Object.assign(expected, newCharge, { id: expected.id, billing_date: expected.billing_date, status: "settled", proof_status: proof });
+        _advanceRenewal(expected);
+      } else {
+        Object.assign(newCharge, { status: "settled", proof_status: proof });
+        FinanceMockState.subscriptionCharges.unshift(newCharge);
+      }
 
       if (sub) {
         sub.charges_count = (sub.charges_count || 0) + 1;
@@ -368,7 +405,7 @@
         if (bank) bank.current_balance = round(bank.current_balance - amount, 2);
       }
 
-      return newCharge;
+      return expected || newCharge;
     }
 
     if (data instanceof FormData) {
@@ -388,7 +425,9 @@
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Request failed with status ${res.status}`);
+        const e = new Error((err.detail && err.detail.message) || (typeof err.detail === "string" && err.detail) || `Request failed with status ${res.status}`);
+        if (err.detail && typeof err.detail === "object") e.detail = err.detail;
+        throw e;
       }
       return res.json();
     }

@@ -5,7 +5,7 @@ renewal advance, proof tracking that never blocks, and in-app attention items. N
 """
 import importlib.util
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
@@ -321,3 +321,410 @@ def test_same_name_subscription_bill_numbers_get_the_id_on_a_clash(app_client, a
         body = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "already_paid_bill", "amount": 100.0}, cookies=admin_cookies).json()
         numbers.append(app_client.get(f"/api/finance/bills/{body['linked_bill_id']}", cookies=admin_cookies).json()["bill_number"])
     assert numbers[0].startswith("SUB-SAMENAMETOOL-") and f"-{second['id']}-" in numbers[1] and numbers[0] != numbers[1]
+
+
+# ── Payment by bank account only: dates, payments already recorded, Log charge, month ends ──────────────────
+def _open(client, cookies, sub):
+    client.get(S, cookies=cookies)
+    return sorted(_charges(client, cookies, subscription_id=sub["id"], status="expected"), key=lambda c: c["billing_date"])
+
+
+def _settle(client, cookies, charge, **payload):
+    return client.post(f"{S}/charges/{charge['id']}/settle", json={"mode": "already_paid_bill", **payload}, cookies=cookies)
+
+
+def _balance(client, cookies, acc):
+    return client.get(f"/api/finance/accounts/{acc['id']}", cookies=cookies).json()["current_balance"]
+
+
+def _ledger(client, cookies, acc):
+    return {t["id"]: t for t in client.get(f"/api/finance/accounts/{acc['id']}/transactions", cookies=cookies).json()}
+
+
+def test_settle_records_the_payment_on_the_payment_date(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Sub Date Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    paid_on = (date.fromisoformat(ch["billing_date"]) + timedelta(days=12)).isoformat()
+    for bad in ("12/05/2026", (datetime.utcnow().date() + timedelta(days=5)).isoformat()):
+        assert _settle(app_client, admin_cookies, ch, payment_date=bad).status_code == 400
+    body = _settle(app_client, admin_cookies, ch, payment_date=paid_on).json()
+    assert body["status"] == "settled" and body["billing_date"] == ch["billing_date"]
+    assert _ledger(app_client, admin_cookies, acc)[body["linked_transaction_id"]]["date"] == paid_on
+
+
+def test_settle_warns_about_a_payment_already_recorded(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Sub Dup Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=2, name="Atlas Hosting")
+    first, second = _open(app_client, admin_cookies, sub)[:2]
+    today = datetime.utcnow().date().isoformat()
+    _tx(app_client, admin_cookies, acc["id"], "out", 100.0, "USD", "Office chairs")  # same amount, another vendor
+    recorded = _tx(app_client, admin_cookies, acc["id"], "out", 100.0, "USD", "ATLAS HOSTING monthly")
+    when = _ledger(app_client, admin_cookies, acc)[recorded["id"]]["date"]
+
+    warned = _settle(app_client, admin_cookies, first, payment_date=when)
+    assert warned.status_code == 409, warned.text
+    detail = warned.json()["detail"]
+    assert detail["code"] == "possible_duplicate_payment" and detail["transaction"]["id"] == recorded["id"]
+    assert _balance(app_client, admin_cookies, acc) == 800.0  # nothing was recorded
+
+    # "Use that payment" links it: no second outflow
+    used = app_client.post(f"{S}/charges/{first['id']}/settle", json={"mode": "link_ledger", "ledger_transaction_id": recorded["id"]}, cookies=admin_cookies)
+    assert used.status_code == 200 and _balance(app_client, admin_cookies, acc) == 800.0
+    # a payment that already settles another charge is a different payment; the next question is about the other row
+    asked = _settle(app_client, admin_cookies, second, payment_date=when)
+    assert asked.status_code == 409 and asked.json()["detail"]["transaction"]["description"] == "Office chairs"
+    again = _settle(app_client, admin_cookies, second, payment_date=when, confirm_duplicate=True)
+    assert again.status_code == 200, again.text
+    assert _balance(app_client, admin_cookies, acc) == 700.0 and today >= when
+
+    # "Record a second payment"
+    other = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0, name="Beacon Mail")
+    _tx(app_client, admin_cookies, acc["id"], "out", 100.0, "USD", "Beacon Mail")
+    ch = _open(app_client, admin_cookies, other)[0]
+    assert _settle(app_client, admin_cookies, ch, payment_date=when).status_code == 409
+    assert _settle(app_client, admin_cookies, ch, payment_date=when, confirm_duplicate=True).status_code == 200
+
+
+def test_settle_can_use_a_payment_made_through_the_vendors_own_bill(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Sub Own Bill Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1, name="Cedar CRM")
+    ch, nxt = _open(app_client, admin_cookies, sub)[:2]
+    # the bill and its payment were recorded for the vendor before Settle was used
+    twin = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1, name="Cedar twin", vendor_id=sub["vendor_id"])
+    logged = app_client.post(f"{S}/{twin['id']}/charges", data={"amount": "100", "billing_date": ch["billing_date"], "currency": "USD", "create_bill": "true", "bank_account_id": acc["id"]}, cookies=admin_cookies).json()
+    # it settles the twin's charge, so it is neither offered nor accepted for this one
+    refused = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "link_ledger", "ledger_transaction_id": logged["linked_transaction_id"]}, cookies=admin_cookies)
+    assert refused.status_code == 400
+    from db import get_db_context
+    from finance.models import SubscriptionChargeDB
+    with get_db_context() as db:  # leave only the vendor's paid bill behind
+        db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.id == logged["id"]).delete()
+        db.commit()
+    warned = _settle(app_client, admin_cookies, ch, payment_date=ch["billing_date"])
+    assert warned.status_code == 409 and warned.json()["detail"]["transaction"]["id"] == logged["linked_transaction_id"]
+    used = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "link_ledger", "ledger_transaction_id": logged["linked_transaction_id"]}, cookies=admin_cookies)
+    assert used.status_code == 200 and used.json()["linked_bill_id"] == logged["linked_bill_id"]
+    assert _balance(app_client, admin_cookies, acc) == 900.0 and nxt["status"] == "expected"
+
+
+def test_a_transfer_cannot_settle_a_charge(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Sub Trf A", "USD", opening=1000.0)
+    other = _account(app_client, admin_cookies, "Sub Trf B", "USD", opening=0.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    r = app_client.post("/api/finance/transfers", json={"from_account_id": acc["id"], "to_account_id": other["id"], "from_amount": 100, "to_amount": 100, "date": ch["billing_date"]}, cookies=admin_cookies)
+    assert r.status_code == 201, r.text
+    leg = next(t for t in _ledger(app_client, admin_cookies, acc).values() if t["source"] == "transfer")
+    linked = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "link_ledger", "ledger_transaction_id": leg["id"]}, cookies=admin_cookies)
+    assert linked.status_code == 400 and "transfer" in linked.json()["detail"]
+
+
+def _log(client, cookies, sub, **data):
+    return client.post(f"{S}/{sub['id']}/charges", data={"amount": "100", "currency": "USD", **data}, cookies=cookies)
+
+
+def test_log_charge_with_an_account_leaves_the_bill_paid(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Sub Log Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, months_back=-1, auto_generate_bill=True)
+    on = _months_ago(0).isoformat()
+
+    paid = _log(app_client, admin_cookies, sub, billing_date=on, create_bill="true", bank_account_id=acc["id"])
+    assert paid.status_code == 201, paid.text
+    bill = app_client.get(f"/api/finance/bills/{paid.json()['linked_bill_id']}", cookies=admin_cookies).json()
+    assert bill["status"] == "paid" and bill["amount_paid"] == 100.0
+    assert _ledger(app_client, admin_cookies, acc)[paid.json()["linked_transaction_id"]]["linked_bill_id"] == bill["id"]
+    assert _balance(app_client, admin_cookies, acc) == 900.0  # one outflow, not two
+
+    # the switch is respected even when the subscription would create bills by itself
+    no_bill = _log(app_client, admin_cookies, sub, billing_date=on, create_bill="false", bank_account_id=acc["id"], confirm_duplicate="true").json()
+    assert no_bill["linked_bill_id"] is None and no_bill["linked_transaction_id"]
+    # no account: the bill waits to be paid
+    waiting = _log(app_client, admin_cookies, sub, billing_date=on, create_bill="true").json()
+    assert app_client.get(f"/api/finance/bills/{waiting['linked_bill_id']}", cookies=admin_cookies).json()["status"] == "approved"
+    # an account in another currency is refused before anything is recorded
+    egp = _account(app_client, admin_cookies, "Sub Log EGP", "EGP", opening=1000.0)
+    wrong = _log(app_client, admin_cookies, sub, billing_date=on, create_bill="false", bank_account_id=egp["id"])
+    assert wrong.status_code == 400 and wrong.json()["detail"]["code"] == "currency_mismatch"
+    assert _balance(app_client, admin_cookies, egp) == 1000.0
+
+
+def test_log_charge_on_another_day_settles_the_named_expected_charge(app_client, admin_cookies):
+    sub = _sub(app_client, admin_cookies, months_back=1)
+    stranger = _sub(app_client, admin_cookies, months_back=1)
+    first, second = _open(app_client, admin_cookies, sub)
+    other = _open(app_client, admin_cookies, stranger)[0]
+    later = (date.fromisoformat(first["billing_date"]) + timedelta(days=4)).isoformat()
+    assert _log(app_client, admin_cookies, sub, billing_date=later, expected_charge_id=other["id"]).status_code == 400
+
+    done = _log(app_client, admin_cookies, sub, billing_date=later, expected_charge_id=first["id"]).json()
+    assert done["id"] == first["id"] and done["status"] == "settled" and done["billing_date"] == first["billing_date"]
+    assert [c["id"] for c in _open(app_client, admin_cookies, sub)] == [second["id"]]
+    assert app_client.get(f"{S}/{sub['id']}", cookies=admin_cookies).json()["next_renewal_date"] == second["billing_date"]
+    assert _log(app_client, admin_cookies, sub, billing_date=later, expected_charge_id=first["id"]).status_code == 400  # no longer open
+
+    # not named: an extra charge, and the expected one stays open
+    _log(app_client, admin_cookies, sub, billing_date=later)
+    assert [c["id"] for c in _open(app_client, admin_cookies, sub)] == [second["id"]]
+
+
+def test_month_end_billing_day_does_not_drift(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Sub Month End", "USD", opening=9000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], next_renewal_date="2026-08-31")
+    before = [c["billing_date"] for c in _open(app_client, admin_cookies, sub)]
+    assert before[:3] == ["2026-08-31", "2026-09-30", "2026-10-31"]
+    for _ in range(2):  # settle 31 August, then 30 September
+        assert _settle(app_client, admin_cookies, _open(app_client, admin_cookies, sub)[0]).status_code == 200
+    assert app_client.get(f"{S}/{sub['id']}", cookies=admin_cookies).json()["next_renewal_date"] == "2026-10-31"
+    assert [c["billing_date"] for c in _open(app_client, admin_cookies, sub)] == before[2:]  # no 30 October beside 31 October
+
+    # a subscription really billed on the 30th stays on the 30th
+    thirty = _sub(app_client, admin_cookies, account_id=acc["id"], next_renewal_date="2026-09-30")
+    assert _settle(app_client, admin_cookies, _open(app_client, admin_cookies, thirty)[0]).status_code == 200
+    assert app_client.get(f"{S}/{thirty['id']}", cookies=admin_cookies).json()["next_renewal_date"] == "2026-10-30"
+
+
+# ── Faults found in review ───────────────────────────────────────────────────────────────────────────────────
+def test_log_charge_asks_about_a_payment_already_recorded(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Rev Log Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, months_back=0, name="Slack Business+")
+    first = _open(app_client, admin_cookies, sub)[0]
+    # a bank text that carries neither the vendor's nor the subscription's full name
+    tx = _tx(app_client, admin_cookies, acc["id"], "out", 100.0, "USD", "SLACK T0ABC123 DUBLIN IRL")
+    when = _ledger(app_client, admin_cookies, acc)[tx["id"]]["date"]
+    for create_bill in ("true", "false"):
+        r = _log(app_client, admin_cookies, sub, billing_date=when, create_bill=create_bill, bank_account_id=acc["id"], expected_charge_id=first["id"])
+        assert r.status_code == 409 and r.json()["detail"]["transaction"]["id"] == tx["id"], r.text
+    assert _balance(app_client, admin_cookies, acc) == 900.0
+    assert _open(app_client, admin_cookies, sub)[0]["id"] == first["id"]  # a refused charge is not taken
+
+    used = _log(app_client, admin_cookies, sub, billing_date=when, create_bill="true", bank_account_id=acc["id"], expected_charge_id=first["id"], ledger_transaction_id=tx["id"])
+    assert used.status_code == 201, used.text
+    assert used.json()["id"] == first["id"] and used.json()["linked_transaction_id"] == tx["id"] and used.json()["linked_bill_id"] is None
+    assert _balance(app_client, admin_cookies, acc) == 900.0
+    future = (datetime.utcnow().date() + timedelta(days=30)).isoformat()
+    assert _log(app_client, admin_cookies, sub, billing_date=future, bank_account_id=acc["id"]).status_code == 400
+
+
+def test_a_reversed_payment_is_neither_offered_nor_accepted(app_client, admin_cookies):
+    from db import get_db_context
+    from finance.models import SubscriptionChargeDB
+
+    acc = _account(app_client, admin_cookies, "Rev Bill Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0, name="Delta Tool")
+    ch = _open(app_client, admin_cookies, sub)[0]
+    twin = _sub(app_client, admin_cookies, months_back=-1, name="Delta twin", vendor_id=sub["vendor_id"])
+    logged = _log(app_client, admin_cookies, twin, billing_date=ch["billing_date"], create_bill="true", bank_account_id=acc["id"]).json()
+    with get_db_context() as db:
+        db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.id == logged["id"]).delete()
+        db.commit()
+    bill_id, old_tx = logged["linked_bill_id"], logged["linked_transaction_id"]
+    pay_id = app_client.get(f"/api/finance/bills/{bill_id}/payments", cookies=admin_cookies).json()[0]["id"]
+    rev = app_client.post(f"/api/finance/bills/{bill_id}/payments/{pay_id}/reverse", json={"reason": "Wrong account"}, cookies=admin_cookies)
+    assert rev.status_code == 200, rev.text
+    link = {"mode": "link_ledger", "ledger_transaction_id": old_tx}
+    refused = app_client.post(f"{S}/charges/{ch['id']}/settle", json=link, cookies=admin_cookies)
+    assert refused.status_code == 400 and "reversed" in refused.json()["detail"]
+    # the bill is open again: the user is told to pay it, even when confirming a second payment
+    for confirm in (False, True):
+        r = _settle(app_client, admin_cookies, ch, payment_date=ch["billing_date"], confirm_duplicate=confirm)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "unpaid_bill_exists", r.text
+    assert _balance(app_client, admin_cookies, acc) == 1000.0
+    # paid again: the live payment is offered, not the reversed one
+    with get_db_context() as db:
+        from finance.models import PaymentTypeDB
+        ptype = db.query(PaymentTypeDB).filter(PaymentTypeDB.code == "OUTBOUND_TRANS").first().id
+    again = app_client.post(f"/api/finance/bills/{bill_id}/payments", json={"bank_account_id": acc["id"], "payment_type_id": ptype, "amount": 100.0, "payment_date": ch["billing_date"]}, cookies=admin_cookies)
+    assert again.status_code in (200, 201), again.text
+    offered = _settle(app_client, admin_cookies, ch, payment_date=ch["billing_date"]).json()["detail"]["transaction"]["id"]
+    assert offered != old_tx
+    # and a second payment can be recorded beside it when confirmed
+    done = _settle(app_client, admin_cookies, ch, payment_date=ch["billing_date"], confirm_duplicate=True)
+    assert done.status_code == 200 and done.json()["linked_bill_id"] != bill_id, done.text
+    assert _balance(app_client, admin_cookies, acc) == 800.0
+
+
+def test_a_reversed_cheque_is_not_a_payment(app_client, admin_cookies):
+    from db import get_db_context
+    from finance.models import LedgerTransactionDB
+
+    acc = _account(app_client, admin_cookies, "Rev Chq Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0, name="Echo Tool")
+    ch = _open(app_client, admin_cookies, sub)[0]
+    tx = _tx(app_client, admin_cookies, acc["id"], "out", 100.0, "USD", "Echo Tool cheque")
+    when = _ledger(app_client, admin_cookies, acc)[tx["id"]]["date"]
+    assert _settle(app_client, admin_cookies, ch, payment_date=when).status_code == 409
+    with get_db_context() as db:  # what voiding a cheque adds (cheques_repository._reverse_cheque_ledger_entries)
+        db.add(LedgerTransactionDB(account_id=acc["id"], date=when, amount=100, direction="in", currency="USD", reference=f"REV-TX-{tx['id']}", description="Reversal", source="cheque_reversal"))
+        db.commit()
+    assert app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "link_ledger", "ledger_transaction_id": tx["id"]}, cookies=admin_cookies).status_code == 400
+    assert _settle(app_client, admin_cookies, ch, payment_date=when).status_code == 200
+
+
+def test_an_extra_charge_on_the_expected_date_leaves_the_expected_one_open(app_client, admin_cookies):
+    sub = _sub(app_client, admin_cookies, months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    extra = app_client.post(f"{S}/{sub['id']}/charges", data={"amount": "15", "currency": "USD", "billing_date": ch["billing_date"], "settle_expected": "false"}, cookies=admin_cookies).json()
+    assert extra["id"] != ch["id"] and extra["amount"] == 15.0
+    still = _open(app_client, admin_cookies, sub)
+    assert [(c["id"], c["amount"]) for c in still] == [(ch["id"], 100.0)]
+
+
+def test_log_charge_cannot_settle_an_expected_charge_in_another_currency(app_client, admin_cookies):
+    sub = _sub(app_client, admin_cookies, months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    egp = {"amount": "5000", "currency": "EGP", "billing_date": ch["billing_date"]}
+    named = app_client.post(f"{S}/{sub['id']}/charges", data={**egp, "expected_charge_id": ch["id"]}, cookies=admin_cookies)
+    assert named.status_code == 400 and named.json()["detail"]["code"] == "currency_mismatch"
+    same_day = app_client.post(f"{S}/{sub['id']}/charges", data=egp, cookies=admin_cookies).json()
+    assert same_day["id"] != ch["id"]
+    assert [c["id"] for c in _open(app_client, admin_cookies, sub)] == [ch["id"]]
+
+
+def test_two_subscriptions_of_one_vendor_settle_on_the_same_day(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Rev Twin Acc", "USD", opening=1000.0)
+    one = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0, name="Foxtrot A")
+    two = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0, name="Foxtrot B", vendor_id=one["vendor_id"])
+    for s in (one, two):
+        r = _settle(app_client, admin_cookies, _open(app_client, admin_cookies, s)[0])
+        assert r.status_code == 200, r.text
+    assert _balance(app_client, admin_cookies, acc) == 800.0
+
+
+def test_an_edited_billing_day_holds(app_client, admin_cookies):
+    from db import get_db_context
+    from finance.repositories.subscriptions_repository import SubscriptionsRepository
+    from finance.services.subscriptions_service import SubscriptionsService
+
+    acc = _account(app_client, admin_cookies, "Rev Day Acc", "USD", opening=9000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], next_renewal_date="2026-08-31")
+
+    def anchor(day, *history):
+        with get_db_context() as db:
+            svc = SubscriptionsService(SubscriptionsRepository(db))
+            svc.repo.recent_cycle_dates = lambda *_a, **_k: list(history)
+            return svc._anchor_day(svc.repo.get_by_id(sub["id"]), date.fromisoformat(day))
+
+    assert anchor("2026-11-30", "2026-11-30", "2026-10-30", "2026-08-31") == 30  # edited from the 31st to the 30th
+    assert anchor("2026-09-30", "2026-09-30", "2026-08-31") == 31
+    assert anchor("2027-02-28", "2027-02-28", "2027-01-31") == 31
+    assert anchor("2027-02-28", "2027-02-28", "2027-01-30", "2026-12-30") == 30
+    assert anchor("2026-11-30", "2026-11-30", "2026-10-28") == 30  # edited forward from the 28th
+    assert anchor("2027-02-28", "2027-02-28", "2026-11-30", "2026-08-31") == 31  # quarterly
+
+
+def test_a_claimed_charge_cannot_be_paid_by_a_second_request(app_client, admin_cookies):
+    """Two requests read the charge as open; the one that comes second must not record a payment."""
+    from fastapi import HTTPException
+    from db import get_db_context
+    from finance.models import SubscriptionChargeDB
+    from finance.repositories.subscriptions_repository import SubscriptionsRepository
+    from finance.schemas import SubscriptionChargeSettle
+    from finance.services.subscriptions_service import SubscriptionsService
+
+    acc = _account(app_client, admin_cookies, "Rev Race Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    with get_db_context() as db:
+        svc = SubscriptionsService(SubscriptionsRepository(db))
+        stale = svc.repo.get_charge_by_id(ch["id"])
+        assert stale.status == "expected"
+        db.commit()
+        assert _settle(app_client, admin_cookies, ch).status_code == 200  # the other request wins
+        svc._require_open_charge = lambda _id: stale
+        try:
+            svc.settle_charge(ch["id"], SubscriptionChargeSettle(mode="already_paid_bill", confirm_duplicate=True))
+            raise AssertionError("the second request must be refused")
+        except HTTPException as e:
+            assert e.status_code == 409
+        assert db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.id == ch["id"]).one().status == "settled"
+    assert _balance(app_client, admin_cookies, acc) == 900.0
+
+
+def test_logging_the_same_charge_twice_asks_first(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Twice Acc", "USD", opening=1000.0)
+    today = datetime.utcnow().date().isoformat()
+    for create_bill, start in (("true", 1000.0), ("false", 800.0)):
+        sub = _sub(app_client, admin_cookies, months_back=-1)
+        same = {"billing_date": today, "create_bill": create_bill, "bank_account_id": acc["id"]}
+        assert _log(app_client, admin_cookies, sub, **same).status_code == 201
+        again = _log(app_client, admin_cookies, sub, **same)
+        assert again.status_code == 409 and again.json()["detail"]["code"] == "charge_already_logged", again.text
+        assert _balance(app_client, admin_cookies, acc) == start - 100.0
+        assert _log(app_client, admin_cookies, sub, confirm_duplicate="true", **same).status_code == 201
+        assert _balance(app_client, admin_cookies, acc) == start - 200.0
+        if create_bill == "true":
+            assert _log(app_client, admin_cookies, sub, **same).status_code == 409
+
+
+def test_settle_asks_when_the_same_charge_was_logged_as_an_extra(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Extra Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    logged = _log(app_client, admin_cookies, sub, billing_date=ch["billing_date"], create_bill="true", bank_account_id=acc["id"], settle_expected="false")
+    assert logged.status_code == 201 and logged.json()["id"] != ch["id"], logged.text
+    r = _settle(app_client, admin_cookies, ch)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "charge_already_logged", r.text
+    assert _balance(app_client, admin_cookies, acc) == 900.0
+    assert _settle(app_client, admin_cookies, ch, confirm_duplicate=True).status_code == 200
+
+
+def test_two_late_cycles_paid_on_one_day_are_not_questioned(app_client, admin_cookies):
+    acc = _account(app_client, admin_cookies, "Late Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=1)
+    today = datetime.utcnow().date().isoformat()
+    for ch in _open(app_client, admin_cookies, sub):
+        r = _settle(app_client, admin_cookies, ch, payment_date=today)
+        assert r.status_code == 200, r.text
+    assert _balance(app_client, admin_cookies, acc) == 800.0
+
+
+def test_a_bill_paid_in_parts_settles_the_charge_in_full(app_client, admin_cookies):
+    from db import get_db_context
+    from finance.models import PaymentTypeDB
+
+    acc = _account(app_client, admin_cookies, "Parts Acc", "USD", opening=1000.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    bill = app_client.post("/api/finance/bills", json={
+        "vendor_id": sub["vendor_id"], "category": "SaaS / Software", "issue_date": ch["billing_date"], "due_date": ch["billing_date"], "currency": "USD",
+        "lines": [{"description": "Plan", "quantity": 1, "unit_price": 100, "line_total": 100}]}, cookies=admin_cookies)
+    assert bill.status_code == 201, bill.text
+    with get_db_context() as db:
+        ptype = db.query(PaymentTypeDB).filter(PaymentTypeDB.code == "OUTBOUND_TRANS").first().id
+    for part in (30.0, 70.0):
+        paid = app_client.post(f"/api/finance/bills/{bill.json()['id']}/payments", json={"bank_account_id": acc["id"], "payment_type_id": ptype, "amount": part, "payment_date": ch["billing_date"]}, cookies=admin_cookies)
+        assert paid.status_code in (200, 201), paid.text
+    offered = _settle(app_client, admin_cookies, ch)
+    assert offered.status_code == 409, offered.text
+    tx = offered.json()["detail"]["transaction"]
+    assert tx["amount"] == 100.0
+    done = app_client.post(f"{S}/charges/{ch['id']}/settle", json={"mode": "link_ledger", "ledger_transaction_id": tx["id"]}, cookies=admin_cookies).json()
+    assert done["amount"] == 100.0 and done["variance_amount"] == 0.0 and done["linked_bill_id"] == bill.json()["id"]
+    assert _balance(app_client, admin_cookies, acc) == 900.0
+
+
+def test_a_cash_withdrawal_is_not_a_payment_and_a_bill_without_its_ledger_row_is_asked_about(app_client, admin_cookies):
+    from db import get_db_context
+    from finance.models import LedgerTransactionDB, SubscriptionChargeDB
+
+    acc = _account(app_client, admin_cookies, "Cash Acc", "USD", opening=1000.0)
+    drawer = _account(app_client, admin_cookies, "Cash Drawer", "USD", opening=0.0)
+    sub = _sub(app_client, admin_cookies, account_id=acc["id"], months_back=0)
+    ch = _open(app_client, admin_cookies, sub)[0]
+    tx = _tx(app_client, admin_cookies, acc["id"], "out", 100.0, "USD", "Cheque #81 to Self")
+    with get_db_context() as db:
+        db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == tx["id"]).update({"destination_cash_account_id": drawer["id"]})
+        db.commit()
+    link = {"mode": "link_ledger", "ledger_transaction_id": tx["id"]}
+    assert app_client.post(f"{S}/charges/{ch['id']}/settle", json=link, cookies=admin_cookies).status_code == 400
+
+    twin = _sub(app_client, admin_cookies, months_back=-1, vendor_id=sub["vendor_id"])
+    logged = _log(app_client, admin_cookies, twin, billing_date=ch["billing_date"], create_bill="true", bank_account_id=acc["id"]).json()
+    with get_db_context() as db:
+        db.query(SubscriptionChargeDB).filter(SubscriptionChargeDB.id == logged["id"]).delete()
+        db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == logged["linked_transaction_id"]).delete()
+        db.commit()
+    r = _settle(app_client, admin_cookies, ch)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "paid_bill_exists", r.text
+    assert _settle(app_client, admin_cookies, ch, confirm_duplicate=True).status_code == 200
