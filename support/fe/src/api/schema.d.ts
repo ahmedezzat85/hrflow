@@ -1702,6 +1702,8 @@ export interface components {
             day: string | null;
             /** Lines */
             lines: components["schemas"]["LineCover"][];
+            /** Manage */
+            manage: components["schemas"]["LineManage"][] | null;
             of: components["schemas"]["PageStamp"];
         };
         /**
@@ -2203,6 +2205,27 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * DirectRow
+         * @description Cloud or free cover that can still be changed, ended or answered (CON-13).
+         */
+        DirectRow: {
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+        };
         /** DirectWaiting */
         DirectWaiting: {
             /** Added By */
@@ -2237,6 +2260,11 @@ export interface components {
             product_name: string;
             /** Site Name */
             site_name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
             /** Version */
             version: number;
         };
@@ -2639,6 +2667,20 @@ export interface components {
             result: string;
             /** Starts On */
             starts_on: string | null;
+        };
+        /** LineManage */
+        LineManage: {
+            /** Direct */
+            direct: components["schemas"]["DirectRow"][];
+            /** In Subscription */
+            in_subscription: boolean;
+            /** Line Id */
+            line_id: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** LineStamp */
         LineStamp: {

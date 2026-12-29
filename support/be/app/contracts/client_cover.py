@@ -31,6 +31,26 @@ class LineCover:
 
 
 @dataclass(frozen=True)
+class DirectRow:
+    """Cloud or free cover that can still be changed, ended or answered (CON-13)."""
+
+    id: str
+    version: int
+    kind: str  # cloud, free
+    status: str  # active, to_confirm
+    start_date: dt.date
+    end_date: dt.date | None
+
+
+@dataclass(frozen=True)
+class LineManage:
+    line_id: str
+    today: dt.date  # at the line's site
+    in_subscription: bool  # its support comes with the subscription: cloud cover, not free cover, is offered
+    direct: list[DirectRow]  # earliest first
+
+
+@dataclass(frozen=True)
 class ContractRow:
     id: str
     number: str
@@ -48,9 +68,10 @@ class ClientCover:
     contracts: list[ContractRow]
     billed_to: list[str]  # who the current contracts are billed to
     of: clients.PageStamp  # the client, sites and product lines this answers for, by version
+    manage: list[LineManage] | None  # only for a person who may give and end cover
 
 
-def client_cover(db: Session, client_id: str, *, with_contracts: bool) -> ClientCover | None:
+def client_cover(db: Session, client_id: str, *, with_contracts: bool, to_manage: bool = False) -> ClientCover | None:
     """The caller gives one snapshot; every site's "today" is taken from one instant. None: no such client. Without `with_contracts` (the person may not read contracts) there is no contract, number
     or payer in the answer. The number of queries does not grow with the number of lines or contracts."""
     of = clients.page_stamp(db, client_id)
@@ -59,11 +80,30 @@ def client_cover(db: Session, client_id: str, *, with_contracts: bool) -> Client
     at = dt.datetime.now(dt.timezone.utc)
     line_ids = [line.id for line in of.lines]
     answers = rules.check_cover_many(db, line_ids, at=at)
-    days = {rules.today_in(line.time_zone, at) for line in clients.cover_lines(db, line_ids).values()}
+    places = clients.cover_lines(db, line_ids)
+    days = {rules.today_in(line.time_zone, at) for line in places.values()}
     lines = [LineCover(line_id, a.result, a.reason_code, a.kind, a.agreement_number if with_contracts else None,
                        a.covered_until, a.starts_on, a.ended_on, a.refused_on) for line_id, a in answers.items()]
     rows, billed_to = _contracts(db, client_id, at) if with_contracts else ([], [])
-    return ClientCover(days.pop() if len(days) == 1 else None, lines, rows, billed_to, of)
+    return ClientCover(days.pop() if len(days) == 1 else None, lines, rows, billed_to, of,
+                       _manage(db, places, at) if to_manage else None)
+
+
+def _manage(db: Session, lines: dict, at: dt.datetime) -> list[LineManage]:
+    """A cover counts for its line's whole family: after a site was joined, it may sit on the line left behind."""
+    found = db.execute(select(Entitlement.id, Entitlement.version, Entitlement.kind, Entitlement.status,
+                              Entitlement.start_date, Entitlement.end_date, Entitlement.client_product_id)
+                       .where(Entitlement.client_product_id.in_({m for line in lines.values() for m in line.family}),
+                              Entitlement.kind.in_(("cloud", "free")),
+                              Entitlement.status.in_(("active", "to_confirm")))
+                       .order_by(Entitlement.start_date, Entitlement.id)).all()
+    managed = []
+    for line in lines.values():
+        today = rules.today_in(line.time_zone, at)
+        managed.append(LineManage(line.id, today, line.in_subscription, [
+            DirectRow(row.id, row.version, row.kind, row.status, row.start_date, row.end_date) for row in found
+            if row.client_product_id in line.family and (row.end_date is None or row.end_date >= today)]))
+    return managed
 
 
 def _contracts(db: Session, client_id: str, at: dt.datetime) -> tuple[list[ContractRow], list[str]]:

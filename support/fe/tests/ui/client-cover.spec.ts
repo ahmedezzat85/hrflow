@@ -248,6 +248,25 @@ test("cover that never matches the page is said, after a few tries", async ({ pa
   await expect(row(page, "Annual")).toContainText("Covered");
 });
 
+test("newer versions at every read do not start the tries anew", async ({ page }) => {
+  const state = await answer(page, [CASES[0]!]);
+  let pages = 0;
+  let covers = 0;
+  await page.route(`**/api/clients/${ID}`, (r) => {
+    state.client.products[0]!.version = ++pages; // every read of the page finds it saved again
+    return r.fulfill({ json: state.client });
+  });
+  await page.route("**/api/contracts/clients/*/cover", (r) => {
+    covers++;
+    Object.assign(state.cover, { of: { ...coverOf(state.client), client_version: 9 } });
+    return r.fallback();
+  });
+  await open(page);
+  await expect(page.getByRole("alert")).toContainText("Cover could not be read.");
+  await page.waitForLoadState("networkidle");
+  expect([pages, covers]).toEqual([3, 3]);
+});
+
 test("on a phone, who is billed and the first installation are one under the other", async ({ page }) => {
   await answer(page, [CASES[0]!, CASES[1]!], { billed: ["Atlas"] });
   for (const width of [390, 420]) {

@@ -21,16 +21,22 @@ export function useCover(client: Ref<ClientPage | null>, reload: (id: string) =>
   const state = ref<"loading" | "ready" | "error">("loading");
   const lines = computed(() => new Map<string, LineCover>((cover.value?.lines ?? []).map((line) => [line.line_id, line])));
   let asked: AbortController | null = null;
+  // Reading both again is bounded across the reads it causes itself; a match, "Try again", a save or another client
+  // starts anew.
+  let tries = 0;
+  let of = "";
 
   async function read(): Promise<void> {
     asked?.abort();
     const id = client.value?.id;
     if (!id) return;
+    if (id !== of) tries = 0;
+    of = id;
     const mine = (asked = new AbortController());
     state.value = "loading";
     cover.value = null; // the answer from before the change is not shown while the new one is read
     let data: ClientCover | undefined;
-    for (let tries = 1; ; tries++) {
+    for (;;) {
       try {
         data = (await api.GET("/api/contracts/clients/{client_id}/cover",
           { params: { path: { client_id: id } }, signal: mine.signal })).data;
@@ -38,14 +44,24 @@ export function useCover(client: Ref<ClientPage | null>, reload: (id: string) =>
         data = undefined; // No answer: shown as an error.
       }
       if (mine.signal.aborted || client.value?.id !== id) return;
-      if (!data || sameMoment(data, client.value)) break;
+      if (!data) break;
+      if (sameMoment(data, client.value)) {
+        tries = 0;
+        break;
+      }
       data = undefined;
-      if (tries === TRIES) break;
+      if (++tries >= TRIES) break;
       await reload(id); // a change on the page starts a new read, which drops this one
       if (mine.signal.aborted || client.value?.id !== id) return;
     }
     cover.value = data ?? null;
     state.value = data ? "ready" : "error";
+  }
+
+  /** Asked for by the person: "Try again", or cover they just saved. */
+  function readAnew(): Promise<void> {
+    tries = 0;
+    return read();
   }
 
   // What the answer depends on: the client and its name (it may be billed itself), and each site (name, time zone) and
@@ -63,5 +79,5 @@ export function useCover(client: Ref<ClientPage | null>, reload: (id: string) =>
     asked = null;
   });
 
-  return { cover, lines, state, read };
+  return { cover, lines, state, read: readAnew };
 }

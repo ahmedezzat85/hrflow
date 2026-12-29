@@ -264,7 +264,7 @@ def answer_by(added: dt.date, today: dt.date, works) -> tuple[dt.date, int]:
 def waiting(db: Session) -> list[dict]:
     """The subscriptions a manager has not answered, oldest first."""
     found = db.execute(select(Entitlement.id, Entitlement.version, Entitlement.client_product_id,
-                              Entitlement.created_at, Entitlement.created_by)
+                              Entitlement.created_at, Entitlement.created_by, Entitlement.start_date)
                        .where(Entitlement.status == "to_confirm", Entitlement.kind == "cloud")
                        .order_by(Entitlement.created_at, Entitlement.id)).all()
     if not found:
@@ -293,6 +293,6 @@ def waiting(db: Session) -> list[dict]:
                      "client_name": client_names[line.client_id], "site_name": counting[line.counts_at],
                      "joined_from_site_name": place.site_name if joined else None,
                      "product_name": place.product_name, "bought": how, "distributor_name": distributor,
-                     "added_on": added, "added_by": people.get(row.created_by), "answer_by": due,
+                     "added_on": added, "start_date": row.start_date, "added_by": people.get(row.created_by), "answer_by": due,
                      "late_working_days": late})
     return rows

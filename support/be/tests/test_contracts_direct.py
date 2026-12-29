@@ -427,3 +427,18 @@ def test_the_release_right_alone_reads_and_changes_nothing(db, app, hrflow, staf
     assert who.put("/api/contracts/direct-cover/x", json=body | {"start_date": "2026-12-01"}).status_code == 403
     for step, more in (("end", {"last_day": "2027-01-01"}), ("confirm", {"start_date": "2026-12-01"}), ("refuse", {})):
         assert who.post(f"/api/contracts/direct-cover/x/{step}", json=body | more).status_code == 403
+
+
+def test_the_client_page_offers_a_manager_what_can_still_be_acted_on(db, manager, officer, client,  # noqa: F811
+                                                                     cloud):
+    line = _added(officer, client, cloud)
+    path = f"/api/contracts/clients/{client.id}/cover"
+    assert _ok(officer.get(path))["manage"] is None
+    [[row]] = [_ok(manager.get(path))["manage"]]
+    assert (row["line_id"], row["today"], row["in_subscription"]) == (line, str(TODAY), True)
+    [waits] = row["direct"]
+    assert (waits["status"], waits["kind"], waits["start_date"], waits["end_date"]) == (
+        "to_confirm", "cloud", str(TODAY), None)
+    assert _waiting(manager)[0]["start_date"] == str(TODAY)
+    _ok(_step(manager, waits, "refuse"))
+    assert _ok(manager.get(path))["manage"][0]["direct"] == []
