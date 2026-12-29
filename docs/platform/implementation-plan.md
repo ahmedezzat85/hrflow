@@ -379,7 +379,7 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 
 ### M8 Installed systems
 
-Split into small stories in [m8-story-plans.md](m8-story-plans.md) (draft, waiting for the owner).
+Split into small stories in [m8-story-plans.md](m8-story-plans.md) (draft, waiting for the owner). Proposed there, from the owner's answers of December 29, 2026: SYS-4 is dropped, and SYS-6 and the import of SYS-5 are later.
 
 **SYS-1 Product versions (S).** As a support manager, I want a list of released versions for each product.
 - Versions sort correctly (2.10 after 2.9).
