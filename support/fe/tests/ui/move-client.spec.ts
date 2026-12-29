@@ -158,6 +158,22 @@ test("a chosen site that is gone is not replaced: it is chosen again, and the re
   await expect(window_(page).getByLabel("Why?")).toHaveValue("");
 });
 
+test("a name taken at the right client after the sites were chosen keeps the person on Sites", async ({ page }) => {
+  const state = await answer(page);
+  await page.goto(`/contracts/clients/${DUP}`);
+  await page.getByRole("button", { name: "Move to another client" }).click();
+  await window_(page).getByRole("combobox").fill("olive");
+  await window_(page).getByRole("option", { name: /Olive Example Clinic/ }).click();
+  await button(page, "Next: sites").click();
+  const main = window_(page).getByRole("group", { name: /Main site/ });
+  await expect(main.getByRole("radio", { name: /Keep/ })).toBeChecked();
+  state.preview = { ...PREVIEW, sites: PREVIEW.sites.map((s) => (s.id === "d1" ? { ...s, same_name_as: "r1" } : s)) };
+  await button(page, "Next: check").click();
+  await expect(main.getByRole("alert")).toContainText("Choose again");
+  await expect(window_(page)).not.toContainText("What moves");
+  await expect(button(page, "Next: check")).toBeDisabled();
+});
+
 for (const how of ["as previewed", "another way"]) {
   test(`already moved ${how}: nothing is saved, and no credit is taken`, async ({ page }) => {
     const state = await answer(page);
