@@ -42,7 +42,8 @@
     "openLabel": "Open the menu",
     "closeLabel": "Close the menu",
     "skip": "Skip to content",
-    "toConfirm": "To confirm"
+    "toConfirm": "To confirm",
+    "managerDecisions": "Decisions"
   },
   "account": {
     "label": "Account menu, {name}",
@@ -1551,5 +1552,38 @@
       "doneBy": "{client}, by {name} today: {reason}",
       "doneText": "{client}: {reason}"
     }
+  },
+  "decisions": {
+    "text": "Early releases, grace and free cover, with who decided and why.",
+    "filterLabel": "Show decisions",
+    "filter": {
+      "all": "All",
+      "release": "Release",
+      "grace": "Grace",
+      "free": "Free cover"
+    },
+    "kind": {
+      "release": "Release",
+      "grace": "Grace",
+      "free": "Free cover"
+    },
+    "month": "Month",
+    "previous": "Previous month",
+    "back": "Back to {month}",
+    "table": "Manager decisions",
+    "head": {
+      "date": "Date",
+      "decision": "Decision",
+      "what": "Client and what",
+      "reason": "Reason",
+      "by": "By"
+    },
+    "lines": "{count} lines",
+    "until": "{what}, until {date}",
+    "noEnd": "{what}, no end date",
+    "noDays": "{what}: no days, other cover replaced it",
+    "none": "No decisions in {month}",
+    "noneKind": "No decisions of this kind in {month}",
+    "noneText": "Early releases, grace and free cover show here with the person and the reason."
   }
 }

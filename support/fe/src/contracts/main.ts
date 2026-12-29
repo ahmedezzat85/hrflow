@@ -4,6 +4,7 @@ import { mountApp } from "@/shared/mount";
 import ContractsView from "./ContractsView.vue";
 import ContractView from "./ContractView.vue";
 import DashboardView from "./dashboard/DashboardView.vue";
+import DecisionsView from "./decisions/DecisionsView.vue";
 import ImportPage from "./import/ImportPage.vue";
 import RenewalsView from "./renewals/RenewalsView.vue";
 import SettingsPage from "./SettingsPage.vue";
@@ -14,6 +15,7 @@ mountApp("contracts", {
   "contracts-list": ContractsView,
   "contracts-contract": ContractView,
   "contracts-renewals": RenewalsView,
+  "contracts-decisions": DecisionsView,
   "contracts-import": ImportPage,
   "contracts-settings": SettingsPage,
   "contracts-waiting": WaitingView
