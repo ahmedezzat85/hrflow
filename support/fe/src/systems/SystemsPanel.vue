@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What is installed at one site, in a panel at the side (SYS-2a): each system with its version, its cover today, its
 // last change and last check. People who do technical work add and name systems here; everyone else only reads.
-import { computed, ref, useId } from "vue";
+import { computed, nextTick, ref, useId } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
@@ -32,7 +32,8 @@ const adding = ref<InstanceType<typeof AddSystemForm> | null>(null);
 const editing = ref<InstanceType<typeof EditSystemForm> | null>(null);
 let asked = 0;
 
-const mayWrite = computed(() => session.person?.permissions.has("desk.ticket.write") ?? false);
+// An archived client is restored first.
+const mayWrite = computed(() => !site.value?.archived && (session.person?.permissions.has("desk.ticket.write") ?? false));
 // The contract page exists in the Contracts app only.
 const contractPage = computed(() => router.hasRoute("contracts-contract"));
 const inUse = computed(() => data.value?.systems.filter((one) => !one.no_longer_in_use_since) ?? []);
@@ -72,6 +73,13 @@ function open(of: SiteOf): void {
   void read(true);
 }
 
+/** The "Edit" button of a system taken out of use goes away: the focus moves to "Add a system". */
+async function retired(siteId: string, now: SiteSystems): Promise<void> {
+  changed(siteId, now);
+  await nextTick();
+  document.getElementById(`${id}-add`)?.focus();
+}
+
 function changed(siteId: string, now: SiteSystems): void {
   emit("changed");
   if (siteId !== site.value?.id) return;
@@ -91,7 +99,9 @@ defineExpose({ open });
     @close="asked++"
     @click.self="dialog?.close()"
   >
+    <!-- Nothing is drawn, and nothing counts as loading, until a site was opened. -->
     <div
+      v-if="site"
       class="flex h-full flex-col"
       data-testid="systems-panel"
     >
@@ -144,8 +154,9 @@ defineExpose({ open });
             </h3>
             <SaveButton
               v-if="mayWrite"
+              :id="`${id}-add`"
               primary
-              @click="site && adding?.open(site, data)"
+              @click="site && adding?.open(site)"
             >
               <AppIcon name="plus" />
               {{ t("systems.add") }}
@@ -193,7 +204,10 @@ defineExpose({ open });
                   <p class="text-sm text-ink-muted">
                     {{ t("systems.version") }}
                   </p>
-                  <p class="flex flex-wrap items-center gap-2">
+                  <p
+                    :id="`${id}-${system.id}-version`"
+                    class="flex flex-wrap items-center gap-2"
+                  >
                     <span class="font-semibold text-ink-strong">{{ system.number ?? t("systems.notRecorded") }}</span>
                     <span
                       v-if="system.behind !== null"
@@ -239,6 +253,7 @@ defineExpose({ open });
                   link
                   class="ml-auto"
                   :aria-label="t('systems.editLabel', { name: system.name ?? system.product_name })"
+                  :aria-describedby="`${id}-${system.id}-version`"
                   @click="site && editing?.open(site, system)"
                 >
                   {{ t("systems.edit") }}
@@ -252,12 +267,14 @@ defineExpose({ open });
     <template v-if="mayWrite">
       <AddSystemForm
         ref="adding"
+        :data="data"
         @changed="changed"
         @stale="read(false)"
       />
       <EditSystemForm
         ref="editing"
         @changed="changed"
+        @retired="retired"
         @stale="read(false)"
       />
     </template>

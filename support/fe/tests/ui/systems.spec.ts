@@ -32,8 +32,8 @@ const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 async function open(page: Page, role: RoleName = "agent", systems = [system("y1")], app = "desk") {
-  const state = { systems, status: 200, detail: "x", onSave: () => {}, saves: [] as { path: string; body: unknown }[] };
-  const answer = () => ({ today: "2026-12-29", systems: state.systems, products: PRODUCTS });
+  const state = { systems, products: PRODUCTS, status: 200, detail: "x", onSave: () => {}, saves: [] as { path: string; body: unknown }[] };
+  const answer = () => ({ today: "2026-12-29", systems: state.systems, products: state.products });
   await answerCover(page);
   await page.route("**/api/session", (r) => json(r, sessionFor(role)));
   await page.route(`**/api/clients/${ID}**`, (r) => (r.request().method() === "GET" ? json(r, CLIENT) : r.fulfill({ status: 204 })));
@@ -163,6 +163,30 @@ test("'No longer in use' asks first", async ({ page }) => {
   await expect(form(page)).toBeHidden();
   await expect(panel(page)).toContainText("No longer in use since 29 December 2026");
   expect(state.saves).toEqual([{ path: "POST /api/desk/systems/y1/retire", body: { version: 1 } }]);
+});
+
+test("a changed name is saved or undone before taking out of use", async ({ page }) => {
+  await open(page);
+  await openSite(page);
+  await button(page, `Edit ${LONG}`).click();
+  await form(page).getByLabel("Name to tell two systems apart (optional)").fill("Typed");
+  await expect(button(page, "No longer in use")).toBeDisabled();
+});
+
+test("after a refusal the choices follow what is stored, and the rest stays", async ({ page }) => {
+  const state = await open(page);
+  await openSite(page);
+  await button(page, "Add a system").click();
+  await pick(page, "product", "p1");
+  await pick(page, "version", "r1");
+  await form(page).getByLabel("Name to tell two systems apart (optional)").fill("Kept");
+  state.status = 422;
+  state.detail = "not a version of the product";
+  state.onSave = () => { state.products = [{ ...PRODUCTS[0]!, releases: [PRODUCTS[0]!.releases[0]!] }]; };
+  await button(page, "Add system").click();
+  await expect(form(page).locator('select[name="version"] option[value="r1"]')).toHaveCount(0);
+  await expect(form(page).locator('select[name="version"]')).toHaveValue("");
+  await expect(form(page).getByLabel("Name to tell two systems apart (optional)")).toHaveValue("Kept");
 });
 
 test("the keyboard opens the site and the form, and Escape closes one window at a time", async ({ page }) => {

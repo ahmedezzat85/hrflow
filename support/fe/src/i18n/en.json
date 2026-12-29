@@ -1757,6 +1757,8 @@
     "newToClient": "{name} (new to this client)",
     "onlyAtSite": "A product new to this client is added by someone who may change clients.",
     "installedOn": "Installed on (optional)",
+    "noHistoryYet": "Without a version there is no history yet. The date is kept only as the product’s installation date, if it has none.",
+    "saveFirst": "Save the name or undo the change before taking the system out of use.",
     "historyStarts": "With a date, the history starts with “First installation”. Without one, with “Found on inspection” today.",
     "name": "Name to tell two systems apart (optional)",
     "nameExample": "e.g. Second server, night shift",

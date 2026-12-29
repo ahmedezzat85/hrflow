@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // "Edit system" (SYS-2a): the name, and "No longer in use". The version changes only by a record in the history. When
 // someone else saved first (409) nothing is stored: the window says who, and the next press saves on top of theirs.
-import { ref, useId } from "vue";
+import { computed, ref, useId } from "vue";
 
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -15,7 +15,11 @@ import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import type { SiteOf, SiteSystems, System } from "./systems";
 
-const emit = defineEmits<{ changed: [siteId: string, now: SiteSystems]; stale: [] }>();
+const emit = defineEmits<{
+  changed: [siteId: string, now: SiteSystems];
+  retired: [siteId: string, now: SiteSystems];
+  stale: [];
+}>();
 
 const id = useId();
 const session = useSession();
@@ -29,6 +33,9 @@ const saver = ref<components["schemas"]["ChangedByOther"] | null>(null);
 const theirs = ref<string | null>(null); // the name they saved, when it is not the one typed
 const asking = ref(false); // "No longer in use" was pressed once: it cannot be taken back, so it asks
 let opened = 0;
+
+// Only the retiring is sent: a changed name would be lost, so it is saved or undone first.
+const unsaved = computed(() => name.value !== (system.value?.name ?? ""));
 
 function forget(): void {
   problem.value = "";
@@ -66,7 +73,7 @@ async function readAgain(turn: number): Promise<boolean> {
   return true;
 }
 
-async function send(ask: () => Promise<Answer>): Promise<void> {
+async function send(ask: () => Promise<Answer>, done: "changed" | "retired" = "changed"): Promise<void> {
   if (busy.value || session.savesBlocked) return;
   const turn = opened;
   const siteId = site.value!.id;
@@ -74,8 +81,9 @@ async function send(ask: () => Promise<Answer>): Promise<void> {
   try {
     const { data, error, response } = await ask();
     if (data) {
-      emit("changed", siteId, data);
       if (turn === opened) dialog.value?.close();
+      if (done === "retired") emit("retired", siteId, data);
+      else emit("changed", siteId, data);
       return;
     }
     if (turn !== opened) return;
@@ -111,7 +119,7 @@ function retire(): void {
   }
   const now = system.value!;
   void send(() => api.POST("/api/desk/systems/{system_id}/retire",
-    { params: { path: { system_id: now.id } }, body: { version: now.version } }));
+    { params: { path: { system_id: now.id } }, body: { version: now.version } }), "retired");
 }
 
 defineExpose({ open });
@@ -171,7 +179,14 @@ defineExpose({ open });
           {{ t("systems.onlyName") }}
         </p>
         <p
-          v-if="asking"
+          v-if="unsaved"
+          :id="`${id}-unsaved`"
+          class="text-sm text-ink-muted"
+        >
+          {{ t("systems.saveFirst") }}
+        </p>
+        <p
+          v-if="asking && !unsaved"
           role="alert"
           class="rounded-lg bg-warning-soft p-3 text-sm"
         >
@@ -183,10 +198,11 @@ defineExpose({ open });
     <template #buttons>
       <SaveButton
         class="mr-auto"
-        :disabled="busy"
+        :disabled="busy || unsaved"
+        :aria-describedby="unsaved ? `${id}-unsaved` : undefined"
         @click="retire"
       >
-        {{ t(asking ? "systems.retireYes" : "systems.retire") }}
+        {{ t(asking && !unsaved ? "systems.retireYes" : "systems.retire") }}
       </SaveButton>
       <button
         type="button"

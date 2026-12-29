@@ -23,13 +23,14 @@ const REASONS: Record<string, TextKey> = {
   "client is archived": "systems.clientArchived",
 };
 
+// What the panel shows now: after a refusal it is read again, and the choices follow.
+const props = defineProps<{ data: SiteSystems | null }>();
 const emit = defineEmits<{ changed: [siteId: string, now: SiteSystems]; stale: [] }>();
 
 const id = useId();
 const session = useSession();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
 const site = ref<SiteOf | null>(null);
-const data = ref<SiteSystems | null>(null);
 const form = ref({ product_id: "", release: "", installed_on: "", name: "" });
 const newId = ref(""); // one for each system this window wants to add, so that a second press adds once
 const busy = ref(false);
@@ -39,13 +40,13 @@ let opened = 0;
 const mayAddProduct = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const products = computed(() => [
   { value: "", label: t("systems.choose") },
-  ...(data.value?.products ?? []).map((one) => ({
+  ...(props.data?.products ?? []).map((one) => ({
     value: one.id,
     label: one.at_site ? one.name : t("systems.newToClient", { name: one.name }),
     disabled: !one.at_site && !mayAddProduct.value,
   })),
 ]);
-const chosen = computed(() => data.value?.products.find((one) => one.id === form.value.product_id));
+const chosen = computed(() => props.data?.products.find((one) => one.id === form.value.product_id));
 const releases = computed(() => [
   { value: "", label: t("systems.choose") },
   ...(chosen.value?.releases ?? []).map((one) => ({
@@ -57,11 +58,15 @@ const releases = computed(() => [
 watch(() => form.value.product_id, () => {
   form.value.release = "";
 });
+// A choice that is not offered any more is dropped; what else was typed stays.
+watch(() => props.data, () => {
+  if (form.value.product_id && !chosen.value) form.value.product_id = "";
+  if (form.value.release && !releases.value.some((one) => one.value === form.value.release)) form.value.release = "";
+});
 
-async function open(of: SiteOf, now: SiteSystems): Promise<void> {
+async function open(of: SiteOf): Promise<void> {
   opened += 1;
   site.value = of;
-  data.value = now;
   newId.value = crypto.randomUUID();
   form.value = { product_id: "", release: "", installed_on: "", name: "" };
   busy.value = false;
@@ -182,7 +187,7 @@ defineExpose({ open });
           :id="`${id}-history`"
           class="text-sm text-ink-muted"
         >
-          {{ t("systems.historyStarts") }}
+          {{ t(form.release === UNKNOWN ? "systems.noHistoryYet" : "systems.historyStarts") }}
         </p>
         <div>
           <label

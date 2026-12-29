@@ -6,11 +6,12 @@ import uuid
 import pytest
 from sqlalchemy import event, select, text
 
-from app.clients.models import ClientProduct, ProductSetting
+from app.clients.models import Client, ClientProduct, ClientSite, ProductSetting
 from app.desk import systems
 from app.desk.models import ProductRelease, SiteSystem, VersionRecord
 from tests.test_clients_products import client, products  # noqa: F401
 from tests.test_clients_search import READER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_contracts_tables import _cover
 
 ENGINEER = dict(READER, public_id="5f0c1d2e-0000-4000-8000-00000000c2d1",
                 permissions=["desk.ticket.read", "desk.ticket.write"])
@@ -224,3 +225,40 @@ def test_twelve_systems_make_the_same_queries_as_one(db, engineer, app_engine, c
     for i in range(1, 12):
         add_one(i)
     assert queries() == one
+
+
+def test_contract_number_only_for_who_may_read_contracts(db, engineer, keeper, client, products):  # noqa: F811
+    product = products()
+    line = db.get(ClientProduct, _has(db, client, product))
+    today = systems.today_at("Africa/Cairo")
+    _cover(db, line, kind="annual", start=today - dt.timedelta(days=1), covered_from=today - dt.timedelta(days=1), status="active")
+    db.commit()
+    assert _add(engineer, client, product).status_code == 200
+    hidden, seen = (_at(browser, client)["systems"][0]["cover"] for browser in (engineer, keeper))
+    assert (hidden["result"], hidden["agreement_id"], hidden["agreement_number"]) == ("covered", None, None)
+    assert seen["agreement_id"] and seen["agreement_number"].startswith("T-") and seen["covered_until"]
+    assert hidden["covered_until"] == seen["covered_until"]
+
+
+def test_a_joined_site_and_an_archived_client(db, engineer, client, products):  # noqa: F811
+    product = products()
+    old = ClientSite(id=str(uuid.uuid4()), client_id=client.id, name="Old wing")
+    db.add(old)
+    db.flush()
+    line = ClientProduct(client_id=client.id, site_id=old.id, product_id=product)
+    db.add(line)
+    db.flush()
+    system = SiteSystem(client_product_id=line.id, created_by="u-1001")
+    db.add(system)
+    old.merged_into_id, old.merged_from = client.main_site, dt.date(2026, 1, 1)
+    old.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    shown = _at(engineer, client)["systems"]
+    assert [s["id"] for s in shown] == [system.id]
+    assert engineer.put(f"/api/desk/systems/{system.id}",
+                        json={"name": "Moved", "version": shown[0]["version"]}).status_code == 200
+    assert engineer.get(f"/api/desk/sites/{old.id}/systems").status_code == 404
+    db.get(Client, client.id).archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    _refused(_add(engineer, client, product), "client is archived")
+    _refused(engineer.post(f"/api/desk/systems/{system.id}/retire", json={"version": 2}), "client is archived")

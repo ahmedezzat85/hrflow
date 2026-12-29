@@ -145,7 +145,8 @@ const systems = ref<InstanceType<typeof SystemsPanel> | null>(null);
 const siteOf = (siteId: string) => props.client.sites.find((site) => site.id === siteId);
 function openSystems(siteId: string): void {
   const site = siteOf(siteId);
-  if (site) systems.value?.open({ id: site.id, name: site.name, city: site.city, clientName: props.client.name });
+  if (site) systems.value?.open({ id: site.id, name: site.name, city: site.city, clientName: props.client.name,
+    archived: Boolean(props.client.archived_at) });
 }
 const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
 const addButton = (site: string) => `client-add-product-${site}`;
@@ -209,8 +210,8 @@ function askFor(line: Line): void {
           <button
             v-if="severalSites && maySeeSystems"
             type="button"
-            class="link text-left"
-            :aria-label="t('systems.openLabel', { name: block.title })"
+            class="link text-left font-bold"
+            :title="t('systems.openLabel', { name: block.title })"
             @click="openSystems(block.site)"
           >
             <bdi>{{ block.title }}</bdi>

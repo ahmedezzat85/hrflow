@@ -10,4 +10,5 @@ export interface SiteOf {
   name: string;
   clientName: string;
   city: string | null | undefined;
+  archived: boolean; // the client
 }
