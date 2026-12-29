@@ -130,27 +130,35 @@ def _asked_about(graces: list[Entitlement]) -> dict[str, tuple]:
 
 def _ask_again(db: Session, graces: list[Entitlement], before: dict[str, tuple]) -> None:
     """Call after the caps are saved. A cap on grace that waits for a manager changes what accepting it gives, and its
-    request can no longer be answered as asked. The request is closed and asked again, so that a screen that showed the
-    old one is told. What was asked about is add only; in the new one only a grace that nothing but the cap changed is
-    brought up to date, and whatever else was out of date stays so."""
+    request can no longer be answered as asked."""
     capped = {g.id: g for g in graces if g.id in before and g.capped_on != before[g.id][1]}
-    if not capped:
+    ask_again(db, capped, {cover_id: before[cover_id][0] for cover_id in capped}, kinds=("grace",),
+              why="asked again: a renewal shortened the grace")
+
+
+def ask_again(db: Session, covers: dict[str, Entitlement], before: dict[str, int], *, kinds: tuple[str, ...], why: str,
+              always: bool = False) -> None:
+    """Closes each open request that names one of `covers` and asks it again, so that a screen that showed the old one
+    is told. What was asked about is add only; in the new one only a cover that nothing changed but what the caller just
+    did (`before`: its version until then) is brought up to date, and whatever else was out of date stays so.
+    `always`: also when nothing can be brought up to date. The caller holds the client's lock and has saved the covers."""
+    if not covers:
         return
-    named = select(ManagerRequestTarget.request_id).where(ManagerRequestTarget.entitlement_id.in_(capped))
+    named = select(ManagerRequestTarget.request_id).where(ManagerRequestTarget.entitlement_id.in_(covers))
     for old in db.scalars(select(ManagerRequest).where(
-            ManagerRequest.id.in_(named), ManagerRequest.status == "open", ManagerRequest.kind == "grace")
+            ManagerRequest.id.in_(named), ManagerRequest.status == "open", ManagerRequest.kind.in_(kinds))
             .order_by(ManagerRequest.id).with_for_update().execution_options(populate_existing=True)).all():
         targets = db.scalars(select(ManagerRequestTarget).where(ManagerRequestTarget.request_id == old.id)).all()
-        fresh = {t.entitlement_id: capped[t.entitlement_id].version for t in targets
-                 if t.entitlement_id in capped and t.entitlement_version == before[t.entitlement_id][0]
+        fresh = {t.entitlement_id: covers[t.entitlement_id].version for t in targets
+                 if t.entitlement_id in covers and t.entitlement_version == before[t.entitlement_id]
                  and (t.proposed_start, t.proposed_end)
-                 == (capped[t.entitlement_id].start_date, capped[t.entitlement_id].end_date)}
-        if not fresh:
+                 == (covers[t.entitlement_id].start_date, covers[t.entitlement_id].end_date)}
+        if not fresh and not always:
             continue
         actor = context.current_actor()
         old.status, old.answered_at = "closed", dt.datetime.now(dt.timezone.utc)
         old.answered_by = actor.person_id or old.asked_by
-        old.answer_reason = "asked again: a renewal shortened the grace"
+        old.answer_reason = why
         db.flush()  # one open request for a contract and kind
         new = ManagerRequest(id=str(uuid.uuid4()), kind=old.kind, agreement_id=old.agreement_id, reason=old.reason,
                              asked_by=old.asked_by, asked_at=old.asked_at)

@@ -6,10 +6,13 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.engine import Engine
 
-from app.clients.models import Client, ClientProduct
+from app.clients.models import Client, ClientProduct, ClientSite
 from app.contracts import answering, cover, decisions
 from app.contracts.models import Agreement, Entitlement, Event, ManagerRequest
-from tests.test_clients_products import products  # noqa: F401  (fixture)
+from tests.test_clients_page import staff  # noqa: F401
+from tests.test_clients_products import client, products  # noqa: F401  (fixtures)
+from tests.test_contracts_deals import _ok
+from tests.test_contracts_move import MANAGER as MOVER, _move
 from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contract_import_preview import MANAGER, _cloud, _row, officer, pacs  # noqa: F401
 from tests.test_contract_import_save import (_all, _by_client, _import, cover_today, no_batches,  # noqa: F401
@@ -420,3 +423,20 @@ def test_cover_without_a_contract_asks_about_a_waiting_grace_again(db, manager, 
     db.expire_all()
     grace = db.get(Entitlement, grace.id)
     assert (grace.status, grace.capped_on) == ("active", dt.date(2026, 12, 14))
+
+
+@pytest.mark.parametrize("how", ("accept", "refuse"))
+def test_an_imported_row_moved_to_another_client_is_asked_again(db, app, hrflow, officer, manager, pacs,  # noqa: F811
+                                                                client, how):  # noqa: F811
+    """CON-12, no site joined: an answer read before the move conflicts, a fresh one works."""
+    _import(officer, _free())
+    [old] = _waiting(manager)
+    mover = _signed_in(app, hrflow, MOVER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13f"})
+    duplicate = db.get(Client, old["client_id"])
+    db.get(ClientSite, client.main_site).name = "Head office"  # nothing is joined, so the names must differ
+    db.commit()
+    _ok(_move(mover, duplicate, client))
+    assert _send(manager, old, how).status_code == 409
+    [new] = _waiting(manager)
+    assert new["id"] != old["id"] and new["client_id"] == client.id and not new["out_of_date"]
+    assert _send(manager, new, how).status_code == 200
