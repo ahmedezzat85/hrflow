@@ -17,7 +17,8 @@ import { refusedText, sent } from "./dealSteps";
 type State = components["schemas"]["ReleaseState"];
 type Mode = "release" | "ask" | "answer";
 
-const props = defineProps<{ contract: ContractPage; refresh: () => Promise<ContractPage | null> }>();
+// `numbered`: shown away from the contract's own page, where each band has to say which contract it is about.
+const props = defineProps<{ contract: ContractPage; refresh: () => Promise<ContractPage | null>; numbered?: boolean }>();
 const emit = defineEmits<{ unread: [] }>();
 
 const REFUSED: Record<string, () => string> = {
@@ -167,7 +168,7 @@ async function submit(keep = false): Promise<void> {
   }
 }
 
-defineExpose({ headerAction, open });
+defineExpose({ action, headerAction, open });
 </script>
 
 <template>
@@ -177,6 +178,12 @@ defineExpose({ headerAction, open });
       role="status"
       class="rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink"
     >
+      <p
+        v-if="numbered"
+        class="text-sm"
+      >
+        {{ contract.number }}
+      </p>
       <p class="font-semibold">
         {{ done.title }}
       </p>
@@ -215,6 +222,12 @@ defineExpose({ headerAction, open });
       data-testid="release-asked"
     >
       <div class="min-w-0 wrap-anywhere">
+        <p
+          v-if="numbered"
+          class="text-sm"
+        >
+          {{ contract.number }}
+        </p>
         <p class="font-semibold">
           {{ t("release.asked", { name: name(request.by) }) }}
         </p>
@@ -239,6 +252,12 @@ defineExpose({ headerAction, open });
       class="card p-4 wrap-anywhere"
       data-testid="release-kept"
     >
+      <p
+        v-if="numbered"
+        class="text-sm"
+      >
+        {{ contract.number }}
+      </p>
       <p class="font-semibold text-ink-strong">
         {{ t("release.kept") }}
       </p>
@@ -252,6 +271,10 @@ defineExpose({ headerAction, open });
       data-testid="release-added"
     >
       <p class="min-w-0 font-semibold wrap-anywhere">
+        <span
+          v-if="numbered"
+          class="block text-sm font-normal"
+        >{{ contract.number }}</span>
         {{ waits === 1 ? t("release.oneWaits") : t("release.waits", { count: String(waits) }) }}
       </p>
       <button

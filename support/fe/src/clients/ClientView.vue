@@ -15,6 +15,7 @@ import { longDate } from "./client";
 import ClientContacts from "./ClientContacts.vue";
 import ClientContracts from "./ClientContracts.vue";
 import ClientProducts from "./ClientProducts.vue";
+import ClientReleases, { type ReleaseButton } from "./ClientReleases.vue";
 import ClientSites from "./ClientSites.vue";
 import type { CoverFilter } from "./cover";
 import CoverSummary from "./CoverSummary.vue";
@@ -79,6 +80,14 @@ const mayActOnCover = computed(() => route.name === "contracts-client" && !clien
 // The free first year is staff's own step, not a manager's (CON-11).
 const mayStartFree = computed(() => mayActOnCover.value
   && (session.person?.permissions.has("contracts.agreement.write") ?? false));
+// Early release (CON-5a): the contracts that have a line waiting for it, by the numbers the lines say.
+const waiting = computed(() => {
+  const numbers = new Set(cover.value?.lines.filter((line) => line.reason_code === "waits_release")
+    .map((line) => line.agreement_number));
+  return (cover.value?.contracts ?? []).filter((one) => numbers.has(one.number));
+});
+const releaseButtons = ref<ReadonlyMap<string, ReleaseButton>>(new Map());
+watch(mayActOnCover, () => (releaseButtons.value = new Map()));
 const toConfirm = computed(() => cover.value?.lines.some((line) => line.result === "to_confirm") ?? false);
 const mainContact = computed(() => client.value?.contacts.find((c) => c.is_main)?.name);
 // The label stays outside the name, so that an Arabic name keeps its own direction.
@@ -258,6 +267,14 @@ const headLine = computed(() => [
       :billed="route.name === 'contracts-client'"
     />
 
+    <ClientReleases
+      v-if="mayActOnCover"
+      :key="client.id"
+      class="mb-4"
+      :waiting="waiting"
+      @buttons="releaseButtons = $event"
+      @covered="readCover()"
+    />
     <ClientProducts
       :client="client"
       :may-change="mayChangeNow"
@@ -266,6 +283,7 @@ const headLine = computed(() => [
       :filter="filter"
       :manage="mayActOnCover ? cover?.manage ?? null : null"
       :may-start-free="mayStartFree"
+      :release="releaseButtons"
       @changed="show"
       @said="said = $event"
       @covered="readCover()"
