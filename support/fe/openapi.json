@@ -5465,6 +5465,17 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           }
         },
         "required": [
@@ -5472,6 +5483,7 @@
           "client_name",
           "currency",
           "last_total",
+          "total",
           "billed_to_id",
           "owner_id",
           "end_date",
@@ -5539,6 +5551,28 @@
             "title": "Entitlement Id",
             "type": "string"
           },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "priced_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priced Days"
+          },
           "product_name": {
             "title": "Product Name",
             "type": "string"
@@ -5568,7 +5602,9 @@
           "ends_on",
           "starts_on",
           "amount",
-          "currency"
+          "currency",
+          "price",
+          "priced_days"
         ],
         "title": "PreparedLine",
         "type": "object"

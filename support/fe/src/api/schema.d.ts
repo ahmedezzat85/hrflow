@@ -3381,6 +3381,8 @@ export interface components {
             lines: components["schemas"]["PreparedLine"][];
             /** Owner Id */
             owner_id: string | null;
+            /** Total */
+            total: string | null;
         };
         /** PreparedLine */
         PreparedLine: {
@@ -3401,6 +3403,10 @@ export interface components {
             ends_on: string;
             /** Entitlement Id */
             entitlement_id: string;
+            /** Price */
+            price: string | null;
+            /** Priced Days */
+            priced_days: number | null;
             /** Product Name */
             product_name: string;
             /** Site Name */

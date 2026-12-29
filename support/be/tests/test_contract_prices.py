@@ -141,6 +141,28 @@ def test_nothing_to_work_from_gives_no_suggestion_not_a_zero():
     assert suggest([line("80")]) is None  # rounds to zero
 
 
+def for_a_year(paid, end, start=date(2027, 1, 1), currency="EGP"):
+    return prices.full_year_price(D(paid), currency, start, end)
+
+
+def test_the_price_of_about_a_year_is_offered_as_it_was():
+    for end in (date(2027, 12, 31), date(2027, 12, 16), date(2028, 1, 15)):  # 365, 350 and 380 days
+        assert for_a_year("45550.50", end) == (D("45550.50"), None)
+    assert for_a_year("1000", date(2027, 12, 15))[1] == 349
+    assert for_a_year("1000", date(2028, 1, 16))[1] == 381
+
+
+def test_the_price_of_another_period_is_worked_out_for_a_year():
+    assert for_a_year("85", date(2027, 1, 31)) == (D("1000.00"), 31)
+    assert for_a_year("20000", date(2028, 12, 31)) == (D("10000.00"), 731)  # two years, one of them a leap year
+
+
+def test_no_year_is_suggested_from_too_little():
+    assert for_a_year("0", date(2027, 1, 31)) == (None, 31)
+    assert for_a_year("120", date(2027, 10, 27)) == (None, 300)  # 146 rounds to 100, less than was paid for 300 days
+    assert for_a_year("999999999999", date(2027, 1, 31)) == (None, 31)
+
+
 def test_an_end_before_the_start_is_refused():
     with pytest.raises(PriceError):
         suggest([line("46500")], line_start=date(2027, 7, 1))

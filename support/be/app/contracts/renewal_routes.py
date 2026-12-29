@@ -131,6 +131,8 @@ class PreparedLine(BaseModel):
     starts_on: dt.date
     amount: Decimal | None
     currency: str | None
+    price: Decimal | None  # for a year; not `amount` when that was for another period
+    priced_days: int | None  # the days `amount` was for, if that was not about a year
 
 
 class Prepared(BaseModel):
@@ -138,6 +140,7 @@ class Prepared(BaseModel):
     client_name: str
     currency: str
     last_total: Decimal | None
+    total: Decimal | None
     billed_to_id: str
     owner_id: str | None
     end_date: dt.date

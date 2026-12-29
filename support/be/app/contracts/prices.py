@@ -16,6 +16,9 @@ MAX_AMOUNT = Decimal("999999999999.99")  # the largest amount the money columns 
 SUGGESTION_STEP = Decimal("100")
 SUGGESTION_STEP_BY_CURRENCY: dict[str, Decimal] = {}
 
+YEAR_DAYS = 365
+ABOUT_A_YEAR = 15  # days shorter or longer than a year that still count as a year: ends moved to one date, leap years
+
 
 class PriceError(ValueError):
     """The amounts or dates cannot be used. The message is safe to show and names no client."""
@@ -103,7 +106,23 @@ def suggest_price(
     if not base:
         return None
     # One division, at the end, so nothing is rounded on the way.
-    price = sum(base, Decimal(0)) * line_days / (len(base) * contract_days)
+    return _suggested(sum(base, Decimal(0)) * line_days / (len(base) * contract_days), currency)
+
+
+def _suggested(price: Decimal, currency: str) -> Decimal | None:
+    """Rounded to the nearest step. None: that is nothing, or more than an amount can be."""
     step = SUGGESTION_STEP_BY_CURRENCY.get(currency, SUGGESTION_STEP)
     rounded = (price / step).quantize(Decimal(1), rounding=ROUND_HALF_UP) * step
     return amount(rounded) if 0 < rounded <= MAX_AMOUNT else None
+
+
+def full_year_price(paid: Decimal, currency: str, start: date, end: date) -> tuple[Decimal | None, int | None]:
+    """What to offer for a year of what cost `paid` from `start` to `end`: the price, and the days `paid` was for if that
+    was not about a year. For about a year it is the same price. Else it is worked out from the days and rounded like
+    every suggestion; None when that gives no usable amount, so that a person types it. Rounding never makes a year
+    cheaper than the part of a year that was paid for."""
+    period = days(start, end)
+    if abs(period - YEAR_DAYS) <= ABOUT_A_YEAR:
+        return amount(paid), None
+    price = _suggested(amount(paid) * YEAR_DAYS / period, currency)
+    return None if price is not None and period < YEAR_DAYS and price < paid else price, period
