@@ -1,4 +1,4 @@
-import { test, expect } from './helpers/test.js';
+import { test, expect } from '@playwright/test';
 import { openAdminPage } from './helpers/admin-nav.js';
 
 // Bonuses stored for a month whose run is not saved yet (typed earlier, or staged outside this screen) are adopted when
