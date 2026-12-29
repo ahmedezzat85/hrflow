@@ -40,6 +40,8 @@ class Past:
     on: dt.date
     kind: str
     by: str | None = None  # None: not a person, or not in the staff copy
+    note: str | None = None  # why Finance refused, or what was said to Finance on sending again
+    billed_to: str | None = None  # sent again to another payer than the contract's
 
 
 @dataclass(frozen=True)
@@ -72,15 +74,25 @@ class Page:
 def _kind(event: Event) -> str:
     if event.kind == "cover_not_started":
         return f"{event.kind}_{event.detail.get('reason')}"
+    if event.kind == "billing_asked" and event.detail.get("replaces"):
+        return "billing_asked_again"
     return event.kind
+
+
+def _past(event: Event, names: dict[str, str]) -> Past:
+    on, kind = event.at.astimezone(CAIRO).date(), _kind(event)
+    if event.kind == "billing_refused":  # a person of HRFlow, as its message names them
+        return Past(on, kind, event.detail.get("by"), event.detail.get("reason"))
+    again = kind == "billing_asked_again"
+    return Past(on, kind, names.get(event.actor_id or ""), event.detail.get("note") if again else None,
+                event.detail.get("billed_to_name") if again and event.detail.get("other_payer") else None)
 
 
 def _history(db: Session, agreement: Agreement, stands: listing.Standing, ran: list[listing.Days]) -> list[Past]:
     events = db.scalars(select(Event).where(Event.agreement_id == agreement.id).order_by(Event.at, Event.id)).all()
     names = names_of(db, [event.actor_id for event in events])
     # "Cover started" comes from the covers themselves (below). Why paid cover did not start is in the kind.
-    past = [Past(event.at.astimezone(CAIRO).date(), _kind(event), names.get(event.actor_id or ""))
-            for event in events if event.kind != "cover_started"]
+    past = [_past(event, names) for event in events if event.kind != "cover_started"]
     if ran:  # the earliest day that has arrived, each at its own site
         earliest = min(first for first, _ in ran)
         past.append(Past(earliest, "cover_started"))

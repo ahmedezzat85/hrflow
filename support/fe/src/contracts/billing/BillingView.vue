@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Billing requests (BIL-1b): the contracts that can be asked for, and the requests Finance has not answered. The
-// payment columns come with BIL-3b.
+// Billing requests (BIL-1b): the refused requests (BIL-2b), the contracts that can be asked for, and the requests
+// Finance has not answered. The payment columns come with BIL-3b.
 import { computed, nextTick, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -16,13 +16,14 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 import { dateText, moneyText } from "../contract";
 import AskInvoice from "./AskInvoice.vue";
 import { sinceText, type BillingRow, type Target } from "./billing";
+import SendAgain from "./SendAgain.vue";
 
 const session = useSession();
 const mayAsk = computed(() => session.person?.permissions.has("contracts.billing.request") ?? false);
 
 const listed = ref<components["schemas"]["BillingList"] | null>(null);
 const failed = ref(false);
-const done = ref<Target | null>(null);
+const done = ref<(Target & { again?: boolean }) | null>(null);
 const dialog = ref<InstanceType<typeof AskInvoice> | null>(null);
 let asked = 0;
 
@@ -46,9 +47,16 @@ function ask(row: BillingRow): void {
   dialog.value?.open({ id: row.agreement_id, number: row.number, client: row.client_name });
 }
 
+const refusal = ref<InstanceType<typeof SendAgain> | null>(null);
+function seeWhy(row: BillingRow): void {
+  done.value = null;
+  refusal.value?.open({ id: row.agreement_id, number: row.number, client: row.client_name,
+    requestId: row.request_id! });
+}
+
 const banner = ref<HTMLElement | null>(null);
 // The button that was pressed is gone, or will be once the list is read again: the focus goes to what was done.
-async function asking(target: Target): Promise<void> {
+async function asking(target: Target & { again?: boolean }): Promise<void> {
   done.value = target;
   await nextTick();
   banner.value?.focus();
@@ -70,7 +78,7 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
       class="mb-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink wrap-anywhere"
     >
       <p class="font-semibold">
-        {{ t("billing.done") }}
+        {{ t(done.again ? "billing.sentAgain" : "billing.done") }}
       </p>
       <p class="text-sm">
         {{ t("billing.doneText", { number: done.number, client: done.client }) }}
@@ -169,6 +177,10 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
             <span class="md:hidden">{{ `${t("billing.invoice")}: ` }}</span>
             <span class="pill border border-fv-line text-ink-muted">{{ t("billing.none") }}</span>
             <span
+              v-if="row.refused"
+              class="mt-1 block text-sm font-semibold text-danger"
+            >{{ t("billing.refused") }}</span>
+            <span
               v-if="row.asked_on"
               class="mt-1 block text-sm text-ink-muted"
             >{{ sinceText(row.asked_on) }}</span>
@@ -178,7 +190,16 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
             :class="[CELL, 'max-md:pt-2 md:text-right']"
           >
             <button
-              v-if="!row.request_id && mayAsk"
+              v-if="row.refused"
+              type="button"
+              class="btn btn-fill btn-row"
+              :aria-label="t('billing.seeWhyFor', { number: row.number, client: row.client_name })"
+              @click="seeWhy(row)"
+            >
+              {{ t("billing.seeWhy") }}
+            </button>
+            <button
+              v-else-if="!row.request_id && mayAsk"
               type="button"
               class="btn btn-fill btn-row"
               :aria-label="t('billing.askFor', { number: row.number, client: row.client_name })"
@@ -209,5 +230,10 @@ const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:al
     ref="dialog"
     @tried="read()"
     @asked="asking($event)"
+  />
+  <SendAgain
+    ref="refusal"
+    @tried="read()"
+    @sent-again="asking({ ...$event, again: true })"
   />
 </template>

@@ -171,6 +171,12 @@ def bought_through(db: Session, line_ids) -> dict[str, tuple[str, str | None]]:
     return {line_id: (bought, name) for line_id, bought, name in found}
 
 
+def distributors_of(db: Session, line_ids) -> set[str]:
+    """The ids of the distributors these product lines were bought through."""
+    return set(db.scalars(select(ClientProduct.distributor_id).where(ClientProduct.id.in_(set(line_ids)),
+                                                                     ClientProduct.distributor_id.is_not(None))))
+
+
 def page_stamp(db: Session, client_id: str) -> PageStamp | None:
     """What the client page shows of the client, its sites and product lines, by version (CON-3b): an answer about that
     page says what it was made of, so that the page can tell when the two are not of one moment. None: no such client."""

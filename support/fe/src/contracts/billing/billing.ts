@@ -1,4 +1,4 @@
-// Asking Finance for an invoice (BIL-1b): what the two screens share.
+// Asking Finance for an invoice (BIL-1b, BIL-2b): what the screens share.
 import type { components } from "@/api/schema";
 import { t } from "@/i18n";
 
@@ -14,10 +14,18 @@ export interface Target {
   client: string;
 }
 
+export type RefusedRequest = components["schemas"]["RefusedRequest"];
+
+/** The contract and its refused request. */
+export interface RefusedTarget extends Target {
+  requestId: string;
+}
+
 /** Why the server refused (billing.py). */
 export function refusedReason(detail: string): string {
   if (detail === "nothing to invoice") return t("billing.ask.nothing");
   if (detail === "payer cannot be chosen") return t("billing.ask.payerArchived");
+  if (detail === "already sent again") return t("billing.again.already");
   if (detail === "wrong status") return t("dealStep.statusChanged");
   return t("dealStep.failed");
 }

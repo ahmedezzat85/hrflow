@@ -421,6 +421,8 @@ class HistoryEntry(BaseModel):
     on: dt.date
     kind: str
     by: str | None
+    note: str | None
+    billed_to: str | None
 
 
 class ContractPage(BaseModel):
