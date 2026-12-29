@@ -35,6 +35,15 @@ class UnknownRequest(Exception):
 
 
 @dataclass(frozen=True)
+class Term:
+    """The annual term a grace follows, which is answered with it. Accepting starts it on these dates."""
+
+    start_date: dt.date
+    end_date: dt.date
+    if_refused: str  # kept (over already: recorded as history), cancelled, no_change (no longer waiting)
+
+
+@dataclass(frozen=True)
 class Line:
     """Cover that accepting would give."""
 
@@ -42,6 +51,8 @@ class Line:
     product_name: str
     start_date: dt.date
     end_date: dt.date | None
+    no_days: bool  # a grace that other cover replaces entirely: accepting it gives no day of grace
+    term: Term | None  # grace only
 
 
 @dataclass(frozen=True)
@@ -83,6 +94,14 @@ def _holds(targets, archived: set[str]) -> bool:
     return bool(targets) and all(_unchanged(target, cover, archived) for target, cover in targets)
 
 
+def _if_refused(target: ManagerRequestTarget, term: Entitlement, archived: set[str], today: dt.date) -> str:
+    """What refusing a grace does with the term it follows. Only one that is over at its site, unchanged since it was
+    asked about, is kept: it did happen."""
+    if term.status != "pending_approval":
+        return "no_change"
+    return "kept" if _unchanged(target, term, archived) and term.end_date < today else "cancelled"
+
+
 def waiting(db: Session) -> list[Request]:
     """The open requests, oldest first."""
     requests = db.scalars(select(ManagerRequest).where(ManagerRequest.status == "open", ManagerRequest.kind.in_(KINDS))
@@ -96,15 +115,26 @@ def waiting(db: Session) -> list[Request]:
         Agreement.id.in_({request.agreement_id for request in requests}))).all())
     names = names_of(db, [request.asked_by for request in requests])
 
-    last_days = grace_last_days(db, [c for named in targets.values() for _, c in named if c.kind == "grace"])
+    cover_lines = clients.cover_lines(db, line_ids)
 
     listed = []
     for request in requests:
         named = targets[request.id]
         client_id = owners[named[0][1].client_product_id]
-        lines = [Line(places[cover.client_product_id].site_name, places[cover.client_product_id].product_name,
-                      cover.start_date, last_days.get(cover.id, cover.end_date))
-                 for _, cover in named if request.kind != "grace" or cover.kind == "grace"]
+        terms = {cover.id: (target, cover) for target, cover in named if cover.kind != "grace"}
+        asked = [cover for _, cover in named if request.kind != "grace" or cover.kind == "grace"]
+        last_days = grace_last_days(db, [c for c in asked if c.kind == "grace"],
+                                    [cover for _, cover in terms.values()])
+        lines = []
+        for cover in asked:
+            end, term = last_days.get(cover.id, cover.end_date), None
+            if cover.grace_for_id in terms:
+                target, source = terms[cover.grace_for_id]
+                today = today_in(cover_lines[source.client_product_id].time_zone)
+                term = Term(source.start_date, source.end_date, _if_refused(target, source, archived, today))
+            no_days = end is not None and end < cover.start_date
+            lines.append(Line(places[cover.client_product_id].site_name, places[cover.client_product_id].product_name,
+                              cover.start_date, None if no_days else end, no_days, term))
         listed.append(Request(
             request.id, request.version, request.kind, client_id, client_names[client_id], request.agreement_id,
             numbers.get(request.agreement_id), request.reason, names.get(request.asked_by), request.asked_at,
@@ -148,26 +178,28 @@ def answer(db: Session, request_id: str, version: int, reason: str, *, accept: b
         raise deals.Refused("request is out of date")
     pending = [cover for _, cover in named if cover.status == "pending_approval"]
     days: dict[str, dt.date] = {}  # today at each site that decided what is history
+    outcomes: dict[str, str] = {}  # of each term a grace follows
     if accept:
         started = pending
         asked = [cover for cover in pending if request.kind != "grace" or cover.kind == "grace"]
+        outcomes = {cover.id: "started" for cover in pending if cover.kind != "grace"}
     else:
-        started = []
         if request.kind == "grace":
             lines = clients.cover_lines(db, line_ids)
             for target, cover in named:
-                if cover.kind != "grace" and _unchanged(target, cover, archived):
+                if cover.kind != "grace":
                     zone = lines[cover.client_product_id].time_zone
                     days.setdefault(zone, today_in(zone))
-                    if cover.end_date < days[zone]:
-                        started.append(cover)
+                    outcomes[cover.id] = _if_refused(target, cover, archived, days[zone])
+        started = [cover for _, cover in named if outcomes.get(cover.id) == "kept"]
         asked = [cover for cover in pending if cover not in started]
 
-    last_days = grace_last_days(db, [cover for cover in asked if cover.kind == "grace"])
-    facts = _facts(db, client_id, agreement, request, named, asked, last_days)
+    last_days = grace_last_days(db, [cover for cover in asked if cover.kind == "grace"], started)
+    facts = _facts(db, client_id, agreement, request, named, asked, last_days, outcomes)
     if not facts:  # nothing left to cancel: refusing only closes the request
         facts = [(None, {"request_id": request.id, "client_name": _client_name(db, client_id), "lines": [],
-                         "number": agreement and agreement.number, "line_id": None})]
+                         "number": agreement and agreement.number, "line_id": None,
+                         "terms": [_term_facts(cover, outcomes[cover.id]) for cover in started]})]
     # One event for each cover answered, naming it: the cover answer reads the day of a refusal from there.
     for position, (one, detail) in enumerate(facts):
         with events.decision(db, GIVEN[request.kind] if accept else "import_refused", why, detail=detail,
@@ -179,7 +211,7 @@ def answer(db: Session, request_id: str, version: int, reason: str, *, accept: b
                 _activate(db, started)
             if one is not None and not accept:
                 one.status, one.cancel_kind = "cancelled", "refused"
-    if accept:
+    if started:  # also a term kept as history can replace a grace that was given before
         cap_graces(db, line_ids)
     if agreement is not None:
         if agreement.status == "agreed" and started:
@@ -200,8 +232,13 @@ def _client_name(db: Session, client_id: str) -> str:
     return clients.client_names(db, [client_id])[client_id]
 
 
+def _term_facts(term: Entitlement, outcome: str) -> dict:
+    return {"entitlement_id": term.id, "start_date": term.start_date, "end_date": term.end_date, "outcome": outcome}
+
+
 def _facts(db: Session, client_id: str, agreement: Agreement | None, request: ManagerRequest, named,
-           asked: list[Entitlement], last_days: dict[str, dt.date]) -> list[tuple[Entitlement, dict]]:
+           asked: list[Entitlement], last_days: dict[str, dt.date],
+           outcomes: dict[str, str]) -> list[tuple[Entitlement, dict]]:
     """For each cover answered, the facts its event keeps, in the shape an import's own decision has."""
     places = clients.places(db, {cover.client_product_id for _, cover in named})
     name = _client_name(db, client_id)
@@ -214,9 +251,14 @@ def _facts(db: Session, client_id: str, agreement: Agreement | None, request: Ma
                 "end_date": end}
         more = {}
         if cover.grace_for_id:
-            line["grace_id"], more = cover.id, {"until": end}
+            if end < cover.start_date:  # said outright, never as a last day before the first
+                end = line["end_date"] = None
+                line["no_days"] = more["no_days"] = True
+            line["grace_id"], more["until"] = cover.id, end
         # A grace names no contract line of its own: it is that of the term it follows.
         source = sources.get(cover.grace_for_id) if cover.grace_for_id else cover
+        if cover.grace_for_id and source is not None:
+            more["term"] = _term_facts(source, outcomes[source.id])
         found.append((cover, {"request_id": request.id, "start_date": cover.start_date, "end_date": end,
                               "client_name": name, "number": agreement and agreement.number, "lines": [line],
                               "line_id": (source or db.get(Entitlement, cover.grace_for_id)).agreement_line_id} | more))

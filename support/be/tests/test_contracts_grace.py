@@ -188,9 +188,10 @@ def test_the_monthly_list_reads_the_events_of_imports_and_of_free_cover(manager,
              detail={"site": "A site", "product": "A product", "start_date": "2020-02-01", "end_date": None})
     imported, free = _ok(manager.get("/api/manager-decisions", params={"month": "2020-02"}))["rows"]
     assert (imported["client_name"], imported["agreement_number"], imported["lines"]) == (
-        name, deal["number"], [{"site_name": site, "product_name": product, "end_date": str(END)}])
+        name, deal["number"], [{"site_name": site, "product_name": product, "end_date": str(END), "no_days": False}])
     assert (free["client_name"], free["agreement_number"], free["lines"]) == (
-        name, None, [{"site_name": "A site", "product_name": "A product", "end_date": None}])
+        name, None, [{"site_name": "A site", "product_name": "A product", "end_date": None,
+                                   "no_days": False}])
 
 
 def test_waiting_cover_and_an_older_version_get_no_grace(manager, db, contract, covered):  # noqa: F811

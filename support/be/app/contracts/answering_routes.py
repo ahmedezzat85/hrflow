@@ -1,6 +1,6 @@
 """The browser API for answering what an import left waiting (CON-9b). Reading or answering it needs the right to
-release cover and the rights to see contracts and clients, because it names both. An answer always has a reason. A request
-answered or a client archived meanwhile answers 409; a broken rule 422. The rules are in
+release cover and the rights to see contracts and clients, because it names both. An answer always has a reason. A
+request answered or a client archived meanwhile answers 409; a broken rule 422. The rules are in
 app/contracts/answering.py.
 """
 import datetime as dt
@@ -23,11 +23,19 @@ NEEDED = ("contracts.cover.release", "contracts.agreement.read", "contracts.clie
 router = APIRouter(prefix="/api/requests", dependencies=[Depends(require_permission(name)) for name in NEEDED])
 
 
+class Term(BaseModel):
+    start_date: dt.date
+    end_date: dt.date
+    if_refused: str  # kept, cancelled, no_change
+
+
 class Line(BaseModel):
     site_name: str
     product_name: str
     start_date: dt.date
     end_date: dt.date | None
+    no_days: bool
+    term: Term | None
 
 
 class Waiting(BaseModel):

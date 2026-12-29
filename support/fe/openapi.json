@@ -223,6 +223,40 @@
         "title": "AddedSite",
         "type": "object"
       },
+      "Answer": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
+      "AnswerRefused": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "AnswerRefused",
+        "type": "object"
+      },
       "AskRelease": {
         "properties": {
           "reason": {
@@ -1639,6 +1673,10 @@
             ],
             "title": "End Date"
           },
+          "no_days": {
+            "title": "No Days",
+            "type": "boolean"
+          },
           "product_name": {
             "title": "Product Name",
             "type": "string"
@@ -1651,7 +1689,8 @@
         "required": [
           "site_name",
           "product_name",
-          "end_date"
+          "end_date",
+          "no_days"
         ],
         "title": "DecisionLine",
         "type": "object"
@@ -2474,6 +2513,59 @@
           "request_id"
         ],
         "title": "KeepWaiting",
+        "type": "object"
+      },
+      "Line": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "no_days": {
+            "title": "No Days",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Term"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "site_name",
+          "product_name",
+          "start_date",
+          "end_date",
+          "no_days",
+          "term"
+        ],
+        "title": "Line",
         "type": "object"
       },
       "LineChange": {
@@ -5174,6 +5266,31 @@
         "title": "Targets",
         "type": "object"
       },
+      "Term": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "if_refused": {
+            "title": "If Refused",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "if_refused"
+        ],
+        "title": "Term",
+        "type": "object"
+      },
       "TimeZone": {
         "properties": {
           "id": {
@@ -5232,6 +5349,99 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "Waiting": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "kind",
+          "client_id",
+          "client_name",
+          "agreement_id",
+          "number",
+          "reason",
+          "by",
+          "at",
+          "out_of_date",
+          "lines"
+        ],
+        "title": "Waiting",
+        "type": "object"
+      },
       "WaitingLine": {
         "properties": {
           "asked": {
@@ -5265,6 +5475,22 @@
           "asked"
         ],
         "title": "WaitingLine",
+        "type": "object"
+      },
+      "WaitingRequests": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/Waiting"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "title": "WaitingRequests",
         "type": "object"
       },
       "app__contracts__move_routes__Seen": {
@@ -8276,6 +8502,142 @@
           }
         },
         "summary": "Not Renewing"
+      }
+    },
+    "/api/requests": {
+      "get": {
+        "operationId": "read_requests_api_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingRequests"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Requests"
+      }
+    },
+    "/api/requests/{request_id}/accept": {
+      "post": {
+        "operationId": "accept_request_api_requests__request_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingRequests"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Accept Request"
+      }
+    },
+    "/api/requests/{request_id}/refuse": {
+      "post": {
+        "operationId": "refuse_request_api_requests__request_id__refuse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingRequests"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Refuse Request"
       }
     },
     "/api/session": {

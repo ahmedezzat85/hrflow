@@ -27,6 +27,7 @@ class Item:
     site_name: str
     product_name: str
     end_date: dt.date | None
+    no_days: bool = False  # a grace that other cover replaced entirely; its empty end date is not "no end"
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,8 @@ class Month:
 
 def _lines(facts: dict, cover: Entitlement | None, places: dict) -> list[Item]:
     if "lines" in facts:
-        return [Item(line["site_name"], line["product_name"], line.get("end_date")) for line in facts["lines"]]
+        return [Item(line["site_name"], line["product_name"], line.get("end_date"), line.get("no_days", False))
+                for line in facts["lines"]]
     end = facts["end_date"] if "end_date" in facts else cover and cover.end_date
     if "site" in facts:
         return [Item(facts["site"], facts["product"], end)]

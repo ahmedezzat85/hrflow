@@ -230,3 +230,95 @@ def test_an_archived_client_can_only_be_refused(db, manager, asked):  # noqa: F8
     for _press in (1, 2):
         assert _send(manager, request, "refuse").status_code == 200
     assert [c.status for c in _by_client(db)["Free Hospital"]] == ["cancelled"]
+
+
+def _two_requests(db, officer, manager) -> tuple[dict, dict]:
+    """A: a term and its grace. B: the next term, on another contract, over too and asked with its own grace."""
+    _import(officer, _grace(start_date="2024-12-01", end_date="2025-11-30", grace_end_date="2025-12-20"))
+    [a] = _waiting(manager)
+    _import(officer, _grace(contract_reference="C-2", start_date="2025-12-01", end_date="2026-11-30",
+                            grace_end_date="2026-12-30"))
+    [b] = [one for one in _waiting(manager) if one["id"] != a["id"]]
+    return a, b
+
+
+def _now_open(manager, request) -> dict:  # noqa: F811
+    """The request as it is asked now: it is asked again when a cap changes what it gives."""
+    [found] = [one for one in _waiting(manager) if one["number"] == request["number"]]
+    return found
+
+
+@pytest.mark.parametrize("order", ("accept first", "refuse first"))
+def test_history_kept_on_a_refusal_caps_an_earlier_grace_in_either_order(db, officer, manager, pacs,  # noqa: F811
+                                                                         order):
+    a, b = _two_requests(db, officer, manager)
+    if order == "accept first":
+        assert _send(manager, a, "accept").status_code == 200
+        assert _send(manager, b, "refuse").status_code == 200
+    else:
+        assert _send(manager, b, "refuse").status_code == 200
+        assert _send(manager, a, "accept").status_code == 409  # it showed more than it would give now
+        a = _now_open(manager, a)
+        assert not a["out_of_date"] and a["lines"][0]["no_days"]
+        assert _send(manager, a, "accept").status_code == 200
+    grace = next(c for c in _by_client(db)["Grace Hospital"]
+                 if c.kind == "grace" and c.start_date == dt.date(2025, 12, 1))
+    assert (grace.status, grace.capped_on) == ("active", dt.date(2025, 11, 30))
+
+
+def _free_from_15() -> dict:
+    return _cloud(client="Grace Hospital", situation="Free, by our decision", start_date="2026-12-15",
+                  end_date="2026-12-20")
+
+
+def test_a_cap_stays_when_the_cover_that_made_it_is_gone(db, officer, manager, pacs):  # noqa: F811
+    _import(officer, _grace(), _free_from_15())
+    asked = {one["kind"]: one for one in _waiting(manager)}
+    assert _send(manager, asked["free"], "accept").status_code == 200
+    free = next(c for c in _by_client(db)["Grace Hospital"] if c.kind == "free")
+    db.get(Entitlement, free.id).status, db.get(Entitlement, free.id).cancel_kind = "cancelled", "ended_early"
+    db.commit()
+    assert _send(manager, asked["grace"], "accept").status_code == 409  # the old screen showed 30 December
+    [again] = _waiting(manager)
+    assert (again["out_of_date"], again["lines"][0]["end_date"]) == (False, "2026-12-14")
+    grace = next(c for c in _by_client(db)["Grace Hospital"] if c.kind == "grace")
+    assert cover.check_cover(db, grace.client_product_id, dt.date(2026, 12, 18), "problem").result == "not_covered"
+    assert _send(manager, again, "accept").status_code == 200
+
+
+def test_asking_again_after_a_cap_does_not_revive_a_stale_request(db, officer, manager, pacs):  # noqa: F811
+    _import(officer, _grace(), _free_from_15())
+    asked = {one["kind"]: one for one in _waiting(manager)}
+    source = next(c for c in _by_client(db)["Grace Hospital"] if c.kind == "annual")
+    db.get(Entitlement, source.id).end_date = dt.date(2026, 11, 29)
+    db.commit()
+    assert _send(manager, asked["free"], "accept").status_code == 200
+    [again] = _waiting(manager)
+    assert again["id"] != asked["grace"]["id"] and again["out_of_date"]
+    assert _send(manager, again, "accept").status_code == 422
+
+
+@pytest.mark.parametrize("end, effect", (("2026-11-30", "kept"), ("2026-12-31", "cancelled")))
+def test_the_term_a_grace_follows_is_shown_and_recorded(db, officer, manager, pacs, end, effect):  # noqa: F811
+    _import(officer, _grace(end_date=end, grace_end_date="2026-12-30" if effect == "kept" else "2027-01-10"))
+    [request] = _waiting(manager)
+    assert request["lines"][0]["term"] == {"start_date": "2025-12-01", "end_date": end, "if_refused": effect}
+    assert _send(manager, request, "refuse").status_code == 200
+    terms = [e.detail["term"] for e in _all(db, Event) if "term" in e.detail]
+    assert [(t["end_date"], t["outcome"]) for t in terms] == [(end, effect)]
+
+
+@pytest.mark.parametrize("next_start, last", (("2026-12-15", "2026-12-14"), ("2026-12-01", None)))
+def test_the_preview_counts_the_other_terms_of_the_same_request(db, officer, manager, pacs,  # noqa: F811
+                                                                next_start, last):
+    _import(officer, _grace(),
+            _grace(start_date=next_start, end_date="2027-11-30", grace_end_date="2027-12-20"))
+    [request] = _waiting(manager)
+    first = min(request["lines"], key=lambda line: line["start_date"])
+    assert (first["end_date"], first["no_days"]) == (last, last is None)
+    assert _send(manager, request, "accept").status_code == 200
+    grace = min((c for c in _by_client(db)["Grace Hospital"] if c.kind == "grace"), key=lambda c: c.start_date)
+    until = dt.date.fromisoformat(next_start) - dt.timedelta(days=1)
+    assert grace.capped_on == until
+    [event] = [e for e in _all(db, Event) if e.entitlement_id == grace.id and e.kind == "grace_given"]
+    assert (event.detail["until"], event.detail.get("no_days", False)) == (last, last is None)

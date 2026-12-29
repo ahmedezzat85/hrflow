@@ -1027,6 +1027,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Requests */
+        get: operations["read_requests_api_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Request */
+        post: operations["accept_request_api_requests__request_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Request */
+        post: operations["refuse_request_api_requests__request_id__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -1317,6 +1368,18 @@ export interface components {
             name: string;
             /** Time Zone */
             time_zone: string;
+        };
+        /** Answer */
+        Answer: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
+        /** AnswerRefused */
+        AnswerRefused: {
+            /** Detail */
+            detail: string;
         };
         /** AskRelease */
         AskRelease: {
@@ -1778,6 +1841,8 @@ export interface components {
         DecisionLine: {
             /** End Date */
             end_date: string | null;
+            /** No Days */
+            no_days: boolean;
             /** Product Name */
             product_name: string;
             /** Site Name */
@@ -2100,6 +2165,23 @@ export interface components {
             request_id: string;
             /** Version */
             version: number;
+        };
+        /** Line */
+        Line: {
+            /** End Date */
+            end_date: string | null;
+            /** No Days */
+            no_days: boolean;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            term: components["schemas"]["Term"] | null;
         };
         /**
          * LineChange
@@ -3025,6 +3107,21 @@ export interface components {
             high: components["schemas"]["Target"];
             normal: components["schemas"]["Target"];
         };
+        /** Term */
+        Term: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** If Refused */
+            if_refused: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
         /** TimeZone */
         TimeZone: {
             /** Id */
@@ -3045,6 +3142,36 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** Waiting */
+        Waiting: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Lines */
+            lines: components["schemas"]["Line"][];
+            /** Number */
+            number: string | null;
+            /** Out Of Date */
+            out_of_date: boolean;
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
         /** WaitingLine */
         WaitingLine: {
             /** Asked */
@@ -3063,6 +3190,11 @@ export interface components {
              * Format: date
              */
             starts_on: string;
+        };
+        /** WaitingRequests */
+        WaitingRequests: {
+            /** Requests */
+            requests: components["schemas"]["Waiting"][];
         };
         /** Seen */
         app__contracts__move_routes__Seen: {
@@ -5320,6 +5452,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RenewalRefused"];
+                };
+            };
+        };
+    };
+    read_requests_api_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingRequests"];
+                };
+            };
+        };
+    };
+    accept_request_api_requests__request_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingRequests"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerRefused"];
+                };
+            };
+        };
+    };
+    refuse_request_api_requests__request_id__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingRequests"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerRefused"];
                 };
             };
         };
