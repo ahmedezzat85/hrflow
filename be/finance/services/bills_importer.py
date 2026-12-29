@@ -703,6 +703,7 @@ class BillsImporter:
                     payment_date=pay["date"], amount=total,
                 ),
                 actor=actor,
+                check_recorded=False,
             )
         except Exception:
             self._drop_empty_charge(charge_id, created_here)

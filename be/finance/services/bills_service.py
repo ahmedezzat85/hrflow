@@ -9,7 +9,7 @@ import hashlib
 import mimetypes
 from datetime import datetime, date
 from dataclasses import dataclass, field
-from typing import FrozenSet, List, Optional, Tuple
+from typing import Callable, FrozenSet, List, Optional, Tuple
 from fastapi import HTTPException, status, UploadFile
 from sqlalchemy.exc import IntegrityError
 
@@ -458,10 +458,12 @@ class BillsService:
             logger.warning("Bill %s: could not rename its scan to the bill ID", bill.id, exc_info=True)
 
     def create_bill(
-        self, payload: BillCreate, actor: BillActor, system_number: bool = False, require_tax_status: bool = True
+        self, payload: BillCreate, actor: BillActor, system_number: bool = False, require_tax_status: bool = True,
+        before_save: Optional[Callable[[], None]] = None,
     ) -> BillResponse:
         """`require_tax_status` is False for the automatic paths (subscription charge, bulk import), which a vendor
-        without a default must not block (D-065)."""
+        without a default must not block (D-065). `before_save` runs inside the transaction that saves the bill, again on
+        every retry, so a caller's own lock is never lost to a retry's rollback."""
         calc_total = sum(
             ln.line_total if ln.line_total else (ln.quantity * ln.unit_price)
             for ln in payload.lines
@@ -551,6 +553,8 @@ class BillsService:
             if auto_approved and not vouchers.is_exempt_number(bill_number):
                 data["voucher_number"] = vouchers.next_voucher_number(db)  # the approval's paper number (D-063)
             try:
+                if before_save is not None:
+                    before_save()
                 bill = self.repo.create(data, lines_data, commit=not payload.is_paid_now)
                 if payload.is_paid_now and payload.payment:
                     pay = payload.payment
