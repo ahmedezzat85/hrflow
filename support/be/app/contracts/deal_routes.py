@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import deals, listing, releasing
+from app.contracts import deals, ending_early, listing, releasing
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
@@ -106,6 +106,30 @@ class AskRelease(SeenVersion):
 class KeepWaiting(SeenVersion):
     reason: str = Field(max_length=2000)
     request_id: str = Field(pattern=ID)
+
+
+class EndEarly(SeenVersion):
+    last_day: dt.date
+    reason: str = Field(max_length=2000)
+    line_ids: list[str] | None = Field(None, min_length=1, max_length=MOST_LINES)  # None: the whole contract
+
+
+class CancelContract(SeenVersion):
+    reason: str = Field(max_length=2000)
+
+
+class EndableLine(BaseModel):
+    line_id: str
+    site_name: str
+    product_name: str
+    ends_on: dt.date
+
+
+class EndState(BaseModel):
+    version: int
+    earliest_day: dt.date | None
+    can_cancel: bool
+    lines: list[EndableLine]
 
 
 class WaitingLine(BaseModel):
@@ -373,3 +397,26 @@ def ask_release(agreement_id: str, new: AskRelease, request: Request, _who: Sign
 def keep_waiting(agreement_id: str, new: KeepWaiting, request: Request, _who: SignedIn = Depends(RELEASE)):
     return _save(request, agreement_id, lambda db: releasing.keep_waiting(
         db, agreement_id, new.version, new.reason, new.request_id))
+
+
+@router.get("/{agreement_id}/end", response_model=EndState, dependencies=[Depends(READ)])
+def read_end(agreement_id: str, request: Request, _who: SignedIn = Depends(RELEASE)):
+    """What can be ended early, and whether the contract can be cancelled."""
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in agreement_id:
+                raise deals.UnknownAgreement
+            return asdict(ending_early.state(db, agreement_id))
+        except deals.UnknownAgreement:
+            raise HTTPException(status_code=404, detail="not found")
+
+
+@router.post("/{agreement_id}/end", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
+def end_early(agreement_id: str, new: EndEarly, request: Request, _who: SignedIn = Depends(RELEASE)):
+    return _save(request, agreement_id, lambda db: ending_early.end_early(
+        db, agreement_id, new.version, new.last_day, new.reason, new.line_ids))
+
+
+@router.post("/{agreement_id}/cancel", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
+def cancel_contract(agreement_id: str, new: CancelContract, request: Request, _who: SignedIn = Depends(RELEASE)):
+    return _save(request, agreement_id, lambda db: ending_early.cancel(db, agreement_id, new.version, new.reason))

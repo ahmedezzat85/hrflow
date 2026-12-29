@@ -136,6 +136,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/{agreement_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Contract */
+        post: operations["cancel_contract_api_agreements__agreement_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements/{agreement_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read End
+         * @description What can be ended early, and whether the contract can be cancelled.
+         */
+        get: operations["read_end_api_agreements__agreement_id__end_get"];
+        put?: never;
+        /** End Early */
+        post: operations["end_early_api_agreements__agreement_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreements/{agreement_id}/follow-up": {
         parameters: {
             query?: never;
@@ -950,6 +988,13 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["BoughtLine"][];
         };
+        /** CancelContract */
+        CancelContract: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
         /** ChangedByOther */
         ChangedByOther: {
             /**
@@ -1336,6 +1381,45 @@ export interface components {
             name: string;
             /** Name Ar */
             name_ar: string | null;
+        };
+        /** EndEarly */
+        EndEarly: {
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Line Ids */
+            line_ids?: string[] | null;
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
+        /** EndState */
+        EndState: {
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Earliest Day */
+            earliest_day: string | null;
+            /** Lines */
+            lines: components["schemas"]["EndableLine"][];
+            /** Version */
+            version: number;
+        };
+        /** EndableLine */
+        EndableLine: {
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /** Line Id */
+            line_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
         };
         /**
          * FirstContact
@@ -2373,6 +2457,125 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Reopen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    cancel_contract_api_agreements__agreement_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelContract"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_end_api_agreements__agreement_id__end_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_early_api_agreements__agreement_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndEarly"];
             };
         };
         responses: {
