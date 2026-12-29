@@ -108,6 +108,8 @@ test("bought through a distributor needs the distributor; no products is allowed
   await expect(form(page)).toContainText("0 lines of cover ticked. You can save it as a deal without products.");
   await page.getByRole("button", { name: "Next: prices" }).click();
   expect(await chosen(page)).toMatchObject({ lines: [], billed_to_id: CLIENT });
+  await page.getByRole("button", { name: "Back" }).click(); // from the prices
+  await page.getByTestId("forget").dispatchEvent("click");
 
   await box(page, 0, "Example PACS").check();
   await form(page).getByRole("combobox", { name: "Bought through" }).click();
@@ -218,12 +220,14 @@ test("an archived distributor or the client itself is never filled in as payer",
   await box(page, 0, "Example PACS").check();
   await next(page).click();
   expect((await chosen(page)).billed_to_id).toBeNull();
+  await page.getByRole("button", { name: "Back" }).click(); // from the prices
   asked.client = { ...PAGE, products: [line("main", "pacs", PACS, { ...SELLER, id: CLIENT })] };
   await back(page);
   await box(page, 0, "Example PACS").check(); // it changed, so it is ticked again
   await page.getByTestId("forget").dispatchEvent("click"); // the window is over the test page
   await next(page).click();
   expect((await chosen(page)).billed_to_id).toBeNull();
+  await page.getByRole("button", { name: "Back" }).click();
 
   // The client is not offered as its own distributor.
   await page.getByRole("button", { name: "Add another product at Main site" }).click();

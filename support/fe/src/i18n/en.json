@@ -832,8 +832,67 @@
     "withoutProducts": "You can save it as a deal without products.",
     "back": "Back",
     "cancel": "Cancel",
-    "nextProducts": "Next: sites and products",
-    "nextPrices": "Next: prices"
+    "nextButton": {
+      "1": "Next: sites and products",
+      "2": "Next: prices",
+      "3": "Next: dates",
+      "4": "Next: check"
+    },
+    "price": {
+      "how": "How is it priced?",
+      "total": "One total",
+      "per_line": "A price for each line",
+      "currency": "Currency",
+      "amount": "Total, before tax",
+      "beforeTax": "Prices are before tax.",
+      "show": "Show the split",
+      "hide": "Hide the split",
+      "lineAt": "{product} at {site}",
+      "sum": "Total {total} before tax",
+      "billedTo": "Billed to",
+      "choose": "Choose who pays",
+      "differ": "Nothing is filled in, because it is not clear who pays. Choose.",
+      "bad": "Write amounts as numbers, with at most two decimals.",
+      "split": "Give every line a price that adds up to the total, or clear them all to share it equally."
+    },
+    "dates": {
+      "title": "Dates",
+      "starts": "Cover starts",
+      "ends": "Cover ends",
+      "hint": "One year is filled in. You can change it.",
+      "order": "The end date is before the start date.",
+      "covered": "A ticked product is covered on these dates",
+      "change": "Change the dates, or go back and untick it.",
+      "checking": "Checking the cover."
+    },
+    "check": {
+      "total": "Total, before tax",
+      "period": "Period",
+      "billedTo": "Billed to",
+      "none": "Not chosen",
+      "notPriced": "Not priced",
+      "noLines": "No products",
+      "inTotal": "In the total",
+      "next": "What happens next",
+      "deal": "Save as a deal: it is proposed. Nothing is held. Everything can still be changed.",
+      "agreed": "Save as agreed: the lines are held and prices are fixed. Not covered until a manager releases it.",
+      "cannotAgree": "To save as agreed it needs products, a price and who pays.",
+      "who": "Who follows this deal, and when?"
+    },
+    "save": {
+      "asDeal": "Save as a deal",
+      "asAgreed": "Save as agreed",
+      "dealButton": "Save deal",
+      "failed": "Not saved. Press the button again; it cannot be saved twice.",
+      "changed": "This may already be saved with other details. Check the contracts list before saving again.",
+      "covered": "Not saved: a ticked product is already covered for these dates. Go back and check.",
+      "payer": "Not saved: that payer cannot be chosen.",
+      "owner": "Not saved: that person cannot be chosen as owner.",
+      "ownerNeeded": "Choose the owner and the follow-up date.",
+      "refused": "Not saved. Go back and check what you entered.",
+      "notAllowed": "You do not have access to do this.",
+      "ownersFailed": "The list of people could not be read."
+    }
   },
   "direct": {
     "confirmTitle": "Confirm the subscription",

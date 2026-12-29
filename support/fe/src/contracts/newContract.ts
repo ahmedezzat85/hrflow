@@ -18,6 +18,58 @@ export interface Draft {
   seen: Record<string, string>; // the `purchase` of each, as it was on the screen when ticked
   bought: Bought; // for the ticked products the client does not have yet
   distributor: { id: string; name: string } | null;
+  id: string; // made here, so that saving twice saves once
+  currency: string;
+  pricing: "total" | "per_line";
+  total: string;
+  amounts: Record<string, string>; // by `lineKey`: the line prices, or a split of the total changed by hand
+  billedTo: string | null; // chosen by hand; otherwise `billedDefault`
+}
+
+export const CURRENCIES = ["EGP", "USD"] as const; // as the server takes (money.py)
+
+/** An amount as typed, in piastres or cents: exact, never floating point. null: not an amount the server takes. */
+export function cents(text: string): bigint | null {
+  const found = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(text.replaceAll(",", "").trim());
+  return found ? BigInt(found[1]!) * 100n + BigInt((found[2] ?? "").padEnd(2, "0")) : null;
+}
+export const amountText = (value: bigint): string => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+
+/** One total over the lines, as the server shares it (prices.py): the difference goes to the last line. */
+export function splitTotal(total: bigint, lines: number): bigint[] {
+  if (lines === 0) return [];
+  const share = total / BigInt(lines);
+  return [...Array<bigint>(lines - 1).fill(share), total - share * BigInt(lines - 1)];
+}
+
+export interface Priced {
+  total: string | null; // to send, only with one total
+  shown: bigint | null; // what the contract comes to
+  amounts: (string | null)[]; // to send, one for each line
+  problem: "bad" | "split" | null;
+}
+
+/** What the typed prices amount to, for the ticked lines in their order. Nothing typed is no price, not an error. */
+export function priced(draft: Draft): Priced {
+  const typed = draft.ticked.map((key) => (draft.amounts[key] ?? "").trim());
+  const each = typed.map((text) => (text ? cents(text) : null));
+  const whole = draft.total.trim();
+  const total = draft.pricing === "total" && whole ? cents(whole) : null;
+  const none = draft.ticked.map(() => null);
+  if (typed.some((text, n) => text && each[n] === null) || (draft.pricing === "total" && whole && total === null)) {
+    return { total: null, shown: null, amounts: none, problem: "bad" };
+  }
+  const amounts = each.map((one) => (one === null ? null : amountText(one)));
+  const sum = each.reduce<bigint>((all, one) => all + (one ?? 0n), 0n);
+  if (draft.pricing === "per_line") {
+    const complete = each.length > 0 && each.every((one) => one !== null);
+    return { total: null, shown: complete ? sum : null, amounts, problem: null };
+  }
+  // A split is sent only when typed; it must then be complete and add up, also after ticks or the total changed.
+  const split = typed.some(Boolean);
+  const fits = !split || (total !== null && each.every((one) => one !== null) && sum === total);
+  return { total: total === null ? null : amountText(total), shown: total, amounts: split && fits ? amounts : none,
+    problem: fits ? null : "split" };
 }
 
 export const lineKey = (siteId: string, productId: string): string => `${siteId}|${productId}`;
@@ -29,7 +81,8 @@ export function newDraft(now = new Date()): Draft {
   end.setUTCFullYear(end.getUTCFullYear() + 1);
   end.setUTCDate(end.getUTCDate() - 1);
   return { client: null, startsOn, endsOn: end.toISOString().slice(0, 10), ticked: [], seen: {}, bought: "direct",
-    distributor: null };
+    distributor: null, id: crypto.randomUUID(), currency: CURRENCIES[0], pricing: "total", total: "", amounts: {},
+    billedTo: null };
 }
 
 /** What a tick stands for: the product the client has there, and how it was bought, or one that is new to them. */

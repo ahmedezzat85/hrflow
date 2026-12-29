@@ -7,6 +7,7 @@ import { api } from "@/api/client";
 import ClientInitials from "@/clients/ClientInitials.vue";
 import NewClient from "@/clients/NewClient.vue";
 import { t } from "@/i18n";
+import AppIcon from "@/shared/AppIcon.vue";
 import SelectField from "@/shared/SelectField.vue";
 import { useSession } from "@/shared/session";
 import EmptyState from "@/shared/states/EmptyState.vue";
@@ -15,11 +16,14 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import { dateText, moneyText, siteSummary, STATUS_CHIP, TABS, type ContractList, type Status } from "./contract";
 import CoverState from "./CoverState.vue";
+import NewContract from "./NewContract.vue";
 
 const WAIT_MS = 250;
 const router = useRouter();
 const session = useSession();
 const mayAdd = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
+const mayContract = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
+const newContract = ref<InstanceType<typeof NewContract> | null>(null);
 const tab = ref<Status | "">("");
 const text = ref("");
 const listed = ref<ContractList | null>(null);
@@ -63,6 +67,10 @@ onUnmounted(() => clearTimeout(waiting));
 
 <template>
   <div>
+    <NewContract
+      v-if="mayContract"
+      ref="newContract"
+    />
     <ErrorState
       v-if="failed"
       @retry="load"
@@ -77,6 +85,14 @@ onUnmounted(() => clearTimeout(waiting));
         v-if="mayAdd"
         @open="(client) => router.push({ name: 'contracts-client', params: { id: client.id } })"
       />
+      <button
+        v-if="mayContract"
+        type="button"
+        class="btn btn-fill"
+        @click="newContract?.open()"
+      >
+        <AppIcon name="plus" />{{ t("newContract.title") }}
+      </button>
     </EmptyState>
     <template v-else>
       <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -98,10 +114,21 @@ onUnmounted(() => clearTimeout(waiting));
           </button>
         </div>
         <div
-          v-if="mayAdd"
-          class="ml-auto max-md:hidden"
+          v-if="mayAdd || mayContract"
+          class="ml-auto flex gap-2 max-md:hidden"
         >
-          <NewClient @open="(client) => router.push({ name: 'contracts-client', params: { id: client.id } })" />
+          <NewClient
+            v-if="mayAdd"
+            @open="(client) => router.push({ name: 'contracts-client', params: { id: client.id } })"
+          />
+          <button
+            v-if="mayContract"
+            type="button"
+            class="btn btn-fill"
+            @click="newContract?.open()"
+          >
+            <AppIcon name="plus" />{{ t("newContract.title") }}
+          </button>
         </div>
       </div>
       <input
