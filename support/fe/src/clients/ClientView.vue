@@ -125,7 +125,6 @@ const addedText = computed(() => {
       <span aria-hidden="true"> › </span><bdi>{{ client.name }}</bdi>
     </nav>
     <ClientActions
-      v-if="mayChange"
       :client="client"
       @changed="said = null; show($event)"
       @add-site="sites?.add()"

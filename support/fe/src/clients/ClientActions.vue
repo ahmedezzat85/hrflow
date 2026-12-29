@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What can be done with a client on its page: edit, archive, restore. Shown only to a person who may change clients (ClientView.vue).
+// What can be done with a client on its page: edit, archive, restore, and a manager's move. Each has its own permission.
 import { computed, nextTick, ref } from "vue";
 
 import { api } from "@/api/client";
@@ -23,6 +23,7 @@ const edit = ref<InstanceType<typeof ClientEdit> | null>(null);
 const archive = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
 // A manager's action (CON-12): it names contracts and cover, so it needs the right to read them too.
 const session = useSession();
+const mayWrite = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const mayMove = computed(() => ["contracts.agreement.read", "contracts.cover.release"]
   .every((permission) => session.person?.permissions.has(permission)));
 const move = ref<InstanceType<typeof MoveClient> | null>(null);
@@ -52,7 +53,7 @@ function openArchive(): void {
   <div>
     <div class="mb-3 flex flex-wrap gap-2 sm:float-right sm:ml-4">
       <SaveButton
-        v-if="client.archived_at"
+        v-if="client.archived_at && mayWrite"
         id="client-first-action"
         primary
         :disabled="busy"
@@ -60,8 +61,9 @@ function openArchive(): void {
       >
         {{ t("client.restore") }}
       </SaveButton>
-      <template v-else>
+      <template v-else-if="!client.archived_at">
         <button
+          v-if="mayWrite"
           id="client-first-action"
           type="button"
           :class="BUTTON"
@@ -70,6 +72,7 @@ function openArchive(): void {
           {{ t("client.archive") }}
         </button>
         <button
+          v-if="mayWrite"
           id="client-add-site"
           type="button"
           :class="BUTTON"
@@ -87,6 +90,7 @@ function openArchive(): void {
           {{ t("move.open") }}
         </button>
         <button
+          v-if="mayWrite"
           type="button"
           :class="BUTTON"
           @click="edit?.open()"

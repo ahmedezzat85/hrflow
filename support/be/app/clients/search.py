@@ -98,8 +98,9 @@ def find_clients(db: Session, person_id: str, typed: str = "", include_archived:
         if hits is None:
             return Found(0, [])
         rows = hits.subquery()
-        best = (select(rows.c.client_id, func.min(rows.c.rank).label("rank"), func.min(rows.c.moved_id).label("moved_id"))
-                .group_by(rows.c.client_id).subquery())
+        # One row for each client, the best one: its rank and which duplicate matched belong together.
+        best = (select(rows.c.client_id, rows.c.rank, rows.c.moved_id).distinct(rows.c.client_id)
+                .order_by(rows.c.client_id, rows.c.rank, rows.c.moved_id.asc().nulls_last()).subquery())
         moved = aliased(Client)  # the duplicate that matched, to say that it was moved here
         query = (query.add_columns(best.c.rank, moved.name.label("moved_from"))
                  .join(best, best.c.client_id == Client.id).outerjoin(moved, moved.id == best.c.moved_id)

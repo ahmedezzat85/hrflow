@@ -2,7 +2,7 @@
 // Moving everything of a duplicate client to the right one (CON-12), in three steps: the right client, the sites, then a
 // check of what moves. Nothing is saved before the last button, and the server refuses it when anything that was
 // previewed has changed.
-import { computed, nextTick, ref, useId } from "vue";
+import { computed, nextTick, ref, useId, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
@@ -10,6 +10,7 @@ import { t } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
 import AppIcon from "@/shared/AppIcon.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
+import SelectField from "@/shared/SelectField.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
@@ -31,7 +32,9 @@ const body = ref<HTMLElement | null>(null);
 const step = ref<1 | 2 | 3>(1);
 const right = ref<Chosen | null>(null);
 const preview = ref<MovePreview | null>(null);
-const joins = ref<Record<string, { join: boolean; same: string }>>({}); // by the duplicate's site
+// By the duplicate's site. `join` is null when an earlier choice no longer works: the person chooses again.
+const joins = ref<Record<string, { join: boolean | null; same: string }>>({});
+const moved = ref<{ id: string; name: string } | null>(null); // moved already: nothing left to do here
 const reason = ref("");
 const busy = ref(false);
 const problem = ref("");
@@ -46,6 +49,7 @@ function reset(): void {
   right.value = null;
   preview.value = null;
   joins.value = {};
+  moved.value = null;
   reason.value = "";
   busy.value = false;
   problem.value = "";
@@ -59,9 +63,11 @@ async function open(): Promise<void> {
 }
 defineExpose({ open });
 
-const title = computed(() => (outdated.value ? t("move.takenTitle") : t("move.title")));
-const subtitle = computed(() =>
-  outdated.value ? t("move.title") : t("move.step", { name: props.client.name, step: String(step.value) }));
+const title = computed(() => (outdated.value && !moved.value ? t("move.takenTitle") : t("move.title")));
+const subtitle = computed(() => {
+  if (moved.value) return props.client.name;
+  return outdated.value ? t("move.title") : t("move.step", { name: props.client.name, step: String(step.value) });
+});
 const steps = computed(() => [t("move.stepClient"), t("move.stepSites"), t("move.stepCheck")]);
 const overlaps = computed<MoveOverlap[]>(() => (step.value === 3 ? (preview.value?.overlaps ?? []) : []));
 
@@ -70,15 +76,50 @@ const chosenJoins = () => Object.entries(joins.value)
   .map(([site_id, choice]) => ({ site_id, same_as: choice.same }));
 const what = () => ({ duplicate_id: props.client.id, right_id: right.value?.id ?? "", joins: chosenJoins() });
 
-/** Keeps what was chosen for a site that is still there. A site named as one of the right client's cannot also stay. */
+/** Keeps what was chosen where it still works. Another site is never chosen in place of one that is gone. */
 function choices(found: MovePreview): void {
   const there = new Set(found.right_sites.map((s) => s.id));
   joins.value = Object.fromEntries(found.sites.map((site) => {
     const before = joins.value[site.id];
-    const same = before && there.has(before.same) ? before.same : (site.same_name_as ?? found.right_sites[0]?.id ?? "");
-    const join = Boolean(site.same_name_as) || (before?.join === true && same !== "");
-    return [site.id, { join, same }];
+    if (!before) {
+      const same = site.same_name_as ?? found.right_sites[0]?.id ?? "";
+      return [site.id, { join: Boolean(site.same_name_as), same }];
+    }
+    // Gone: the chosen site of the right client. Or "separate" was chosen and that name is now taken there.
+    const lost = before.join === null || (before.join ? !there.has(before.same) : Boolean(site.same_name_as));
+    if (lost) return [site.id, { join: null, same: "" }];
+    return [site.id, { join: before.join, same: there.has(before.same) ? before.same : (found.right_sites[0]?.id ?? "") }];
   }));
+}
+const unchosen = computed(() => Object.values(joins.value).some((c) => c.join === null || (c.join && !c.same)));
+// A reason is given for one destination: another client or site needs it written again.
+watch(() => JSON.stringify([right.value?.id, chosenJoins().map((j) => `${j.site_id}>${j.same_as}`).sort()]), () => {
+  reason.value = "";
+  blank.value = false;
+});
+const siteOptions = (chosen: string) => [
+  ...(chosen ? [] : [{ value: "", label: t("move.pickSite"), disabled: true }]),
+  ...(preview.value?.right_sites ?? []).map((s) => ({ value: s.id, label: s.name })),
+];
+
+/** The server says this client was moved another way: its page says where to. */
+async function movedElsewhere(mine: number): Promise<void> {
+  let to: { id: string; name: string } | null | undefined;
+  try {
+    to = (await api.GET("/api/clients/{client_id}", { params: { path: { client_id: props.client.id } } })).data?.moved_to;
+  } catch {
+    // No answer: said below.
+  }
+  if (asked !== mine) return;
+  busy.value = false;
+  if (to) moved.value = to;
+  else problem.value = t("move.alreadyMoved");
+}
+
+function openMoved(): void {
+  const to = moved.value?.id;
+  dialog.value?.close();
+  if (to) void router.push({ name: route.name ?? undefined, params: { id: to } });
 }
 
 async function ask(then: 1 | 2 | 3, joined: boolean): Promise<void> {
@@ -87,23 +128,31 @@ async function ask(then: 1 | 2 | 3, joined: boolean): Promise<void> {
   problem.value = "";
   let found: MovePreview | undefined;
   let why = t("move.loadFailed");
+  let refusal: string | undefined;
   try {
     const { data, error, response } = await api.POST("/api/contracts/move-client/preview", {
       body: joined ? what() : { ...what(), joins: [] },
     });
     found = data;
     if (!data && response.status < 500) why = moveProblem(response.status, error);
+    if (response.status === 422) refusal = (error as { detail?: string } | undefined)?.detail;
   } catch {
     // No answer: said below.
   }
   if (asked !== mine) return;
+  if (refusal === "already moved differently") return movedElsewhere(mine);
   busy.value = false;
   if (!found) {
-    problem.value = why;
+    if (refusal === "unknown site") outdated.value = t("move.taken"); // a chosen site is gone
+    else problem.value = why;
+    return;
+  }
+  outdated.value = null;
+  if (found.done) {
+    moved.value = { id: found.right.id, name: found.right.name };
     return;
   }
   preview.value = found;
-  outdated.value = null;
   choices(found); // keeps what was chosen; a site added meanwhile gets its own
   if (step.value !== then) {
     step.value = then;
@@ -114,10 +163,6 @@ async function ask(then: 1 | 2 | 3, joined: boolean): Promise<void> {
 
 function choose(client: Chosen): void {
   problem.value = "";
-  if (client.id === props.client.id) {
-    problem.value = t("move.itself");
-    return;
-  }
   if (client.archived) {
     problem.value = t("clientSearch.isArchived", { name: client.name });
     return;
@@ -186,7 +231,10 @@ async function save(): Promise<void> {
   if (asked !== mine) return;
   busy.value = false;
   const refusal = error as { detail?: string; saved_by?: string | null; overlaps?: MoveOverlap[] } | undefined;
-  if (status === 409) {
+  if (status === 422 && refusal?.detail === "already moved differently") {
+    busy.value = true;
+    await movedElsewhere(mine);
+  } else if (status === 409) {
     outdated.value = refusal?.detail === "the day changed" ? t("move.dayChanged")
       : refusal?.saved_by ? t("move.takenBy", { name: refusal.saved_by }) : t("move.taken");
   } else if (status === 422 && (refusal?.detail === "unknown site" || refusal?.detail === "differs from the preview")) {
@@ -214,15 +262,14 @@ const cards = computed(() => {
 const moves = computed(() => {
   const found = preview.value;
   if (!found) return [];
-  const joined = new Set(chosenJoins().map((j) => j.site_id));
-  const names = (is: boolean) => found.sites.filter((s) => joined.has(s.id) === is).map((s) => s.name).join(", ");
+  const joined = new Map(chosenJoins().map((j) => [j.site_id, j.same_as]));
+  const added = found.sites.filter((s) => !joined.has(s.id)).map((s) => s.name).join(", ");
+  const pairs = found.sites.filter((s) => joined.has(s.id)).map((s) => ({
+    from: s.name, to: found.right_sites.find((other) => other.id === joined.get(s.id))?.name ?? "" }));
   const lines = String(found.duplicate.product_lines);
-  const sites = [
-    names(false) && t("move.added", { names: names(false) }),
-    names(true) && t("move.joined", { names: names(true) }),
-  ].filter(Boolean).join(" ");
+  const sites = added ? t("move.added", { names: added }) : pairs.length ? "" : t("move.none");
   return [
-    { label: t("move.sites"), value: sites || t("move.none") },
+    { label: t("move.sites"), value: sites, pairs },
     { label: t("move.contacts"), value: String(found.duplicate.contacts) },
     { label: t("move.lines"), value: joined.size ? t("move.linesJoined", { count: lines }) : lines },
     { label: t("move.contracts"), value: found.contracts.join(", ") || t("move.none") },
@@ -267,10 +314,19 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
         :text="problem"
       />
 
-      <template v-if="outdated">
+      <template v-if="moved">
+        <p
+          role="status"
+          class="break-words"
+        >
+          {{ t("move.already", { name: client.name, to: moved.name }) }}
+        </p>
+      </template>
+
+      <template v-else-if="outdated">
         <NotSaved
           class="mb-3"
-          :title="t('move.takenTitle')"
+          :title="t('move.nothingSaved')"
           :text="outdated"
         />
         <p>{{ t("move.tryLatest") }}</p>
@@ -308,7 +364,7 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
           <ClientSearchBox
             v-if="!right"
             focus
-            :skip="client.id"
+            :without="client.id"
             :label="t('move.which')"
             @choose="choose"
           />
@@ -320,7 +376,13 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
               :id="right.id"
               :name="right.name"
             />
-            <bdi class="min-w-0 flex-1 break-words font-semibold text-ink-strong">{{ right.name }}</bdi>
+            <span class="min-w-0 flex-1">
+              <bdi class="block break-words font-semibold text-ink-strong">{{ right.name }}</bdi>
+              <span
+                v-if="cards[0]"
+                class="block text-sm text-ink-muted"
+              >{{ cards[0].facts }}</span>
+            </span>
             <button
               type="button"
               class="btn btn-link"
@@ -393,8 +455,15 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
               <span class="ml-1.5 text-sm text-ink-muted">{{ site.products === 1
                 ? t("move.oneProduct") : t("move.products", { count: String(site.products) }) }}</span>
             </legend>
+            <p
+              v-if="joins[site.id]!.join === null"
+              role="alert"
+              class="mb-2 text-sm font-semibold text-fv-area-danger-ink"
+            >
+              {{ t("move.chooseAgain") }}
+            </p>
             <div class="flex items-stretch gap-2">
-              <label :class="[CHOICE, joins[site.id]!.join ? 'border-fv-line' : 'border-accent bg-accent-soft']">
+              <label :class="[CHOICE, joins[site.id]!.join === false ? 'border-accent bg-accent-soft' : 'border-fv-line']">
                 <input
                   v-model="joins[site.id]!.join"
                   type="radio"
@@ -431,19 +500,11 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
                 :for="`${id}-same-${site.id}`"
                 class="field-label"
               >{{ t("move.whichSite") }}</label>
-              <select
+              <SelectField
                 :id="`${id}-same-${site.id}`"
                 v-model="joins[site.id]!.same"
-                class="field"
-              >
-                <option
-                  v-for="other in preview.right_sites"
-                  :key="other.id"
-                  :value="other.id"
-                >
-                  {{ other.name }}
-                </option>
-              </select>
+                :options="siteOptions(joins[site.id]!.same)"
+              />
             </div>
           </fieldset>
         </template>
@@ -516,6 +577,11 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
                 </dt>
                 <dd class="break-words text-sm text-ink-muted">
                   {{ item.value }}
+                  <span
+                    v-for="pair in item.pairs"
+                    :key="pair.from"
+                    class="block"
+                  >{{ t("move.joined") }} <bdi>{{ pair.from }}</bdi> → <bdi>{{ pair.to }}</bdi></span>
                 </dd>
               </div>
             </div>
@@ -566,7 +632,23 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
     </div>
 
     <template #buttons>
-      <template v-if="outdated">
+      <template v-if="moved">
+        <button
+          type="button"
+          class="btn btn-quiet"
+          @click="dialog?.close()"
+        >
+          {{ t("move.close") }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-fill"
+          @click="openMoved"
+        >
+          {{ t("move.openRight", { name: moved.name }) }}
+        </button>
+      </template>
+      <template v-else-if="outdated">
         <button
           type="button"
           class="btn btn-quiet"
@@ -612,7 +694,7 @@ const CHOICE = "flex flex-1 cursor-pointer items-start gap-2.5 rounded-lg border
           v-else-if="step === 2"
           type="button"
           class="btn btn-fill"
-          :disabled="!preview || busy"
+          :disabled="!preview || busy || unchosen"
           @click="ask(3, true)"
         >
           {{ t("move.nextCheck") }}

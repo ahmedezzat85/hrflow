@@ -353,3 +353,13 @@ def test_the_search_can_use_the_indexes(many, db):
     by_name, by_phone = plan("nile 0020"), plan("0120 000 0042")
     assert "ix_client_search" in by_name and "Seq Scan" not in by_name
     assert "ix_client_search" in by_phone and "ix_client_contact_phone_clean" in by_phone and "Seq Scan" not in by_phone
+
+
+def test_the_duplicate_named_is_the_one_that_matched_best(db, reader):  # noqa: F811
+    """CON-12: two duplicates moved into one client. The one that is named must be the one whose rank put it there."""
+    right = _client(db, "Example Harbour")
+    for number, name in (("1", "Sample West Wing"), ("2", "Sample West")):
+        _client(db, name, id=f"00000000-0000-4000-8000-00000000000{number}", moved_to_id=right.id,
+                archived_at=dt.datetime.now(dt.timezone.utc))
+    for typed in ("Sample West", "Sample West Wing"):
+        assert [c["moved_from"] for c in _search(reader, typed)["clients"]] == [typed]

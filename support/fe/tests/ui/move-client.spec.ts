@@ -36,7 +36,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 async function answer(page: Page, options: { role?: RoleName; moved?: boolean } = {}) {
   const state = {
-    saved: [] as Body[], previews: [] as Body[], overlaps: [] as unknown[],
+    saved: [] as Body[], previews: [] as Body[], overlaps: [] as unknown[], preview: PREVIEW,
     refuse: null as { status: number; body: unknown } | null,
   };
   const old = options.moved ? { ...dup, archived_at: "2027-01-05T09:00:00Z", archived_by: "Mona Example",
@@ -46,8 +46,9 @@ async function answer(page: Page, options: { role?: RoleName; moved?: boolean } 
     const path = new URL(r.request().url()).pathname;
     if (path.endsWith("/opened")) return r.fulfill({ status: 204 });
     if (path.endsWith("/search")) {
-      return json(r, { total: 1, exact: false, clients: [{ id: RIGHT, name: right.name, name_ar: null, city: "Giza",
-        phone: null, main_contact: null, archived: false, moved_from: dup.name }] });
+      const row = (id: string, name: string, moved_from: string | null) => ({ id, name, name_ar: null, city: "Giza",
+        phone: null, main_contact: null, archived: false, moved_from });
+      return json(r, { total: 2, exact: false, clients: [row(DUP, dup.name, null), row(RIGHT, right.name, dup.name)] });
     }
     if (path.endsWith("/added-last")) return json(r, []);
     return json(r, path.endsWith(RIGHT) ? right : old);
@@ -55,7 +56,7 @@ async function answer(page: Page, options: { role?: RoleName; moved?: boolean } 
   await page.route("**/api/contracts/move-client/preview", (r) => {
     const body = r.request().postDataJSON() as Body & { joins: unknown[] };
     state.previews.push(body);
-    return json(r, { ...PREVIEW, overlaps: body.joins.length ? state.overlaps : [] });
+    return json(r, { ...state.preview, overlaps: body.joins.length ? state.overlaps : [] });
   });
   await page.route("**/api/contracts/move-client", (r) => {
     state.saved.push(r.request().postDataJSON() as Body);
@@ -83,16 +84,17 @@ test("a manager moves a duplicate: sites, the check, a reason, then the right cl
   await expect(button(page, "Next: sites")).toBeDisabled();
   await window_(page).getByRole("combobox").fill("olive");
   await expect(window_(page).getByText("“Olive Example Clin.” was moved here")).toBeVisible();
+  await expect(window_(page).getByRole("option")).toHaveCount(1); // never the client that is being moved
   await window_(page).getByRole("option", { name: /Olive Example Clinic/ }).click();
   await expect(window_(page)).toContainText("Sites: 3 · Contracts: 4");
   await button(page, "Next: sites").click();
   const east = window_(page).getByRole("group", { name: /East wing/ });
   await expect(east.getByRole("radio", { name: /Keep as a separate site/ })).toBeDisabled();
   await expect(east.getByRole("radio", { name: /same as/ })).toBeChecked();
-  await expect(east.getByLabel("Which site?")).toHaveValue("r2");
+  await expect(east.getByLabel("Which site?")).toHaveText("East wing");
   await expect(window_(page).getByRole("group", { name: /Main site/ }).getByRole("radio", { name: /Keep/ })).toBeChecked();
   await button(page, "Next: check").click();
-  await expect(window_(page)).toContainText("Added: Main site. Joined: East wing.");
+  await expect(window_(page)).toContainText("Added: Main site. Joined: East wing → East wing");
   await expect(window_(page)).toContainText("AGR-2026-0335");
   await expect(window_(page)).toContainText("This cannot be undone.");
   await button(page, "Move and archive").click();
@@ -126,11 +128,66 @@ test("changed by someone else: nothing is saved, and the latest is loaded to try
   await toCheck(page);
   await window_(page).getByLabel("Why?").fill("Entered twice");
   await button(page, "Move and archive").click();
-  await expect(window_(page)).toContainText("Nothing was saved. Omar Example changed a record");
+  await expect(window_(page)).toContainText("Omar Example changed a record");
   const before = state.previews.length;
   await button(page, "Load the latest").click();
   await expect(window_(page).getByRole("group", { name: /East wing/ })).toBeVisible();
   expect(state.previews.length).toBe(before + 1);
+});
+
+test("a chosen site that is gone is not replaced: it is chosen again, and the reason written again", async ({ page }) => {
+  const state = await answer(page);
+  state.refuse = { status: 409, body: { detail: "changed by someone else", saved_by: null, minutes_ago: 1 } };
+  await toCheck(page);
+  await window_(page).getByLabel("Why?").fill("Entered twice");
+  await button(page, "Move and archive").click();
+  state.refuse = null;
+  state.preview = { ...PREVIEW, right_sites: [{ id: "r1", name: "Outpatient clinic" }],
+    sites: PREVIEW.sites.map((s) => ({ ...s, same_name_as: null })) };
+  await button(page, "Load the latest").click();
+  const east = window_(page).getByRole("group", { name: /East wing/ });
+  await expect(east.getByRole("alert")).toContainText("Choose again");
+  await expect(east.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(button(page, "Next: check")).toBeDisabled();
+  await east.getByRole("radio", { name: /same as/ }).check();
+  await expect(button(page, "Next: check")).toBeDisabled();
+  await east.getByRole("combobox", { name: "Which site?" }).click();
+  await page.getByRole("option", { name: "Outpatient clinic" }).click();
+  await button(page, "Next: check").click();
+  await expect(window_(page)).toContainText("East wing → Outpatient clinic");
+  await expect(window_(page).getByLabel("Why?")).toHaveValue("");
+});
+
+for (const how of ["as previewed", "another way"]) {
+  test(`already moved ${how}: nothing is saved, and no credit is taken`, async ({ page }) => {
+    const state = await answer(page);
+    await page.goto(`/contracts/clients/${DUP}`);
+    await page.getByRole("button", { name: "Move to another client" }).click();
+    if (how === "as previewed") state.preview = { ...PREVIEW, done: true, preview_id: "" };
+    else {
+      await page.route("**/api/contracts/move-client/preview", (r) =>
+        json(r, { detail: "already moved differently", overlaps: [] }, 422));
+      await page.route(`**/api/clients/${DUP}`, (r) => json(r, { ...dup, moved_to: { id: RIGHT, name: right.name } }));
+    }
+    await window_(page).getByRole("combobox").fill("olive");
+    await window_(page).getByRole("option", { name: /Olive Example Clinic/ }).click();
+    await expect(window_(page)).toContainText("was already moved to Olive Example Clinic");
+    await expect(button(page, "Next: sites")).toBeHidden();
+    await button(page, "Open Olive Example Clinic").click();
+    await expect(page).toHaveURL(new RegExp(`${RIGHT}$`));
+    await expect(page.getByTestId("moved-here")).toBeHidden();
+    expect(state.saved).toEqual([]);
+  });
+}
+
+test("a person who may move but not change clients still has the button", async ({ page }) => {
+  await answer(page);
+  const session = sessionFor("manager");
+  await page.route("**/api/session", (r) => json(r, { ...session,
+    permissions: session.permissions.filter((p) => p !== "contracts.client.write") }));
+  await page.goto(`/contracts/clients/${DUP}`);
+  await expect(page.getByRole("button", { name: "Move to another client" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Edit|Archive|Add a site)$/ })).toHaveCount(0);
 });
 
 test("no answer to the save: it can be pressed again, with the same preview", async ({ page }) => {
