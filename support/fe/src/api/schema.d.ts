@@ -2530,6 +2530,8 @@ export interface components {
              * Format: date
              */
             earliest_until: string;
+            /** Ended */
+            ended: boolean;
             /**
              * Ends On
              * Format: date
@@ -2543,6 +2545,8 @@ export interface components {
              * Format: date
              */
             latest_until: string;
+            /** Line Id */
+            line_id: string;
             /** Product Name */
             product_name: string;
             /** Site Name */

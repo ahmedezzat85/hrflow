@@ -57,6 +57,7 @@ class Candidate:
     """A cover that may get grace now, or got it."""
 
     entitlement_id: str
+    line_id: str  # the client's product line
     version: int
     agreement_id: str | None  # None: a free first year
     agreement_number: str | None
@@ -66,6 +67,7 @@ class Candidate:
     earliest_until: dt.date
     latest_until: dt.date
     given: Given | None
+    ended: bool  # the cover's last day is past, where it is
 
 
 def _latest(source: Entitlement, renewal: Entitlement | None, contract_ends: dt.date | None) -> dt.date:
@@ -151,10 +153,11 @@ def candidates(db: Session, client_id: str) -> list[Candidate]:
         place, grace = places[cover.client_product_id], given.get(cover.id)
         agreement_id, number = agreements.get(cover.agreement_line_id, (None, None))
         found.append(Candidate(
-            cover.id, cover.version, agreement_id, number, place.site_name, place.product_name, cover.end_date,
+            cover.id, cover.client_product_id, cover.version, agreement_id, number, place.site_name, place.product_name, cover.end_date,
             _earliest(cover, today[cover.id]), latest[cover.id],
             None if grace is None else Given(min(grace.end_date, grace.capped_on or dt.date.max),
-                                             names.get(grace.created_by), grace.created_at)))
+                                             names.get(grace.created_by), grace.created_at),
+            today[cover.id] > cover.end_date))
     return sorted(found, key=lambda c: (c.ends_on, c.site_name, c.product_name, c.entitlement_id))
 
 

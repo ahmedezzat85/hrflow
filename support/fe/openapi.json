@@ -3136,6 +3136,10 @@
             "title": "Earliest Until",
             "type": "string"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "ends_on": {
             "format": "date",
             "title": "Ends On",
@@ -3160,6 +3164,10 @@
             "title": "Latest Until",
             "type": "string"
           },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
           "product_name": {
             "title": "Product Name",
             "type": "string"
@@ -3175,6 +3183,7 @@
         },
         "required": [
           "entitlement_id",
+          "line_id",
           "version",
           "agreement_id",
           "agreement_number",
@@ -3183,7 +3192,8 @@
           "ends_on",
           "earliest_until",
           "latest_until",
-          "given"
+          "given",
+          "ended"
         ],
         "title": "GraceCover",
         "type": "object"

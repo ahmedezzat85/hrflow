@@ -4,6 +4,7 @@
 import { computed, nextTick, ref } from "vue";
 
 import { api } from "@/api/client";
+import type { GraceCover } from "@/contracts/grace";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
@@ -30,8 +31,10 @@ const props = defineProps<{
   filter: CoverFilter;
   /** What a manager may do about cover, line by line (CON-13); null for everyone else. */
   manage: LineManage[] | null;
+  /** By line id: the covers one decision of grace would take, for those that may get it today. */
+  grace: ReadonlyMap<string, GraceCover[]>;
 }>();
-const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said]; covered: []; stale: [] }>();
+const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said]; covered: []; stale: []; grace: [covers: GraceCover[]] }>();
 
 const ROW_BUTTON = "btn btn-outline btn-row";
 const CELL = "block min-w-0 py-1 break-words md:table-cell md:border-t md:border-fv-line md:px-3 md:py-2.5 md:align-middle md:first:pl-4 md:last:pr-4";
@@ -43,8 +46,10 @@ const dialog = ref<InstanceType<typeof DirectCoverDialog> | null>(null);
 const manageOf = computed(() => new Map((props.manage ?? []).map((one) => [one.line_id, one])));
 /** The buttons on a line's cover: answer a subscription, change or end what stands, or give cover where there is none. */
 function actions(line: Line): Action[] {
+  const due = props.grace.get(line.id);
+  const grace: Action[] = due ? [{ key: "grace", label: t("grace.button"), run: () => emit("grace", due) }] : [];
   const found = manageOf.value.get(line.id);
-  if (!found) return [];
+  if (!found) return grace;
   const asked = { clientName: props.client.name, productName: line.product_name, today: found.today,
     siteName: props.client.sites.find((site) => site.id === line.site_id)?.name ?? "" };
   const stands = found.direct.map((cover): Action => ({
@@ -62,11 +67,11 @@ function actions(line: Line): Action[] {
   const taken = found.direct.some((one) => one.status === "to_confirm" || (!one.end_date && one.start_date <= found.today));
   const free = found.direct.length > 0 || (cover?.result === "covered" && cover.kind === "grace")
     || (cover?.result === "not_covered" && cover.reason_code !== "waits_release" && cover.reason_code !== "waits_manager");
-  if (taken || !free) return stands;
+  if (taken || !free) return [...grace, ...stands];
   const running = found.direct.find((one) => one.start_date <= found.today && one.end_date);
   const from = running?.end_date ? dayAfter(running.end_date) : undefined;
   const kind = found.in_subscription ? "cloud" as const : "free" as const;
-  return [...stands, { key: "give", label: t(kind === "cloud" ? "direct.setCloud" : "direct.giveFree"),
+  return [...grace, ...stands, { key: "give", label: t(kind === "cloud" ? "direct.setCloud" : "direct.giveFree"),
     run: () => dialog.value?.open({ ...asked, kind, mode: "give",
       line: { id: line.id, version: line.version, today: found.today, from } }) }];
 }

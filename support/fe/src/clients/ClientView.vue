@@ -3,6 +3,8 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
+import { sameDecision, useGrace, type GraceCover } from "@/contracts/grace";
+import GraceDialog from "@/contracts/GraceDialog.vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
@@ -74,6 +76,18 @@ const filter = ref<CoverFilter>("all");
 const { cover, lines: coverLines, state: coverState, read: readCover } = useCover(client, readAgain, () => {
   filter.value = "all"; // a changed line is never left hidden behind a tab
 });
+// Grace (CON-5a): a manager, in the Contracts app. Read again with the cover.
+const grace = useGrace(() => (mayActOnCover.value && cover.value && client.value
+  ? { client: client.value.id, stamp: JSON.stringify(cover.value.of) } : null));
+const graceByLine = computed(() => {
+  const all = grace.found.value?.covers ?? [];
+  return new Map(all.filter((one) => !one.given).map((one) => [one.line_id, sameDecision(one, all)]));
+});
+const graceForm = ref<InstanceType<typeof GraceDialog> | null>(null);
+function graceGiven(until: string, covers: GraceCover[]): void {
+  const what = covers.length === 1 ? covers[0]!.product_name : t("grace.lines", { count: String(covers.length) });
+  said.value = { title: t("grace.done"), text: t("grace.doneClient", { what, date: dateText(until) }) };
+}
 // Cover is given and ended in the Contracts app only, and never for an archived client.
 const mayActOnCover = computed(() => route.name === "contracts-client" && !client.value?.archived_at);
 const toConfirm = computed(() => cover.value?.lines.some((line) => line.result === "to_confirm") ?? false);
@@ -262,10 +276,32 @@ const headLine = computed(() => [
       :reading="coverState === 'loading'"
       :filter="filter"
       :manage="mayActOnCover ? cover?.manage ?? null : null"
+      :grace="graceByLine"
+      @grace="graceForm?.open($event)"
       @changed="show"
       @said="said = $event"
       @covered="readCover()"
       @stale="readAgain(client.id); readCover()"
+    />
+    <div
+      v-if="grace.failed.value"
+      class="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-muted"
+    >
+      <p>{{ t("grace.unread") }}</p>
+      <button
+        type="button"
+        class="btn btn-link"
+        @click="grace.read()"
+      >
+        {{ t("states.retry") }}
+      </button>
+    </div>
+    <GraceDialog
+      ref="graceForm"
+      :client-name="client.name"
+      :longest-days="grace.found.value?.longest_days ?? 0"
+      @tried="readCover()"
+      @given="graceGiven"
     />
     <ClientContracts
       v-if="cover"

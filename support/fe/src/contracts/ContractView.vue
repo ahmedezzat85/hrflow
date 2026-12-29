@@ -11,12 +11,14 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { contractFacts, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
+import { contractFacts, dateText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
+import { sameDecision, useGrace } from "./grace";
+import GraceDialog from "./GraceDialog.vue";
 import SignedFile from "./SignedFile.vue";
 
 const route = useRoute();
@@ -70,6 +72,24 @@ const subtitle = computed(() => {
   return [dates, payer].filter(Boolean).join(" · ")
     || t(c.total === null ? "contractPage.noTerms" : "contractPage.noDates");
 });
+
+// Grace (CON-5a): the button is there while a cover of this contract may get it, or got it lately.
+const grace = useGrace(() => (contract.value && ["active", "ended"].includes(contract.value.status)
+  ? { client: contract.value.client_id, stamp: `${contract.value.id}:${contract.value.version}` } : null));
+const graceCovers = computed(() => (grace.found.value?.covers ?? [])
+  .filter((cover) => cover.agreement_id === contract.value?.id));
+/** What the button opens on: the first that may still get it, else what was given. */
+const graceDue = computed(() => {
+  const all = graceCovers.value;
+  const one = all.find((cover) => !cover.given) ?? all[0];
+  return one ? sameDecision(one, all) : null;
+});
+const graceForm = ref<InstanceType<typeof GraceDialog> | null>(null);
+const graceUntil = ref("");
+watch(() => route.params.id, () => (graceUntil.value = ""));
+function graceGiven(until: string): void {
+  graceUntil.value = dateText(until, "long");
+}
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
 </script>
@@ -162,7 +182,48 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             {{ t("dealStep.back.button") }}
           </button>
         </div>
+        <button
+          v-if="graceDue"
+          type="button"
+          class="btn btn-outline"
+          @click="graceForm?.open(graceDue)"
+        >
+          {{ t("grace.button") }}
+        </button>
       </div>
+
+      <div
+        v-if="graceUntil"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink"
+      >
+        <p class="font-semibold">
+          {{ t("grace.done") }}
+        </p>
+        <p class="text-sm">
+          {{ t("grace.doneContract", { date: graceUntil }) }}
+        </p>
+      </div>
+      <div
+        v-if="grace.failed.value"
+        class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted"
+      >
+        <p>{{ t("grace.unread") }}</p>
+        <button
+          type="button"
+          class="btn btn-link"
+          @click="grace.read()"
+        >
+          {{ t("states.retry") }}
+        </button>
+      </div>
+      <GraceDialog
+        ref="graceForm"
+        :client-name="contract.client_name"
+        :longest-days="grace.found.value?.longest_days ?? 0"
+        @tried="refresh(); grace.read()"
+        @given="graceGiven"
+      />
 
       <div
         v-if="notice"

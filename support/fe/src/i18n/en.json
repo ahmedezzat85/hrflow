@@ -1122,5 +1122,39 @@
     "period": "Period",
     "mixed": "The cover is not the same on every line. Each line says its own.",
     "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
+  },
+  "grace": {
+    "button": "Give grace",
+    "givenTitle": "Grace was already given",
+    "lines": "{count} lines",
+    "where": "Lines and sites",
+    "ends": "Cover ends",
+    "ended": "Cover ended",
+    "longest": "Longest grace",
+    "days": "{count} days",
+    "latest": "Latest date",
+    "until": "Keep covered until",
+    "earlier": "You can choose an earlier date.",
+    "why": "Why?",
+    "hint": "Saved in the history with your name. Do not write patient information.",
+    "needed": "Write the reason.",
+    "noGap": "Cover goes on without a gap, from {date}.",
+    "oneTime": "Grace can be given once for this cover.",
+    "renewal": "A renewal replaces it. These days are inside the new year, not extra.",
+    "once": "It can be given once",
+    "gaveOn": "{name} gave grace on {date}, until {until}.",
+    "after": "To go on after that, renew the contract.",
+    "done": "Grace given",
+    "doneClient": "{what}: covered until {date}.",
+    "doneContract": "Covered until {date}. It cannot be given again for this cover.",
+    "unread": "What may get grace could not be read.",
+    "refused": {
+      "already_given": "Grace has already been given for this cover.",
+      "date": "Choose a date from the range shown.",
+      "renewed": "A renewal already covers these days.",
+      "not_possible": "Grace is not possible for this cover any more.",
+      "ended": "The contract was ended early.",
+      "changed": "The cover has changed. Close this window and look again."
+    }
   }
 }
