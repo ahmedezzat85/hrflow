@@ -72,11 +72,13 @@ async function save(): Promise<void> {
   problem.value = "";
   let status = 0;
   let error: { detail?: unknown; installed_on?: string | null; free_until?: string | null } | undefined;
+  let from = "";
   let until = "";
   try {
     const answer = await api.POST("/api/contracts/free-year", { body: { id: request, line_id: to.lineId,
       version: to.version, installed_on: to.installedOn ? null : typed.value } });
     status = answer.response.status;
+    from = answer.data?.start_date ?? "";
     until = answer.data?.end_date ?? "";
     error = answer.error as typeof error;
   } catch {
@@ -86,8 +88,9 @@ async function save(): Promise<void> {
   if (here) busy.value = false;
   if (until) {
     if (here) dialog.value?.close();
-    emit("saved", { title: t("freeYear.started"),
-      text: t("freeYear.startedText", { site: to.siteName, product: to.productName, date: dateText(until) }) });
+    // The year may not have begun yet, so the days are said, not that the product is covered.
+    emit("saved", { title: t("freeYear.saved"), text: t("freeYear.savedText",
+      { site: to.siteName, product: to.productName, from: dateText(from), to: dateText(until) }) });
     return;
   }
   const why = String(error?.detail);

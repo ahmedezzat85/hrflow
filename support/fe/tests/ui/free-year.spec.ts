@@ -75,8 +75,20 @@ test("starting it from a known installation date", async ({ page }) => {
   await expect(dialog(page)).toBeHidden();
   expect(state.sent).toEqual([{ id: expect.any(String), line_id: "l1", version: 3, installed_on: null }]);
   await expect(page.getByTestId("client-said"))
-    .toContainText("Free year startedMain site: Waiting Exchange is covered until 20 December 2027.");
+    .toContainText("Free year savedMain site: Waiting Exchange has free cover from 21 December 2026 to 20 December 2027.");
   await expect.poll(() => state.reads).toBeGreaterThan(before);
+});
+
+test("a year that begins later is not said to cover now", async ({ page }) => {
+  const state = await setUp(page);
+  await open(page);
+  await press(page, "Plain Viewer");
+  await dialog(page).getByLabel(/^Installation date/).fill("2027-02-12");
+  state.reply = { status: 201, json: { id: "c1", line_id: "l2", start_date: "2027-02-12", end_date: "2028-02-11" } };
+  await go(page).click();
+  const said = page.getByTestId("client-said");
+  await expect(said).toContainText("Main site: Plain Viewer has free cover from 12 February 2027 to 11 February 2028.");
+  await expect(said).not.toContainText(/started|is covered/);
 });
 
 test("the date is asked for when the line has none, and a year that is over is explained", async ({ page }) => {
