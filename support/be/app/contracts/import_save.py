@@ -26,7 +26,7 @@ from app.clients import api as clients
 from app.contracts import deals, events, numbering
 from app.contracts.cover import today_in
 from app.contracts.free_year import free_year_end
-from app.contracts.import_preview import Preview, PreviewRow, payload_hash, preview, reference_key, seen_token
+from app.contracts.import_preview import Preview, PreviewRow, payload_hash, preview, reference_key, seen_token, typed_names
 from app.contracts.import_rows import CONTRACT, ImportRow
 from app.contracts.releasing import release_facts
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
@@ -71,7 +71,8 @@ class _Row:
 
 
 def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]], choices: dict[str, str], seen: str,
-        *, can_release: bool, can_edit_clients: bool) -> dict:
+        *, can_release: bool, can_edit_clients: bool,
+        can_read_clients: bool) -> dict:
     """Saves the file as batch `batch_id`, made by the browser, and returns the result (a `Result` as a dict). A second
     press of the same request gets the first answer again. `read` gives the rows afresh each time, because checking
     writes its findings on them. The caller commits."""
@@ -97,7 +98,7 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
         raise OutOfDate
     if any(f.status == "error" for f in found.rows) or any(c.chosen is None for c in found.choices):
         raise HasErrors
-    result = asdict(_save(db, batch_id, sha, found, can_edit_clients))
+    result = asdict(_save(db, batch_id, sha, found, can_edit_clients, can_read_clients))
     # The request and its answer, kept as they were: what is saved may change afterwards.
     events.record(db, "imported", detail={"batch": batch_id, "request": asked, "result": result})
     db.flush()
@@ -108,7 +109,8 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
     return result
 
 
-def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients: bool) -> "Result":
+def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients: bool,
+          can_read_clients: bool) -> "Result":
     person = context.current_actor().person_id
     statuses = [f.status for f in found.rows]
     skipped, waiting = sum(s in SKIPPED for s in statuses), statuses.count("waits_for_manager")
@@ -134,12 +136,12 @@ def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients
                            source_client=clean_name(f.row.client)[:255], source_site=clean_name(f.row.site)[:255],
                            payload_hash=payload_hash(f)))
     db.flush()
-    return _result(db, batch_id, rows, statuses)
+    return _result(db, batch_id, rows, statuses, can_read_clients)
 
 
 def _save_records(db: Session, rows: list[_Row]) -> bool:
     """The missing clients, their sites and the products used there. True if anything was added or filled in."""
-    typed: dict[str, str] = {}
+    typed = typed_names([item.found for item in rows])
     ids: dict[str, str] = {}
     client_names = set()
     for item in rows:
@@ -147,10 +149,8 @@ def _save_records(db: Session, rows: list[_Row]) -> bool:
         client_names.add(clean_name(row.client))
         for name, known in ((row.client, f.client_id), (row.bought_through, f.distributor_id),
                             (row.billed_to, None), (row.payer, f.payer_id)):
-            if key := clean_name(name):
-                typed.setdefault(key, name)
-                if known:
-                    ids[key] = known
+            if known and (key := clean_name(name)):
+                ids[key] = known
     new = [key for key in typed if key not in ids]
     changed = bool(new)
     for key in new:
@@ -421,13 +421,15 @@ def _covered_today(cover: Entitlement | None, time_zone: str) -> bool:
     return cover.covered_from <= today_in(time_zone) <= last
 
 
-def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str]) -> Result:
+def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str], can_read_clients: bool) -> Result:
     """What was saved, as of today at each site: cover that begins later is not counted as covered."""
     lines = clients.cover_lines(db, {item.line_id for item in rows})
     created = [i for i in rows if not i.waits]
     uncovered = [i for i in created  # a grace row is covered by its old period, then by the grace
                  if not any(_covered_today(c, lines[i.line_id].time_zone) for c in (i.source, i.cover))]
-    names = clients.client_names(db, {i.client_id for i in uncovered})
+    # Who may not see clients gets the names of the file, not the saved ones.
+    names = (clients.client_names(db, {i.client_id for i in uncovered}) if can_read_clients
+             else {i.client_id: i.row.client for i in uncovered})
     return Result(
         imported=len(rows), covered=len(created) - len(uncovered), waiting_for_manager=len(rows) - len(created),
         not_covered_yet=len(uncovered), not_covered_clients=sorted(set(names.values())),

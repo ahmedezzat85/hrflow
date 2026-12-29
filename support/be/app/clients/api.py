@@ -8,8 +8,8 @@ from app.clients.import_save import add_client as import_client
 from app.clients.import_save import add_product as import_product
 from app.clients.import_save import add_site as import_site
 from app.clients.guard import Refused as ProductRefused
-from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, NamedClient, clients_by_id, clients_named,
-                                       line_clients, lines_at, products_named, sites_of)
+from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, NamedClient, client_hints, clients_by_id,
+                                       clients_named, line_clients, lines_at, products_named, sites_of)
 from app.clients.moving import MODELS as MOVE_MODELS
 from app.clients.moving import (MoveClient, MoveSite, Seen, lines_bought_through, lock_for_move, move_client,
                                 move_records, seen_records)
@@ -26,7 +26,8 @@ from app.clients.similar import find_similar, find_similar_names
 
 __all__ = ["CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient",
            "MoveSite", "NamedClient", "PageStamp", "Place", "ProductRefused", "RecordChanged", "Seen", "UnknownClient",
-           "archived_among", "archived_ids", "bought_through", "client_names", "clients_by_id", "clients_named",
+           "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
+           "clients_named",
            "cover_lines", "distributor_router", "find_clients", "find_similar", "find_similar_names", "ids_matching",
            "import_client", "import_product", "import_site", "line_clients", "line_for", "lines_at",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",

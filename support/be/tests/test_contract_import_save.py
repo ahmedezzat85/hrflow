@@ -469,6 +469,30 @@ def test_adding_to_the_client_records_needs_the_right_to_edit_clients(db, app, h
     later = _row(contract_reference="C-2", start_date="2028-01-01", end_date="2028-12-31")
     assert _import(agreements_only, later)["contracts_created"] == 1
 
+@pytest.mark.parametrize("renamed", ["client", "site"])
+def test_a_rename_of_where_the_rows_go_asks_to_check_again(db, manager, pacs, renamed):  # noqa: F811
+    _import(manager, _row())
+    file = _file(_row(client="EXAMPLE HOSPITAL", site="main site", contract_reference="C-2", start_date="2028-01-01",
+                      end_date="2028-12-31"))
+    seen = _checked(manager, file)["seen"]
+    record = db.scalar(select(Client if renamed == "client" else ClientSite))
+    record.name = record.name.lower()  # still the same name to the matching
+    db.commit()
+    before = _number(db, *SAVED)
+    assert _send(manager, file, seen).status_code == 409
+    assert _number(db, *SAVED) == before
+    assert _send(manager, file, _checked(manager, file)["seen"]).status_code == 200
+
+
+def test_without_the_right_to_see_clients_the_result_names_them_as_the_file_does(db, app, hrflow,  # noqa: F811
+                                                                                manager, pacs):
+    _import(manager, _row())
+    agreements_only = _signed_in(app, hrflow, dict(
+        OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c907", permissions=["contracts.agreement.write"]))
+    later = _row(client="EXAMPLE HOSPITAL", contract_reference="C-2", start_date="2028-01-01", end_date="2028-12-31")
+    assert _import(agreements_only, later)["not_covered_clients"] == ["EXAMPLE HOSPITAL"]
+
+
 # Note for CON-13: an import records what is already sold, so it must not make "to confirm" cloud cover. Once
 # `product_lines.add_line` takes `sold`, `clients.import_save.add_product` passes sold=True, and a test here checks
 # that an imported subscription product gets only the cover its row says.
