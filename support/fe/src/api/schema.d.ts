@@ -2258,8 +2258,6 @@ export interface components {
             billed_to: number;
             /** Bought Through */
             bought_through: number;
-            /** Choice */
-            choice: string;
             /** Contracts */
             contracts: string[];
             /** Done */
@@ -2267,6 +2265,8 @@ export interface components {
             duplicate: components["schemas"]["Party"];
             /** Overlaps */
             overlaps: components["schemas"]["Overlap"][];
+            /** Preview Id */
+            preview_id: string;
             right: components["schemas"]["Party"];
             /** Right Contracts */
             right_contracts: number;
@@ -2834,8 +2834,6 @@ export interface components {
         };
         /** Save */
         Save: {
-            /** Choice */
-            choice: string;
             /** Duplicate Id */
             duplicate_id: string;
             /**
@@ -2843,6 +2841,8 @@ export interface components {
              * @default []
              */
             joins: components["schemas"]["Join"][];
+            /** Preview Id */
+            preview_id: string;
             /** Reason */
             reason: string;
             /** Right Id */

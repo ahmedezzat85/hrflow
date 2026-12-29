@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
 
+from app.clients import api as clients
 from app.clients.models import Client, ClientContact, ClientProduct, ClientSite
 from app.contracts import cover, line_guard, moving
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
@@ -64,13 +65,14 @@ def _preview(browser, duplicate, right, joins=()):
     return browser.post("/api/contracts/move-client/preview", json=_body(duplicate, right, joins))
 
 
-def _move(browser, duplicate, right, joins=(), seen=None, reason=WHY, choice=None):
+def _move(browser, duplicate, right, joins=(), seen=None, reason=WHY, preview_id=None):
     if seen is None:
         shown = _ok(_preview(browser, duplicate, right, joins))
-        seen, choice = shown["seen"], shown["choice"]
-    choice = choice or moving.choice_of(duplicate.id, right.id, dict(joins))
-    return browser.post("/api/contracts/move-client",
-                        json=_body(duplicate, right, joins) | {"seen": seen, "choice": choice, "reason": reason})
+        seen, preview_id = shown["seen"], shown["preview_id"]
+    preview_id = preview_id or moving.preview_id_of(duplicate.id, right.id, dict(joins),
+                                                    [clients.Seen(**s) for s in seen])
+    return browser.post("/api/contracts/move-client", json=_body(duplicate, right, joins) |
+                        {"seen": seen, "preview_id": preview_id, "reason": reason})
 
 
 def _state(db):  # noqa: F811
@@ -319,7 +321,7 @@ def test_the_preview_is_one_picture(db, app, manager, client, duplicate, product
     assert shown["contracts"] == [] and shown["duplicate"]["contacts"] == 0
     assert not [s for s in shown["seen"] if s["kind"] in ("agreement", "contact")]
     response = _move(manager, duplicate, client, [(duplicate.main_site, client.main_site)], shown["seen"],
-                     choice=shown["choice"])
+                     preview_id=shown["preview_id"])
     assert response.status_code == 409
 
 
@@ -327,16 +329,16 @@ def test_the_save_is_the_move_that_was_previewed(db, manager, client, duplicate)
     wing = _second_site(db, client)
     joins, other = [(duplicate.main_site, client.main_site)], [(duplicate.main_site, wing)]
     shown = _ok(_preview(manager, duplicate, client, joins))
-    seen, choice = shown["seen"], shown["choice"]
+    seen, preview_id = shown["seen"], shown["preview_id"]
     before = _state(db)
-    for response in (_move(manager, client, duplicate, seen=seen, choice=choice),  # the other way round
-                     _move(manager, duplicate, client, other, seen, choice=choice)):
+    for response in (_move(manager, client, duplicate, seen=seen, preview_id=preview_id),  # the other way round
+                     _move(manager, duplicate, client, other, seen, preview_id=preview_id)):
         assert _why(response) == "differs from the preview"
     assert _why(_preview(manager, duplicate, client, joins + other)) == "site chosen twice"
-    assert _why(_move(manager, duplicate, client, joins + other, seen, choice=choice)) == "site chosen twice"
+    assert _why(_move(manager, duplicate, client, joins + other, seen, preview_id=preview_id)) == "site chosen twice"
     assert _state(db) == before
 
-    _ok(_move(manager, duplicate, client, joins, seen, choice=choice))
+    _ok(_move(manager, duplicate, client, joins, seen, preview_id=preview_id))
     after = _state(db)
     assert _why(_move(manager, duplicate, client, other, seen)) == "already moved differently"
     assert _why(_preview(manager, duplicate, client, other)) == "already moved differently"
@@ -350,14 +352,16 @@ def test_the_save_is_the_move_that_was_previewed(db, manager, client, duplicate)
 def test_a_finished_move_is_answered_whatever_happened_since(db, manager, client, duplicate):  # noqa: F811
     joins = [(duplicate.main_site, client.main_site)]
     shown = _ok(_preview(manager, duplicate, client, joins))
-    _ok(_move(manager, duplicate, client, joins, shown["seen"], choice=shown["choice"]))
+    _ok(_move(manager, duplicate, client, joins, shown["seen"], preview_id=shown["preview_id"]))
     last = _new_client(db, "Example Hospital Group")
     _ok(_move(manager, client, last, [(client.main_site, last.main_site)]))
     site = db.get(ClientSite, client.main_site, populate_existing=True)
     site.archived_at = dt.datetime.now(dt.timezone.utc)
     db.commit()
-    assert _ok(_preview(manager, duplicate, client, joins))["done"]
-    assert _ok(_move(manager, duplicate, client, joins, shown["seen"], choice=shown["choice"]))
+    done = _ok(_preview(manager, duplicate, client, joins))
+    assert done["done"] and done["right"]["id"] == last.id
+    replay = _move(manager, duplicate, client, joins, shown["seen"], f"  {WHY} ", shown["preview_id"])
+    assert _ok(replay) == {"client_id": last.id}
 
 
 def test_a_site_archived_after_the_preview_is_a_change(db, manager, client, duplicate):  # noqa: F811
@@ -368,6 +372,34 @@ def test_a_site_archived_after_the_preview_is_a_change(db, manager, client, dupl
     site.archived_at, site.version = dt.datetime.now(dt.timezone.utc), site.version + 1
     db.commit()
     before = _state(db)
-    response = _move(manager, duplicate, client, joins, shown["seen"], choice=shown["choice"])
+    response = _move(manager, duplicate, client, joins, shown["seen"], preview_id=shown["preview_id"])
     assert response.status_code == 409
     assert _state(db) == before
+
+
+def test_the_choices_of_one_preview_cannot_carry_the_records_of_another(db, manager, client,  # noqa: F811
+                                                                        duplicate, products):
+    wing = _second_site(db, client)
+    line = _line(manager, db, duplicate, products())
+    first = _ok(_preview(manager, duplicate, client, [(duplicate.main_site, client.main_site)]))
+    _agreement(db, line)
+    db.commit()
+    second = _ok(_preview(manager, duplicate, client, [(duplicate.main_site, wing)]))
+    before = _state(db)
+    mixed = _move(manager, duplicate, client, [(duplicate.main_site, client.main_site)], second["seen"],
+                  preview_id=first["preview_id"])
+    assert _why(mixed) == "differs from the preview"
+    assert _state(db) == before
+
+
+def test_only_the_same_person_with_the_same_reason_pressed_twice(db, app, hrflow, manager, client,  # noqa: F811
+                                                                duplicate):
+    joins = [(duplicate.main_site, client.main_site)]
+    shown = _ok(_preview(manager, duplicate, client, joins))
+    sent = {"joins": joins, "seen": shown["seen"], "preview_id": shown["preview_id"]}
+    _ok(_move(manager, duplicate, client, **sent))
+    after = _state(db)
+    other = _signed_in(app, hrflow, MANAGER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c124"})
+    assert _move(other, duplicate, client, **sent).status_code == 409
+    assert _move(manager, duplicate, client, reason="Another reason", **sent).status_code == 409
+    assert _state(db) == after

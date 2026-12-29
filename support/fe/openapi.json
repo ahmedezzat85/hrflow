@@ -2932,10 +2932,6 @@
             "title": "Bought Through",
             "type": "integer"
           },
-          "choice": {
-            "title": "Choice",
-            "type": "string"
-          },
           "contracts": {
             "items": {
               "type": "string"
@@ -2956,6 +2952,10 @@
             },
             "title": "Overlaps",
             "type": "array"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
           },
           "right": {
             "$ref": "#/components/schemas/Party"
@@ -2997,7 +2997,7 @@
           "billed_to",
           "overlaps",
           "seen",
-          "choice",
+          "preview_id",
           "done"
         ],
         "title": "MovePreview",
@@ -4617,11 +4617,6 @@
       },
       "Save": {
         "properties": {
-          "choice": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Choice",
-            "type": "string"
-          },
           "duplicate_id": {
             "pattern": "^[0-9A-Za-z-]{1,36}$",
             "title": "Duplicate Id",
@@ -4635,6 +4630,11 @@
             "maxItems": 2000,
             "title": "Joins",
             "type": "array"
+          },
+          "preview_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Id",
+            "type": "string"
           },
           "reason": {
             "maxLength": 2000,
@@ -4659,7 +4659,7 @@
           "duplicate_id",
           "right_id",
           "seen",
-          "choice",
+          "preview_id",
           "reason"
         ],
         "title": "Save",

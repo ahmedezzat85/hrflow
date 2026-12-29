@@ -1,8 +1,8 @@
 """CON-12: a manager moves everything of a duplicate client to the right one. **All the rules for it are here**; the
 records of the clients module are changed by app/clients/moving.py.
 
-- A preview first. It lists what each record looked like, and names the choices made (which client goes to which, and
-  which sites are one); if a record or a choice differs when the move is saved, nothing moves.
+- A preview first. It lists what each record looked like, and gives one identifier of all of it: which client goes to
+  which, which sites are one, and those versions. If any of that differs when the move is saved, nothing moves.
 - At joined sites, cover counts at the right client's site from that day there (`guard_site_id`, `guard_from`). Earlier
   days stay with the old identities, and no cover, line or import receipt is pointed elsewhere.
 - Standing cover of one product that would overlap from that day stops the move.
@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sqlalchemy import or_, select
+from platform_kit import context
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
@@ -75,7 +76,7 @@ class Preview:
     billed_to: int  # contracts that bill the duplicate
     overlaps: list[Overlap]
     seen: list[clients.Seen]
-    choice: str  # the two clients in their roles and the sites joined; the save names it again
+    preview_id: str = ""  # of the clients in their roles, the joins and `seen`; the save names it again
     done: bool = False  # this very move was made already
 
 
@@ -85,18 +86,27 @@ def _named(db: Session, client_id: str) -> list[Agreement]:
                            .order_by(Agreement.number).execution_options(populate_existing=True)))
 
 
-def choice_of(duplicate_id: str, right_id: str, joins: Mapping[str, str]) -> str:
-    return hashlib.sha256(json.dumps([duplicate_id, right_id, sorted(joins.items())]).encode()).hexdigest()
+def _digest(*facts) -> str:
+    return hashlib.sha256(json.dumps(facts).encode()).hexdigest()
 
 
-def _recorded(db: Session, duplicate_id: str, choice: str) -> dict | None:
-    """What was recorded when this very move was made, also when the right client has moved on since. A client that
-    was moved in any other way is refused."""
-    facts = db.scalar(select(Event.detail).where(Event.kind == "client_moved",
-                                                 Event.detail["from_id"].astext == duplicate_id))
-    if facts is not None and facts["choice"] != choice:
+def preview_id_of(duplicate_id: str, right_id: str, joins: Mapping[str, str], seen: list[clients.Seen]) -> str:
+    return _digest(duplicate_id, right_id, sorted(joins.items()), sorted((s.kind, s.id, s.version) for s in seen))
+
+
+def _choice(duplicate_id: str, right_id: str, joins: Mapping[str, str]) -> str:
+    """What makes a finished move "this move", whatever its records looked like."""
+    return _digest(duplicate_id, right_id, sorted(joins.items()))
+
+
+def _recorded(db: Session, duplicate_id: str, choice: str) -> Event | None:
+    """The record of this very move, if it was made, also when the right client has moved on since. A client that was
+    moved in any other way is refused."""
+    event = db.scalar(select(Event).where(Event.kind == "client_moved",
+                                          Event.detail["from_id"].astext == duplicate_id))
+    if event is not None and event.detail["choice"] != choice:
         raise Refused(ALREADY_MOVED)
-    return facts
+    return event
 
 
 def _check(duplicate: clients.MoveClient, right: clients.MoveClient, joins: Mapping[str, str]) -> None:
@@ -180,15 +190,16 @@ def preview(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, s
     if duplicate_id == right_id:
         raise Refused(SAME_CLIENT)
     duplicate, right = clients.move_client(db, duplicate_id), clients.move_client(db, right_id)
-    choice = choice_of(duplicate_id, right_id, joins)
-    if facts := _recorded(db, duplicate_id, choice):
-        return Preview(duplicate, right, facts["contracts"], 0, 0, 0, [], [], choice, done=True)
+    if event := _recorded(db, duplicate_id, _choice(duplicate_id, right_id, joins)):
+        now_at = clients.move_client(db, duplicate.moved_to_id)  # further on if the right client has moved since
+        return Preview(duplicate, now_at, event.detail["contracts"], 0, 0, 0, [], [], done=True)
     _check(duplicate, right, joins)
-    named = _named(db, duplicate_id)
+    named, seen = _named(db, duplicate_id), _seen(db, duplicate, right)
     return Preview(duplicate, right, [a.number for a in named], len(_named(db, right_id)),
                    len(clients.lines_bought_through(db, duplicate_id)),
                    sum(a.billed_to_id == duplicate_id for a in named),
-                   _overlaps(db, duplicate, right, _days(right, joins)), _seen(db, duplicate, right), choice)
+                   _overlaps(db, duplicate, right, _days(right, joins)), seen,
+                   preview_id_of(duplicate_id, right_id, joins, seen))
 
 
 def _lock(db: Session, duplicate_id: str, right_id: str) -> None:
@@ -202,17 +213,22 @@ def _lock(db: Session, duplicate_id: str, right_id: str) -> None:
 
 
 def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str], seen: list[clients.Seen],
-         choice: str, reason: str) -> None:
-    """Moves and archives the duplicate. The same move made already (a second press): nothing happens."""
-    if not reason.strip():
+         preview_id: str, reason: str) -> str:
+    """Moves and archives the duplicate, and returns the client where its records are now. The same move made already by
+    the same person for the same reason (a second press): nothing happens."""
+    why = reason.strip()
+    if not why:
         raise Refused(NO_REASON)
     if duplicate_id == right_id:
         raise Refused(SAME_CLIENT)
-    if choice != choice_of(duplicate_id, right_id, joins):
+    if preview_id != preview_id_of(duplicate_id, right_id, joins, seen):
         raise Refused(NOT_PREVIEWED)
     _lock(db, duplicate_id, right_id)
-    if _recorded(db, duplicate_id, choice):
-        return
+    choice = _choice(duplicate_id, right_id, joins)
+    if event := _recorded(db, duplicate_id, choice):
+        if (event.actor_id, event.manager_reason) != (context.current_actor().person_id, why):
+            raise Changed("client", duplicate_id)  # someone else's move, or another reason: not a second press
+        return clients.move_client(db, duplicate_id).moved_to_id
     duplicate, right = clients.move_client(db, duplicate_id), clients.move_client(db, right_id)
     # What changed since the preview comes first: a site may be gone because someone archived it.
     then, now = {(s.kind, s.id): s.version for s in seen}, {(s.kind, s.id): s.version for s in _seen(db, duplicate, right)}
@@ -246,3 +262,4 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
         clients.move_records(db, duplicate_id, right_id, days)
     if days != _days(right, joins):  # midnight passed at a site while saving: nothing is committed yet
         raise DayChanged
+    return right_id

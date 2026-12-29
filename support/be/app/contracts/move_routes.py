@@ -1,6 +1,6 @@
 """The browser API for moving a duplicate client (CON-12). A manager's action: `contracts.cover.release`, with a written
-reason; it needs the read right too, as it names contracts and cover. A rule that is broken answers 422 with a fixed text
-the screens know; anything changed since the preview answers 409 and names who changed it."""
+reason; it needs the read right too, as it names contracts and cover. A rule that is broken answers 422 with a fixed
+text the screens know; anything changed since the preview answers 409 and names who changed it."""
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -51,7 +51,7 @@ class Seen(BaseModel):
 
 class Save(Move, Storable):
     seen: list[Seen] = Field(max_length=100_000)  # from the preview, as it was
-    choice: str = Field(pattern="^[0-9a-f]{64}$")  # from the preview of these clients and joins
+    preview_id: str = Field(pattern="^[0-9a-f]{64}$")  # of that preview: these clients, joins and `seen`
     reason: str = Field(max_length=2000)
 
 
@@ -103,7 +103,7 @@ class MovePreview(BaseModel):
     billed_to: int
     overlaps: list[Overlap]
     seen: list[Seen]
-    choice: str
+    preview_id: str  # empty when done
     done: bool
 
 
@@ -151,7 +151,7 @@ def preview_move(move: Move, request: Request):
             right_sites=[TargetSite(id=s.id, name=s.name) for s in right.sites],
             contracts=found.contracts, right_contracts=found.right_contracts, bought_through=found.bought_through,
             billed_to=found.billed_to, overlaps=_overlaps(found.overlaps),
-            seen=[Seen(**vars(s)) for s in found.seen], choice=found.choice, done=found.done)
+            seen=[Seen(**vars(s)) for s in found.seen], preview_id=found.preview_id, done=found.done)
 
 
 @router.post("/move-client", response_model=Moved,
@@ -159,8 +159,8 @@ def preview_move(move: Move, request: Request):
 def move_client(move: Save, request: Request):
     with request.app.state.sessions() as db:
         try:
-            moving.move(db, move.duplicate_id, move.right_id, move.sites(),
-                        [clients.Seen(**s.model_dump()) for s in move.seen], move.choice, move.reason)
+            now_at = moving.move(db, move.duplicate_id, move.right_id, move.sites(),
+                                 [clients.Seen(**s.model_dump()) for s in move.seen], move.preview_id, move.reason)
             db.commit()
         except clients.UnknownClient:
             raise HTTPException(status_code=404, detail="not found")
@@ -178,4 +178,4 @@ def move_client(move: Save, request: Request):
         except StaleDataError:
             db.rollback()
             return changed_by_other(db, clients.MOVE_MODELS["client"], move.duplicate_id)
-        return Moved(client_id=move.right_id)
+        return Moved(client_id=now_at)
