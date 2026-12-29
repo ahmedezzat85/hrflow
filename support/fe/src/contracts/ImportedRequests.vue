@@ -122,7 +122,8 @@ async function answer(what: "accept" | "refuse"): Promise<void> {
       asked += 1; // an older read, arriving late, must not bring the answered request back
       show(data.requests);
       done.value = t(`imported.done.${what}`, { client: one.client_name });
-      if (turn === opened) dialog.value?.close();
+      busy.value = false; // a locked window would open again
+      dialog.value?.close();
       return;
     }
     if (turn !== opened) return;
@@ -205,6 +206,7 @@ async function answer(what: "accept" | "refuse"): Promise<void> {
     :title="t('imported.title')"
     :text="chosen ? about(chosen) : ''"
     icon="warning"
+    :locked="busy"
     data-testid="imported-dialog"
   >
     <fieldset
@@ -288,6 +290,7 @@ async function answer(what: "accept" | "refuse"): Promise<void> {
       <button
         type="button"
         class="btn btn-quiet"
+        :disabled="busy"
         @click="dialog?.close()"
       >
         {{ t("imported.cancel") }}

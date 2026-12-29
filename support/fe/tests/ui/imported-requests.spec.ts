@@ -94,3 +94,22 @@ test("answered by someone else: nothing is left to press", async ({ page }) => {
   await expect(window_(page).getByRole("alert")).toContainText("Someone else has answered it");
   await expect(window_(page).getByRole("button", { name: "Refuse" })).toBeDisabled();
 });
+
+test("the window cannot be closed while the answer is being saved", async ({ page }) => {
+  await open(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route("**/api/requests/r1/accept", async (route) => {
+    await held;
+    await route.fulfill({ json: { requests: [] } });
+  });
+  await answerButton(page).click();
+  await window_(page).getByLabel("Reason for your answer").fill("Yes");
+  await press(page, "Accept");
+  await expect(window_(page).getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(window_(page)).toBeVisible();
+  release();
+  await expect(window_(page)).toBeHidden();
+});
