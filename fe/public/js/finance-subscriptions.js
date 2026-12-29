@@ -320,6 +320,7 @@ async function saveSubscription() {
 }
 
 function onChargeAmountInput() {
+  clearSubDuplicate();
   if (!_currentLoggingSub) return;
   const enteredAmount = parseFloat(document.getElementById("chargeAmount").value);
   const baseRate = parseFloat(_currentLoggingSub.amount || 0);
@@ -343,6 +344,27 @@ function onChargeAmountInput() {
   }
 }
 
+// The payment the server found already recorded, waiting for the user's choice (Settle and Log charge)
+let _subRecordedPayment = null;
+
+function clearSubDuplicate() {
+  _subRecordedPayment = null;
+  ["subSettleDuplicate", "chargeDuplicate"].forEach((id) => {
+    const box = document.getElementById(id);
+    if (box) box.style.display = "none";
+  });
+}
+
+function _showSubDuplicate(boxId, tx) {
+  _subRecordedPayment = tx;
+  const what = tx.description ? ` (${tx.description})` : "";
+  document.getElementById(`${boxId}Text`).textContent =
+    `A payment of ${FinanceFormat.formatMoney(tx.amount, tx.currency)} on ${FinanceUI.formatDate(tx.date)}${what} is already recorded. Is it this charge?`;
+  const box = document.getElementById(boxId);
+  box.style.display = "";
+  box.scrollIntoView({ block: "nearest" });
+}
+
 // The account a subscription payment starts on: the subscription's own account, else the US (Overseas book) bank
 // account, always in the charge's currency. Empty when neither fits, so the user has to choose.
 function _defaultPaidFrom(accounts, ownAccountId) {
@@ -364,6 +386,8 @@ async function fillChargeAccounts() {
   sel.innerHTML = '<option value="">Not paid yet</option>' +
     accounts.map((a) => `<option value="${a.id}">${escapeHtml(a.account_name)}</option>`).join("");
   sel.value = _defaultPaidFrom(accounts, _currentLoggingSub.payment_account_id);
+  _syncExpectedForCharge();
+  clearSubDuplicate();
 }
 
 // The open expected charge nearest to today, offered as the one this charge settles
@@ -372,9 +396,17 @@ function _showExpectedForCharge(sub) {
   const today = Date.now();
   const gap = (c) => Math.abs(new Date(c.billing_date).getTime() - today);
   _chargeExpected = (FinanceState.subChargesExpected || []).filter((c) => c.subscription_id === sub.id).sort((a, b) => gap(a) - gap(b))[0] || null;
-  document.getElementById("chargeExpectedGroup").style.display = _chargeExpected ? "" : "none";
   document.getElementById("chargeSettlesExpected").checked = !!_chargeExpected;
   document.getElementById("chargeExpectedLabel").textContent = _chargeExpected ? `Settles the charge expected on ${FinanceUI.formatDate(_chargeExpected.billing_date)}` : "";
+}
+
+// An expected charge can be settled only in its own currency
+function _expectedFitsCharge() {
+  return !!_chargeExpected && _chargeExpected.currency === document.getElementById("chargeCurrency").value;
+}
+
+function _syncExpectedForCharge() {
+  document.getElementById("chargeExpectedGroup").style.display = _expectedFitsCharge() ? "" : "none";
 }
 
 async function openLogSubscriptionChargeModal(subId) {
@@ -413,7 +445,8 @@ async function openLogSubscriptionChargeModal(subId) {
   openModal("subscriptionChargeModal");
 }
 
-async function saveSubscriptionCharge() {
+// choice: undefined (Log Charge), "use_recorded" (link the payment found) or "record_anyway"
+async function saveSubscriptionCharge(choice) {
   const subId = document.getElementById("chargeSubId").value;
   const amount = parseFloat(document.getElementById("chargeAmount").value);
   const currency = document.getElementById("chargeCurrency").value;
@@ -440,25 +473,45 @@ async function saveSubscriptionCharge() {
   if (bankId) formData.append("bank_account_id", String(bankId));
   formData.append("create_bill", createBill ? "true" : "false");
   if (varianceReason) formData.append("variance_reason", varianceReason);
-  if (_chargeExpected && document.getElementById("chargeSettlesExpected").checked) formData.append("expected_charge_id", String(_chargeExpected.id));
+  const settlesExpected = _expectedFitsCharge() && document.getElementById("chargeSettlesExpected").checked;
+  if (settlesExpected) formData.append("expected_charge_id", String(_chargeExpected.id));
+  else if (_chargeExpected) formData.append("settle_expected", "false");
+  if (choice === "use_recorded" && _subRecordedPayment) formData.append("ledger_transaction_id", String(_subRecordedPayment.id));
+  if (choice === "record_anyway") formData.append("confirm_duplicate", "true");
 
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    formData.append("file", fileInput.files[0]);
-  }
-
-  const btn = document.getElementById("btnSaveSubscriptionCharge");
-  if (btn) btn.disabled = true;
+  const file = fileInput && fileInput.files && fileInput.files[0];
+  const buttons = ["btnSaveSubscriptionCharge", "chargeUseRecordedBtn", "chargeRecordAnywayBtn"].map((b) => document.getElementById(b));
+  buttons.forEach((b) => { b.disabled = true; });
 
   try {
-    await FinanceApi.logSubscriptionCharge(subId, formData);
-    showToast("Subscription charge recorded successfully", "success");
+    const charge = await FinanceApi.logSubscriptionCharge(subId, formData);
+    // Recorded from here on: a failed upload must not invite logging (and paying) the charge again
+    const uploadError = file ? await _uploadChargeFile(charge.id, file) : null;
     closeModal("subscriptionChargeModal");
     await loadFinanceSubscriptions();
+    if (uploadError) _retryChargeFile(charge.id, "The charge is recorded", uploadError);
+    else showToast("Subscription charge recorded successfully", "success");
   } catch (err) {
-    showToast("Error recording charge: " + (err.message || err), "error");
+    if (err.detail && err.detail.code === "possible_duplicate_payment" && err.detail.transaction) _showSubDuplicate("chargeDuplicate", err.detail.transaction);
+    else showToast("Error recording charge: " + (err.message || err), "error");
   } finally {
-    if (btn) btn.disabled = false;
+    buttons.forEach((b) => { b.disabled = false; });
   }
+}
+
+// Returns the error instead of throwing: the money is already recorded when a file is uploaded
+async function _uploadChargeFile(chargeId, file) {
+  try {
+    await FinanceApi.uploadSubscriptionChargeProof(chargeId, file);
+    return null;
+  } catch (err) {
+    return err;
+  }
+}
+
+function _retryChargeFile(chargeId, done, err) {
+  openSubscriptionProofModal(chargeId);
+  toast(`${done}, but the file was not attached: ${err.message || "upload failed"}. Try attaching it again here.`, "fa-solid fa-triangle-exclamation");
 }
 
 async function openSubscriptionHistoryModal(subId) {
@@ -687,7 +740,7 @@ async function openSubscriptionSettleModal(chargeId) {
   document.getElementById("subSettleChargeId").value = c.id;
   document.getElementById("subSettleTitle").textContent = `Settle: ${c.subscription_name}`;
   document.getElementById("subSettleSub").textContent = `${c.billing_date} · expected ${FinanceFormat.formatMoney(c.expected_amount != null ? c.expected_amount : c.amount, c.currency)}`;
-  clearSubSettleDuplicate();
+  clearSubDuplicate();
   document.getElementById("subSettleDate").value = c.billing_date;
   document.getElementById("subSettleDate").max = new Date().toLocaleDateString("en-CA");
   document.getElementById("subSettleAmount").value = c.expected_amount != null ? c.expected_amount : c.amount;
@@ -711,25 +764,6 @@ async function openSubscriptionSettleModal(chargeId) {
   openModal("subSettleModal");
 }
 
-// The payment the server found already recorded for this charge, waiting for the user's choice
-let _subSettleRecorded = null;
-
-function clearSubSettleDuplicate() {
-  _subSettleRecorded = null;
-  const box = document.getElementById("subSettleDuplicate");
-  if (box) box.style.display = "none";
-}
-
-function _showSubSettleDuplicate(tx) {
-  _subSettleRecorded = tx;
-  const what = tx.description ? ` (${tx.description})` : "";
-  document.getElementById("subSettleDuplicateText").textContent =
-    `This account already has a payment of ${FinanceFormat.formatMoney(tx.amount, tx.currency)} on ${FinanceUI.formatDate(tx.date)}${what}. Is it this charge?`;
-  const box = document.getElementById("subSettleDuplicate");
-  box.style.display = "";
-  box.scrollIntoView({ block: "nearest" });
-}
-
 // choice: undefined (Settle charge), "use_recorded" (link the payment found) or "record_anyway"
 async function saveSubscriptionSettle(choice) {
   const id = Number(document.getElementById("subSettleChargeId").value);
@@ -740,8 +774,8 @@ async function saveSubscriptionSettle(choice) {
   ]);
   if (!isValid) return;
   const payload = { variance_reason: document.getElementById("subSettleVarianceReason").value.trim() || null };
-  if (choice === "use_recorded" && _subSettleRecorded) {
-    Object.assign(payload, { mode: "link_ledger", ledger_transaction_id: _subSettleRecorded.id });
+  if (choice === "use_recorded" && _subRecordedPayment) {
+    Object.assign(payload, { mode: "link_ledger", ledger_transaction_id: _subRecordedPayment.id });
   } else {
     Object.assign(payload, {
       mode: "already_paid_bill",
@@ -757,24 +791,16 @@ async function saveSubscriptionSettle(choice) {
   try {
     await FinanceApi.settleSubscriptionCharge(id, payload);
     // The charge is settled from here on: a failed upload must not read as a failed settlement, nor invite a second one
-    let uploadError = null;
-    if (file) {
-      try {
-        await FinanceApi.uploadSubscriptionChargeProof(id, file);
-      } catch (err) {
-        uploadError = err;
-      }
-    }
+    const uploadError = file ? await _uploadChargeFile(id, file) : null;
     closeModal("subSettleModal");
     await loadFinanceSubscriptions();
     if (uploadError) {
-      openSubscriptionProofModal(id);
-      toast(`The charge is settled, but the file was not attached: ${uploadError.message || "upload failed"}. Try attaching it again here.`, "fa-solid fa-triangle-exclamation");
+      _retryChargeFile(id, "The charge is settled", uploadError);
     } else {
       toast(file ? "Charge settled and file attached." : "Charge settled.", "fa-solid fa-circle-check");
     }
   } catch (err) {
-    if (err.detail && err.detail.code === "possible_duplicate_payment" && err.detail.transaction) _showSubSettleDuplicate(err.detail.transaction);
+    if (err.detail && err.detail.code === "possible_duplicate_payment" && err.detail.transaction) _showSubDuplicate("subSettleDuplicate", err.detail.transaction);
     else toast(err.message || "Could not settle the charge", "fa-solid fa-triangle-exclamation");
   } finally {
     buttons.forEach((b) => { b.disabled = false; });
@@ -831,7 +857,7 @@ async function saveSubscriptionProof(kind) {
 
 window.filterSubscriptionCharges = filterSubscriptionCharges;
 window.openSubscriptionSettleModal = openSubscriptionSettleModal;
-window.clearSubSettleDuplicate = clearSubSettleDuplicate;
+window.clearSubDuplicate = clearSubDuplicate;
 window.fillChargeAccounts = fillChargeAccounts;
 window.saveSubscriptionSettle = saveSubscriptionSettle;
 window.skipSubscriptionCharge = skipSubscriptionCharge;

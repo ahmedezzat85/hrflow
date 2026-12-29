@@ -31,7 +31,7 @@ PROOF_SOURCES = {"email_inbox", "vendor_portal", "bank_only", "none"}
 PROOF_STATUSES = {"attached", "pending", "unavailable"}
 MAX_GENERATED_PER_SUBSCRIPTION = 24
 # Ledger sources that are never a payment to a vendor
-NOT_A_VENDOR_PAYMENT = ("transfer", "payroll", "fee", "statutory_remittance", "insurance_claim", "bill_payment_reversal", "payment_reversal")
+NOT_A_VENDOR_PAYMENT = ("transfer", "payroll", "fee", "statutory_remittance")
 
 
 # A payment this close to the payment date, for the same amount and vendor, is probably the same payment
@@ -248,33 +248,32 @@ class SubscriptionsService:
         created_by: Optional[str] = None,
         actor=None,
     ) -> SubscriptionChargeResponse:
-        from finance.models import FinanceBankAccountDB
         sub = self.repo.get_by_id(data.subscription_id)
         if not sub:
             raise HTTPException(status_code=404, detail=f"Subscription with ID {data.subscription_id} not found")
         data.currency = data.currency.upper()
+        expected = None
         if data.expected_charge_id is not None:
             expected = self._require_open_charge(data.expected_charge_id)
             if expected.subscription_id != sub.id:
                 raise HTTPException(status_code=400, detail="That expected charge belongs to another subscription")
-        paid_bill_id = paid_tx_id = None
-        if data.bank_account_id:
-            account = self.repo.db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.id == data.bank_account_id).first()
-            if not account:
-                raise HTTPException(status_code=400, detail=f"Bank account with ID {data.bank_account_id} not found")
-            if (account.currency or "").upper() != data.currency:
-                raise HTTPException(status_code=400, detail={"code": "currency_mismatch", "message": f"The account is in {account.currency} but the charge is in {data.currency}."})
-            wants_bill = data.create_bill if data.create_bill is not None else bool(sub.auto_generate_bill)
-            if wants_bill:
-                # The money has left the account, so the bill is recorded as paid by that same payment
-                bill_id, paid_tx_id = self._create_already_paid_bill(
-                    sub, data.billing_date, data.currency, float(data.amount), account.id, data.billing_date, None, actor
-                )
-                paid_bill_id = bill_id
+            if (expected.currency or "").upper() != data.currency:
+                raise HTTPException(status_code=400, detail={"code": "currency_mismatch", "message": f"The expected charge is in {expected.currency} but this one is in {data.currency}."})
+        elif data.settle_expected is not False:
+            expected = self.repo.find_expected(sub.id, data.billing_date)
+            if expected is not None and (expected.currency or "").upper() != data.currency:
+                expected = None
         try:
-            charge = self.repo.create_charge(data, created_by=created_by, paid_bill_id=paid_bill_id, paid_tx_id=paid_tx_id)
+            paid_bill_id, paid_tx_id = self._record_logged_payment(sub, data, expected, actor)
+            charge = self.repo.create_charge(
+                data, created_by=created_by, paid_bill_id=paid_bill_id, paid_tx_id=paid_tx_id, expected=expected, match_expected=False
+            )
         except ValueError as e:
+            self.repo.db.rollback()
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        except Exception:
+            self.repo.db.rollback()
+            raise
         if charge.expected_amount is not None:  # it settled an expected charge, so the renewal moves on as Settle does
             self._advance_renewal(charge)
             self.repo.db.commit()
@@ -302,6 +301,40 @@ class SubscriptionsService:
 
         # Refresh charge response
         return self.get_charge(charge.id)
+
+    def _record_logged_payment(self, sub: SubscriptionDB, data: SubscriptionChargeCreate, expected: Optional[SubscriptionChargeDB], actor):
+        """The money side of Log charge. Returns (bill id, ledger row id) already recorded, or (None, None) when the
+        repository still has to record what was asked for."""
+        from finance.models import FinanceBankAccountDB, LedgerTransactionDB
+        db = self.repo.db
+        if data.ledger_transaction_id is not None:  # paid by a payment that is already in the ledger
+            tx = db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == data.ledger_transaction_id).first()
+            bill_id = self._check_linkable_payment(tx, data.ledger_transaction_id, sub, data.currency)
+            data.amount = float(tx.amount)
+            data.bank_account_id = None
+            self._claim(expected)
+            return bill_id, tx.id
+        if not data.bank_account_id:
+            self._claim(expected)
+            return None, None
+        data.billing_date = self._clean_payment_date(data.billing_date)
+        account = db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.id == data.bank_account_id).first()
+        if not account:
+            raise HTTPException(status_code=400, detail=f"Bank account with ID {data.bank_account_id} not found")
+        if (account.currency or "").upper() != data.currency:
+            raise HTTPException(status_code=400, detail={"code": "currency_mismatch", "message": f"The account is in {account.currency} but the charge is in {data.currency}."})
+        amount = float(data.amount)
+        if not data.confirm_duplicate:
+            self._refuse_recorded_payment(sub, account.id, data.currency, amount, data.billing_date)
+        wants_bill = data.create_bill if data.create_bill is not None else bool(sub.auto_generate_bill)
+        override = self._check_same_bill(sub, data.billing_date, data.currency, amount, data.confirm_duplicate) if wants_bill else None
+        if not wants_bill:
+            self._claim(expected)
+            return None, None
+        # The money has left the account, so the bill is recorded as paid by that same payment
+        return self._create_already_paid_bill(
+            sub, data.billing_date, data.currency, amount, account.id, data.billing_date, None, actor, override, expected
+        )
 
     def get_attachment(self, attachment_id: int) -> FinanceAttachmentDB:
         att = self.repo.get_attachment_by_id(attachment_id)
@@ -370,11 +403,33 @@ class SubscriptionsService:
 
     def _anchor_day(self, sub: SubscriptionDB, day: date) -> int:
         """The subscription's real billing day. A date on the last day of a short month may stand for a later day (31 billed
-        on 30 September), so the recent cycles are asked; without this the day drifts and a month is expected twice."""
+        on 30 September), so the recent cycles are asked, newest first; without this the day drifts and a month is expected
+        twice. The first one that is not a month end shows the day plainly and ends the search, so an edited day holds."""
+        anchor = day.day
         if day.day != calendar.monthrange(day.year, day.month)[1]:
-            return day.day
-        recent = self.repo.recent_cycle_dates(sub.id, day.strftime("%Y-%m-%d"))
-        return max([day.day] + [int(d[8:10]) for d in recent])
+            return anchor
+        for value in self.repo.recent_cycle_dates(sub.id, day.strftime("%Y-%m-%d")):
+            past = date.fromisoformat(value)
+            anchor = max(anchor, past.day)
+            if past.day != calendar.monthrange(past.year, past.month)[1]:
+                break
+        return anchor
+
+    def _claim(self, charge: Optional[SubscriptionChargeDB]) -> None:
+        """Take an expected charge for this request, in the same transaction that records its payment. A second request waits
+        for the first one here and then finds the charge gone, so two at once never pay twice."""
+        if charge is None:
+            return
+        db = self.repo.db
+        taken = (
+            db.query(SubscriptionChargeDB)
+            .filter(SubscriptionChargeDB.id == charge.id, SubscriptionChargeDB.status == "expected")
+            .update({"status": "settled", "settled_at": datetime.utcnow()}, synchronize_session=False)
+        )
+        if not taken:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="This charge was settled by another request. Refresh the page.")
+        db.expire(charge)
 
     def _advance_renewal(self, charge: SubscriptionChargeDB) -> None:
         sub = charge.subscription
@@ -386,8 +441,16 @@ class SubscriptionsService:
         if nxt > (sub.next_renewal_date or ""):
             sub.next_renewal_date = nxt
 
-    def settle_charge(self, charge_id: int, payload: SubscriptionChargeSettle, actor=None) -> SubscriptionChargeResponse:
-        from finance.models import BillDB, LedgerTransactionDB, FinanceBankAccountDB
+    def settle_charge(self, charge_id: int, payload: SubscriptionChargeSettle, actor=None, check_recorded: bool = True) -> SubscriptionChargeResponse:
+        """`check_recorded` is False for the bulk import: its rows are facts the user prepared, and it has no one to ask."""
+        try:
+            return self._settle_charge(charge_id, payload, actor, check_recorded)
+        except Exception:
+            self.repo.db.rollback()  # never leave a claimed charge behind a refused payment
+            raise
+
+    def _settle_charge(self, charge_id: int, payload: SubscriptionChargeSettle, actor, check_recorded: bool) -> SubscriptionChargeResponse:
+        from finance.models import LedgerTransactionDB, FinanceBankAccountDB
         db = self.repo.db
         charge = self._require_open_charge(charge_id)
         sub = charge.subscription
@@ -397,26 +460,12 @@ class SubscriptionsService:
             if not payload.ledger_transaction_id:
                 raise HTTPException(status_code=400, detail="ledger_transaction_id is required to link an existing payment")
             tx = db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == payload.ledger_transaction_id).first()
-            if not tx:
-                raise HTTPException(status_code=404, detail=f"Ledger transaction {payload.ledger_transaction_id} not found")
-            if tx.direction != "out":
-                raise HTTPException(status_code=400, detail="Only a payment (money out) can settle a subscription charge")
-            if (tx.currency or "").upper() != (charge.currency or "").upper():
-                raise HTTPException(status_code=400, detail={"code": "currency_mismatch", "message": f"The payment is in {tx.currency} but the charge is in {charge.currency}."})
-            if tx.linked_transfer_id or tx.linked_statutory_obligation_id or tx.linked_invoice_id or tx.source in NOT_A_VENDOR_PAYMENT:
-                raise HTTPException(status_code=400, detail="This is a transfer, payroll, tax or customer entry, not a payment to a vendor; it cannot settle a subscription charge")
-            if tx.linked_bill_id:
-                # Paid through a bill of the same vendor: the charge takes both, exactly as when Settle creates the bill itself
-                bill = db.query(BillDB).filter(BillDB.id == tx.linked_bill_id).first()
-                bill_taken = db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_bill_id == tx.linked_bill_id, SubscriptionChargeDB.id != charge.id).first()
-                if bill is None or bill.vendor_id != sub.vendor_id or bill_taken:
-                    raise HTTPException(status_code=400, detail="This payment already settles a vendor bill; it cannot settle a subscription charge as well")
-                charge.linked_bill_id = bill.id
-            taken = db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_transaction_id == tx.id, SubscriptionChargeDB.id != charge.id).first()
-            if taken:
-                raise HTTPException(status_code=400, detail="This payment is already linked to another subscription charge")
+            bill_id = self._check_linkable_payment(tx, payload.ledger_transaction_id, sub, charge.currency)
             actual = float(tx.amount)
+            self._claim(charge)
             charge.linked_transaction_id = tx.id
+            if bill_id is not None:
+                charge.linked_bill_id = bill_id
         elif payload.mode == "already_paid_bill":
             actual = float(payload.amount if payload.amount is not None else expected)
             account_id = payload.bank_account_id or sub.payment_account_id
@@ -426,17 +475,14 @@ class SubscriptionsService:
             if not account:
                 raise HTTPException(status_code=404, detail=f"Account {account_id} not found")
             pay_date = self._clean_payment_date(payload.payment_date or charge.billing_date)
-            if not payload.confirm_duplicate:
-                same = self._find_recorded_payment(sub, account_id, charge.currency, actual, pay_date)
-                if same is not None:
-                    raise HTTPException(status_code=409, detail={
-                        "code": "possible_duplicate_payment",
-                        "message": "This account already has a payment to the same vendor, for the same amount, around this date.",
-                        "transaction": {"id": same.id, "date": same.date, "amount": float(same.amount), "currency": same.currency,
-                                        "description": same.description or same.reference or same.payee_name or ""},
-                    })
+            override = None
+            if check_recorded:
+                if not payload.confirm_duplicate:
+                    self._refuse_recorded_payment(sub, account_id, charge.currency, actual, pay_date)
+                override = self._check_same_bill(sub, charge.billing_date, charge.currency, actual, payload.confirm_duplicate)
+            billing_date, currency = charge.billing_date, charge.currency
             charge.linked_bill_id, charge.linked_transaction_id = self._create_already_paid_bill(
-                sub, charge.billing_date, charge.currency, actual, account_id, pay_date, payload.payment_type_id, actor
+                sub, billing_date, currency, actual, account_id, pay_date, payload.payment_type_id, actor, override, charge
             )
         else:
             raise HTTPException(status_code=400, detail="mode must be link_ledger or already_paid_bill")
@@ -460,50 +506,129 @@ class SubscriptionsService:
             raise HTTPException(status_code=400, detail="The payment date cannot be in the future")
         return day.strftime("%Y-%m-%d")
 
-    def _find_recorded_payment(self, sub: SubscriptionDB, account_id: int, currency: str, amount: float, pay_date: str):
-        """A payment already in the account that looks like this one: same amount, a close date, and the same vendor (by its
-        bill, its payee or its text). One that already settles another charge is a different payment."""
-        from finance.models import BillDB, LedgerTransactionDB
+    # ---- Payments that are already in the ledger
+    @staticmethod
+    def _never_vendor_payment(tx) -> bool:
+        source = tx.source or ""
+        return bool(
+            tx.direction != "out" or tx.linked_transfer_id or tx.linked_statutory_obligation_id or tx.linked_invoice_id
+            or source in NOT_A_VENDOR_PAYMENT or source.endswith("reversal") or source.startswith(("insurance", "revenue"))
+            or tx.payee_type == "employee" or tx.entry_type == "bank_fee"
+        )
+
+    def _is_reversed(self, tx) -> bool:
+        """The payment was undone later. Its own row stays in the ledger, so the reversal has to be looked up."""
+        from finance.models import LedgerTransactionDB, PaymentDB
         db = self.repo.db
+        if db.query(LedgerTransactionDB.id).filter(LedgerTransactionDB.reference == f"REV-TX-{tx.id}").first():
+            return True
+        payment = db.query(PaymentDB).filter(PaymentDB.ledger_transaction_id == tx.id).first()
+        if payment is not None:
+            return bool(payment.is_reversed)
+        if tx.linked_bill_id:  # recorded before payments pointed at their ledger row
+            payments = db.query(PaymentDB).filter(PaymentDB.related_bill_id == tx.linked_bill_id, PaymentDB.is_reversed == False).all()  # noqa: E712
+            return not any(abs(float(p.amount) - float(tx.amount)) <= 0.01 for p in payments)
+        return False
+
+    def _check_linkable_payment(self, tx, tx_id: int, sub: SubscriptionDB, currency: str) -> Optional[int]:
+        """Refuse a ledger row that cannot be this subscription's payment. Returns the vendor bill it paid, if any."""
+        from finance.models import BillDB
+        db = self.repo.db
+        if not tx:
+            raise HTTPException(status_code=404, detail=f"Ledger transaction {tx_id} not found")
+        if tx.direction != "out":
+            raise HTTPException(status_code=400, detail="Only a payment (money out) can settle a subscription charge")
+        if self._never_vendor_payment(tx):
+            raise HTTPException(status_code=400, detail="This is a transfer, payroll, tax, fee or customer entry, not a payment to a vendor; it cannot settle a subscription charge")
+        if (tx.currency or "").upper() != (currency or "").upper():
+            raise HTTPException(status_code=400, detail={"code": "currency_mismatch", "message": f"The payment is in {tx.currency} but the charge is in {currency}."})
+        if self._is_reversed(tx):
+            raise HTTPException(status_code=400, detail="This payment was reversed; it cannot settle a subscription charge")
+        if db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_transaction_id == tx.id).first():
+            raise HTTPException(status_code=400, detail="This payment is already linked to another subscription charge")
+        if not tx.linked_bill_id:
+            return None
+        # Paid through a bill of the same vendor: the charge takes both, exactly as when Settle creates the bill itself
+        bill = db.query(BillDB).filter(BillDB.id == tx.linked_bill_id).first()
+        bill_taken = db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_bill_id == tx.linked_bill_id).first()
+        if bill is None or bill.vendor_id != sub.vendor_id or bill_taken:
+            raise HTTPException(status_code=400, detail="This payment already settles a vendor bill; it cannot settle a subscription charge as well")
+        return bill.id
+
+    @staticmethod
+    def _possible_duplicate(tx) -> HTTPException:
+        return HTTPException(status_code=409, detail={
+            "code": "possible_duplicate_payment",
+            "message": "A payment of the same amount is already recorded around this date.",
+            "transaction": {"id": tx.id, "date": tx.date, "amount": float(tx.amount), "currency": tx.currency,
+                            "description": tx.description or tx.reference or tx.payee_name or ""},
+        })
+
+    def _refuse_recorded_payment(self, sub, account_id: int, currency: str, amount: float, pay_date: str) -> None:
+        same = self._find_recorded_payment(sub, account_id, currency, amount, pay_date)
+        if same is not None:
+            raise self._possible_duplicate(same)
+
+    def _find_recorded_payment(self, sub: SubscriptionDB, account_id: int, currency: str, amount: float, pay_date: str):
+        """A payment already in the account that may be this one: the same amount, a close date, and nothing that says it
+        belongs elsewhere. Bank texts rarely carry the vendor's full name, so a row that names nobody counts too; a row that
+        does name this vendor comes first. The user decides."""
+        from finance.models import LedgerTransactionDB
         day = date.fromisoformat(pay_date)
         window = timedelta(days=DUPLICATE_WINDOW_DAYS)
         rows = (
-            db.query(LedgerTransactionDB)
+            self.repo.db.query(LedgerTransactionDB)
             .filter(
                 LedgerTransactionDB.account_id == account_id,
                 LedgerTransactionDB.direction == "out",
                 LedgerTransactionDB.date >= (day - window).strftime("%Y-%m-%d"),
                 LedgerTransactionDB.date <= (day + window).strftime("%Y-%m-%d"),
-                LedgerTransactionDB.linked_transfer_id.is_(None),
-                LedgerTransactionDB.linked_statutory_obligation_id.is_(None),
-                LedgerTransactionDB.linked_invoice_id.is_(None),
-                LedgerTransactionDB.source.notin_(NOT_A_VENDOR_PAYMENT),
             )
             .all()
         )
         names = [n.strip().lower() for n in (sub.name, sub.vendor.name if sub.vendor else None) if n and len(n.strip()) >= 3]
         found = []
         for tx in rows:
-            if (tx.currency or "").upper() != (currency or "").upper() or abs(float(tx.amount) - amount) > 0.01:
+            if abs(float(tx.amount) - amount) > 0.01 or (tx.payee_type == "vendor" and tx.payee_id and tx.payee_id != sub.vendor_id):
                 continue
-            if db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_transaction_id == tx.id).first():
+            try:
+                bill_id = self._check_linkable_payment(tx, tx.id, sub, currency)
+            except HTTPException:
                 continue
-            if tx.linked_bill_id:
-                bill = db.query(BillDB).filter(BillDB.id == tx.linked_bill_id).first()
-                # a bill with nothing paid had this payment reversed
-                same_vendor = bill is not None and bill.vendor_id == sub.vendor_id and float(bill.amount_paid or 0.0) > 0.0
-                if same_vendor and db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_bill_id == bill.id).first():
-                    continue
-            else:
-                text = " ".join(str(v or "") for v in (tx.description, tx.reference, tx.payee_name, tx.counterparty)).lower()
-                same_vendor = (tx.payee_type == "vendor" and tx.payee_id == sub.vendor_id) or any(n in text for n in names)
-            if same_vendor:
-                found.append(tx)
-        return min(found, key=lambda t: (abs((date.fromisoformat(t.date[:10]) - day).days), t.id)) if found else None
+            text = " ".join(str(v or "") for v in (tx.description, tx.reference, tx.payee_name, tx.counterparty)).lower()
+            named = bill_id is not None or tx.payee_id == sub.vendor_id or any(n in text for n in names)
+            found.append((not named, abs((date.fromisoformat(tx.date[:10]) - day).days), tx.id, tx))
+        return min(found, key=lambda f: f[:3])[3] if found else None
 
-    def _create_already_paid_bill(self, sub, billing_date: str, currency: str, actual: float, account_id: int, pay_date: str, payment_type_id: Optional[int], actor):
+    def _check_same_bill(self, sub, issue_date: str, currency: str, amount: float, confirmed: bool) -> Optional[str]:
+        """The bills service refuses a second bill with the same vendor, date and amount. Returns the reason to override that,
+        or None when there is no such bill. A bill that belongs to another charge is known to be a different one."""
+        from finance import bill_status as bs
+        from finance.models import BillDB, LedgerTransactionDB
+        db = self.repo.db
+        bills = [
+            b for b in db.query(BillDB).filter(BillDB.vendor_id == sub.vendor_id, BillDB.issue_date == issue_date, BillDB.status != "void").all()
+            if abs(float(b.total or 0.0) - amount) < 0.01
+        ]
+        for bill in bills:
+            if db.query(SubscriptionChargeDB.id).filter(SubscriptionChargeDB.linked_bill_id == bill.id).first():
+                continue
+            if bill.status != bs.PAID:
+                raise HTTPException(status_code=409, detail={
+                    "code": "unpaid_bill_exists",
+                    "message": f"Bill {bill.bill_number or f'#{bill.id}'} has the same vendor, date and amount and is not paid yet. Pay that bill in Bills, then come back and use its payment here.",
+                })
+            if not confirmed:
+                for tx in db.query(LedgerTransactionDB).filter(LedgerTransactionDB.linked_bill_id == bill.id, LedgerTransactionDB.direction == "out").all():
+                    if (tx.currency or "").upper() == (currency or "").upper() and not self._is_reversed(tx):
+                        raise self._possible_duplicate(tx)
+        return f"Separate subscription charge: {sub.name}" if bills else None
+
+    def _create_already_paid_bill(self, sub, billing_date: str, currency: str, actual: float, account_id: int, pay_date: str, payment_type_id: Optional[int], actor,
+                                  duplicate_override: Optional[str] = None, claim: Optional[SubscriptionChargeDB] = None):
         """The 'Already paid' bill goes through the bills service, so the draft, duplicate, currency, balance and
         payment-type rules (D-017, D-018, D-020) all apply exactly as they do for any bill.
+        `claim` is the expected charge this payment settles, taken in the same transaction as the payment.
         Returns (bill id, id of its ledger row)."""
         from finance.repositories.bills_repository import BillsRepository
         from finance.services.bills_service import BillsService, SYSTEM_ACTOR
@@ -533,11 +658,13 @@ class SubscriptionsService:
             department=sub.department or "Operations",
             notes=f"Subscription charge: {sub.name}",
             lines=[BillLineCreate(description=f"Subscription: {sub.name}", quantity=1, unit_price=actual, line_total=actual)],
+            is_duplicate_override=bool(duplicate_override),
+            duplicate_override_reason=duplicate_override,
             is_paid_now=True,
             payment=BillPaymentInline(bank_account_id=account_id, payment_type_id=payment_type_id, payment_date=pay_date, amount=actual),
         )
         try:
-            bill = bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas, require_tax_status=False)
+            bill = bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas, require_tax_status=False, before_save=lambda: self._claim(claim))
         except BillPaymentError as e:
             self.repo.db.rollback()
             raise HTTPException(status_code=400, detail=e.detail())

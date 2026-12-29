@@ -185,6 +185,9 @@ async def log_subscription_charge(
     note: Optional[str] = Form("", description="Charge notes or memo"),
     bank_account_id: Optional[int] = Form(None, description="Bank account paying the charge"),
     expected_charge_id: Optional[int] = Form(None, description="The open expected charge this one settles"),
+    settle_expected: Optional[bool] = Form(None, description="False = an extra charge that settles no expected one"),
+    ledger_transaction_id: Optional[int] = Form(None, description="A payment already recorded that paid this charge"),
+    confirm_duplicate: bool = Form(False, description="Record the payment even though a similar one exists"),
     file: Optional[UploadFile] = File(None, description="Receipt or invoice attachment"),
     current_user: dict = Depends(require_permission("finance.subscription.write")),
     access: AccessContext = Depends(get_access_context),
@@ -204,6 +207,9 @@ async def log_subscription_charge(
         note=note or "",
         bank_account_id=bank_account_id,
         expected_charge_id=expected_charge_id,
+        settle_expected=settle_expected,
+        ledger_transaction_id=ledger_transaction_id,
+        confirm_duplicate=confirm_duplicate,
     )
     user_email = current_user.get("email") or current_user.get("name") or "system"
     from finance.services.bills_service import BillActor

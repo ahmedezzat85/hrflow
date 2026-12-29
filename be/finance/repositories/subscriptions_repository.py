@@ -167,9 +167,12 @@ class SubscriptionsRepository:
         created_by: Optional[str] = None,
         paid_bill_id: Optional[int] = None,
         paid_tx_id: Optional[int] = None,
+        expected: Optional[SubscriptionChargeDB] = None,
+        match_expected: bool = True,
     ) -> SubscriptionChargeDB:
-        """`paid_bill_id` / `paid_tx_id`: the bill and its payment, when the caller already recorded both; nothing
-        more is created then."""
+        """`paid_bill_id` / `paid_tx_id`: the bill and its payment, when the caller already recorded them; nothing more is
+        created then. `expected`: the expected charge this one settles (it keeps its own billing date, so the cycle is not
+        generated again); without it the one of the same date is used, unless `match_expected` is False."""
         from finance.models import BillDB, BillLineDB
 
         sub = self.db.query(SubscriptionDB).filter(SubscriptionDB.id == data.subscription_id).first()
@@ -184,7 +187,7 @@ class SubscriptionsRepository:
         linked_bill_id = paid_bill_id
         # An explicit yes or no wins; the subscription's own setting applies only when nothing was said
         wants_bill = data.create_bill if data.create_bill is not None else bool(sub.auto_generate_bill)
-        if wants_bill and paid_bill_id is None:
+        if wants_bill and paid_bill_id is None and paid_tx_id is None:
             # Overseas-paid: a SUB- number (outside the local book); otherwise the next company bill ID
             from finance import bill_ids
             from finance.repositories.bills_repository import BillsRepository
@@ -279,16 +282,8 @@ class SubscriptionsRepository:
             self.db.commit()
             self.ledger_repo.recalculate_account_running_balances(bank.id)
 
-        # The expected charge it settles: the one named by the caller (it keeps its own billing date, so the cycle is not
-        # generated again), or the one expected on the same date
-        expected_q = self.db.query(SubscriptionChargeDB).filter(
-            SubscriptionChargeDB.subscription_id == data.subscription_id,
-            SubscriptionChargeDB.status == "expected",
-        )
-        if data.expected_charge_id is not None:
-            expected = expected_q.filter(SubscriptionChargeDB.id == data.expected_charge_id).first()
-        else:
-            expected = expected_q.filter(SubscriptionChargeDB.billing_date == data.billing_date).first()
+        if expected is None and match_expected:
+            expected = self.find_expected(data.subscription_id, data.billing_date)
         if expected is not None:
             charge = expected
             charge.amount = data.amount
@@ -390,6 +385,17 @@ class SubscriptionsRepository:
         except IntegrityError:
             self.db.rollback()
             return False
+
+    def find_expected(self, subscription_id: int, billing_date: str) -> Optional[SubscriptionChargeDB]:
+        return (
+            self.db.query(SubscriptionChargeDB)
+            .filter(
+                SubscriptionChargeDB.subscription_id == subscription_id,
+                SubscriptionChargeDB.billing_date == billing_date,
+                SubscriptionChargeDB.status == "expected",
+            )
+            .first()
+        )
 
     def recent_cycle_dates(self, subscription_id: int, up_to: str, limit: int = 4) -> List[str]:
         """Billing dates of the last generated charges (they carry an expected amount; a charge logged by hand does not)."""

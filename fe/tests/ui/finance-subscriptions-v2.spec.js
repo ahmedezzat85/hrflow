@@ -126,6 +126,44 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     });
   }
 
+  test('Log Charge asks about a recorded payment, and an extra charge leaves the expected one open', async ({ page }) => {
+    const before = await page.evaluate(() => {
+      const today = new Date().toISOString().split('T')[0];
+      FinanceMockState.transactions.push({ id: 90002, account_id: 1, date: today, amount: 320, currency: 'USD', direction: 'out', description: 'SLACK T0ABC123 DUBLIN' });
+      return FinanceMockState.accounts.find((a) => a.id === 1).current_balance;
+    });
+    const row = page.locator('#financeSubscriptionsTableBody tr', { hasText: 'Slack Business+' });
+    await row.locator('.btn-log-charge').click();
+    await page.click('#btnSaveSubscriptionCharge');
+    await expect(page.locator('#chargeDuplicateText')).toContainText('SLACK T0ABC123 DUBLIN');
+    await page.fill('#chargeNote', 'October');
+    await page.click('#chargeUseRecordedBtn');
+    await expect(page.locator('#subscriptionChargeModal')).not.toBeVisible();
+    const used = await page.evaluate(() => ({ c: FinanceMockState.subscriptionCharges.find((x) => x.id === 3), balance: FinanceMockState.accounts.find((a) => a.id === 1).current_balance }));
+    expect(used.c.status).toBe('settled');
+    expect(used.c.linked_transaction_id).toBe(90002);
+    expect(used.balance).toBe(before);
+
+    // an extra charge on the very date of an expected one, with a file whose upload fails
+    await page.evaluate(() => {
+      FinanceMockState.subscriptionCharges.push({ id: 88, subscription_id: 2, billing_date: '2026-11-03', amount: 320, expected_amount: 320, currency: 'USD', attachments: [], status: 'expected', proof_status: 'pending' });
+      FinanceApi.uploadSubscriptionChargeProof = async () => { throw new Error('storage is down'); };
+      return loadFinanceSubscriptions();
+    });
+    await row.locator('.btn-log-charge').click();
+    await page.fill('#chargeAmount', '15');
+    await page.fill('#chargeDate', '2026-11-03');
+    await page.locator('#chargeExpectedGroup .slider').click();
+    await page.setInputFiles('#chargeFile', receipt);
+    await page.click('#btnSaveSubscriptionCharge');
+    await expect(page.locator('#subProofModal')).toBeVisible();
+    await expect(page.locator('#subscriptionChargeModal')).not.toBeVisible();
+    await expect(page.locator('#subChgCountExpected')).toHaveText('1');
+    const extra = await page.evaluate(() => FinanceMockState.subscriptionCharges.filter((c) => c.billing_date === '2026-11-03').map((c) => [c.amount, c.status]));
+    expect(extra.sort()).toEqual([[15, 'settled'], [320, 'expected']]);
+    await page.click('#subProofModal button:has-text("Cancel")');
+  });
+
   test('Log Charge starts on the paying account and settles the expected charge unless told not to', async ({ page }) => {
     const row = page.locator('#financeSubscriptionsTableBody tr', { hasText: 'Slack Business+' });
     await row.locator('.btn-log-charge').click();
