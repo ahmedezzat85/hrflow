@@ -14,7 +14,7 @@ from app.clients.moving import MODELS as MOVE_MODELS
 from app.clients.moving import (MoveClient, MoveSite, Seen, lines_bought_through, lock_for_move, move_client,
                                 move_records, seen_records)
 from app.clients.places import Place, archived_ids, client_names, places, site_names
-from app.clients.product_lines import line_for, seen_line, set_installed_on
+from app.clients.product_lines import line_for, line_now, seen_line, set_installed_on
 from app.clients.product_routes import router as product_router
 from app.clients.record_routes import router as record_router
 from app.clients.records import RecordChanged
@@ -29,7 +29,7 @@ __all__ = ["CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite
            "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
            "clients_named", "cover_lines", "distributor_router", "find_clients", "find_similar",
            "find_similar_names", "gone_among", "ids_matching",
-           "import_client", "import_product", "import_site", "line_clients", "line_for", "lines_at",
+           "import_client", "import_product", "import_site", "line_clients", "line_for", "line_now", "lines_at",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
            "move_records", "page_stamp", "places", "product_router", "products_named", "record_router", "router",
            "seen_line", "seen_records", "set_guard", "set_installed_on", "site_names", "site_time_zones", "site_zone",

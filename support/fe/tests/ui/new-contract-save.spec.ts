@@ -74,6 +74,11 @@ test("one total, saved as agreed: the amounts travel as text and the contract op
   await form(page).getByLabel("Total, before tax").fill("100.001");
   await press(page, "Next: dates");
   await expect(form(page).getByRole("alert")).toContainText("at most two decimals");
+  for (const misread of ["12,50", "1,00,000", ",500"]) {
+    await form(page).getByLabel("Total, before tax").fill(misread);
+    await press(page, "Next: dates");
+    await expect(form(page).getByRole("alert")).toContainText("at most two decimals");
+  }
   await form(page).getByLabel("Total, before tax").fill("90,000.10");
   await press(page, "Next: dates");
   await expect(form(page).getByLabel("Cover starts")).toHaveValue("2027-01-01");
@@ -84,6 +89,7 @@ test("one total, saved as agreed: the amounts travel as text and the contract op
   expect(api.sent).toEqual([expect.objectContaining({ client_id: CLIENT, agreed: true, currency: "EGP",
     pricing: "total", total: "90000.10", billed_to_id: CLIENT, start_date: "2027-01-01", end_date: "2027-12-31",
     owner_id: null, follow_up_on: null })]);
+  expect((api.sent[0]!.lines as { had: unknown }[])[0]!.had).toEqual({ id: "main-pacs", version: 1 });
   expect((api.sent[0]!.lines as { amount: unknown }[]).map((one) => one.amount)).toEqual([null, null, null]);
 });
 
@@ -150,6 +156,51 @@ test("a product changed before saving is not sent; it has to be ticked again", a
   await expect(form(page)).toContainText("What is covered?");
   await expect(form(page)).toContainText("0 lines of cover ticked.");
   expect(api.sent).toEqual([]);
+});
+
+test("two products new to the client are told apart by their names", async ({ page }) => {
+  const api = await start(page);
+  api.client = { ...PAGE, products: [] };
+  await page.route("**/api/products", (r) => json(r, { products: ["Viewer", "Archive"].map((name) =>
+    ({ id: name, code: name, name: `Example ${name}`, is_supported: true, is_active: true })) }));
+  await press(page, "New contract");
+  await page.getByTestId("client-search").fill("Example");
+  await expect(page.getByRole("option", { name: /Example Hospital/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await press(page, "Next: sites and products");
+  const boxes = form(page).getByTestId("contract-site").first().getByRole("checkbox");
+  await boxes.nth(1).check();
+  await boxes.nth(0).check();
+  await press(page, "Next: prices");
+  await press(page, "A price for each line");
+  const rows = form(page).getByRole("listitem").filter({ has: page.getByRole("textbox") });
+  await expect(rows).toContainText(["Example Archive", "Example Viewer"]);
+  await rows.nth(0).getByRole("textbox").fill("10");
+  await rows.nth(1).getByRole("textbox").fill("20");
+  await press(page, "Next: dates");
+  await press(page, "Next: check");
+  await expect(form(page).getByTestId("check-lines").getByRole("listitem"))
+    .toContainText([/Example Archive.*EGP 10/s, /Example Viewer.*EGP 20/s]);
+});
+
+test("no answer: sent again as it was; a changed product on the server: ticked again", async ({ page }) => {
+  const api = await start(page);
+  await toPrices(page, 1);
+  await press(page, "Next: dates");
+  await press(page, "Next: check");
+  await press(page, "Save as a deal");
+  await form(page).getByLabel("Follow up on").fill("2027-01-10");
+  api.reply = { status: 500, body: {} };
+  await press(page, "Save deal");
+  await expect(form(page).getByRole("alert")).toContainText("it cannot be saved twice");
+  // As if the first press was stored: the client reads differently now, and the same save is still sent.
+  api.client = { ...PAGE, products: PAGE.products.slice(1) };
+  api.reply = { status: 422, body: { detail: "client products changed" } };
+  await press(page, "Save deal");
+  await expect(form(page)).toContainText("What is covered?");
+  await expect(form(page)).toContainText("0 lines of cover ticked.");
+  expect(api.sent).toHaveLength(2);
+  expect(api.sent[1]).toEqual(api.sent[0]);
 });
 
 for (const theme of THEMES) {

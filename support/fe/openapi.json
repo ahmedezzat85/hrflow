@@ -873,6 +873,36 @@
         "title": "ClientGrace",
         "type": "object"
       },
+      "ClientLineSeen": {
+        "description": "The client's product line as the form read it. No id: the client did not have the product there.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-Za-z-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "ClientLineSeen",
+        "type": "object"
+      },
       "ClientPage": {
         "properties": {
           "added_at": {
@@ -4408,7 +4438,7 @@
           },
           "lines": {
             "items": {
-              "$ref": "#/components/schemas/LineTyped"
+              "$ref": "#/components/schemas/NewDealLine"
             },
             "maxItems": 200,
             "title": "Lines",
@@ -4465,6 +4495,70 @@
           "client_id"
         ],
         "title": "NewDeal",
+        "type": "object"
+      },
+      "NewDealLine": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "bought": {
+            "default": "not_set",
+            "enum": [
+              "not_set",
+              "direct",
+              "distributor"
+            ],
+            "title": "Bought",
+            "type": "string"
+          },
+          "distributor_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-Za-z-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Id"
+          },
+          "had": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientLineSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "product_id"
+        ],
+        "title": "NewDealLine",
         "type": "object"
       },
       "NewFreeYear": {

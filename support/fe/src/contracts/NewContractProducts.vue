@@ -121,9 +121,12 @@ const sites = computed(() => (shown.value?.sites ?? []).map((site) => ({
     && products.value.some((product) => !rows(site.id).some((row) => row.key === lineKey(site.id, product.id))),
 })));
 
-function tick(key: string, on: boolean): void {
+function tick(key: string, name: string, on: boolean): void {
   dropped.value = false;
-  if (on) draft.value.seen[key] = purchase(shown.value!, key);
+  if (on) {
+    draft.value.seen[key] = purchase(shown.value!, key);
+    draft.value.names[key.split("|")[1]!] = name;
+  }
   draft.value.ticked = on ? [...draft.value.ticked, key] : draft.value.ticked.filter((one) => one !== key);
 }
 
@@ -187,7 +190,7 @@ const count = computed(() => draft.value.ticked.length);
             class="mt-0.5 size-4 shrink-0 accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             :checked="draft.ticked.includes(row.key)"
             :disabled="row.covered.length > 0"
-            @change="tick(row.key, ($event.target as HTMLInputElement).checked)"
+            @change="tick(row.key, row.name, ($event.target as HTMLInputElement).checked)"
           >
           <span class="min-w-0 wrap-anywhere">
             <bdi class="block font-semibold">{{ row.name }}</bdi>

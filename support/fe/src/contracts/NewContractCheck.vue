@@ -29,10 +29,9 @@ const money = (value: string) => moneyText(value, props.draft.currency);
 const now = computed(() => priced(props.draft));
 const lines = computed(() => props.draft.ticked.map((key, n) => {
   const [site = "", product = ""] = key.split("|");
-  const has = props.page.products.find((line) => line.site_id === site && line.product_id === product);
   const amount = now.value.amounts[n];
   return { key, site: props.page.sites.find((one) => one.id === site)?.name ?? "",
-    product: has?.product_name ?? t("newContract.newHere"),
+    product: props.draft.names[product],
     price: amount ? money(amount) : t(now.value.total ? "newContract.check.inTotal" : "newContract.check.notPriced") };
 }));
 const facts = computed(() => [

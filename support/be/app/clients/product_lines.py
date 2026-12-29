@@ -96,6 +96,14 @@ def line_for(db: Session, client_id: str, site_id: str, product_id: str, *, boug
     return line_id
 
 
+def line_now(db: Session, client_id: str, site_id: str, product_id: str) -> tuple[str, int] | None:
+    """The id and version of the client's line for this product at this site. The caller has locked the client."""
+    row = db.execute(select(ClientProduct.id, ClientProduct.version).where(
+        ClientProduct.client_id == client_id, ClientProduct.site_id == site_id,
+        ClientProduct.product_id == product_id, ClientProduct.archived_at.is_(None))).first()
+    return None if row is None else (row.id, row.version)
+
+
 def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) -> None:
     lock(db, client_id)
     line = read(db, ClientProduct, client_id, line_id, version)

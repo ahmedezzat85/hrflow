@@ -24,13 +24,17 @@ export interface Draft {
   total: string;
   amounts: Record<string, string>; // by `lineKey`: the line prices, or a split of the total changed by hand
   billedTo: string | null; // chosen by hand; otherwise `billedDefault`
+  names: Record<string, string>; // of the ticked products, by product id
 }
 
 export const CURRENCIES = ["EGP", "USD"] as const; // as the server takes (money.py)
 
 /** An amount as typed, in piastres or cents: exact, never floating point. null: not an amount the server takes. */
 export function cents(text: string): bigint | null {
-  const found = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(text.replaceAll(",", "").trim());
+  // A comma only separates thousands: "12,50" is refused, never read as 1250.
+  const typed = text.trim();
+  if (typed.includes(",") && !/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(typed)) return null;
+  const found = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(typed.replaceAll(",", ""));
   return found ? BigInt(found[1]!) * 100n + BigInt((found[2] ?? "").padEnd(2, "0")) : null;
 }
 export const amountText = (value: bigint): string => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
@@ -82,7 +86,7 @@ export function newDraft(now = new Date()): Draft {
   end.setUTCDate(end.getUTCDate() - 1);
   return { client: null, startsOn, endsOn: end.toISOString().slice(0, 10), ticked: [], seen: {}, bought: "direct",
     distributor: null, id: crypto.randomUUID(), currency: CURRENCIES[0], pricing: "total", total: "", amounts: {},
-    billedTo: null };
+    billedTo: null, names: {} };
 }
 
 /** What a tick stands for: the product the client has there, and how it was bought, or one that is new to them. */

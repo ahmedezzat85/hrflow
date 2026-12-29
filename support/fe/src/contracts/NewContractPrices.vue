@@ -23,8 +23,8 @@ const shares = computed(() => {
 
 const lines = computed(() => draft.value.ticked.map((key) => {
   const [site = "", product = ""] = key.split("|");
-  const has = props.page.products.find((line) => line.site_id === site && line.product_id === product);
-  return { key, site: props.page.sites.find((one) => one.id === site)?.name ?? "", product: has?.product_name };
+  return { key, site: props.page.sites.find((one) => one.id === site)?.name ?? "",
+    product: draft.value.names[product] };
 }));
 
 function pricing(way: Draft["pricing"]): void {
@@ -124,7 +124,7 @@ function typed(key: string, value: string): void {
           class="min-w-0 flex-1 basis-48 text-sm wrap-anywhere"
         >
           <bdi class="block font-semibold">{{ line.site }}</bdi>
-          <bdi class="text-ink-muted">{{ line.product ?? t("newContract.newHere") }}</bdi>
+          <bdi class="text-ink-muted">{{ line.product }}</bdi>
         </label>
         <input
           :id="`${id}-line-${n}`"

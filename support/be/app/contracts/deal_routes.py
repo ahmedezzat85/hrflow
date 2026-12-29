@@ -48,6 +48,17 @@ class LineTyped(Storable):
     distributor_id: str | None = Field(None, pattern=ID)
 
 
+class ClientLineSeen(Storable):
+    """The client's product line as the form read it. No id: the client did not have the product there."""
+
+    id: str | None = Field(None, pattern=ID)
+    version: int | None = None
+
+
+class NewDealLine(LineTyped):
+    had: ClientLineSeen | None = None  # None: not compared
+
+
 class TermsTyped(Storable):
     """Every field, not only the changed ones."""
 
@@ -63,7 +74,8 @@ class TermsTyped(Storable):
 
     def terms(self) -> deals.Terms:
         lines = tuple(deals.Line(line.site_id, line.product_id, None if line.amount is None else Decimal(line.amount),
-                                 line.bought, line.distributor_id)
+                                 line.bought, line.distributor_id,
+                                 had=(had.id, had.version) if (had := getattr(line, "had", None)) else None)
                       for line in self.lines)
         return deals.Terms(self.owner_id, self.follow_up_on, self.billed_to_id, self.currency, self.pricing,
                            None if self.total is None else Decimal(self.total), self.start_date, self.end_date, lines)
@@ -73,6 +85,7 @@ class NewDeal(TermsTyped):
     id: uuid.UUID  # made by the browser, one for each deal it wants to add
     client_id: str = Field(pattern=ID)
     agreed: bool = False  # "Save as agreed"
+    lines: list[NewDealLine] = Field(default_factory=list, max_length=MOST_LINES)
 
 
 class DealChange(TermsTyped, SeenVersion):

@@ -58,6 +58,7 @@ class Line:
     distributor_id: str | None = None
     start_date: dt.date | None = None  # a renewed line: the day after what it renews; never typed
     renews_entitlement_id: str | None = None
+    had: tuple[str | None, int | None] | None = None  # (id, version) of the client's line as read; see `create`
 
 
 @dataclass(frozen=True)
@@ -259,6 +260,12 @@ def create(db: Session, agreement_id: str, client_id: str, terms: Terms, *, agre
         if saved.created_by != context.current_actor().person_id or not _same(db, saved, client_id, terms, agreed):
             raise SavedOtherwise
         return saved
+    # Under the client's lock, and only for a save not stored yet: a line archived or changed since the form read it
+    # would be added anew, or billed as it no longer is.
+    for line in terms.lines:
+        if line.had is not None and clients.line_now(db, client_id, line.site_id, line.product_id) != (
+                None if line.had[0] is None else line.had):
+            raise Refused("client products changed")
     _check_owner(db, terms.owner_id)
     total, amounts = _priced(terms)
     agreement = Agreement(id=agreement_id, number=numbering.next_number(db), client_id=client_id, status="proposed",

@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 
 import ClientPicker from "@/clients/ClientPicker.vue";
 import type { ClientPage } from "@/clients/client";
@@ -37,6 +38,8 @@ const followUp = ref("");
 const asking = ref(false); // "Save as a deal" was pressed: who follows it, and when
 const busy = ref(false);
 let visit = 0; // which time step 2 is shown: a late answer of an earlier one hands nothing on
+// A save that got no answer may be stored: with nothing changed it is sent again exactly as it was.
+let unanswered: { chosen: string; body: components["schemas"]["NewDeal"] } | null = null;
 const draft = ref<Draft>(newDraft());
 const page = ref<ClientPage | null>(null); // the client as step 2 last read it
 const missing = ref(""); // why "Next" did not go on
@@ -62,6 +65,7 @@ async function open(): Promise<void> {
   page.value = null;
   missing.value = owner.value = followUp.value = "";
   asking.value = busy.value = false;
+  unanswered = null;
   await dialog.value?.open();
 }
 defineExpose({ open });
@@ -150,29 +154,49 @@ async function save(agreed: boolean): Promise<void> {
   const sent = draft.value;
   const { total, amounts } = priced(sent);
   const billed_to_id = billedTo.value;
+  const chosen = JSON.stringify([sent, billed_to_id, agreed, owner.value, followUp.value]);
+  let body = unanswered?.chosen === chosen ? unanswered.body : null;
   busy.value = true;
   let said = t("newContract.save.failed");
+  /** Step 2 reads again, unticks what changed and says so. */
+  const readAgain = () => {
+    busy.value = asking.value = false;
+    page.value = null;
+    step.value = 2;
+  };
   try {
-    // A product the client had may be gone or changed by now; saved as it is, it would be added as a new purchase.
-    const { data: now } = await api.GET("/api/clients/{client_id}", { params: { path: { client_id: sent.client!.id } } });
-    if (mine !== visit) return;
-    if (now && (now.archived_at || sent.ticked.some((key) => sent.seen[key] !== purchase(now, key)))) {
-      // Step 2 reads again, unticks what changed and says so.
-      busy.value = asking.value = false;
-      page.value = null;
-      step.value = 2;
-      return;
-    }
-    if (now) {
-      const { data, error, response } = await api.POST("/api/agreements", { body: {
-        id: sent.id, client_id: now.id, agreed, currency: sent.currency, pricing: sent.pricing, total,
-        lines: draftLines(sent, now).map((line, n) => ({ ...line, amount: amounts[n] })), billed_to_id,
-        start_date: sent.startsOn, end_date: sent.endsOn,
-        owner_id: agreed ? null : owner.value, follow_up_on: agreed ? null : followUp.value } });
+    if (!body) {
+      // A product the client had may be gone or changed by now; saved as it is, it would be added as a new purchase.
+      const { data: now } = await api.GET("/api/clients/{client_id}",
+        { params: { path: { client_id: sent.client!.id } } });
       if (mine !== visit) return;
+      if (now && (now.archived_at || sent.ticked.some((key) => sent.seen[key] !== purchase(now, key)))) {
+        readAgain();
+        return;
+      }
+      if (now) {
+        // `had`: the client's product as just read, or none. The server refuses if that changed by then.
+        const lines = draftLines(sent, now).map((line, n) => {
+          const has = now.products.find((one) => one.site_id === line.site_id && one.product_id === line.product_id);
+          return { ...line, amount: amounts[n], had: { id: has?.id ?? null, version: has?.version ?? null } };
+        });
+        body = { id: sent.id, client_id: now.id, agreed, currency: sent.currency, pricing: sent.pricing, total,
+          lines, billed_to_id, start_date: sent.startsOn, end_date: sent.endsOn,
+          owner_id: agreed ? null : owner.value, follow_up_on: agreed ? null : followUp.value };
+      }
+    }
+    if (body) {
+      unanswered = { chosen, body };
+      const { data, error, response } = await api.POST("/api/agreements", { body });
+      if (mine !== visit) return;
+      if (response.status < 500) unanswered = null;
       if (data) {
         dialog.value?.close();
         await router.push({ name: "contracts-contract", params: { id: data.id } });
+        return;
+      }
+      if (response.status === 422 && String(error?.detail) === "client products changed") {
+        readAgain();
         return;
       }
       if (response.status === 422) said = REFUSED[String(error?.detail)]?.() ?? t("newContract.save.refused");
