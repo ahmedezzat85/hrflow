@@ -361,6 +361,21 @@
     "installedLine": "installed {date}",
     "installedNotSet": "installation date not set"
   },
+  "contractPolicy": {
+    "title": "SLA policy for this contract",
+    "change": "change",
+    "changeLabel": "Change the SLA policy",
+    "reading": "Reading the policies…",
+    "archived": "{name} is archived. This contract keeps it until you choose another.",
+    "next": "New tickets use these times. Open tickets keep theirs.",
+    "saved": "Saved",
+    "savedText": "This contract now uses {name}.",
+    "problem": {
+      "notRead": "The policies could not be read. Close the window and try again.",
+      "changed": "This changed while you were choosing. Check it and save again.",
+      "closed": "This contract is closed. Its policy stays."
+    }
+  },
   "sla": {
     "part": "SLA and support hours",
     "intro": "Times count support hours only.",

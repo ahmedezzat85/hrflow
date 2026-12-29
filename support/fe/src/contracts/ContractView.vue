@@ -19,6 +19,7 @@ import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
 import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
+import PolicyDialog from "./sla/PolicyDialog.vue";
 
 const route = useRoute();
 const session = useSession();
@@ -28,15 +29,28 @@ const notice = ref<"agree" | "back" | null>(null);
 const stepForm = ref<InstanceType<typeof DealStep> | null>(null);
 const followUpForm = ref<InstanceType<typeof FollowUpForm> | null>(null);
 const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
+const policyNow = ref(""); // the policy just chosen, said above the page
+const policyForm = ref<InstanceType<typeof PolicyDialog> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
-const done = (step: Step) => (notice.value = step === "lost" ? null : step);
+const mayChoose = computed(() => session.person?.permissions.has("contracts.sla.manage") ?? false);
+function done(step: Step): void {
+  policyNow.value = "";
+  notice.value = step === "lost" ? null : step;
+}
+function chose(now: { name: string; version: number }): void {
+  notice.value = null;
+  policyNow.value = now.name;
+  if (contract.value) contract.value = { ...contract.value, sla_policy_name: now.name, version: now.version };
+  void refresh(); // the history too
+}
 
 async function load(): Promise<void> {
   const mine = ++asked;
   const id = route.params.id as string;
   notice.value = null;
+  policyNow.value = "";
   state.value = "loading";
   let data: ContractPage | undefined;
   let status = 0;
@@ -197,6 +211,18 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         :refresh="refresh"
         @unread="state = 'error'"
       />
+      <div
+        v-if="policyNow"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink wrap-anywhere"
+      >
+        <p class="font-semibold">
+          {{ t("contractPolicy.saved") }}
+        </p>
+        <p class="text-sm">
+          {{ t("contractPolicy.savedText", { name: policyNow }) }}
+        </p>
+      </div>
 
       <CoverState
         class="mt-4"
@@ -222,6 +248,17 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
               <bdi>{{ fact.value }}</bdi>
             </RouterLink>
             <bdi v-else>{{ fact.value }}</bdi>
+            <template v-if="fact.sla && mayChoose">
+              <span aria-hidden="true"> · </span>
+              <button
+                type="button"
+                class="link"
+                :aria-label="t('contractPolicy.changeLabel')"
+                @click="policyForm?.open()"
+              >
+                {{ t("contractPolicy.change") }}
+              </button>
+            </template>
           </dd>
         </div>
       </dl>
@@ -244,6 +281,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           :history="contract.history"
         />
       </div>
+      <PolicyDialog
+        v-if="mayChoose"
+        :key="`policy-${contract.id}`"
+        ref="policyForm"
+        :agreement-id="contract.id"
+        :where="`${contract.number} · ${contract.client_name}`"
+        @saved="chose"
+      />
       <template v-if="mayWrite">
         <DealStep
           :key="`step-${contract.id}`"
