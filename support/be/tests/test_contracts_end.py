@@ -291,9 +291,9 @@ def test_a_repriced_deal_drops_the_line_cancelled_under_the_old_terms(manager, o
     deal = contract("A", "B", start=TODAY + dt.timedelta(days=10), end=END)
     chosen = _ending(manager, deal)["lines"][0]["line_id"]
     _ok(_end(manager, deal, TODAY + dt.timedelta(days=5), line_ids=[chosen]))
-    kept = db.get(AgreementLine, chosen).client_product_id
-    both = [products("A"), products("B")]
-    remaining = next(p for p in both if p != db.get(ClientProduct, kept).product_id)
+    both = [line["product_id"] for line in deal["lines"]]
+    gone = db.get(ClientProduct, db.get(AgreementLine, chosen).client_product_id).product_id
+    remaining = next(p for p in both if p != gone)
 
     now = _ok(officer.get(f"/api/agreements/{deal['id']}"))
     back = _ok(_step(officer, now, "back-to-proposed", owner_id=OWNER, follow_up_on="2027-04-01"))

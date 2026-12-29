@@ -14,7 +14,7 @@ import type { Chosen, ClientPage } from "./client";
 import ClientInitials from "./ClientInitials.vue";
 import ClientSearchBox from "./ClientSearchBox.vue";
 
-defineProps<{ canAdd?: boolean }>();
+defineProps<{ canAdd?: boolean; noSite?: boolean }>(); // `noSite`: the form asks about sites itself
 const client = defineModel<Chosen | null>("client", { default: null });
 const site = defineModel<string | null>("site", { default: null });
 
@@ -184,7 +184,7 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       </button>
     </p>
     <p
-      v-if="failed"
+      v-if="failed && !noSite"
       role="alert"
       class="mt-3 text-sm text-text"
     >
@@ -198,14 +198,14 @@ defineExpose({ finish: async () => (await details.value?.finish()) ?? true });
       </button>
     </p>
     <p
-      v-else-if="!sites"
+      v-else-if="!sites && !noSite"
       role="status"
       class="mt-3 text-sm text-ink-muted"
     >
       {{ t("clientSearch.sitesLoading") }}
     </p>
     <fieldset
-      v-else-if="sites.length > 1"
+      v-else-if="sites && sites.length > 1 && !noSite"
       class="mt-4"
     >
       <legend class="text-sm font-semibold text-ink-label">

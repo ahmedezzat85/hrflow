@@ -12,6 +12,7 @@ import { MENUS } from "@/shared/nav";
 import PlannedPage from "@/shared/PlannedPage.vue";
 import { startTheme } from "@/shared/theme";
 
+import ContractFormPage from "./ContractFormPage.vue";
 import FormPage from "./FormPage.vue";
 import PickerPage from "./PickerPage.vue";
 
@@ -22,6 +23,7 @@ const router = createRouter({
     ...MENUS.desk.map((item) => ({ path: `/${item.path}`, name: item.name, component: PlannedPage })),
     { path: "/form", name: "ui-test-form", component: FormPage },
     { path: "/picker", name: "ui-test-picker", component: PickerPage },
+    { path: "/contract", name: "ui-test-contract", component: ContractFormPage },
   ],
 });
 createApp(AppShell, { app: "desk" }).use(createPinia()).use(router).mount("#app");

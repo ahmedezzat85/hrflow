@@ -9,16 +9,17 @@ import AppDialog from "@/shared/AppDialog.vue";
 import type { ClientPage } from "./client";
 import ClientSearchBox from "./ClientSearchBox.vue";
 
-defineProps<{ text: string; client: string }>(); // `client`: not offered among those opened last
+const props = defineProps<{ text: string; client: string }>(); // `client`: never offered, it cannot sell to itself
 const emit = defineEmits<{ choose: [seller: { id: string; name: string; city: string | null }] }>();
 
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
 const typed = ref("");
-const archived = ref(""); // the name of a similar client that cannot be chosen
+const refused = ref(""); // why a similar client cannot be chosen
 
 function choose(seller: { id: string; name: string; city?: string | null; archived?: boolean }): void {
-  if (seller.archived) {
-    archived.value = seller.name;
+  if (seller.id === props.client || seller.archived) {
+    refused.value = seller.id === props.client ? t("client.ownDistributor")
+      : t("clientSearch.isArchived", { name: seller.name });
     return;
   }
   emit("choose", { id: seller.id, name: seller.name, city: seller.city ?? null });
@@ -30,7 +31,7 @@ const added = (page: ClientPage) => choose({ ...page, archived: page.archived_at
 
 function open(): void {
   typed.value = "";
-  archived.value = "";
+  refused.value = "";
   void dialog.value?.open();
 }
 
@@ -50,16 +51,16 @@ defineExpose({ open });
         focus
         can-add
         :label="t('client.distributor')"
-        :skip="client"
+        :without="client"
         @added="added"
         @choose="choose"
       />
       <p
-        v-if="archived"
+        v-if="refused"
         role="alert"
         class="mt-2 text-sm text-text"
       >
-        {{ t("clientSearch.isArchived", { name: archived }) }}
+        {{ refused }}
       </p>
     </div>
     <template #buttons>
