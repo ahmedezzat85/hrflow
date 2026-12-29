@@ -1,4 +1,6 @@
 // The Support Desk app (base /desk/).
 import { mountApp } from "@/shared/mount";
 
-mountApp("desk");
+import SettingsPage from "./SettingsPage.vue";
+
+mountApp("desk", { "desk-settings": SettingsPage });

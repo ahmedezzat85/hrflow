@@ -85,3 +85,31 @@ def save_settings(db: Session, product_id: str, version: int, *, is_supported: b
     except (StaleDataError, IntegrityError):  # another save came between; two first saves meet at the primary key
         db.rollback()
         raise ChangedMeanwhile from None
+
+
+@dataclass(frozen=True)
+class SupportedProduct:
+    id: str
+    name: str
+    code: str
+    is_active: bool
+    is_supported: bool
+    included_in_subscription: bool
+
+
+def supported_products(db: Session, *where) -> list[SupportedProduct]:
+    """What other modules need of each product, by name."""
+    rows = db.execute(select(ProductRef, ProductSetting)
+                      .outerjoin(ProductSetting, ProductSetting.product_id == ProductRef.id)
+                      .where(*where).order_by(func.lower(ProductRef.name), ProductRef.id))
+    return [SupportedProduct(p.id, p.name, p.code, p.is_active, bool(s and s.is_supported),
+                             bool(s and s.included_in_subscription)) for p, s in rows]
+
+
+def supported_product(db: Session, product_id: str, lock: bool = False) -> SupportedProduct | None:
+    """`lock`: until the caller commits, no message archives the product, its settings are not saved, and another
+    caller with `lock` waits."""
+    if lock:  # NO KEY UPDATE: rows that only name the product are not held up
+        db.execute(select(ProductRef.id).where(ProductRef.id == product_id).with_for_update(key_share=True))
+    found = supported_products(db, ProductRef.id == product_id)
+    return found[0] if found else None

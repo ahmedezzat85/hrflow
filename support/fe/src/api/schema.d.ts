@@ -1005,6 +1005,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Version Products
+         * @description The products that have versions, or may get them: not those whose support is in the subscription.
+         */
+        get: operations["list_version_products_api_desk_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/products/{product_id}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Releases */
+        get: operations["read_releases_api_desk_products__product_id__releases_get"];
+        put?: never;
+        /**
+         * Add Release
+         * @description The same id again answers with the version already added.
+         */
+        post: operations["add_release_api_desk_products__product_id__releases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/releases/{release_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Release */
+        put: operations["save_release_api_desk_releases__release_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/releases/{release_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Release */
+        post: operations["remove_release_api_desk_releases__release_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -3167,6 +3242,26 @@ export interface components {
             reason: string;
             targets: components["schemas"]["Targets"];
         };
+        /** NewRelease */
+        NewRelease: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Number */
+            number: string;
+            /**
+             * Released On
+             * Format: date
+             */
+            released_on: string;
+        };
         /** NewRenewal */
         NewRenewal: {
             /**
@@ -3500,6 +3595,19 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ProductVersions */
+        ProductVersions: {
+            /** Can Add */
+            can_add: boolean;
+            /** Code */
+            code: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Releases */
+            releases: components["schemas"]["ReleasedVersion"][];
+        };
         /** Refuse */
         Refuse: {
             /** Reason */
@@ -3513,6 +3621,41 @@ export interface components {
             reason: string;
             /** Request Id */
             request_id?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ReleaseChange
+         * @description Every field, not only the changed ones.
+         */
+        ReleaseChange: {
+            /**
+             * Fault
+             * @default
+             */
+            fault: string;
+            /**
+             * Fixed In Id
+             * @default
+             */
+            fixed_in_id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Number */
+            number: string;
+            /**
+             * Released On
+             * Format: date
+             */
+            released_on: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "normal" | "known_fault" | "unsupported";
             /** Version */
             version: number;
         };
@@ -3554,6 +3697,33 @@ export interface components {
             version: number;
             /** Waiting */
             waiting: components["schemas"]["WaitingLine"][];
+        };
+        /** ReleasedVersion */
+        ReleasedVersion: {
+            /** Current */
+            current: boolean;
+            /** Fault */
+            fault: string | null;
+            /** Fixed In Id */
+            fixed_in_id: string | null;
+            /** Id */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: string;
+            /**
+             * Released On
+             * Format: date
+             */
+            released_on: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "normal" | "known_fault" | "unsupported";
+            /** Version */
+            version: number;
         };
         /** RenewalLine */
         RenewalLine: {
@@ -3920,6 +4090,22 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionProduct */
+        VersionProduct: {
+            /** Code */
+            code: string;
+            /** Current */
+            current: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** VersionProductList */
+        VersionProductList: {
+            /** Products */
+            products: components["schemas"]["VersionProduct"][];
         };
         /** Waiting */
         Waiting: {
@@ -6263,6 +6449,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Behind"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_version_products_api_desk_products_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionProductList"];
+                };
+            };
+        };
+    };
+    read_releases_api_desk_products__product_id__releases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVersions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_release_api_desk_products__product_id__releases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVersions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_release_api_desk_releases__release_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVersions"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_release_api_desk_releases__release_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVersions"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
             /** @description Validation Error */

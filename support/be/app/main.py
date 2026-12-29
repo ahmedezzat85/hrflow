@@ -80,6 +80,7 @@ def create_app(
     app.include_router(contracts.direct_router)
     app.include_router(contracts.cover_router)
     app.include_router(contracts.document_router)
+    app.include_router(desk.release_router)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     expected = head_revision()
 

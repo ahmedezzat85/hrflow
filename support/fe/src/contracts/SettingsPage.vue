@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// Settings of Contracts: each person sees only the parts they may use: "Supported products" (CLI-4) and
-// "SLA and support hours" (CON-7). The parts for the other settings permissions come in later stories.
+// Settings of Contracts: each person sees only the parts they may use: "Supported products" (CLI-4, with the versions
+// of SYS-1) and "SLA and support hours" (CON-7). The parts for the other settings permissions come in later stories.
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { t } from "@/i18n";
+import VersionProducts from "@/releases/VersionProducts.vue";
 import PlannedPage from "@/shared/PlannedPage.vue";
 import { useSession } from "@/shared/session";
 
@@ -16,7 +17,7 @@ const route = useRoute();
 const has = (p: string) => session.person?.permissions.has(p) ?? false;
 
 const parts = computed(() => [
-  ...(has("contracts.client.read") || has("contracts.client.write")
+  ...(has("contracts.client.read") || has("contracts.client.write") || has("desk.release.manage")
     ? [{ id: "products" as const, label: t("products.heading") }] : []),
   ...(has("contracts.agreement.read") ? [{ id: "sla" as const, label: t("sla.part") }] : []),
 ]);
@@ -39,7 +40,11 @@ const shown = computed(() => (parts.value.find((one) => one.id === route.query.p
       {{ one.label }}
     </RouterLink>
   </nav>
-  <ProductsPage v-if="shown === 'products'" />
+  <VersionProducts
+    v-if="shown === 'products' && !has('contracts.client.read') && has('desk.release.manage')"
+    home="/contracts/"
+  />
+  <ProductsPage v-else-if="shown === 'products'" />
   <SlaPage v-else-if="shown === 'sla'" />
   <PlannedPage v-else />
 </template>
