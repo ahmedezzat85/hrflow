@@ -4,7 +4,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 - Built on HRFlow's Sales invoices page. The draft shows where it came from and what to complete.
 - **New field:** an optional Stripe payment link. HRFlow invoices have no such field today.
-- **Drawn for the M6 plan, waiting for approval:** [reissue (BIL-5), daily check (BIL-6), match the payer (BIL-7), customer search (BIL-8) and linking an imported invoice (BIL-3d)](m6-screens.md).
+- **Drawn for the M6 plan and approved December 29, 2026:** [reissue (BIL-5), daily check (BIL-6), match the payer (BIL-7), customer search (BIL-8) and linking an imported invoice (BIL-3d)](m6-screens.md).
 
 ## Finance: the draft from Contracts (accountant, HRFlow’s Sales invoices page)
 

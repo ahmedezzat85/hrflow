@@ -894,7 +894,7 @@ The following items are established architectural baseline rules or future roadm
 ### D-091 — M6 Billing Rules and a Test Copy With Real Data
 
 - **Status:** Accepted by the owner, December 29, 2026. Not implemented.
-- **Decision:** (1) A contract has one invoice and one payment. Instalments are not built, and story BIL-4 is removed. A site or product added later still has its own invoice. (2) An imported contract that names an HRFlow invoice is linked only after the accountant confirms it. (3) The owner may run a test copy of HRFlow with Contracts and Support Desk on a clone of production HRFlow, on the development PC only. Agents build it with made-up data and never run it on real data.
+- **Decision:** (1) A contract has one invoice and one payment. Instalments are not built, and story BIL-4 is removed. A site or product added later still has its own invoice. (2) An imported contract that names an HRFlow invoice is linked only after the accountant confirms it. (3) The owner may run a test copy of HRFlow with Contracts and Support Desk on a clone of production HRFlow, on the development PC only. Agents build it with made-up data and never run it on real data. (4) The M6 story plans and the five new M6 screens are approved.
 - **Reason:** Instalments are not used now. A typed invoice number can be wrong. Payer matching and linking need real customers and invoices to be judged.
 - **Consequence:** Replaces the instalment rules of the architecture plan. Adds an exception to the rule that real data goes only where the go-live checklist has passed.
 - **Related References:** `docs/platform/m6-story-plans.md`, `docs/platform/architecture-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.

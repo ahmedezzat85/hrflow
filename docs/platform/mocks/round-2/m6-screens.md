@@ -1,6 +1,6 @@
-# Round 2: M6 screens (waiting for approval)
+# Round 2: M6 screens
 
-Drawn December 29, 2026 for the [M6 story plans](../../m6-story-plans.md). **Not approved.** All names and numbers are made up.
+Drawn December 29, 2026 for the [M6 story plans](../../m6-story-plans.md). **Approved by the owner the same day.** All names and numbers are made up.
 They follow the approved Sales invoices page. Source: [m6-mockups.html](m6-mockups.html) (download it; GitHub shows only its source). Light theme only.
 
 | Screen | Id | Story |

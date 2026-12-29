@@ -1,6 +1,6 @@
 # M6 story plans: billing through Finance
 
-**Status:** Written December 29, 2026. The owner answered the questions in section 1 the same day (D-091). The [new screens](mocks/round-2/m6-screens.md) wait for approval. No M6 code is written. Coding starts after the owner accepts the M5 demo and gives the go-ahead.
+**Status:** Written December 29, 2026. The owner answered the questions in section 1 the same day (D-091). The owner approved the plan and the [new screens](mocks/round-2/m6-screens.md) that day too. No M6 code is written. Coding starts after the owner accepts the M5 demo and gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) (sections 2 and 4, "Clients, products and payers"), [implementation-plan.md](implementation-plan.md) (M6), [round 2 screens](mocks/round-2/README.md), [M5 story plans](m5-story-plans.md).
 
 This page splits the M6 stories into small ones, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones". The approved rules are not repeated here.
@@ -49,16 +49,16 @@ Checked on `main`, December 29, 2026. Check again before building.
 | BIL-1a Base for M6 | M | M5 accepted | No |
 | BIL-1b Ask for an invoice (Contracts) | M | 1a | Approved |
 | BIL-1c Receive it and make the draft (HRFlow) | M | 1a | No |
-| BIL-7 Match the payer | M | 1c | **Waiting** |
+| BIL-7 Match the payer | M | 1c | Approved |
 | BIL-2a Finance completes or refuses the draft | M | 1c | Approved |
 | BIL-2b See why, send again, cancelled contract | S | 1b | Approved |
 | BIL-3a Invoice state reaches Contracts | M | 1c | No |
 | BIL-3b Payment on the Contracts screens | M | 1b, 3a | Approved |
 | BIL-3c Stripe link and fee on a receipt | S | 1a | Approved |
-| BIL-3d Link imported invoices | S | 3a | **Waiting** |
-| BIL-5 Reissue a voided invoice | S | 3a | **Waiting** |
-| BIL-6 Daily check | M | 3a | **Waiting** |
-| BIL-8 Choose a customer quickly | S | Nothing | **Waiting**, see the story |
+| BIL-3d Link imported invoices | S | 3a | Approved |
+| BIL-5 Reissue a voided invoice | S | 3a | Approved |
+| BIL-6 Daily check | M | 3a | Approved |
+| BIL-8 Choose a customer quickly | S | Nothing | Approved; see the story |
 | TEST-1 Test copy with real data | M | Nothing | No |
 
 **Order:** BIL-1a goes first and alone. After it is merged, BIL-1b, BIL-1c and BIL-3c can run at the same time. BIL-8 and TEST-1 can run at any time. The longest chain is four (1a, 1c, 3a, then 3b, 3d, 5 or 6).
@@ -264,7 +264,7 @@ TEST-1 should be ready for checkpoint 6.1, so that payer matching can be tried o
 ## 5. Screens
 
 - **Approved:** [round 2](mocks/round-2/README.md) (draft, refuse, receipt, paid) and the Billing screens of [round 1](mocks/round-1/README.md).
-- **Drawn for this plan, waiting for approval:** [match the payer, link an imported invoice, reissue, daily check, choose a customer](mocks/round-2/m6-screens.md). BIL-7, 3d, 5, 6 and 8 wait for it.
+- **Drawn for this plan, approved December 29, 2026:** [match the payer, link an imported invoice, reissue, daily check, choose a customer](mocks/round-2/m6-screens.md).
 - **No new drawing:** the flag on a draft whose contract was cancelled is a warning line in the approved review window.
 
 ## 6. Do the stories cover what was approved?
