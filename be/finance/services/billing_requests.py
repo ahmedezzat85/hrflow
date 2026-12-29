@@ -1,14 +1,14 @@
-"""Billing requests from Contracts (BIL-1c): `billing.requested` is stored and, when Finance knows the payer, becomes a
+"""Billing requests from Contracts (BIL-1c, BIL-2a): `billing.requested` is stored and, when Finance knows the payer, becomes a
 draft sales invoice. Every answer is `billing.state`, the whole current state of the request.
 
 - A request is stored once, unique by source and request id. A repeat changes nothing and is answered again.
 - The draft is made by the same invoice service as the screen, in the transaction of the request: both or neither.
 - A draft counts nowhere that other drafts do not count.
 
-Nothing here commits. Loaded only when the platform link is on."""
+Only `refuse` commits. Loaded only when the platform link is on."""
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -20,7 +20,7 @@ from finance.models import BillingRequestDB, PayerMatchDB, ProductDB, SalesInvoi
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import SalesInvoiceCreate, SalesInvoiceLineCreate
 from finance.services.invoices_service import InvoicesService
-from models_db import UserDB
+from models_db import AuditLogDB, UserDB
 from platform_link import billing_changes, save_notes
 from platform_link.models import PlatformRecordVersion
 
@@ -99,6 +99,73 @@ def answer_again(session: Session, envelope) -> None:
     row = _find(session, envelope.producer, envelope.record_id)
     if row is not None:
         send_state(session, row, changed=False)
+
+
+class RequestNotReceived(Exception):
+    """A message about a request that has not arrived yet: not applied, so the sender sends it again."""
+
+
+def handle_cancelled(session: Session, envelope) -> None:
+    """`billing.cancelled`: the contract of a request was cancelled. The request is flagged; nothing is voided."""
+    reason, by = envelope.payload["reason"], envelope.payload["cancelled_by"]["name"]
+    if any("\x00" in text or any("\ud800" <= c <= "\udfff" for c in text) for text in (reason, by)):
+        raise UnusableRequest("character_not_storable")
+    row = (session.query(BillingRequestDB)
+           .filter(BillingRequestDB.source == envelope.producer, BillingRequestDB.request_id == envelope.record_id)
+           .with_for_update().populate_existing().first())
+    if row is None:
+        raise RequestNotReceived()
+    at = datetime.fromisoformat(envelope.occurred_at.replace("Z", "+00:00"))
+    row.cancelled_at = at.astimezone(timezone.utc).replace(tzinfo=None) if at.tzinfo else at
+    row.cancelled_by_name, row.cancel_reason = by, reason
+    session.flush()
+
+
+def refuse(db: Session, request_row_id: int, *, reason: str, actor: str) -> dict:
+    """Finance refuses a request that has no issued invoice (BIL-2a): its draft is voided, the request is closed and
+    Contracts is told who refused and why. Commits.
+
+    Locks in the order of everything else that touches these rows: payer, invoice, billing request."""
+    row = db.get(BillingRequestDB, request_row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Billing request not found")
+    lock_payer(db, row.source, row.payer_id)  # the payer is not being matched while its request is closed
+    invoice_id = (db.query(BillingRequestDB.invoice_id).filter(BillingRequestDB.id == request_row_id).scalar())
+    invoice = InvoicesRepository(db).lock(invoice_id) if invoice_id is not None else None
+    row = (db.query(BillingRequestDB).filter(BillingRequestDB.id == request_row_id)
+           .with_for_update().populate_existing().one())
+
+    def refused(code: str, message: str):
+        return HTTPException(status_code=409, detail={"code": code, "message": message})
+
+    if row.state == "refused":
+        raise refused("already_refused", "This request has already been refused.")
+    if row.state not in ("waiting_payer", "drafted"):
+        raise refused("not_refusable", "This request cannot be refused here.")
+    if row.invoice_id != invoice_id:
+        raise refused("request_changed", "This request changed. Open it again.")
+    if invoice is not None and (invoice.sent_at is not None
+                                or invoice.status not in (inv_status.DRAFT, inv_status.VOID)):
+        raise refused("invoice_issued", "An issued invoice cannot be refused. Void it instead.")
+
+    now = datetime.utcnow()
+    if invoice is not None and invoice.status == inv_status.DRAFT:
+        invoice.status = inv_status.VOID
+        invoice.void_reason, invoice.voided_by, invoice.voided_at = reason, actor, now
+    row.state = "refused"
+    row.closed_by_name, row.closed_at, row.closed_reason = _name(db, actor)[:255], now, reason
+    db.add(AuditLogDB(
+        timestamp=now.strftime("%Y-%m-%d %H:%M:%S"), actor_email=actor,
+        action="invoice.refused" if invoice is not None else "billing_request.refused",
+        target_type="invoice" if invoice is not None else "billing_request",
+        target_id=str(invoice.id if invoice is not None else row.id),
+        details=f"billing request #{row.id}; reason: {reason}",
+    ))
+    send_state(db, row, changed=True)
+    result = {"request_id": row.id, "state": row.state, "invoice_id": invoice_id,
+              "agreement_number": row.agreement_number}
+    db.commit()
+    return result
 
 
 def lock_payer(session: Session, source: str, payer_id: str) -> None:

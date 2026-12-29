@@ -395,6 +395,18 @@ if (typeof window !== "undefined") window._withBook = _withBook;
         payload = { ...payload };
         ["customer_id", "currency", "invoice_number", "issue_date", "vat_rate", "withholding_tax_rate", "lines"].forEach((k) => delete payload[k]);
       }
+      // BIL-2a: a payment link is https only; a draft from Contracts keeps its customer, currency and lines
+      if (payload.payment_link && !/^https:\/\/[^\s@\\]+$/.test(payload.payment_link)) throw new Error("The payment link must be an https:// address of at most 500 characters");
+      if (inv.contract && inv.status === "draft") {
+        const norm = (rows) => JSON.stringify((rows || []).map((l) => [String(l.description).trim(), Number(l.quantity), Number(l.unit_price), l.product_id || 0, Number(l.line_total || l.quantity * l.unit_price)]).sort());
+        if ((payload.customer_id !== undefined && Number(payload.customer_id) !== inv.customer_id)
+          || (payload.currency !== undefined && payload.currency !== inv.currency)
+          || (payload.lines && norm(payload.lines) !== norm(inv.lines))) {
+          throw new Error("These come from the contract and cannot be changed. Refuse the request to change them.");
+        }
+        payload = { ...payload };
+        delete payload.lines;
+      }
       Object.assign(inv, payload);
       if (payload.lines) inv.lines = payload.lines.map((ln, i) => ({ id: Date.now() + i, invoice_id: inv.id, ...ln, product_id: ln.product_id || null, product_name: _mockProductName(ln.product_id) }));
       if (payload.expected_bank_account_id !== undefined) {
@@ -417,6 +429,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
       if (!inv) throw new Error("Invoice not found");
       if (inv.status !== "draft") throw new Error(`invalid_transition: Cannot send an invoice in '${inv.status}' status`);
+      if (/^draft-/i.test(String(inv.invoice_number).trim())) throw new Error("Give the invoice its own number before you send it: a DRAFT- number cannot be issued.");
       inv.status = "sent";
       inv.next_action = "Awaiting Due Date / Payment";
       inv.vat_obligation_notice = _mockSyncVat(inv);
@@ -10110,7 +10123,7 @@ async getEntityActivity(entityType, entityId) {
 
 /**
  * fe/api/finance/billing-api.js
- * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer), with its mock.
+ * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing), with its mock.
  * In mock mode Contracts is off, as with the platform link off; `&contracts=1` turns it on with made-up requests.
  */
 (function (root) {
@@ -10175,7 +10188,7 @@ async getEntityActivity(entityType, entityId) {
   const _summary = (r) => ({
     request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, payer_name: r.payer.name,
     tax_number: r.payer.tax_number, asked_by: r.asked_by, asked_at: r.asked_at, amount_before_tax: r.amount,
-    currency: r.currency,
+    currency: r.currency, cancelled: r.cancelled || null,
   });
   const _matched = (payerId) => {
     const match = FinanceMockState.payerMatches[payerId];
@@ -10219,6 +10232,7 @@ async getEntityActivity(entityType, entityId) {
       id, customer_id: customer.id, customer_name: customer.name, invoice_number: `DRAFT-${r.id}`,
       issue_date: issued, due_date: issued, status: "draft", currency: r.currency, subtotal: amount, vat_rate: tax ? 14 : 0,
       tax_amount: tax, total: amount + tax, amount_paid: 0, balance: amount + tax, withholding_tax_rate: 0,
+      contract: { request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, asked_by: r.asked_by, asked_at: r.asked_at, state: "drafted", cancelled: r.cancelled || null },
       lines: [{ id, invoice_id: id, description: `Support, ${r.client_name}`, quantity: 1, unit_price: amount, line_total: amount }],
     };
     FinanceMockState.invoices.push(invoice);
@@ -10258,6 +10272,25 @@ async getEntityActivity(entityType, entityId) {
         };
       }
       return apiRequest("GET", `/api/finance/billing/requests/${requestId}/payer`);
+    },
+    async refuseBillingRequest(requestId, reason) {
+      if (_isMock()) {
+        _seed();
+        _require("finance.invoice.write");
+        const r = _request(requestId);
+        const invoice = (FinanceMockState.invoices || []).find((i) => i.contract && i.contract.request_id === r.id);
+        const fail = (code, message) => { const e = new Error(message); e.status = 409; e.detail = { code, message }; throw e; };
+        if (!String(reason || "").trim()) throw new Error("Say what Contracts should change.");
+        if (r.state === "refused") fail("already_refused", "This request has already been refused.");
+        if (invoice && invoice.status !== "draft" && invoice.status !== "void") fail("invoice_issued", "An issued invoice cannot be refused. Void it instead.");
+        if (invoice) {
+          Object.assign(invoice, { status: "void", void_reason: reason.trim(), balance: invoice.total });
+          invoice.contract.state = "refused";
+        }
+        r.state = "refused";
+        return { request_id: r.id, state: r.state, invoice_id: invoice ? invoice.id : null, agreement_number: r.agreement_number };
+      }
+      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/refuse`, { reason });
     },
     async matchPayer(requestId, body) {
       if (_isMock()) {

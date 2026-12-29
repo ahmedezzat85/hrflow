@@ -1,0 +1,85 @@
+  <div class="modal-overlay fv fv-dialog fv-area-teal" id="contractDraftModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="contractDraftTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 id="contractDraftTitle">Draft invoice from Contracts</h3>
+          <p id="contractDraftSubtitle"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('contractDraftModal')" aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-callout fv-callout--danger" id="contractDraftError" role="alert" style="display:none;"></div>
+        <div class="fv-callout fv-callout--warn fv-callout--row" id="contractDraftCancelled" role="status" style="display:none;">
+          <span id="contractDraftCancelledText"></span>
+          <div class="fv-callout__actions"><button type="button" class="btn btn-sm btn-outline" id="contractDraftCancelledRefuse" onclick="FinanceContracts.refuseOpen()">Refuse with this reason</button></div>
+        </div>
+        <div class="fv-callout" id="contractDraftFrom"></div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="contractDraftNumber">Invoice # <span class="req">*</span></label>
+            <input type="text" id="contractDraftNumber" maxlength="50" placeholder="INV-2026-001" aria-describedby="contractDraftReplaces">
+            <span class="fv-sub" id="contractDraftReplaces"></span>
+          </div>
+          <div class="form-field">
+            <label for="contractDraftIssueDate">Issue date <span class="req">*</span></label>
+            <input type="date" id="contractDraftIssueDate">
+          </div>
+          <div class="form-field">
+            <label for="contractDraftDueDate">Due date <span class="req">*</span></label>
+            <input type="date" id="contractDraftDueDate">
+          </div>
+          <div class="form-field">
+            <label for="contractDraftVat">VAT rate (%)</label>
+            <input type="number" id="contractDraftVat" min="0" max="100" step="0.01" oninput="FinanceContracts.totals()">
+          </div>
+          <div class="form-field">
+            <label for="contractDraftWht">Withholding tax (%)</label>
+            <input type="number" id="contractDraftWht" min="0" max="100" step="0.01">
+          </div>
+          <div class="form-field full">
+            <label for="contractDraftLink">Stripe payment link <small>optional</small></label>
+            <input type="url" id="contractDraftLink" maxlength="500" placeholder="Paste the link if they will pay by card" aria-describedby="contractDraftLinkHint">
+            <span class="fv-sub" id="contractDraftLinkHint">Shown on the invoice. Leave empty for bank transfer.</span>
+          </div>
+        </div>
+        <h4 class="fv-pick-head">Line items <span class="fv-sub">from the contract</span></h4>
+        <table class="fv-table responsive-card-table">
+          <thead><tr><th>Product</th><th class="cell-money fv-num">Total</th></tr></thead>
+          <tbody id="contractDraftLines"></tbody>
+        </table>
+        <p class="fv-sub" id="contractDraftTotals"></p>
+      </div>
+      <div class="modal-foot fv-foot-split">
+        <button type="button" class="btn btn-outline" id="contractDraftRefuseBtn" onclick="FinanceContracts.refuseOpen()">Refuse…</button>
+        <div class="fv-foot-right">
+          <button type="button" class="btn btn-outline" id="contractDraftSaveBtn" onclick="FinanceContracts.save(false)">Save draft</button>
+          <button type="button" class="btn" onclick="closeModal('contractDraftModal')">Cancel</button>
+          <button type="button" class="btn btn-fill" id="contractDraftIssueBtn" onclick="FinanceContracts.save(true)">Approve and issue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-teal" id="contractRefuseModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="contractRefuseTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 id="contractRefuseTitle">Refuse this request</h3>
+          <p id="contractRefuseSubtitle"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('contractRefuseModal')" aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-callout fv-callout--danger" id="contractRefuseError" role="alert" style="display:none;"></div>
+        <div class="form-field full">
+          <label for="contractRefuseReason">What should Contracts change? <span class="req">*</span></label>
+          <textarea id="contractRefuseReason" rows="3" maxlength="2000" placeholder="e.g. The price does not match the signed offer." aria-describedby="contractRefuseHint"></textarea>
+          <span class="fv-sub" id="contractRefuseHint">Contracts sees this with your name. Nothing is sent to the customer.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('contractRefuseModal')">Cancel</button>
+        <button type="button" class="btn btn-fill" id="contractRefuseSubmitBtn" onclick="FinanceContracts.refuse()">Refuse</button>
+      </div>
+    </div>
+  </div>

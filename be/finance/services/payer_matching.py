@@ -16,6 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from finance import invoice_status as inv_status
+from finance.contract_ref import cancellation
 from finance.models import BillingRequestDB, CustomerDB, PayerMatchDB, SalesInvoiceDB
 from finance.name_match import is_arabic, name_key, name_keys, number_key, similar
 from finance.repositories.customers_repository import CustomersRepository
@@ -230,4 +231,5 @@ def _summary(row: BillingRequestDB) -> dict:
         "asked_at": request.get("asked_at"),
         "amount_before_tax": f"{amount:.2f}",
         "currency": request["currency"],
+        "cancelled": cancellation(row),
     }

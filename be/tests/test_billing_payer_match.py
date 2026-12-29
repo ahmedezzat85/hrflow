@@ -180,7 +180,7 @@ def test_a_waiting_request_is_listed_until_its_payer_is_matched(make, api, admin
         "request_id": request_id, "agreement_number": "C-2027-001", "client_name": "Example Hospital",
         "payer_name": message["payload"]["payer"]["name"], "tax_number": "300-112-455",
         "asked_by": "Example Officer", "asked_at": "2027-02-01T09:30:00Z", "amount_before_tax": "1000.00",
-        "currency": "USD", "matched_customer": None,
+        "currency": "USD", "cancelled": None, "matched_customer": None,
     }]
     customer = _customer(make)
     assert _match(api, admin_cookies, request_id, customer_id=customer).status_code == 200

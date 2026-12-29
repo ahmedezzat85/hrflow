@@ -287,6 +287,7 @@ if Config.PLATFORM_LINK_ENABLED:
     app.include_router(build_sign_out_router())  # sign out everywhere, own and by an administrator (SIGN-4b)
     from finance.routers import billing as finance_billing_router
     app.include_router(finance_billing_router.router)  # /api/finance/billing, payer matching (BIL-7)
+    app.include_router(finance_billing_router.request_router)  # refusing a request (BIL-2a)
     logger.info("Platform link on: /internal/v1 accepts calls from listed services")
 
 

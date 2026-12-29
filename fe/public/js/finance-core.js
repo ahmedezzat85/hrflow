@@ -1618,6 +1618,7 @@ const FinanceDrawer = {
     try {
       const data = await FinanceApi.getEntityActivity(entityType, entityId);
       this.render(data);
+      await this.renderInvoiceLinks(entityType, entityId);
     } catch (err) {
       console.error("Failed to load entity activity:", err);
       const titleEl = document.getElementById("financeDetailDrawerTitle");
@@ -1629,6 +1630,23 @@ const FinanceDrawer = {
     } finally {
       if (loading) loading.style.display = "none";
     }
+  },
+
+  // An invoice's payment link (BIL-2a) and, with the platform link on, the contract it came from
+  async renderInvoiceLinks(entityType, entityId) {
+    const section = document.getElementById("financeDrawerLinksSection");
+    if (!section) return;
+    section.style.display = "none";
+    if (entityType !== "invoice") return;
+    const inv = await FinanceApi.getInvoice(entityId).catch(() => null);
+    if (!inv || this.current?.entityId !== entityId || this.current?.entityType !== "invoice") return;
+    const esc = FinanceUI.esc;
+    const link = String(inv.payment_link || "");
+    const parts = [];
+    if (link.startsWith("https://")) parts.push(`<div class="fv-section-title">Payment link</div><a class="fv-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`);
+    if (inv.contract) parts.push(`<div class="fv-section-title">From Contracts</div><div>${esc([inv.contract.agreement_number, inv.contract.client_name].filter(Boolean).join(" · "))}</div>`);
+    section.innerHTML = parts.join("");
+    section.style.display = parts.length ? "" : "none";
   },
 
   render(data) {

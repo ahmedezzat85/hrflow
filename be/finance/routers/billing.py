@@ -3,24 +3,51 @@ be/finance/routers/billing.py
 Billing requests from Contracts, as Finance handles them. Matching a payer (BIL-7):
  - finance.invoice.read and finance.customer.read  (waiting requests, the matching window)
  - finance.customer.write                          (match a payer, correct a match)
+Refusing a request (BIL-2a, `request_router`): finance.invoice.write.
 Mounted only when PLATFORM_LINK_ENABLED is on (main.py, the link block); off, the routes do not exist.
 """
 from typing import Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from core.permissions import require_permission
 from db import get_db
 from finance.schemas import CustomerCreate
-from finance.services import payer_matching
+from finance.services import billing_requests, payer_matching
 
 router = APIRouter(
     prefix="/api/finance/billing", tags=["Finance - Billing from Contracts"],
     dependencies=[Depends(require_permission("finance.invoice.read")),
                   Depends(require_permission("finance.customer.read"))],
 )
+
+
+request_router = APIRouter(prefix="/api/finance/billing", tags=["Finance - Billing from Contracts"])
+
+
+class RefusalRequest(BaseModel):
+    reason: str = Field(..., max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def required(cls, value: str) -> str:
+        value = value.strip()
+        if not value or any(c == "\x00" or "\ud800" <= c <= "\udfff" for c in value):
+            raise ValueError("Say what Contracts should change.")
+        return value
+
+
+@request_router.post("/requests/{request_id}/refuse")
+def refuse_request(
+    request_id: int,
+    payload: RefusalRequest,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    db: Session = Depends(get_db),
+):
+    actor = current_user.get("email") or current_user.get("sub") or "user"
+    return billing_requests.refuse(db, request_id, reason=payload.reason, actor=actor)
 
 
 class PayerMatchRequest(BaseModel):

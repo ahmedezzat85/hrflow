@@ -5,7 +5,9 @@ Business logic and validation for Sales Invoices and incoming Payments.
 from typing import List, Optional
 from fastapi import HTTPException, status
 
+from config import Config
 from finance import invoice_status as inv_status
+from finance.contract_ref import contract_ref
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import (
     SalesInvoiceCreate,
@@ -16,7 +18,7 @@ from finance.schemas import (
     PaymentCreate,
     PaymentResponse,
 )
-from finance.models import SalesInvoiceDB, PaymentDB, FinanceBankAccountDB
+from finance.models import SalesInvoiceDB, PaymentDB, FinanceBankAccountDB, BillingRequestDB
 from finance.services.vat_statutory_sync import sync_vat_obligation_safely
 
 
@@ -173,11 +175,36 @@ class InvoicesService:
             payment_status=payment_status,
             next_action=next_action,
             notes=invoice.notes,
+            payment_link=invoice.payment_link,
             created_at=invoice.created_at,
             attachment_count=len(invoice.attachments or []),
             has_scan=bool(invoice.attachments),
             lines=lines,
         )
+
+    def _add_contracts(self, responses: List[SalesInvoiceResponse]) -> List[SalesInvoiceResponse]:
+        """The "From Contracts" mark (BIL-2a). With the platform link off Finance shows nothing of Contracts."""
+        if Config.PLATFORM_LINK_ENABLED and responses:
+            rows = (self.repo.db.query(BillingRequestDB)
+                    .filter(BillingRequestDB.invoice_id.in_([r.id for r in responses])).all())
+            refs = {row.invoice_id: contract_ref(row) for row in rows}
+            for response in responses:
+                response.contract = refs.get(response.id)
+        return responses
+
+    def _from_contracts(self, invoice_id: int) -> bool:
+        """Whether a Contracts request made this invoice. A property of the data, so it holds with the link off too."""
+        return (self.repo.db.query(BillingRequestDB.id)
+                .filter(BillingRequestDB.invoice_id == invoice_id).first()) is not None
+
+    @staticmethod
+    def _line_amounts_changed(invoice: SalesInvoiceDB, new_lines: List[dict]) -> bool:
+        """_lines_changed also compares quantity and price only; a line total can be sent apart from them."""
+        def total(row):
+            given = row.get("line_total") or row.get("quantity", 1.0) * row.get("unit_price", 0.0)
+            return round(float(given), 4)
+
+        return sorted(map(total, new_lines)) != sorted(round(float(ln.line_total or 0), 4) for ln in invoice.lines or [])
 
     def _payment_to_response(self, payment: PaymentDB) -> PaymentResponse:
         bank_name = (
@@ -258,7 +285,7 @@ class InvoicesService:
             limit=limit,
             offset=offset,
         )
-        responses = [self._invoice_to_response(inv) for inv in invoices]
+        responses = self._add_contracts([self._invoice_to_response(inv) for inv in invoices])
 
         if payment_state and payment_state != "all":
             ps = payment_state.lower().strip()
@@ -269,7 +296,7 @@ class InvoicesService:
         invoice = self.repo.get_by_id(invoice_id)
         if not invoice:
             raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
-        return self._invoice_to_response(invoice)
+        return self._add_contracts([self._invoice_to_response(invoice)])[0]
 
     def create_invoice(
         self, payload: SalesInvoiceCreate, import_batch_id: Optional[int] = None, actor: Optional[str] = None,
@@ -345,6 +372,7 @@ class InvoicesService:
         return norm(current) != norm(new_lines)
 
     def update_invoice(self, invoice_id: int, payload: SalesInvoiceUpdate, actor: Optional[str] = None) -> SalesInvoiceResponse:
+        self.repo.lock(invoice_id)
         invoice = self.repo.get_by_id(invoice_id)
         if not invoice:
             raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
@@ -404,6 +432,28 @@ class InvoicesService:
                     },
                 )
 
+        # BIL-2a: a draft from Contracts keeps what Contracts asked for. To change it, Finance refuses the request.
+        keeps_request = invoice.status == inv_status.DRAFT and self._from_contracts(invoice_id)
+        if keeps_request:
+            changed = []
+            if payload.customer_id is not None and payload.customer_id != invoice.customer_id:
+                changed.append("customer_id")
+            if payload.currency is not None and payload.currency.upper() != (invoice.currency or "").upper():
+                changed.append("currency")
+            if lines_data is not None and (self._lines_changed(invoice, lines_data)
+                                           or self._line_amounts_changed(invoice, lines_data)):
+                changed.append("lines")
+            if changed:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "contract_locked",
+                        "message": f"{', '.join(changed)} come from the contract and cannot be changed. Refuse the request to change them.",
+                        "current_status": invoice.status,
+                        "locked_fields": changed,
+                    },
+                )
+
         if payload.invoice_number and payload.invoice_number.strip() != invoice.invoice_number:
             existing = self.repo.get_by_number(payload.invoice_number.strip())
             if existing and existing.id != invoice_id:
@@ -417,13 +467,18 @@ class InvoicesService:
             for key in ("customer_id", "currency", "invoice_number", "issue_date", "vat_rate", "withholding_tax_rate"):
                 data.pop(key, None)
             lines_data = None
+        elif keeps_request:
+            data.pop("customer_id", None)
+            data.pop("currency", None)
+            lines_data = None
 
         updated = self.repo.update(invoice_id, data, lines_data)
         edited = sorted(data.keys()) + (["lines"] if lines_data is not None else [])
         self._audit("invoice.updated", actor, invoice_id, "fields: " + ", ".join(edited) if edited else "no field changed")
-        return self._invoice_to_response(updated)
+        return self._add_contracts([self._invoice_to_response(updated)])[0]
 
     def send_invoice(self, invoice_id: int, actor: Optional[str] = None) -> SalesInvoiceResponse:
+        self.repo.lock(invoice_id)  # a refusal or a void of the same invoice waits, then sees what this saved
         invoice = self.repo.get_by_id(invoice_id)
         if not invoice:
             raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
@@ -451,6 +506,7 @@ class InvoicesService:
         return resp
 
     def void_invoice(self, invoice_id: int, reason: Optional[str] = None, actor: Optional[str] = None) -> SalesInvoiceResponse:
+        self.repo.lock(invoice_id)  # a receipt of the same invoice waits, so its receipts are counted as they are now
         invoice = self.repo.get_by_id(invoice_id)
         if not invoice:
             raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")

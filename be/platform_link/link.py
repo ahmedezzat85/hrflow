@@ -40,6 +40,7 @@ def _ping(session, envelope: Envelope) -> None:
 HANDLERS = {
     ("platform.ping", 1): _ping,
     ("billing.requested", 1): billing_requests.handle_requested,
+    ("billing.cancelled", 1): billing_requests.handle_cancelled,
 }
 
 # A repeat (or an older version) changes nothing. These messages are still answered, in case the answer never arrived.
@@ -185,6 +186,9 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
                 raise HTTPException(status_code=422, detail="message cannot be applied")
             except HTTPException:
                 raise
+            except billing_requests.RequestNotReceived:  # it may overtake its request: the sender tries again
+                log.warning("message not applied yet: type %s", envelope.type, extra={"event": "message_deferred"})
+                raise HTTPException(status_code=503, detail="message could not be applied yet") from None
             except Exception as error:  # a database error's text holds the values: only its type is logged
                 log.error("message not stored: type %s, error %s", envelope.type, type(error).__name__)
                 raise HTTPException(status_code=503, detail="message could not be stored") from None

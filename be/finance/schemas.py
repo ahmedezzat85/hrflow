@@ -6,6 +6,7 @@ from datetime import date, datetime
 from enum import Enum
 import json
 from typing import Optional, List, Dict, Any, Literal, Union
+from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, model_validator, field_validator
 
 from finance.invoice_status import INVOICE_SERVER_OWNED_FIELDS
@@ -678,6 +679,7 @@ class SalesInvoiceBase(BaseModel):
     expected_bank_account_id: Optional[int] = Field(None, description="Expected destination bank or cash account")
     revenue_channel: Optional[str] = Field(None, description="Revenue channel: local_egp|overseas_usd|cash|intercompany_transfer_us|other")
     notes: Optional[str] = None
+    payment_link: Optional[str] = None  # an https address shown on the invoice (BIL-2a)
 
 
 def _reject_invoice_server_fields(data):
@@ -689,7 +691,25 @@ def _reject_invoice_server_fields(data):
     return data
 
 
+def _https_link(value: Optional[str]) -> Optional[str]:
+    """A payment link the customer is asked to pay through (BIL-2a): empty, or a plain https address."""
+    link = (value or "").strip()
+    if not link:
+        return None
+    try:
+        parts = urlsplit(link)
+        parts.port  # raises for a port that is not a number
+    except ValueError:
+        parts = None
+    if (parts is None or parts.scheme != "https" or not parts.hostname or "@" in parts.netloc or "\\" in link
+            or len(link) > 500 or any(c.isspace() or not c.isprintable() for c in link)):
+        raise ValueError("The payment link must be an https:// address of at most 500 characters")
+    return link
+
+
 class SalesInvoiceCreate(SalesInvoiceBase):
+    check_link = field_validator("payment_link")(_https_link)
+
     @model_validator(mode="before")
     @classmethod
     def _no_status(cls, data):
@@ -714,7 +734,10 @@ class SalesInvoiceUpdate(BaseModel):
     expected_bank_account_id: Optional[int] = None
     revenue_channel: Optional[str] = None
     notes: Optional[str] = None
+    payment_link: Optional[str] = None
     lines: Optional[List[SalesInvoiceLineCreate]] = None
+
+    check_link = field_validator("payment_link")(_https_link)
 
 
 class SalesInvoiceResponse(SalesInvoiceBase):
@@ -744,6 +767,7 @@ class SalesInvoiceResponse(SalesInvoiceBase):
     has_scan: bool = False
     vat_obligation_notice: Optional[str] = None  # set by send/void when the VAT obligation could not follow (D-060)
     lines: List[SalesInvoiceLineResponse] = []
+    contract: Optional[dict] = None  # the Contracts request behind it (contract_ref), only with the platform link on
 
     class Config:
         from_attributes = True
