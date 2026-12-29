@@ -17,6 +17,11 @@ READ = require_permission("contracts.agreement.read")
 router = APIRouter(prefix="/api/dashboard")
 
 
+def _now() -> dt.datetime:
+    """Read once for each request, so that nothing in one answer straddles a midnight."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
 class AttentionItem(BaseModel):
     kind: Literal["release_asked", "follow_up", "ending", "released_unpaid"]
     client_id: str
@@ -46,12 +51,13 @@ class Behind(BaseModel):
 @router.get("", response_model=Dashboard)
 def read_dashboard(request: Request, who: SignedIn = Depends(READ)):
     with request.app.state.sessions() as db:
-        return {"today": dashboard.today(), **listing.numbers(db),
-                "attention": [asdict(item) for item in dashboard.attention(db, who.permissions)]}
+        at = _now()
+        return {"today": dashboard.today(at), **listing.numbers(db, at),
+                "attention": [asdict(item) for item in dashboard.attention(db, who.permissions, at)]}
 
 
 @router.get("/contracts", response_model=Behind)
 def read_behind(request: Request, show: Literal["covered", "not_covered", "ending"], _who: SignedIn = Depends(READ)):
     with request.app.state.sessions() as db:
-        total, rows = listing.behind(db, show)
+        total, rows = listing.behind(db, show, _now())
         return {"total": total, "rows": [asdict(row) for row in rows]}

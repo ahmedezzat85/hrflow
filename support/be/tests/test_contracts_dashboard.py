@@ -6,8 +6,9 @@ import pytest
 from sqlalchemy import select
 
 from app.clients.models import ClientProduct
-from app.contracts import cover, ending, releasing, starting
-from app.contracts.models import AgreementLine, Entitlement
+from app.contracts import cover, dashboard, dashboard_routes, ending, releasing, starting
+from app.contracts.models import AgreementLine, Entitlement, ManagerRequest
+from app.contracts.numbering import CAIRO
 from app.service import audit
 from tests.test_clients_page import staff  # noqa: F401  (fixture)
 from tests.test_clients_products import client, products  # noqa: F401  (fixtures)
@@ -19,13 +20,14 @@ DAY = dt.timedelta(days=1)
 RELEASE = "contracts.cover.release"
 MANAGER = dict(OTHER, permissions=[READ, WRITE, RELEASE])
 SHOWS = ("covered", "not_covered", "ending")
+REAL_TODAY_IN = cover.today_in
 
 
 @pytest.fixture(autouse=True)
 def pinned_today(monkeypatch):
     for module in (cover, releasing, starting):
-        monkeypatch.setattr(module, "today_in", lambda _zone: TODAY)
-    monkeypatch.setattr(ending, "today_in", lambda _zone: TODAY)
+        monkeypatch.setattr(module, "today_in", lambda _zone, _at=None: TODAY)
+    monkeypatch.setattr(ending, "today_in", lambda _zone, _at=None: TODAY)
 
 
 @pytest.fixture()
@@ -86,12 +88,13 @@ def test_a_follow_up_shows_from_its_day_until_the_deal_is_closed(officer, contra
     assert _read(officer)["attention"] == []
 
 
-def test_a_release_request_waits_for_a_manager_and_then_is_released_not_paid(officer, manager, contract):  # noqa: F811
+def test_a_release_request_waits_and_then_is_released_not_paid(officer, manager, db, contract):  # noqa: F811
     deal = contract()
     assert _numbers(_read(manager)) == (0, 1, 0)
     _release(officer, deal, "ask")
     [item] = _read(manager)["attention"]
-    assert (item["kind"], item["number"], item["on"]) == ("release_asked", deal["number"], str(TODAY))
+    asked_on = db.scalar(select(ManagerRequest.asked_at)).astimezone(CAIRO).date()
+    assert (item["kind"], item["number"], item["on"]) == ("release_asked", deal["number"], str(asked_on))
     assert _read(officer)["attention"] == []  # an officer cannot answer it
 
     _release(manager, deal)
@@ -119,7 +122,7 @@ def test_ending_soon_shows_until_a_renewal_is_booked(officer, manager, contract)
     assert _numbers(page) == (3, 1, 2)  # the number counts the contract, renewed or not
 
 
-def test_cover_without_a_contract_that_ends_soon_names_the_client(officer, db, contract):  # noqa: F811
+def test_cover_without_a_contract_that_ends_soon_names_the_client(app, hrflow, officer, db, contract):  # noqa: F811
     deal = contract(agreed=False, follow_up_on=str(TODAY + 5 * DAY))
     _ok(_step(officer, deal, "lost", reason="Made-up reason"))
     db.rollback()
@@ -132,10 +135,41 @@ def test_cover_without_a_contract_that_ends_soon_names_the_client(officer, db, c
             end_date=TODAY + 3 * DAY, status="active", covered_from=TODAY - 10 * DAY, start_kind="direct",
             created_by=OFFICER["public_id"]))
         db.commit()
-    page = _read(officer)
+    assert _read(officer)["attention"] == []  # without the right to see clients it would lead nowhere
+    seeing = _signed_in(app, hrflow, dict(OTHER, permissions=[READ, WRITE, "contracts.client.read"]))
+    page = _read(seeing)
     [item] = page["attention"]
     assert (item["kind"], item["number"], item["agreement_id"], item["days"]) == ("ending", None, None, 3)
     assert (item["client_name"], item["sites"], _numbers(page)) == ("Example Hospital", ["Main site"], (0, 0, 0))
+
+
+def test_an_agreement_whose_dates_passed_while_it_waited_is_not_counted(officer, contract):  # noqa: F811
+    deal = contract(start=-400, end=-30)
+    assert _numbers(_read(officer)) == (0, 0, 0)
+    rows = _ok(officer.post("/api/agreements/search", json={"tab": "agreed"}))["rows"]
+    assert [row["number"] for row in rows] == [deal["number"]]  # the Agreed tab is as before
+
+
+@pytest.mark.parametrize("order", (1, -1))
+def test_the_fewest_days_left_counts_where_two_sites_end_on_one_date(monkeypatch, db, order):  # noqa: F811
+    def ends(site, days):
+        return ending.EndingCover(site, "client", "line", "site", "product", "annual", "agreement", "N-1",
+                                  TODAY + 9 * DAY, days, False, False)
+
+    monkeypatch.setattr(dashboard, "ending_soon", lambda *_args, **_kwargs: [ends("a", 9), ends("b", 8)][::order])
+    monkeypatch.setattr(dashboard.clients, "places", lambda _db, _ids: {"line": type("P", (), {"site_name": "S"})})
+    [item] = dashboard._ending(db, dt.datetime.now(dt.timezone.utc))
+    assert item.days == 8
+
+
+def test_one_request_takes_every_day_at_the_same_instant(monkeypatch, officer, contract):  # noqa: F811
+    contract(agreed=False, follow_up_on=str(TODAY + DAY))
+    for module in (cover, ending):
+        monkeypatch.setattr(module, "today_in", REAL_TODAY_IN)
+    late = dt.datetime.combine(TODAY, dt.time(23, 30), dt.timezone.utc)  # already the next day in Cairo
+    monkeypatch.setattr(dashboard_routes, "_now", lambda: late)
+    page = _read(officer)
+    assert (page["today"], [i["kind"] for i in page["attention"]]) == (str(TODAY + DAY), ["follow_up"])
 
 
 def test_who_only_reads_gets_the_numbers_and_no_lines(app, hrflow, officer, manager, contract):  # noqa: F811

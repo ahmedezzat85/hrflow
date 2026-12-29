@@ -27,10 +27,11 @@ class EndingCover:
 
 
 def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = False,
-                today: dt.date | None = None) -> list[EndingCover]:
+                today: dt.date | None = None, at: dt.datetime | None = None) -> list[EndingCover]:
     """Standing cover that was given and whose last day is at most `within_days` away, soonest first. `include_ended`
-    adds what already ended. `today` empty: today at each site. Grace is not listed: the cover it follows is."""
-    utc_today = today or dt.datetime.now(dt.timezone.utc).date()
+    adds what already ended. `today` empty: today at each site, at the
+    instant `at` or now. Grace is not listed: the cover it follows is."""
+    utc_today = today or (at or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).date()
     day = dt.timedelta(days=1)  # a site's today is at most one day from UTC's
     query = select(Entitlement.client_product_id).where(
         Entitlement.status == "active", Entitlement.kind.in_(STANDING_KINDS),
@@ -47,7 +48,7 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
 
     listed = []
     for line in lines.values():
-        now = today or today_in(line.time_zone)
+        now = today or (today_in(line.time_zone, at) if at else today_in(line.time_zone))
         for cover in by_line.get(line.id, ()):
             row = cover.row
             if row.status != "active" or row.kind not in STANDING_KINDS or row.end_date is None:
