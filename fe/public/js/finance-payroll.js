@@ -1812,7 +1812,8 @@
         const eid = Number(l.employee_id);
         if (!lineMap.has(eid)) lineMap.set(eid, { ext: 0, int: 0 });
         const entry = lineMap.get(eid);
-        if (l.compensation_type === 'external_usd') {
+        // a bonus or commission line says which account pays it in payment_source
+        if (l.compensation_type === 'external_usd' || l.payment_source === 'EXT') {
           entry.ext += Number(l.net_pay || l.amount || 0);
         } else {
           entry.int += Number(l.final_internal_payment_usd !== undefined && l.final_internal_payment_usd !== null ? l.final_internal_payment_usd : (l.net_pay || l.amount || 0));
