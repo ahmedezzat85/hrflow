@@ -36,6 +36,7 @@ const APP_SCRIPT_ORDER = [
   'finance-dashboard.js',
   'finance-invoices.js',
   'finance-payer-match.js',
+  'finance-contract-drafts.js',
   'finance-products.js',
   'finance-salespeople.js',
   'finance-revenue.js',

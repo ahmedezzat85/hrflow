@@ -136,6 +136,13 @@ class InvoicesRepository:
     def get_by_id(self, invoice_id: int) -> Optional[SalesInvoiceDB]:
         return self._load_invoice_full(invoice_id)
 
+    def lock(self, invoice_id: int) -> Optional[SalesInvoiceDB]:
+        """The invoice, locked and read again until the transaction ends. Taken before anything that changes an
+        invoice, the same lock as a receipt and a reversal (lock order: invoice, account, billing request)."""
+        self.db.flush()
+        return (self.db.query(SalesInvoiceDB).filter(SalesInvoiceDB.id == invoice_id)
+                .with_for_update().populate_existing().first())
+
     def add_attachment(
         self,
         invoice_id: int,
@@ -210,6 +217,7 @@ class InvoicesRepository:
             expected_bank_account_id=data.get("expected_bank_account_id"),
             revenue_channel=data.get("revenue_channel"),
             notes=data.get("notes", ""),
+            payment_link=data.get("payment_link"),
             import_batch_id=data.get("import_batch_id"),
             created_by=data.get("created_by"),
         )
@@ -270,6 +278,8 @@ class InvoicesRepository:
             invoice.revenue_channel = data["revenue_channel"]
         if "notes" in data:
             invoice.notes = data["notes"]
+        if "payment_link" in data:
+            invoice.payment_link = data["payment_link"]
 
         if lines_data is not None:
             # Replace all lines

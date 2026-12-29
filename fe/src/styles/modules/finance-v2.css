@@ -1624,6 +1624,9 @@
   margin-bottom: 16px;
 }
 
+.fv .fv-drawer-links { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; overflow-wrap: anywhere; }
+.fv .fv-contract { display: block; }
+
 .fv .fv-pick-head {
   margin: 4px 0 8px;
   font-size: 13px;

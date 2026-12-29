@@ -226,6 +226,19 @@
         payload = { ...payload };
         ["customer_id", "currency", "invoice_number", "issue_date", "vat_rate", "withholding_tax_rate", "lines"].forEach((k) => delete payload[k]);
       }
+      // BIL-2a: a payment link is https only; a draft from Contracts keeps its customer, currency and lines
+      if (payload.payment_link) payload = { ...payload, payment_link: payload.payment_link.replace(/^https:/i, "https:") };
+      if (payload.payment_link && !/^https:\/\/[^\s@\\]+$/.test(payload.payment_link)) throw new Error("The payment link must be an https:// address of at most 500 characters");
+      if (inv.contract && inv.status === "draft") {
+        const norm = (rows) => JSON.stringify((rows || []).map((l) => [String(l.description).trim(), Number(l.quantity), Number(l.unit_price), l.product_id || 0, Number(l.line_total || l.quantity * l.unit_price)]).sort());
+        if ((payload.customer_id !== undefined && Number(payload.customer_id) !== inv.customer_id)
+          || (payload.currency !== undefined && payload.currency !== inv.currency)
+          || (payload.lines && norm(payload.lines) !== norm(inv.lines))) {
+          throw new Error("These come from the contract and cannot be changed. Refuse the request to change them.");
+        }
+        payload = { ...payload };
+        delete payload.lines;
+      }
       Object.assign(inv, payload);
       if (payload.lines) inv.lines = payload.lines.map((ln, i) => ({ id: Date.now() + i, invoice_id: inv.id, ...ln, product_id: ln.product_id || null, product_name: _mockProductName(ln.product_id) }));
       if (payload.expected_bank_account_id !== undefined) {
@@ -248,6 +261,7 @@
       const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
       if (!inv) throw new Error("Invoice not found");
       if (inv.status !== "draft") throw new Error(`invalid_transition: Cannot send an invoice in '${inv.status}' status`);
+      if (/^draft-/i.test(String(inv.invoice_number).trim())) throw new Error("Give the invoice its own number before you send it: a DRAFT- number cannot be issued.");
       inv.status = "sent";
       inv.next_action = "Awaiting Due Date / Payment";
       inv.vat_obligation_notice = _mockSyncVat(inv);

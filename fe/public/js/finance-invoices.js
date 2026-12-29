@@ -80,11 +80,14 @@ function _updateInvoiceWorkQueueTabsUi(activeQueue) {
   });
 }
 
+// A request Finance refused (BIL-2a): its voided draft stays under Void and is left out of All.
+const _isRefusedDraft = (inv) => !!inv.contract && inv.contract.state === "refused";
+
 // Pill and toggle counts come from the whole list, whatever the current filter.
 function _updateInvoiceCounts(all) {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   const n = (st) => all.filter((i) => FinanceFormat.getDerivedInvoiceStatus(i) === st).length;
-  set("badgeQueueAll", all.length);
+  set("badgeQueueAll", all.filter((i) => !_isRefusedDraft(i)).length);
   set("badgeQueueDraft", n("draft"));
   set("badgeQueueSent", n("sent"));
   set("badgeQueuePartiallyPaid", n("partially_paid"));
@@ -101,6 +104,7 @@ async function loadFinanceInvoices() {
   const bar = document.getElementById("financeInvoicesLoadingBar");
   if (bar) bar.style.display = "block";
   FinancePayers.load(); // payers of Contracts that wait (BIL-7); on its own, so a failure does not hide the invoices
+  FinanceContracts.clearBanner();
 
   try {
     const cachedState = FinanceTable.getState("finance_invoices");
@@ -143,7 +147,9 @@ function applyAndRenderInvoices() {
   _updateInvoiceCounts(all);
 
   let items = all;
-  if (_currentInvoiceWorkQueue !== "all") {
+  if (_currentInvoiceWorkQueue === "all") {
+    items = items.filter((inv) => !_isRefusedDraft(inv));
+  } else {
     items = items.filter((inv) => FinanceFormat.getDerivedInvoiceStatus(inv) === _currentInvoiceWorkQueue);
   }
   if (_invoiceOverdueOnly) {
@@ -157,7 +163,8 @@ function applyAndRenderInvoices() {
     items = items.filter(
       (inv) =>
         (inv.invoice_number && inv.invoice_number.toLowerCase().includes(q)) ||
-        (inv.customer_name && inv.customer_name.toLowerCase().includes(q))
+        (inv.customer_name && inv.customer_name.toLowerCase().includes(q)) ||
+        (inv.contract && `${inv.contract.agreement_number} ${inv.contract.client_name}`.toLowerCase().includes(q))
     );
   }
 
@@ -259,25 +266,38 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
         ? `<span class="fv-note fv-note--warn" title="Payment received in different account than expected">Discrepancy</span>`
         : "";
 
+      // BIL-2a: the contract it came from
+      const contract = inv.contract;
+      const contractLineHtml = contract
+        ? `<span class="fv-sub fv-contract">${esc([contract.agreement_number, contract.client_name].filter(Boolean).join(" "))}</span>` : "";
+      const contractNotesHtml = !contract ? "" : [
+        inv.status === "draft" ? `<span class="fv-sub">From Contracts</span>` : "",
+        _isRefusedDraft(inv) ? `<span class="fv-sub">Refused</span>` : "",
+        contract.cancelled && inv.status !== "void" ? `<span class="fv-note fv-note--warn" title="${esc(contract.cancelled.reason)}">Contract cancelled</span>` : "",
+      ].join("");
+
       // Actions: one text button, then up to three icons (the view action is the customer name / row click)
       let primary = null;
-      if (inv.status === "draft") {
+      if (inv.status === "draft" && contract) {
+        primary = { label: "Review", kind: "fill", className: "btn-review-draft", onclick: `FinanceContracts.review(${inv.id})`, attrs: `aria-label="Review draft ${esc(inv.invoice_number)}"` };
+      } else if (inv.status === "draft") {
         primary = { label: "Send", kind: "fill", className: "btn-send-invoice", onclick: `sendInvoiceAction(${inv.id})`, attrs: `title="Approve and issue invoice" aria-label="Send Invoice ${esc(inv.invoice_number)}"` };
       } else if ((derivedStatus === "sent" || derivedStatus === "partially_paid") && balance > 0) {
         primary = { label: "Record receipt", kind: "fill", className: "btn-record-receipt", onclick: `openPaymentModal(${inv.id})`, attrs: 'title="Record Payment"' };
       }
       const icons = [];
-      if (inv.status !== "void") icons.push({ icon: "fa-pen", label: "Edit Invoice", ariaLabel: `Edit Invoice ${inv.invoice_number}`, onclick: `openEditInvoiceModal(${inv.id})` });
+      const fromContractsDraft = contract && inv.status === "draft"; // reviewed or refused, in one window
+      if (inv.status !== "void" && !fromContractsDraft) icons.push({ icon: "fa-pen", label: "Edit Invoice", ariaLabel: `Edit Invoice ${inv.invoice_number}`, onclick: `openEditInvoiceModal(${inv.id})` });
       if (derivedStatus === "sent" || derivedStatus === "partially_paid") icons.push({ icon: "fa-bell", label: "Send Reminder", ariaLabel: `Send reminder for invoice ${inv.invoice_number}`, className: "btn-send-reminder", onclick: `sendInvoiceReminderAction(${inv.id})` });
-      if ((inv.status === "draft" || inv.status === "sent") && !(amountPaid > 0)) icons.push({ icon: "fa-ban", label: "Void Invoice", className: "fv-icon-btn--danger", onclick: `confirmVoidInvoice(${inv.id})` });
+      if ((inv.status === "draft" || inv.status === "sent") && !(amountPaid > 0) && !fromContractsDraft) icons.push({ icon: "fa-ban", label: "Void Invoice", className: "fv-icon-btn--danger", onclick: `confirmVoidInvoice(${inv.id})` });
 
       return `
     <tr data-record-id="${inv.id}" class="is-clickable" title="${esc(inv.next_action || "")}">
-      <td><div class="fv-cell-main">${FinanceUI.avatar(customer, FinanceUI.hueForId(inv.customer_id))}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-invoice" onclick="FinanceDrawer.open('invoice', ${inv.id}, this)" title="View Details & Timeline" aria-label="View Invoice ${esc(inv.invoice_number)} details">${esc(customer)}</button><span class="fv-link">${esc(inv.invoice_number)}</span>${discrepancy}</div></div></td>
+      <td><div class="fv-cell-main">${FinanceUI.avatar(customer, FinanceUI.hueForId(inv.customer_id))}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-invoice" onclick="FinanceDrawer.open('invoice', ${inv.id}, this)" title="View Details & Timeline" aria-label="View Invoice ${esc(inv.invoice_number)} details">${esc(customer)}</button><span class="fv-link">${esc(inv.invoice_number)}</span>${contractLineHtml}${discrepancy}</div></div></td>
       <td>${esc(FinanceUI.formatDate(inv.issue_date))}</td>
       <td>${FinanceUI.dateCell(inv.due_date, lateNote, "late", { title: lateNote })}</td>
       <td>${route}</td>
-      <td>${FinanceUI.statusPill(FinanceUI.statusGroup(derivedStatus), (FinanceFormat.STATUS_MAP.invoice[derivedStatus] || {}).label || derivedStatus, `role="status"`, "status-badge-wrap")}</td>
+      <td>${FinanceUI.statusPill(FinanceUI.statusGroup(derivedStatus), (FinanceFormat.STATUS_MAP.invoice[derivedStatus] || {}).label || derivedStatus, `role="status"`, "status-badge-wrap")}${contractNotesHtml}</td>
       <td class="cell-money fv-num">${FinanceUI.amountCell(balance, cur, `of ${FinanceFormat.formatMoney(inv.total, cur)}`, paidPct)}</td>
       <td>${FinanceUI.rowActions({ primary, icons })}</td>
     </tr>
@@ -436,6 +456,7 @@ async function openAddInvoiceModal() {
   if (document.getElementById("invoiceWhtRate")) document.getElementById("invoiceWhtRate").value = "0";
   if (document.getElementById("invoiceExpectedBankAccount")) document.getElementById("invoiceExpectedBankAccount").value = "";
   if (document.getElementById("invoiceRevenueChannel")) document.getElementById("invoiceRevenueChannel").value = "";
+  document.getElementById("invoicePaymentLink").value = "";
   document.getElementById("invoiceNotes").value = "";
   document.getElementById("invoiceLinesBody").innerHTML = "";
   _updateInvoiceTotals();
@@ -464,6 +485,7 @@ async function openEditInvoiceModal(invoiceId) {
 
   try {
     const inv = await FinanceApi.getInvoice(invoiceId);
+    if (inv.contract && inv.status === "draft") return FinanceContracts.review(inv.id);
     document.getElementById("invoiceModalTitleText").textContent = `Edit Invoice ${inv.invoice_number}`;
     document.getElementById("invoiceModalId").value = inv.id;
 
@@ -494,6 +516,7 @@ async function openEditInvoiceModal(invoiceId) {
     if (document.getElementById("invoiceRevenueChannel")) {
       document.getElementById("invoiceRevenueChannel").value = inv.revenue_channel || "";
     }
+    document.getElementById("invoicePaymentLink").value = inv.payment_link || "";
     document.getElementById("invoiceNotes").value = inv.notes || "";
     document.getElementById("invoiceLinesBody").innerHTML = "";
     (inv.lines || []).forEach((ln) => addInvoiceLine(ln));
@@ -541,9 +564,11 @@ async function _loadInvoiceProducts() {
   }
 }
 
-function _productOptionsHtml(selectedId) {
-  const sel = selectedId ? Number(selectedId) : null;
+function _productOptionsHtml(line) {
+  const sel = line && line.product_id ? Number(line.product_id) : null;
   const opts = (_invoiceProducts || []).filter((p) => p.is_active || p.id === sel);
+  // The line's product stays chosen when the list did not load: a save must not clear it
+  if (sel && !opts.some((p) => p.id === sel)) opts.push({ id: sel, name: line.product_name || `Product ${sel}`, is_active: true });
   return '<option value="">No product</option>' + opts.map((p) => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${escapeHtml(p.name)}${p.is_active ? "" : " (inactive)"}</option>`).join("");
 }
 
@@ -574,7 +599,7 @@ function addInvoiceLine(data) {
   const tbody = document.getElementById("invoiceLinesBody");
   const tr = document.createElement("tr");
   tr.innerHTML = `
-    <td><select class="form-control inv-product" style="font-size:0.85rem;" aria-label="Product" onchange="onInvoiceLineProductChanged(this)">${_productOptionsHtml(data && data.product_id)}</select></td>
+    <td><select class="form-control inv-product" style="font-size:0.85rem;" aria-label="Product" onchange="onInvoiceLineProductChanged(this)">${_productOptionsHtml(data)}</select></td>
     <td><input type="text" class="form-control" style="font-size:0.85rem;" aria-label="Description" placeholder="Description" value="${escapeHtml((data && data.description) || "")}" oninput="_updateInvoiceTotals()"></td>
     <td><input type="number" class="form-control inv-qty" style="font-size:0.85rem;" aria-label="Quantity" placeholder="Qty" value="${(data && data.quantity) || 1}" min="0.001" step="0.001" oninput="_autoComputeLineTotal(this); _updateInvoiceTotals();"></td>
     <td><input type="number" class="form-control inv-price" style="font-size:0.85rem;" aria-label="Unit price" placeholder="Unit price" value="${(data && data.unit_price) || 0}" min="0" step="0.01" oninput="_autoComputeLineTotal(this); _updateInvoiceTotals();"></td>
@@ -770,6 +795,7 @@ async function saveInvoiceModal(targetStatus) {
     expected_bank_account_id: expBankEl && expBankEl.value ? parseInt(expBankEl.value, 10) : null,
     revenue_channel: revChanEl && revChanEl.value ? revChanEl.value : null,
     notes: document.getElementById("invoiceNotes").value.trim(),
+    payment_link: document.getElementById("invoicePaymentLink").value.trim() || null,
     lines,
   };
 

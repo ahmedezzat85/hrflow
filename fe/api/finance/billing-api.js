@@ -1,6 +1,6 @@
 /**
  * fe/api/finance/billing-api.js
- * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer), with its mock.
+ * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing), with its mock.
  * In mock mode Contracts is off, as with the platform link off; `&contracts=1` turns it on with made-up requests.
  */
 (function (root) {
@@ -65,7 +65,7 @@
   const _summary = (r) => ({
     request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, payer_name: r.payer.name,
     tax_number: r.payer.tax_number, asked_by: r.asked_by, asked_at: r.asked_at, amount_before_tax: r.amount,
-    currency: r.currency,
+    currency: r.currency, cancelled: r.cancelled || null,
   });
   const _matched = (payerId) => {
     const match = FinanceMockState.payerMatches[payerId];
@@ -109,6 +109,7 @@
       id, customer_id: customer.id, customer_name: customer.name, invoice_number: `DRAFT-${r.id}`,
       issue_date: issued, due_date: issued, status: "draft", currency: r.currency, subtotal: amount, vat_rate: tax ? 14 : 0,
       tax_amount: tax, total: amount + tax, amount_paid: 0, balance: amount + tax, withholding_tax_rate: 0,
+      contract: { request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, asked_by: r.asked_by, asked_at: r.asked_at, state: "drafted", cancelled: r.cancelled || null },
       lines: [{ id, invoice_id: id, description: `Support, ${r.client_name}`, quantity: 1, unit_price: amount, line_total: amount }],
     };
     FinanceMockState.invoices.push(invoice);
@@ -148,6 +149,25 @@
         };
       }
       return apiRequest("GET", `/api/finance/billing/requests/${requestId}/payer`);
+    },
+    async refuseBillingRequest(requestId, reason) {
+      if (_isMock()) {
+        _seed();
+        _require("finance.invoice.write");
+        const r = _request(requestId);
+        const invoice = (FinanceMockState.invoices || []).find((i) => i.contract && i.contract.request_id === r.id);
+        const fail = (code, message) => { const e = new Error(message); e.status = 409; e.detail = { code, message }; throw e; };
+        if (!String(reason || "").trim()) throw new Error("Say what Contracts should change.");
+        if (r.state === "refused") fail("already_refused", "This request has already been refused.");
+        if (invoice && invoice.status !== "draft" && invoice.status !== "void") fail("invoice_issued", "An issued invoice cannot be refused. Void it instead.");
+        if (invoice) {
+          Object.assign(invoice, { status: "void", void_reason: reason.trim(), balance: invoice.total });
+          invoice.contract.state = "refused";
+        }
+        r.state = "refused";
+        return { request_id: r.id, state: r.state, invoice_id: invoice ? invoice.id : null, agreement_number: r.agreement_number };
+      }
+      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/refuse`, { reason });
     },
     async matchPayer(requestId, body) {
       if (_isMock()) {

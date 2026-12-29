@@ -48,6 +48,12 @@ const HomePage = (() => {
 
   function safeUrl(url) { return typeof url === 'string' && url.startsWith('https://') ? url : null; }
 
+  // An app the person may open, by its id, or null
+  function appUrl(id) {
+    const app = ((session && session.apps) || []).find((a) => a && a.id === id);
+    return app ? safeUrl(app.url) : null;
+  }
+
   // The one app of an "app" landing, when its address is a safe https address.
   function directApp() {
     if (landing() !== 'app') return null;
@@ -320,6 +326,6 @@ const HomePage = (() => {
 
   function setMockWaiting(cardsAnswer) { mockWaiting = cardsAnswer || null; }
 
-  return { setSession, setMockWaiting, refreshWaiting, available, holdsPortal, deferPortal, portalPending, loadPortal, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
+  return { setSession, appUrl, setMockWaiting, refreshWaiting, available, holdsPortal, deferPortal, portalPending, loadPortal, directApp, show, hide, reset, cards, isAppsOnly: () => appsOnly };
 })();
 window.HomePage = HomePage;

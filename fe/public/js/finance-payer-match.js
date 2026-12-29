@@ -14,6 +14,7 @@ const FinancePayers = (() => {
   const NEW = "new";
   const SURE = ["matched_before", "tax_number", "arabic_name", "name"];
   let matches = [];
+  let waitingRows = [];
   let view = null; // the open window: what the server sent, and the other customers searched in
   let saving = false;
   let duplicateTimer = null;
@@ -55,6 +56,7 @@ const FinancePayers = (() => {
   }
 
   function renderWaiting(rows) {
+    waitingRows = rows;
     el("financeWaitingPayers").style.display = rows.length ? "" : "none";
     if (!rows.length) return;
     el("financeWaitingCount").textContent = rows.length === 1
@@ -70,15 +72,24 @@ const FinancePayers = (() => {
       const again = write && matched && !inactive; // an inactive match opens the window, to choose another
       const label = !write ? "View" : again ? "Make draft" : "Match";
       const action = again ? `FinancePayers.retry(${row.request_id}, ${matched.id}, this)` : `FinancePayers.open(${row.request_id})`;
+      const cancelled = row.cancelled
+        ? `<span class="fv-note fv-note--warn">Contract cancelled: ${esc(row.cancelled.reason)}</span>` : "";
+      const refuse = can("finance.invoice.write")
+        ? `<button type="button" class="btn btn-outline btn-refuse-request" onclick="FinancePayers.refuse(${row.request_id})" aria-label="Refuse ${esc(row.payer_name)}, ${esc(row.agreement_number)}">Refuse</button> ` : "";
       return `
       <tr data-request-id="${row.request_id}">
-        <td data-label="Payer"><div class="fv-cell-main__text"><span class="fv-strong"><bdi>${esc(row.payer_name)}</bdi></span>${sub}</div></td>
+        <td data-label="Payer"><div class="fv-cell-main__text"><span class="fv-strong"><bdi>${esc(row.payer_name)}</bdi></span>${sub}${cancelled}</div></td>
         <td data-label="Contract">${esc(row.agreement_number)}</td>
         <td data-label="Asked">${esc(who(row))}</td>
         <td data-label="Amount before tax" class="cell-money fv-num">${esc(money(row))}</td>
-        <td><button type="button" class="btn ${write ? "btn-fill" : "btn-outline"} btn-match-payer" onclick="${action}" aria-label="${esc(label)} ${esc(row.payer_name)}, ${esc(row.agreement_number)}">${esc(label)}</button></td>
+        <td>${refuse}<button type="button" class="btn ${write ? "btn-fill" : "btn-outline"} btn-match-payer" onclick="${action}" aria-label="${esc(label)} ${esc(row.payer_name)}, ${esc(row.agreement_number)}">${esc(label)}</button></td>
       </tr>`;
     }).join("");
+  }
+
+  function refuse(requestId) {
+    const row = waitingRows.find((r) => r.request_id === requestId);
+    if (row) FinanceContracts.openRefusal(requestId, `${row.payer_name} · ${row.agreement_number} · ${money(row)} before tax`, row.cancelled);
   }
 
   function done(result) {
@@ -294,6 +305,6 @@ const FinancePayers = (() => {
     openModal("payerMatchesModal");
   }
 
-  return { load, open, retry, choose, checkDuplicate, search, pickSearched, save, openMatches };
+  return { refuse, load, open, retry, choose, checkDuplicate, search, pickSearched, save, openMatches };
 })();
 window.FinancePayers = FinancePayers;
