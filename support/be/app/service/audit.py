@@ -278,6 +278,15 @@ class reason:
         return False
 
 
+def record_new_version(session: Session, obj) -> None:
+    """Records that the person gave a record a new version without changing a value of its own, as when something that
+    hangs on it was saved with it. Without this the "someone else changed this" answer would name whoever saved before."""
+    from app.service.models import AuditLog
+
+    session.add(AuditLog(**_actor_columns(_require_actor()), action="update", entity=inspect(obj).mapper.local_table.fullname,
+                         entity_id=_entity_id(obj), changes={}, correlation_id=context.correlation_id() or None))
+
+
 def record_view(session: Session, obj, field: str) -> None:
     """Records that a person viewed a SECRET field (connection details) or downloaded a FILE, never the content."""
     state = inspect(obj)

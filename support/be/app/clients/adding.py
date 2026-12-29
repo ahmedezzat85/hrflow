@@ -13,6 +13,7 @@ from app.clients.changing import ChangedMeanwhile, NoName, UnknownClient, read_a
 from app.clients.contacts import main_contact
 from app.clients.models import Client, ClientContact, ClientSite
 from app.clients.records import RecordChanged
+from app.service import audit
 from app.service.models import AuditLog
 
 FIRST_SITE = "Main site"  # in Cairo time, the default of the table
@@ -80,6 +81,8 @@ def save_first_contact(db: Session, person_id: str, client_id: str, version: int
     elif contact is not None and contact.archived_at is None:
         contact.archived_at = dt.datetime.now(dt.timezone.utc)
     if contact is not None and db.is_modified(contact):
+        if not db.is_modified(client):  # else the client's own change is in the audit already
+            audit.record_new_version(db, client)
         flag_modified(client, "created_at")  # the same value: it only makes a new version
     try:
         save(db)

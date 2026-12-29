@@ -247,6 +247,8 @@
     "cancel": "Cancel",
     "notSaved": "Not saved",
     "nameNeeded": "Type the name of the client.",
+    "refused": "This was not accepted. Check what you typed, or reload the page.",
+    "wasMoved": "This client was moved to another one, so it cannot be restored.",
     "failed": "Check your connection, then try again.",
     "notAllowed": "You do not have permission to change clients.",
     "gone": "This client was not found.",

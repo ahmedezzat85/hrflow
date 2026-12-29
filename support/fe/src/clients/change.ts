@@ -46,6 +46,7 @@ export async function track(asked: Promise<Answer>, signal?: AbortSignal): Promi
 
 // Why a client, site, contact or product line was refused (Refused in be/app/clients/guard.py).
 const REASONS: Record<string, () => string> = {
+  "client was moved": () => t("client.wasMoved"),
   "phone is needed": () => t("client.phoneNeeded"),
   "unknown time zone": () => t("client.timeZoneUnknown"),
   "site name is used": () => t("client.siteNameUsed"),
@@ -60,7 +61,7 @@ const REASONS: Record<string, () => string> = {
   "line has cover": () => t("client.lineHasCover"),
 };
 
-/** `nameNeeded`: what to say when the name is empty. */
+/** `nameNeeded`: what to say when the name is empty. A reason that is not known here gets words that fit any. */
 export async function outcome(asked: Promise<Answer>, nameNeeded = t("client.nameNeeded")): Promise<Outcome> {
   try {
     const { data, error, response } = await track(asked);
@@ -68,7 +69,8 @@ export async function outcome(asked: Promise<Answer>, nameNeeded = t("client.nam
     if (response.status === 409) return { other: error as SavedByOther };
     if (response.status === 422) {
       const why = (error as { detail?: unknown } | undefined)?.detail;
-      return { problem: (typeof why === "string" && REASONS[why]?.()) || nameNeeded };
+      if (why === "name is needed") return { problem: nameNeeded };
+      return { problem: (typeof why === "string" && REASONS[why]?.()) || t("client.refused") };
     }
     if (response.status === 403) return { problem: t("client.notAllowed") };
     if (response.status === 404) return { problem: t("client.gone") };

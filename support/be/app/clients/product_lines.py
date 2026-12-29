@@ -39,7 +39,7 @@ def _check(db: Session, client_id: str, line: ClientProduct | None, fields: dict
         site = db.get(ClientSite, fields["site_id"])
         if site is None or site.client_id != client_id or site.archived_at is not None:
             raise Refused("unknown site")
-    if changed("product_id"):
+    if changed("site_id") or changed("product_id"):  # to another site is adding it there
         # Locked until the commit, so that a message cannot archive it in between.
         product = db.get(ProductRef, fields["product_id"], with_for_update={"read": True}, populate_existing=True)
         setting = db.get(ProductSetting, fields["product_id"])
@@ -51,7 +51,8 @@ def _check(db: Session, client_id: str, line: ClientProduct | None, fields: dict
         if fields["distributor_id"] == client_id:
             raise Refused("own distributor")
         if changed("distributor_id"):
-            # Waits for a move of that client (CON-12) and then sees it archived.
+            # Waits for that client being archived or moved (CON-12) and then sees it archived. Not a stronger lock:
+            # two clients can be each other's distributor, and adding both lines at once would deadlock.
             distributor = db.get(Client, fields["distributor_id"], with_for_update={"read": True, "key_share": True},
                                  populate_existing=True)
             if distributor is None or distributor.archived_at is not None:
