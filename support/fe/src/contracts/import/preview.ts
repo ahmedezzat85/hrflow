@@ -5,6 +5,7 @@ import { t, type TextKey } from "@/i18n";
 export type Preview = components["schemas"]["PreviewAnswer"];
 export type Row = components["schemas"]["Row"];
 export type Choice = components["schemas"]["Choice"];
+export type Saved = components["schemas"]["ImportAnswer"];
 
 export const NEW_CLIENT = "new";
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
