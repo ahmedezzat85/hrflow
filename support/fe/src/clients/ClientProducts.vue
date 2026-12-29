@@ -16,6 +16,8 @@ import CoverStatus from "./CoverStatus.vue";
 import { dayAfter, type LineManage } from "./directCover";
 import DirectCoverDialog from "./DirectCoverDialog.vue";
 import type { Said } from "./form";
+import { mayHaveFreeYear } from "./freeYear";
+import FreeYearDialog from "./FreeYearDialog.vue";
 import ProductLineForm from "./ProductLineForm.vue";
 import { dateText } from "./products";
 
@@ -30,6 +32,8 @@ const props = defineProps<{
   filter: CoverFilter;
   /** What a manager may do about cover, line by line (CON-13); null for everyone else. */
   manage: LineManage[] | null;
+  /** "Start the free year" is for staff who may write contracts (CON-11). */
+  mayStartFree: boolean;
 }>();
 const emit = defineEmits<{ changed: [client: ClientPage]; said: [said: Said]; covered: []; stale: [] }>();
 
@@ -40,6 +44,14 @@ const HEAD = "table-head first:pl-4 last:pr-4";
 interface Action { key: string; label: string; fill?: boolean; run: () => void }
 
 const dialog = ref<InstanceType<typeof DirectCoverDialog> | null>(null);
+const freeYear = ref<InstanceType<typeof FreeYearDialog> | null>(null);
+const startable = (line: Line): boolean =>
+  props.mayStartFree && !line.product_archived && mayHaveFreeYear(props.cover.get(line.id));
+function startFree(line: Line): void {
+  freeYear.value?.open({ lineId: line.id, version: line.version, installedOn: line.installed_on ?? null,
+    clientName: props.client.name, productName: line.product_name,
+    siteName: props.client.sites.find((site) => site.id === line.site_id)?.name ?? "" });
+}
 const manageOf = computed(() => new Map((props.manage ?? []).map((one) => [one.line_id, one])));
 /** The buttons on a line's cover: answer a subscription, change or end what stands, or give cover where there is none. */
 function actions(line: Line): Action[] {
@@ -73,7 +85,14 @@ function actions(line: Line): Action[] {
 const decidedElsewhere = (line: Line): boolean => !props.manage && props.cover.get(line.id)?.result === "to_confirm";
 /** Whether the last column has anything to show. */
 const hasActions = computed(() => props.mayChange || !!props.manage
+  || props.client.products.some((line) => startable({ ...line, name: line.product_name }))
   || [...props.cover.values()].some((cover) => cover.result === "to_confirm"));
+
+/** The free year may have saved the installation date on the line, so the client is read again too. */
+function freeStarted(said: Said): void {
+  emit("said", said);
+  emit("stale");
+}
 
 function covered(said: Said): void {
   emit("said", said);
@@ -271,6 +290,15 @@ function askFor(line: Line): void {
           >
             <span class="inline-flex flex-wrap items-center gap-2 md:justify-end">
               <button
+                v-if="startable(line)"
+                type="button"
+                class="btn btn-fill btn-row"
+                :aria-label="t('direct.for', { action: t('freeYear.title'), product: line.product_name })"
+                @click="startFree(line)"
+              >
+                {{ t("freeYear.title") }}
+              </button>
+              <button
                 v-for="action in actions(line)"
                 :key="action.key"
                 type="button"
@@ -312,6 +340,12 @@ function askFor(line: Line): void {
   <DirectCoverDialog
     ref="dialog"
     @saved="covered"
+    @stale="$emit('stale')"
+  />
+  <FreeYearDialog
+    ref="freeYear"
+    :may-save-date="mayChange"
+    @saved="freeStarted"
     @stale="$emit('stale')"
   />
   <ProductLineForm
