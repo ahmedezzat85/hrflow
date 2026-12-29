@@ -23,7 +23,8 @@ def _now() -> dt.datetime:
 
 
 class AttentionItem(BaseModel):
-    kind: Literal["release_asked", "follow_up", "ending", "released_unpaid"]
+    kind: Literal["release_asked", "import_asked", "cloud_to_confirm", "follow_up", "ending",
+                  "released_unpaid"]
     client_id: str
     client_name: str
     agreement_id: str | None
