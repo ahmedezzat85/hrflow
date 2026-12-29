@@ -17,6 +17,7 @@ import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
+import SignedFile from "./SignedFile.vue";
 
 const route = useRoute();
 const session = useSession();
@@ -234,10 +235,19 @@ const facts = computed(() => {
         class="mt-4"
         :contract="contract"
       />
-      <ContractHistory
-        class="mt-4"
-        :history="contract.history"
-      />
+      <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <SignedFile
+          :key="`file-${contract.id}`"
+          class="min-w-0"
+          :agreement-id="contract.id"
+          :where="`${contract.number} · ${contract.client_name}`"
+          :may-write="mayWrite"
+        />
+        <ContractHistory
+          class="min-w-0"
+          :history="contract.history"
+        />
+      </div>
       <template v-if="mayWrite">
         <DealStep
           :key="`step-${contract.id}`"

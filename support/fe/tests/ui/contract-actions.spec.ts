@@ -38,6 +38,7 @@ async function open(page: Page, contract: object = DEAL, permissions = sessionFo
       return json(r, api.reply.body, api.reply.status);
     });
   }
+  await page.route("**/api/agreements/*/files", (r) => r.fulfill({ json: { files: [] } }));
   await page.route("**/api/agreements/*/page", (r) =>
     api.failPage ? json(r, {}, 500) : json(r, api.contract));
   await page.goto(`/contracts/contracts/${ID}`);
