@@ -7,6 +7,14 @@ import { useSession } from "@/shared/session";
 
 export type GraceCover = components["schemas"]["GraceCover"];
 export type ClientGrace = components["schemas"]["ClientGrace"];
+/** A cover and the last day the server says its grace counts. */
+export interface Given { cover: GraceCover; until: string }
+
+/** Of the covers asked for, those the server's answer gives a day of grace; no other may be said to have one. */
+export const givenIn = (asked: GraceCover[], after: ClientGrace | undefined): Given[] => asked.flatMap((cover) => {
+  const until = after?.covers.find((one) => one.entitlement_id === cover.entitlement_id)?.given?.until;
+  return until && until > cover.ends_on ? [{ cover, until }] : [];
+});
 
 /** One decision: the covers of one contract that end on one day, or one free first year. */
 export const sameDecision = (one: GraceCover, all: GraceCover[]): GraceCover[] => (one.agreement_id === null

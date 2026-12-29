@@ -1379,7 +1379,12 @@
     "after": "To go on after that, a new or renewed contract is needed.",
     "done": "Grace given",
     "doneClient": "{what}: covered until {date}.",
-    "doneContract": "Covered until {date}, and grace cannot be given again for:",
+    "doneContract": "It cannot be given again for:",
+    "doneUnsaid": "Look at each product's cover for what counts now.",
+    "onLine": "Grace: covered from {from} until {date}.",
+    "atSite": "grace",
+    "lineTerm": "Contract term:",
+    "termLabel": "The contract's own term. Grace does not extend it: see each line below.",
     "unread": "What may get grace could not be read.",
     "refused": {
       "already_given": "Grace has already been given for this cover.",

@@ -1392,6 +1392,30 @@
             ],
             "title": "End Date"
           },
+          "grace_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace From"
+          },
+          "grace_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Until"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1434,7 +1458,9 @@
           "start_date",
           "end_date",
           "amount",
-          "cover"
+          "cover",
+          "grace_from",
+          "grace_until"
         ],
         "title": "ContractLine",
         "type": "object"

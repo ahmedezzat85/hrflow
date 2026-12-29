@@ -1956,6 +1956,10 @@ export interface components {
             cover: components["schemas"]["Standing"];
             /** End Date */
             end_date: string | null;
+            /** Grace From */
+            grace_from: string | null;
+            /** Grace Until */
+            grace_until: string | null;
             /** Id */
             id: string;
             /** Product Id */

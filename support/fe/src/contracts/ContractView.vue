@@ -17,7 +17,7 @@ import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
-import { sameDecision, useGrace, type GraceCover } from "./grace";
+import { sameDecision, useGrace, type Given } from "./grace";
 import GraceDialog from "./GraceDialog.vue";
 import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
@@ -88,12 +88,13 @@ const graceDue = computed(() => {
 });
 const graceForm = ref<InstanceType<typeof GraceDialog> | null>(null);
 /** What was just given, line by line: other lines of the contract may end on another day and have none. */
-const graceDone = ref<{ until: string; lines: string[] } | null>(null);
+const graceDone = ref<string[] | null>(null);
 watch(() => route.params.id, () => (graceDone.value = null));
-function graceGiven(until: string, covers: GraceCover[]): void {
-  graceDone.value = { until: dateText(until, "long"),
-    lines: covers.map((cover) => `${cover.site_name} · ${cover.product_name}`) };
+function graceGiven(given: Given[]): void {
+  graceDone.value = given.map(({ cover, until }) => t("grace.doneClient",
+    { what: `${cover.site_name} · ${cover.product_name}`, date: dateText(until, "long") }));
 }
+const inGrace = computed(() => contract.value?.lines.some((line) => line.grace_until) ?? false);
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
 </script>
@@ -215,11 +216,11 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t("grace.done") }}
         </p>
         <p class="text-sm">
-          {{ t("grace.doneContract", { date: graceDone.until }) }}
+          {{ t(graceDone.length ? "grace.doneContract" : "grace.doneUnsaid") }}
         </p>
         <ul class="text-sm wrap-anywhere">
           <li
-            v-for="each in graceDone.lines"
+            v-for="each in graceDone"
             :key="each"
           >
             <bdi>{{ each }}</bdi>
@@ -269,8 +270,15 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         @unread="state = 'error'"
       />
 
+      <p
+        v-if="inGrace"
+        class="mt-4 text-sm font-semibold text-ink-strong"
+        data-testid="term-label"
+      >
+        {{ t("grace.termLabel") }}
+      </p>
       <CoverState
-        class="mt-4"
+        :class="inGrace ? 'mt-1' : 'mt-4'"
         :cover="contract.cover"
         banner
       />

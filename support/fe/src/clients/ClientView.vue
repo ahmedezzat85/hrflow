@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import { sameDecision, useGrace, type GraceCover } from "@/contracts/grace";
+import { sameDecision, useGrace, type Given } from "@/contracts/grace";
 import GraceDialog from "@/contracts/GraceDialog.vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
@@ -86,9 +86,9 @@ const graceByLine = computed(() => {
   return new Map(all.filter((one) => !one.given).map((one) => [one.line_id, sameDecision(one, all)]));
 });
 const graceForm = ref<InstanceType<typeof GraceDialog> | null>(null);
-function graceGiven(until: string, covers: GraceCover[]): void {
-  const what = covers.length === 1 ? covers[0]!.product_name : t("grace.lines", { count: String(covers.length) });
-  said.value = { title: t("grace.done"), text: t("grace.doneClient", { what, date: dateText(until) }) };
+function graceGiven(given: Given[]): void {
+  said.value = { title: t("grace.done"), text: given.length ? given.map(({ cover, until }) => t("grace.doneClient",
+    { what: `${cover.site_name} · ${cover.product_name}`, date: dateText(until) })).join(" ") : t("grace.doneUnsaid") };
 }
 // The free first year is staff's own step, not a manager's (CON-11).
 const mayStartFree = computed(() => mayActOnCover.value

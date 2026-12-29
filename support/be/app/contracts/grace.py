@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from platform_kit import context
 
@@ -129,6 +129,20 @@ def _ended_as_a_whole(db: Session, covers: Sequence[Entitlement]) -> dict[str, d
                            .join(Agreement, Agreement.id == AgreementLine.agreement_id)
                            .where(AgreementLine.id.in_({c.agreement_line_id for c in covers if c.agreement_line_id}),
                                   Agreement.end_scheduled_on.is_not(None))).all())
+
+
+def kept(db: Session, time_zones: dict[str, str]) -> dict[str, tuple[dt.date, dt.date]]:
+    """For a contract's page: the first and last day of the grace that counts, or will, for these agreement lines (each
+    with its site's time zone). Grace that is over, cancelled, waiting for a manager or replaced whole says nothing."""
+    source = aliased(Entitlement)
+    rows = db.execute(select(source.agreement_line_id, Entitlement).join(source, Entitlement.grace_for_id == source.id)
+                      .where(source.agreement_line_id.in_(time_zones), Entitlement.status == "active"))
+    found = {}
+    for line_id, grace in rows:
+        last = min(grace.end_date, grace.capped_on or dt.date.max)
+        if last >= max(grace.covered_from, today_in(time_zones[line_id])):
+            found[line_id] = (grace.covered_from, last)
+    return found
 
 
 def candidates(db: Session, client_id: str) -> list[Candidate]:

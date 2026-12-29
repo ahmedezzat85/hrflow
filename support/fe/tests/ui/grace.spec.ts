@@ -9,10 +9,11 @@ const CLIENT = "00000000-0000-4000-8000-000000000001";
 const ID = "00000000-0000-4000-8000-000000000501";
 const NAME = "A Very Long Made-up Name Of A Radiology Center That Does Not Fit On A Phone, East Branch";
 const LONG = "Example Enterprise Archive with Long-Term Image Storage and Teleradiology Add-on";
-const state = { state: "covered", note: null, on: null, days: null };
+const state = { state: "none", note: "ended", on: "2027-01-22", days: null };
 const line = (n: number) => ({
   id: `line-${n}`, site_id: "s1", site_name: "Main site", product_id: `p${n}`,
   product_name: `${LONG} ${n}`, start_date: "2026-01-23", end_date: "2027-01-22", amount: null, cover: state,
+  grace_from: null as string | null, grace_until: null as string | null,
 });
 const CONTRACT = {
   id: ID, number: "AGR-2026-0252", version: 3, status: "active", client_id: CLIENT, client_name: NAME,
@@ -36,7 +37,7 @@ async function serve(page: Page, covers: ReturnType<typeof cover>[], manager = t
   const session = sessionFor("officer");
   const permissions = manager ? [...new Set([...session.permissions, "contracts.cover.release"])]
     : session.permissions.filter((p) => p !== "contracts.cover.release");
-  const server = { covers, asked: 0, sent: [] as unknown[], reply: { status: 200, detail: "" } };
+  const server = { covers, asked: 0, sent: [] as unknown[], reply: { status: 200, detail: "" }, capped: null as string | null };
   await page.route("**/api/session", (r) => json(r, { ...session, permissions }));
   await page.route("**/api/grace**", (r) => {
     if (r.request().method() === "GET") {
@@ -45,7 +46,8 @@ async function serve(page: Page, covers: ReturnType<typeof cover>[], manager = t
     }
     server.sent.push(r.request().postDataJSON());
     if (server.reply.status !== 200) return json(r, { detail: server.reply.detail }, server.reply.status);
-    server.covers = server.covers.map((one) => ({ ...one, given }));
+    const { until } = r.request().postDataJSON() as { until: string };
+    server.covers = server.covers.map((one) => ({ ...one, given: { ...given, until: server.capped ?? until } }));
     return json(r, { longest_days: 30, covers: server.covers });
   });
   return server;
@@ -53,7 +55,14 @@ async function serve(page: Page, covers: ReturnType<typeof cover>[], manager = t
 
 async function contractPage(page: Page, covers = [cover(1), cover(2)], manager = true) {
   const server = await serve(page, covers, manager);
-  await page.route("**/api/agreements/*/page", (r) => json(r, CONTRACT));
+  // As the server says it: once given, each line's grace is on the page, and the term is as it was.
+  await page.route("**/api/agreements/*/page", (r) => {
+    const lines = CONTRACT.lines.map((one) => {
+      const until = (server.covers.find((c) => c.line_id === one.id)?.given as { until: string } | null)?.until ?? null;
+      return { ...one, grace_from: until && "2027-01-23", grace_until: until };
+    });
+    return json(r, { ...CONTRACT, lines });
+  });
   await page.route("**/api/agreements/*/files", (r) => json(r, { files: [] }));
   await page.route("**/api/agreements/*/release**", (r) =>
     json(r, { version: 3, started_before: true, waiting: [], request: null, kept: null }));
@@ -109,13 +118,38 @@ test("a manager gives grace to all the contract's covers, and must say why", asy
   await expect(dialog(page)).toBeHidden();
   expect(server.sent).toEqual([{ until: "2027-02-01", reason: "Renewal agreed",
     covers: [{ entitlement_id: "cover-1", version: 1 }, { entitlement_id: "cover-2", version: 1 }] }]);
-  await expect(page.getByRole("status")).toContainText("Covered until 1 February 2027, and grace cannot be given again for:");
-  await expect(page.getByRole("status")).toContainText(`Main site · ${LONG} 2`);
+  await expect(page.getByRole("status")).toContainText("It cannot be given again for:");
+  await expect(page.getByRole("status")).toContainText(`Main site · ${LONG} 2: covered until 1 February 2027.`);
   // Given once: the button now only says so.
   await button(page).click();
   await expect(page.getByTestId("grace-used")).toContainText("Hany Example gave grace on 27 December 2026.");
-  await expect(page.getByTestId("grace-used")).toContainText(`${LONG} 2: until 21 February 2027`);
+  await expect(page.getByTestId("grace-used")).toContainText(`${LONG} 2: until 1 February 2027`);
   await expect(save(page)).toHaveCount(0);
+});
+
+test("the days said are the server's, and each line keeps them after a reload", async ({ page }) => {
+  const server = await contractPage(page);
+  server.capped = "2027-01-28"; // a renewal had cut it
+  await button(page).click();
+  await form(page).getByRole("textbox", { name: "Why" }).fill("Renewal agreed");
+  await save(page).click();
+  await expect(page.getByRole("status")).toContainText(`${LONG} 1: covered until 28 January 2027.`);
+  await expect(page.getByTestId("contract-page")).not.toContainText("21 February 2027");
+  await page.reload();
+  await expect(page.getByTestId("term-label")).toContainText("Grace does not extend it");
+  await expect(page.getByTestId("line-grace")).toHaveCount(2);
+  await expect(page.getByTestId("line-grace").first()).toHaveText("Grace: covered from 23 January 2027 until 28 January 2027.");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/reload.png` });
+});
+
+test("cover the answer says nothing of is not claimed", async ({ page }) => {
+  const server = await contractPage(page);
+  server.capped = "2027-01-22"; // not one day of it counts
+  await button(page).click();
+  await form(page).getByRole("textbox", { name: "Why" }).fill("Renewal agreed");
+  await save(page).click();
+  await expect(page.getByRole("status")).toContainText("Look at each product's cover");
+  await expect(page.getByRole("status")).not.toContainText("covered until");
 });
 
 test("a refusal is said in the window, and it cannot be sent again", async ({ page }) => {

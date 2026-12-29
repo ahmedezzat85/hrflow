@@ -12,12 +12,12 @@ import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import { sent } from "./dealSteps";
-import type { GraceCover } from "./grace";
+import { givenIn, type ClientGrace, type Given, type GraceCover } from "./grace";
 
 const props = defineProps<{ clientName: string; longestDays: number }>();
 const days = ref(0); // as when opened: the page reads itself again behind the window
-/** `given`: saved, until that day. `tried`: something was sent, so what is on the page is read again. */
-const emit = defineEmits<{ given: [until: string, covers: GraceCover[]]; tried: [] }>();
+/** `given`: saved, with the days the server says now count. `tried`: something was sent, so what is on the page is read again. */
+const emit = defineEmits<{ given: [given: Given[]]; tried: [] }>();
 
 const REFUSED: Record<string, () => string> = {
   "grace already given": () => t("grace.refused.already_given"),
@@ -91,15 +91,19 @@ async function submit(): Promise<void> {
   const covers = seen.value;
   const day = until.value;
   busy.value = true;
+  let after: ClientGrace | undefined;
   const answer = await sent(api.POST("/api/grace", { body: {
     covers: covers.map(({ entitlement_id, version }) => ({ entitlement_id, version })), until: day, reason: why,
-  } }));
+  } }).then((reply) => {
+    after = reply.data;
+    return reply;
+  }));
   emit("tried"); // whatever the answer: the save may be stored all the same
   if (mine !== opening) return;
   busy.value = false;
   if ("ok" in answer) {
     dialog.value?.close();
-    emit("given", day, covers);
+    emit("given", givenIn(covers, after));
   } else if ("other" in answer) stopped.value = true;
   else if ("problem" in answer) problem.value = answer.problem;
   else {
