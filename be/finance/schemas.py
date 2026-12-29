@@ -2316,6 +2316,7 @@ class PayrollLineResponse(BaseModel):
     employee_name: Optional[str] = None
     department: Optional[str] = None
     compensation_type: Optional[str] = "internal_usd_cash"
+    payment_source: Optional[str] = None  # leg that pays the line: EXT | INT
     base_salary: Optional[float] = None
     deductions_total: Optional[float] = 0.0
     employer_cost_extra: Optional[float] = 0.0
