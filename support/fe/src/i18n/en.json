@@ -192,24 +192,30 @@
   "clients": {
     "title": "Clients",
     "text": "Find any client by name or phone.",
-    "addedLast": "Added last",
     "client": "Client",
-    "city": "City",
-    "added": "Added",
     "actions": "Actions",
     "view": "View",
     "viewLabel": "View {name}",
-    "emptyTitle": "No clients yet",
-    "emptyText": "Clients show here when they are added.",
-    "today": "Today {time}",
-    "yesterday": "Yesterday",
+    "emptyTitle": "No client has a contract or a deal yet",
+    "emptyText": "Other clients are found with the search box.",
     "new": "New client",
     "newText": "Only the name is needed",
     "newName": "Name",
     "newHint": "Name in English or Arabic",
     "oneOfThese": "Is it one of these?",
     "add": "Add client",
-    "notAdded": "Not added"
+    "notAdded": "Not added",
+    "withDeals": "With a contract or a proposed deal",
+    "stands": "Where it stands",
+    "mainContact": "Main contact",
+    "standing": {
+      "contract": "Contract",
+      "proposed": "Proposed deal",
+      "until": "{number} · until {date}",
+      "followUp": "Follow up on {date}"
+    },
+    "others": "Other clients are found with the search box.",
+    "firstShown": "The first {shown} of {total} are shown."
   },
   "client": {
     "title": "Client",

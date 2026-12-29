@@ -7,12 +7,13 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from platform_kit import context
 from platform_kit.logs import configure_logging
 
 from app.clients import reading
-from app.clients.models import ClientContact, ClientSite
+from app.clients.models import Client, ClientContact, ClientSite
 from app.service.models import StaffRef
 from tests.origins import TEST_ORIGIN
 from tests.test_clients_search import (NO_CLIENTS, NOW, OTHER, READER, _browser, _client, _signed_in, app,  # noqa: F401
@@ -80,21 +81,11 @@ def test_an_archived_client_says_who_archived_it_last(db, reader, staff):  # noq
     assert (page["archived_at"][:10], page["archived_by"]) == ("2027-01-06", "Other Example")
 
 
-def test_added_last_is_newest_first_without_archived_ones(db, reader):  # noqa: F811
-    assert _get(reader, "added-last") == []
-    for n in range(reading.ADDED_LAST + 2):
-        _client(db, f"Example {n}", city="Giza", created_at=NOW + dt.timedelta(days=n))
-    _client(db, "Example Old", created_at=NOW + dt.timedelta(days=99), archived_at=NOW)
-    found = _get(reader, "added-last")
-    assert [c["name"] for c in found] == [f"Example {n}" for n in range(7, 1, -1)]
-    assert set(found[0]) == {"id", "name", "name_ar", "city", "added_at", "added_by"}
-
-
 def test_names_come_from_the_staff_copy_and_are_left_out_without_one(db, reader, staff):  # noqa: F811
     _as(db, OTHER["public_id"], lambda: _client(db, "By Other"))
     _as(db, READER["public_id"], lambda: _client(db, "By Reader"))
-    assert {c["name"]: c["added_by"] for c in _get(reader, "added-last")} == {"By Other": "Other Example",
-                                                                              "By Reader": None}
+    assert {c.name: _get(reader, c.id)["added_by"] for c in db.query(Client)} == {"By Other": "Other Example",
+                                                                                 "By Reader": None}
 
 
 def test_reading_works_while_hrflow_is_stopped(db, app, reader):  # noqa: F811
@@ -104,7 +95,7 @@ def test_reading_works_while_hrflow_is_stopped(db, app, reader):  # noqa: F811
         raise AssertionError("HRFlow was asked")
 
     app.state.sign_in = dataclasses.replace(app.state.sign_in, hrflow=type("Stopped", (), {"__getattr__": stopped})())
-    assert _get(reader, client.id)["name"] == "Example" and len(_get(reader, "added-last")) == 1
+    assert _get(reader, client.id)["name"] == "Example"
     assert reader.post("/api/clients/search", json={"text": "example"}).json()["total"] == 1
     assert reader.post(f"/api/clients/{client.id}/opened").status_code == 204
 
@@ -112,7 +103,7 @@ def test_reading_works_while_hrflow_is_stopped(db, app, reader):  # noqa: F811
 def test_a_person_without_the_permission_is_refused(db, app, hrflow):  # noqa: F811
     client = _client(db, "Example")
     signed_out, refused = _browser(app), _signed_in(app, hrflow, NO_CLIENTS)
-    for path in ("added-last", client.id, str(uuid.uuid4())):
+    for path in (client.id, str(uuid.uuid4())):
         assert signed_out.get(f"/api/clients/{path}").status_code == 401
         answer = refused.get(f"/api/clients/{path}")
         assert (answer.status_code, answer.json()) == (403, {"detail": "no access"})
@@ -131,10 +122,9 @@ def test_logs_hold_ids_only(db, app, reader, monkeypatch):  # noqa: F811
     configure_logging("support", "DEBUG", stream)
     try:
         _get(reader, client.id)
-        _get(reader, "added-last")
-        monkeypatch.setattr(reading, "ADDED_LAST", -1)  # the database refuses the query
+        monkeypatch.setattr(reading, "_product_lines", lambda db, _id: db.execute(select(1).limit(-1)))  # refused
         failing = TestClient(app, base_url=TEST_ORIGIN, raise_server_exceptions=False, cookies=reader.cookies)
-        assert failing.get("/api/clients/added-last").status_code == 500
+        assert failing.get(f"/api/clients/{client.id}").status_code == 500
     finally:
         configure_logging("support")
     logged = stream.getvalue()

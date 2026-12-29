@@ -9,6 +9,7 @@
 The typed text is personal data: never log it, and never put it in an error or an address.
 """
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, Select, and_, case, func, literal, or_, select, union_all
@@ -116,6 +117,25 @@ def find_clients(db: Session, person_id: str, typed: str = "", include_archived:
                  [FoundClient(r.id, r.name, r.name_ar, r.city, r.phone, r.main_contact, r.archived,
                               r.moved_from if typed else None) for r in found],
                  bool(typed and found and found[0].rank == SAME))
+
+
+@dataclass(frozen=True)
+class ClientSummary:
+    id: str
+    name: str
+    name_ar: str | None
+    city: str | None
+    main_contact: str | None
+    order: str  # sorts by name
+
+
+def summaries(db: Session, ids: Iterable[str]) -> dict[str, ClientSummary]:
+    """Who these clients are, for a list made by another module. Archived ones are left out."""
+    main = and_(ClientContact.client_id == Client.id, ClientContact.is_main, ClientContact.archived_at.is_(None))
+    rows = db.execute(select(Client.id, Client.name, Client.name_ar, Client.city, ClientContact.name, Client.name_clean)
+                      .outerjoin(ClientContact, main)
+                      .where(Client.id.in_(set(ids)), Client.archived_at.is_(None)))
+    return {row[0]: ClientSummary(*row) for row in rows}
 
 
 def mark_opened(db: Session, person_id: str, client_id: str) -> bool:

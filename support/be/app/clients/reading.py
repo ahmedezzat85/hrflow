@@ -1,4 +1,4 @@
-"""What the screens read about clients (CLI-1b): one client with its sites, contacts and products, and those added last."""
+"""What the screens read about clients (CLI-1b): one client with its sites, contacts and products."""
 import datetime as dt
 from dataclasses import dataclass
 
@@ -9,18 +9,7 @@ from app.clients.models import Client, ClientContact, ClientProduct, ClientSite,
 from app.service.models import AuditLog
 from app.service.people import names_of
 
-ADDED_LAST = 6
 CLIENT = Client.__table__.fullname
-
-
-@dataclass(frozen=True)
-class AddedClient:
-    id: str
-    name: str
-    name_ar: str | None
-    city: str | None
-    added_at: dt.datetime
-    added_by: str | None  # a name, when we know it
 
 
 @dataclass(frozen=True)
@@ -94,16 +83,6 @@ class ClientPage:
     contacts: list[Contact]
     products: list[ProductLine]
     moved_to: MovedTo | None = None  # CON-12: this was a duplicate; everything is at that client now
-
-
-def added_last(db: Session) -> list[AddedClient]:
-    clients = db.scalars(select(Client).where(Client.archived_at.is_(None))
-                         .order_by(Client.created_at.desc(), Client.id).limit(ADDED_LAST)).all()
-    added = select(AuditLog.entity_id, AuditLog.actor_person_id).where(
-        AuditLog.entity == CLIENT, AuditLog.entity_id.in_([c.id for c in clients]), AuditLog.action == "insert")
-    by = {client_id: person_id for client_id, person_id in db.execute(added)}
-    names = names_of(db, by.values())
-    return [AddedClient(c.id, c.name, c.name_ar, c.city, c.created_at, names.get(by.get(c.id) or "")) for c in clients]
 
 
 def _archived_by(db: Session, client: Client) -> str | None:

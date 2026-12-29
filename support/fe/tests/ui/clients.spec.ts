@@ -35,7 +35,11 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 interface Seen { searches: string[]; opened: string[]; urls: string[] }
 
-async function answer(page: Page, options: { added?: unknown[]; permissions?: string[] } = {}): Promise<Seen> {
+const listed = (client: ReturnType<typeof row>, extra = {}) => ({ client_id: client.id, name: client.name,
+  name_ar: client.name_ar, city: client.city, main_contact: "Dr. Main Example", stands: "contract", number: "AGR-2026-0001",
+  until: null as string | null, follow_up_on: null as string | null, ...extra });
+
+async function answer(page: Page, options: { listed?: unknown[]; permissions?: string[] } = {}): Promise<Seen> {
   const seen: Seen = { searches: [], opened: [], urls: [] };
   const session = sessionFor("agent");
   page.on("request", (r) => seen.urls.push(r.url()));
@@ -44,18 +48,19 @@ async function answer(page: Page, options: { added?: unknown[]; permissions?: st
   await page.route("**/api/clients/**", (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/clients/", "");
     const known = PAGES.find((p) => p.id === path);
-    if (path === "added-last") {
-      return json(route, options.added ?? [
-        { ...CEDAR, added_at: "2027-01-05T08:12:00Z", added_by: "Omar Example" },
-        { ...LONG, added_at: "2027-01-04T08:12:00Z", added_by: null },
-        { ...OLIVE, added_at: "2026-12-24T08:12:00Z", added_by: "Omar Example" },
-      ]);
-    }
     if (path.endsWith("/opened")) {
       seen.opened.push(path.replace("/opened", ""));
       return route.fulfill({ status: 204 });
     }
     return known ? json(route, known) : json(route, { detail: "not found" }, 404);
+  });
+  await page.route("**/api/agreements/clients", (route) => {
+    const rows = options.listed ?? [
+      listed(CEDAR, { number: "AGR-2026-0298", until: "2027-06-30" }),
+      listed(LONG, { stands: "proposed", number: "AGR-2026-0326", follow_up_on: "2027-01-12" }),
+      listed(OLIVE, { main_contact: null, number: "AGR-2026-0303", until: null }),
+    ];
+    return json(route, { total: rows.length, rows });
   });
   await page.route("**/api/clients/search", (route) => {
     const { text } = route.request().postDataJSON() as { text: string };
@@ -274,32 +279,39 @@ test.describe("choosing a client in a form", () => {
 });
 
 test.describe("the Clients page of Contracts", () => {
-  test("the clients added last, until something is typed", async ({ page }) => {
+  test("the clients with a contract or a deal, until something is typed", async ({ page }) => {
     await answer(page);
     await page.goto("/contracts/clients");
     const rows = page.getByRole("row");
     await expect(rows).toHaveCount(4);
-    await expect(rows.nth(1)).toContainText(/Cedar Example Hospital.*Giza.*Today \d\d:12\s+· Omar Example/);
-    await expect(rows.nth(2)).toContainText(/Yesterday\s*View/); // who added it is not known: only the date
-    await expect(rows.nth(3)).toContainText("24 Dec 2026");
+    await expect(rows.nth(1)).toContainText(/Cedar Example Hospital.*Giza.*Contract.*AGR-2026-0298 · until 30 June 2027/s);
+    await expect(rows.nth(1)).toContainText("Dr. Main Example");
+    await expect(rows.nth(2)).toContainText(/Proposed deal\s*Follow up on 12 January 2027/);
+    await expect(rows.nth(3)).toContainText("AGR-2026-0303");
+    await expect(page.getByText("Other clients are found with the search box.")).toBeVisible();
     await expect(results(page)).toHaveText("");
     await field(page).fill("cedar");
-    await expect(page.getByText("Added last")).toHaveCount(0);
+    await expect(page.getByText("With a contract or a proposed deal")).toHaveCount(0);
     await field(page).fill("");
     await page.getByRole("link", { name: "View Olive Example Clinic" }).click();
     await expect(page).toHaveURL(new RegExp(`/contracts/clients/${OLIVE.id}$`));
   });
 
-  test("no clients yet, and a page that did not load", async ({ page }) => {
-    await answer(page, { added: [] });
+  test("none with a contract yet, a page that did not load, and no right to read contracts", async ({ page }) => {
+    await answer(page, { listed: [] });
     await page.goto("/contracts/clients");
-    await expect(page.locator("[data-state='empty']")).toContainText("No clients yet");
-    await page.route("**/api/clients/added-last", (route) => json(route, { detail: "x" }, 500));
+    await expect(page.locator("[data-state='empty']")).toContainText("No client has a contract or a deal yet");
+    const broken = (route: Route) => json(route, { detail: "x" }, 500);
+    await page.route("**/api/agreements/clients", broken);
     await page.reload();
     await expect(page.locator("[data-state='error']")).toBeVisible();
-    await page.unroute("**/api/clients/added-last");
+    await page.unroute("**/api/agreements/clients", broken);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.locator("[data-state='empty']")).toBeVisible();
+    await page.route("**/api/session", (r) => json(r, { ...sessionFor("agent"), permissions: ["contracts.client.read"] }));
+    await page.reload();
+    await expect(field(page)).toBeVisible();
+    await expect(page.locator("[data-state]")).toHaveCount(0);
   });
 });
 
@@ -390,7 +402,8 @@ test.describe("readable", () => {
         await useTheme(page, theme);
         await page.setViewportSize({ width, height: 900 });
         // Ids 1 to 5: every colour of the initials.
-        await answer(page, { added: [1, 2, 3, 4, 5].map((n) => ({ ...row(n, `Colour ${n} Example`), added_at: "2027-01-04T08:12:00Z", added_by: "Omar Example" })) });
+        await answer(page, { listed: [1, 2, 3, 4, 5].map((n) => listed(row(n, `Colour ${n} Example`),
+          { stands: n % 2 ? "contract" : "proposed", until: "2027-06-30", follow_up_on: "2027-01-12" })) });
         const problems: Record<string, string[]> = {};
         const check = async (name: string) => {
           expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width);

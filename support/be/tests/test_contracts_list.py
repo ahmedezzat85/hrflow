@@ -187,3 +187,34 @@ def test_only_active_contracts_are_judged_for_rows_not_shown(db, officer, client
     monkeypatch.setattr(cover, "judge", lambda *args: judged.append(args[0].product_id) or judge(*args))
     assert _search(officer, tab="proposed")["total"] == 1 and len(judged) == 1
     assert _search(officer)["total"] == 3 and len(judged) == 3  # the active one and the agreed one
+
+
+def test_the_clients_page_starts_with_those_with_a_contract_or_a_deal(db, app, hrflow, officer, client,  # noqa: F811
+                                                                      products):  # noqa: F811
+    """Who is on it: an agreed or active contract that has not ended, else a proposed deal. No one else."""
+    reads = _signed_in(app, hrflow, dict(LOOKER, public_id="5f0c1d2e-0000-4000-8000-00000000c1e2",
+                                         permissions=["contracts.agreement.read", "contracts.client.read"]))
+    second, third = _new_client(db, "Beta Sample"), _new_client(db, "Gamma Sample")
+    _new_client(db, "Cloud Only Sample")
+    product = products("A")
+    _activate(db, _contract(officer, client, product, end=-1, agreed=True))  # ended: the deal below shows
+    deal = _ok(_new(officer, client, follow_up_on="2027-01-12"))
+    _ok(_new(officer, client, follow_up_on="2027-02-12"))
+    _contract(officer, second, product, end=100, agreed=True)
+    longest = _contract(officer, second, products("B"), end=300, agreed=True)
+    _ok(_new(officer, second))  # a contract wins over a deal
+    _ok(_step(officer, _ok(_new(officer, third)), "lost", reason="Made-up reason"))
+
+    found = _ok(reads.get("/api/agreements/clients"))
+    assert found["total"] == 2
+    rows = {row["client_id"]: row for row in found["rows"]}
+    assert (rows[client.id]["stands"], rows[client.id]["number"], rows[client.id]["follow_up_on"]) == (
+        "proposed", deal["number"], "2027-01-12")
+    assert (rows[second.id]["stands"], rows[second.id]["number"], rows[second.id]["until"]) == (
+        "contract", longest["number"], str(TODAY + 300 * DAY))
+    assert [row["name"] for row in found["rows"]] == sorted(row["name"] for row in found["rows"])
+
+    for number, rights in enumerate((["contracts.client.read"], ["contracts.agreement.read"])):
+        half = _signed_in(app, hrflow, dict(LOOKER, public_id=f"5f0c1d2e-0000-4000-8000-00000000c1e{number}",
+                                            permissions=rights))
+        assert half.get("/api/agreements/clients").status_code == 403, rights

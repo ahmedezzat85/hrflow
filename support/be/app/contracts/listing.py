@@ -246,6 +246,51 @@ def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
     return Listed(counts, len(matching), _rows(db, judged_all, matching[:MOST_SHOWN]))
 
 
+@dataclass(frozen=True)
+class DealClient:
+    """A client with a contract or, without one, a proposed deal (the start of the Clients page)."""
+
+    client_id: str
+    name: str
+    name_ar: str | None
+    city: str | None
+    main_contact: str | None
+    stands: str  # "contract" or "proposed"
+    number: str
+    until: dt.date | None  # of a contract
+    follow_up_on: dt.date | None  # of a deal
+
+
+@dataclass(frozen=True)
+class DealClients:
+    total: int  # also those beyond MOST_SHOWN
+    rows: list[DealClient]
+
+
+def clients_with_deals(db: Session) -> DealClients:
+    """By name. A contract is one agreed or active and not ended: of several, the one that runs longest. A client with
+    none shows their proposed deal to follow up first."""
+    judged_all = _judged(db)
+    status = judged_all.status
+    contracts = [a for a in judged_all.agreements if status[a.id] in ("agreed", "active")]
+    lines = lines_shown(db, contracts)
+    chosen: dict[str, tuple[Agreement, dt.date | None]] = {}
+    for agreement in sorted(contracts, key=lambda a: (last_day(a, lines[a.id]) or dt.date.max, a.number)):
+        chosen[agreement.client_id] = (agreement, last_day(agreement, lines[agreement.id]))
+    deals = [a for a in judged_all.agreements if status[a.id] == "proposed"]
+    for agreement in sorted(deals, key=lambda a: (a.follow_up_on or dt.date.max, a.number)):
+        chosen.setdefault(agreement.client_id, (agreement, None))
+    who = clients.summaries(db, chosen)
+    rows = []
+    for client in sorted(who.values(), key=lambda c: (c.order, c.id))[:MOST_SHOWN]:
+        agreement, until = chosen[client.id]
+        proposed = agreement.status == "proposed"
+        rows.append(DealClient(client.id, client.name, client.name_ar, client.city, client.main_contact,
+                              "proposed" if proposed else "contract", agreement.number, until,
+                              agreement.follow_up_on if proposed else None))
+    return DealClients(len(who), rows)
+
+
 def _releasable(db: Session, agreements: list[Agreement], at: dt.datetime) -> set[str]:
     """Those of these contracts with waiting cover that has not ended at its site: what a release can still give. Asked
     of the cover itself, because the answer for a place can put an import's pending approval before a later period."""
