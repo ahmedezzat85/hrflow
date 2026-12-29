@@ -176,7 +176,8 @@ test("a file that cannot be read says why, and a choice out of date is asked aga
   await pick(page);
   await page.getByRole("radio", { name: /^New client/ }).check();
   await expect(page.getByRole("alert")).toContainText("your choices were reset");
-  expect(sent[3]?.choices).toEqual({});
+  // The message is shown before the next request is certain to have arrived here.
+  await expect.poll(() => sent[3]?.choices).toEqual({});
   await expect(page.getByRole("radio", { name: /^Use/ })).toBeChecked();
 });
 
