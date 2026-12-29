@@ -8,6 +8,8 @@ import type { GraceCover } from "@/contracts/grace";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
+import { useSession } from "@/shared/session";
+import SystemsPanel from "@/systems/SystemsPanel.vue";
 
 import ArchiveQuestion from "./ArchiveQuestion.vue";
 import type { ReleaseButton } from "./ClientReleases.vue";
@@ -135,6 +137,16 @@ function boughtLine(line: Line): string {
 }
 
 const form = ref<InstanceType<typeof ProductLineForm> | null>(null);
+
+// What is installed at a site (SYS-2a), for people of Support, in both apps.
+const session = useSession();
+const maySeeSystems = computed(() => session.person?.permissions.has("desk.ticket.read") ?? false);
+const systems = ref<InstanceType<typeof SystemsPanel> | null>(null);
+const siteOf = (siteId: string) => props.client.sites.find((site) => site.id === siteId);
+function openSystems(siteId: string): void {
+  const site = siteOf(siteId);
+  if (site) systems.value?.open({ id: site.id, name: site.name, city: site.city, clientName: props.client.name });
+}
 const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
 const addButton = (site: string) => `client-add-product-${site}`;
 let askedAt = "";
@@ -194,8 +206,27 @@ function askFor(line: Line): void {
           :id="`products-${block.site}`"
           class="card-title min-w-0 break-words font-head font-bold text-ink-strong"
         >
-          <bdi>{{ block.title }}</bdi>
+          <button
+            v-if="severalSites && maySeeSystems"
+            type="button"
+            class="link text-left"
+            :aria-label="t('systems.openLabel', { name: block.title })"
+            @click="openSystems(block.site)"
+          >
+            <bdi>{{ block.title }}</bdi>
+          </button>
+          <bdi v-else>{{ block.title }}</bdi>
         </component>
+        <!-- With one site the block is headed "Products it uses": the site's name stands beside it. -->
+        <button
+          v-if="!severalSites && maySeeSystems && siteOf(block.site)"
+          type="button"
+          class="link min-w-0 text-left wrap-anywhere"
+          :aria-label="t('systems.openLabel', { name: siteOf(block.site)!.name })"
+          @click="openSystems(block.site)"
+        >
+          <bdi>{{ siteOf(block.site)!.name }}</bdi>
+        </button>
       </div>
       <button
         v-if="mayChange"
@@ -358,6 +389,11 @@ function askFor(line: Line): void {
     :may-save-date="mayChange"
     @saved="freeStarted"
     @stale="$emit('stale')"
+  />
+  <SystemsPanel
+    v-if="maySeeSystems"
+    ref="systems"
+    @changed="$emit('stale')"
   />
   <ProductLineForm
     ref="form"

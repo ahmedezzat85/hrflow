@@ -41,3 +41,27 @@ def site_names(db: Session, site_ids: Collection[str]) -> dict[str, str]:
 def client_names(db: Session, client_ids: Collection[str | None]) -> dict[str, str]:
     wanted = {c for c in client_ids if c}
     return dict(db.execute(select(Client.id, Client.name).where(Client.id.in_(wanted))).all())
+
+
+@dataclass(frozen=True)
+class SiteAt:
+    """One site of a client, for a module that keeps records at it."""
+
+    id: str
+    client_id: str
+    time_zone: str
+    in_use: bool  # not archived, and not joined into another site
+
+
+def site_at(db: Session, site_id: str) -> SiteAt | None:
+    row = db.execute(select(ClientSite.id, ClientSite.client_id, ClientSite.time_zone, ClientSite.archived_at,
+                            ClientSite.merged_into_id).where(ClientSite.id == site_id)).first()
+    if row is None:
+        return None
+    return SiteAt(row.id, row.client_id, row.time_zone, row.archived_at is None and row.merged_into_id is None)
+
+
+def products_at(db: Session, site_id: str) -> set[str]:
+    """The products this site has a line in use for."""
+    return set(db.scalars(select(ClientProduct.product_id).where(ClientProduct.site_id == site_id,
+                                                                 ClientProduct.archived_at.is_(None))))
