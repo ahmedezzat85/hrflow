@@ -217,16 +217,25 @@ def test_a_line_of_a_joined_site_is_shown_at_the_site_that_counts(officer, db, c
 
 # ---- Renewing --------------------------------------------------------------------------------------------------------
 
-def _body(lines, **changed) -> dict:
-    return {"id": _id(), "agreed": True, "billed_to_id": None, "total": "900.00",
+BOOKED: dict[str, str] = {}  # by cover, the product line the form was last filled with
+
+
+def _body(browser, client, lines, **changed) -> dict:
+    """What the form sends: the client and product lines as `prepare` answers them, else as they are."""
+    answer = _prepare(browser, lines)
+    if answer.status_code == 200:
+        BOOKED.update({line["entitlement_id"]: line["client_product_id"] for line in answer.json()["lines"]})
+    return {"id": _id(), "client_id": client.id, "agreed": True, "billed_to_id": None, "total": "900.00",
             "end_date": str(TODAY + dt.timedelta(days=385)), "owner_id": OTHER["public_id"],
             "follow_up_on": str(TODAY), "lines": [{"entitlement_id": line["entitlement_id"], "version": line["version"],
-                                                   "agreement_version": line["agreement_version"]} for line in lines]
+                                                   "agreement_version": line["agreement_version"],
+                                                   "client_product_id": BOOKED.get(line["entitlement_id"], _id())}
+                                                  for line in lines]
             } | changed
 
 
 def _renew(browser, client, lines, **changed):  # noqa: F811
-    return browser.post(URL, json=_body(lines, billed_to_id=client.id) | changed)
+    return browser.post(URL, json=_body(browser, client, lines, billed_to_id=client.id) | changed)
 
 
 def _prepare(browser, lines):
@@ -288,7 +297,7 @@ def test_renewed_late_the_yearly_date_does_not_move(officer, client, db, running
 def test_a_line_is_renewed_once_until_that_renewal_is_lost(officer, client, running):  # noqa: F811
     running("A")
     seen = _lines(officer)
-    body = _body(seen, agreed=False, billed_to_id=client.id)
+    body = _body(officer, client, seen, agreed=False, billed_to_id=client.id)
     deal = _ok(officer.post(URL, json=body))
     assert _ok(officer.post(URL, json=body)) == deal  # the second press
     assert officer.post(URL, json=body | {"total": "1.00"}).status_code == 409
@@ -335,6 +344,7 @@ def test_what_cannot_be_renewed_saves_nothing(officer, client, db, running, prod
     line = _product_line(db, client, products("C"))
     _active(db, line, "cloud", start=START, end=TODAY)
     db.commit()
+    BOOKED.update({c.id: c.client_product_id for c in db.scalars(select(Entitlement))})  # the form refuses these
     assert _why(_renew(officer, client, _lines(officer, "cloud_free"))) == "cannot be renewed"
     [cover] = _covers(db, deal)
     cover.end_date -= dt.timedelta(days=5)
@@ -358,9 +368,11 @@ def test_a_renewal_deal_keeps_the_day_its_lines_start(officer, client, running):
              "end_date": deal["end_date"],
              "lines": [{"site_id": line["site_id"], "product_id": line["product_id"]} for line in deal["lines"]]}
     url = f"/api/agreements/{deal['id']}"
-    late = str(TODAY + dt.timedelta(days=22))
-    assert _why(officer.put(url, json=terms | {"start_date": late})) == "renewal starts are fixed"
-    _ok(officer.put(url, json=terms))
+    for typed in (-1, 22):  # whatever is typed: a deal of renewed lines starts with the earliest of them
+        saved = _ok(officer.put(url, json=terms | {"version": terms["version"],
+                                                   "start_date": str(TODAY + dt.timedelta(days=typed))}))
+        assert saved["start_date"] == deal["start_date"]
+        terms["version"] = saved["version"]
     assert _lines(officer)[0]["renewal"]["agreement_id"] == deal["id"]
 
 
@@ -385,6 +397,85 @@ def test_new_installations_are_taken_from_the_contract_that_ends_last(officer, c
     new = _ok(_renew(officer, client, _lines(officer)))
     db.expire_all()
     assert db.get(Agreement, new["id"]).includes_new_installations is last
+
+
+def test_a_client_moved_after_the_form_was_filled_saves_nothing(officer, manager, client, db,  # noqa: F811
+                                                                products):  # noqa: F811
+    # An ended free year has no contract, and a move does not change the cover: only what the form sends can tell.
+    _active(db, _product_line(db, client, products("A")), "free_first_year", start=START,
+            end=TODAY - dt.timedelta(days=5))
+    db.commit()
+    body = _body(officer, client, _lines(officer, "free_year"),
+                 billed_to_id=_new_client(db, "Payer (made-up)").id)
+    right = _new_client(db, "Right Example Hosp. (made-up)")
+    _ok(_move(manager, client, right, [(client.main_site, right.main_site)]))
+    before = _count(db, Agreement)
+    assert officer.post(URL, json=body).status_code == 409
+    assert officer.post(URL, json=body | {"client_id": right.id}).status_code == 409  # the old line
+    assert _count(db, Agreement) == before
+    _ok(officer.post(URL, json=_body(officer, right, _lines(officer, "free_year"), billed_to_id=right.id)))
+
+
+def test_a_free_year_that_ends_last_does_not_drop_the_contract_terms(officer, client, db, running,  # noqa: F811
+                                                                     products):  # noqa: F811
+    old = running("A", days=10)
+    policy = SlaPolicy(name="Made-up priority answers", is_default=False)
+    db.add(policy)
+    db.commit()
+    contract = db.get(Agreement, old["id"])
+    contract.sla_policy_id, contract.includes_new_installations = policy.id, True
+    _active(db, _product_line(db, client, products("C")), "free_first_year", start=START,
+            end=TODAY + dt.timedelta(days=30))
+    db.commit()
+    new = _ok(_renew(officer, client, _lines(officer) + _lines(officer, "free_year")))
+    db.expire_all()
+    saved = db.get(Agreement, new["id"])
+    assert (saved.sla_policy_id, saved.includes_new_installations) == (policy.id, True)
+
+
+def test_the_default_end_is_never_before_a_line_starts(officer, client, db, running, products):  # noqa: F811
+    [old] = _covers(db, running("A"))
+    old.start_date = old.covered_from = TODAY - dt.timedelta(days=600)
+    old.end_date = TODAY - dt.timedelta(days=350)  # a year from the day after ends in 15 days
+    _active(db, _product_line(db, client, products("C")), "free_first_year", start=START,
+            end=TODAY + dt.timedelta(days=30))
+    db.commit()
+    lines = _lines(officer) + _lines(officer, "free_year")
+    assert len(lines) == 2
+    found = _ok(_prepare(officer, lines))
+    latest = max(line["starts_on"] for line in found["lines"])
+    assert found["end_date"] == str(renewals._year_from(dt.date.fromisoformat(latest)))
+
+
+def test_a_second_press_is_matched_with_what_was_first_sent(officer, client, running):  # noqa: F811
+    running("A")
+    body = _body(officer, client, _lines(officer), agreed=False, billed_to_id=client.id)
+    deal = _ok(officer.post(URL, json=body))
+    other_version = [line | {"version": 777, "agreement_version": 777} for line in body["lines"]]
+    assert officer.post(URL, json=body | {"lines": other_version}).status_code == 409
+    edited = _ok(officer.put(f"/api/agreements/{deal['id']}", json={
+        "version": deal["version"], "owner_id": deal["owner_id"], "follow_up_on": deal["follow_up_on"],
+        "billed_to_id": client.id, "total": "950.00", "start_date": deal["start_date"], "end_date": deal["end_date"],
+        "lines": [{"site_id": line["site_id"], "product_id": line["product_id"]} for line in deal["lines"]]}))
+    assert _ok(officer.post(URL, json=body)) == edited
+    assert officer.post(URL, json=body | {"total": "950.00"}).status_code == 409
+
+
+def test_a_deal_whose_renewed_cover_was_shortened_is_saved_again_before_agreeing(officer, client, db,  # noqa: F811
+                                                                                 running):  # noqa: F811
+    old = running("A", days=20)
+    deal = _ok(_renew(officer, client, _lines(officer), agreed=False))
+    [cover] = _covers(db, old)
+    cover.end_date -= dt.timedelta(days=15)
+    db.commit()
+    assert _why(_step(officer, deal, "agree")) == "renewed cover changed"
+    saved = _ok(officer.put(f"/api/agreements/{deal['id']}", json={
+        "version": deal["version"], "owner_id": deal["owner_id"], "follow_up_on": deal["follow_up_on"],
+        "billed_to_id": client.id, "total": "900.00", "start_date": deal["start_date"], "end_date": deal["end_date"],
+        "lines": [{"site_id": line["site_id"], "product_id": line["product_id"]} for line in deal["lines"]]}))
+    assert saved["start_date"] == str(TODAY + dt.timedelta(days=6))
+    agreed = _ok(_step(officer, saved, "agree"))
+    assert [c.start_date for c in _covers(db, agreed)] == [TODAY + dt.timedelta(days=6)]
 
 
 @pytest.mark.parametrize("permissions", [[READ], [WRITE]])

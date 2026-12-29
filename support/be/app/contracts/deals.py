@@ -56,7 +56,7 @@ class Line:
     amount: Decimal | None = None
     bought: str = "not_set"  # with `distributor_id`: how it was bought, for a product the client does not have yet
     distributor_id: str | None = None
-    start_date: dt.date | None = None  # a renewed line: the day after what it renews; fixed once saved
+    start_date: dt.date | None = None  # a renewed line: the day after what it renews; never typed
     renews_entitlement_id: str | None = None
 
 
@@ -249,7 +249,7 @@ def _same(db: Session, agreement: Agreement, client_id: str, terms: Terms, agree
 
 
 def create(db: Session, agreement_id: str, client_id: str, terms: Terms, *, agreed: bool = False,
-           may_add_products: bool = True) -> Agreement:
+           may_add_products: bool = True, request: dict | None = None) -> Agreement:
     """A new deal, or with `agreed` a contract agreed at once. The browser makes the id, so a second press of Save finds
     what the first one saved."""
     lock_clients(db, client_id, terms.billed_to_id)
@@ -268,9 +268,9 @@ def create(db: Session, agreement_id: str, client_id: str, terms: Terms, *, agre
     db.flush()
     added = _set_lines(db, agreement, terms, amounts, may_add_products)
     if agreed:
-        _agree(db, agreement, added)  # one event: two of one save would have no order in the history
+        _agree(db, agreement, added, request)  # one event: two of one save would have no order in the history
     else:
-        record_event(db, "deal_saved", agreement, added=added)
+        record_event(db, "deal_saved", agreement, added=added, request=request)
     return agreement
 
 
@@ -299,13 +299,29 @@ def change(db: Session, agreement_id: str, version: int, terms: Terms, *, may_ad
     return agreement
 
 
+def _renewal_start(db: Session, entitlement_id: str) -> dt.date | None:
+    """The day after the renewed cover, as it is now. None: it was cancelled, and nothing follows it."""
+    old = db.get(Entitlement, entitlement_id, populate_existing=True)
+    if old.status == "cancelled" or old.end_date is None:
+        return None
+    return old.end_date + dt.timedelta(days=1)
+
+
 def _check_renewed(db: Session, agreement: Agreement) -> None:
-    """A renewed line keeps the day it starts, so the contract's dates must still hold it."""
-    starts = [line.start_date for line in _live_lines(db, agreement.id) if line.renews_entitlement_id]
+    """A renewed line starts the day after what it renews: saving the deal takes that day again. A deal of only such
+    lines starts with the earliest of them; with other lines, its dates must still hold them."""
+    lines = _live_lines(db, agreement.id)
+    renewed = [line for line in lines if line.renews_entitlement_id]
+    for line in renewed:
+        line.start_date = _renewal_start(db, line.renews_entitlement_id) or line.start_date
+    starts = [line.start_date for line in renewed]
+    if renewed and len(renewed) == len(lines):
+        agreement.start_date = min(starts)
     if starts and agreement.start_date and agreement.start_date > min(starts):
         raise Refused("renewal starts are fixed")
     if starts and agreement.end_date and agreement.end_date < max(starts):
         raise Refused("end before start")
+    db.flush()
 
 
 def follow_up(db: Session, agreement_id: str, version: int, owner_id: str, follow_up_on: dt.date) -> Agreement:
@@ -373,10 +389,14 @@ def _missing(agreement: Agreement, lines: list) -> tuple[str, ...]:
         ("billed_to", agreement.billed_to_id is None)) if is_missing)
 
 
-def _agree(db: Session, agreement: Agreement, added: dict[tuple[str, str], dict] | None = None) -> None:
+def _agree(db: Session, agreement: Agreement, added: dict[tuple[str, str], dict] | None = None,
+           request: dict | None = None) -> None:
     lines = lines_of(db, agreement.id)
     if missing := _missing(agreement, lines):
         raise Refused("not ready to agree", missing=missing)
+    if any(line.start_date != _renewal_start(db, line.renews_entitlement_id)
+           for line, _ in lines if line.renews_entitlement_id):
+        raise Refused("renewed cover changed")  # saving the deal again takes the new day
     joined = clients.cover_lines(db, [place.id for _, place in lines])  # where each line counts today
     if len({(at.counts_at, at.product_id) for at in joined.values()}) != len(lines):
         raise Refused("product twice")  # two lines of what has become one site
@@ -396,7 +416,7 @@ def _agree(db: Session, agreement: Agreement, added: dict[tuple[str, str], dict]
                                  created_by=context.current_actor().person_id))
     db.add_all(cover)
     db.flush()
-    record_event(db, "agreed", agreement, cover=cover, added=added)
+    record_event(db, "agreed", agreement, cover=cover, added=added, request=request)
 
 
 def agree(db: Session, agreement_id: str, version: int) -> Agreement:

@@ -35,7 +35,8 @@ from app.contracts import changes, deals, events
 from app.contracts.ending import EndingCover, ending_soon, without_archived
 from app.contracts.money import DEFAULT_CURRENCY
 from app.service.people import is_active_staff
-from app.contracts.models import Agreement, AgreementLine, Entitlement, SlaPolicy
+from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, SlaPolicy
+from app.service import audit
 
 LISTED_DAYS = 60
 MOST_SHOWN = 200
@@ -275,6 +276,7 @@ class Chosen:
 
     entitlement_id: str
     seen: Seen
+    client_product_id: str  # where `prepare` said it would be booked
     amount: Decimal | None = None
 
 
@@ -285,15 +287,23 @@ def _claim(db: Session, wanted: set[str]) -> None:
         raise AlreadyRenewed(taken)
 
 
+def _booked_on(db: Session, client_id: str, of: dict) -> dict[str, clients.CoverLine | None]:
+    """By cover: the client's line in use for that product at the site where the cover counts. A joined site's own line is
+    archived (CON-12), so this may be another line than the cover's. None: the product was removed."""
+    in_use = clients.cover_lines(db, clients.lines_in_use(db, client_id)).values()
+    at = {(line.site_id, line.product_id): line for line in in_use}
+    renewed = clients.cover_lines(db, [line_id for line_id, _ in of.values()])
+    return {cover_id: at.get((renewed[line_id].counts_at, renewed[line_id].product_id))
+            for cover_id, (line_id, _) in of.items()}
+
+
 def _renewable(db: Session, of: dict, at: dt.datetime) -> dict[str, EndingCover]:
     on_list = {e.entitlement_id: e for e in _listed(db, at)}
     if not of.keys() <= on_list.keys():
         raise deals.Refused("not on the list")
     if any(on_list[i].kind not in RENEWABLE for i in of):
         raise deals.Refused("cannot be renewed")
-    in_use = clients.cover_lines(db, clients.lines_in_use(db, on_list[next(iter(of))].client_id))
-    renewed = clients.cover_lines(db, [line_id for line_id, _ in of.values()]).values()
-    if not {(r.counts_at, r.product_id) for r in renewed} <= {(u.site_id, u.product_id) for u in in_use.values()}:
+    if None in _booked_on(db, on_list[next(iter(of))].client_id, of).values():
         raise deals.Refused("product removed")
     return {i: on_list[i] for i in of}
 
@@ -314,6 +324,7 @@ class PreparedLine:
     site_name: str
     product_name: str
     agreement_number: str | None
+    client_product_id: str  # the product line the renewal is booked on: sent back when saving
     ends_on: dt.date
     starts_on: dt.date
     amount: Decimal | None  # on the contract it ends with
@@ -343,9 +354,11 @@ def prepare(db: Session, entitlement_ids: Sequence[str]) -> Prepared:
     of_contract = _contracts_of(db, of)
     places = clients.places(db, [e.client_product_id for e in found])
     sites = clients.site_names(db, [e.site_id for e in found])
+    booked_on = _booked_on(db, client_id, of)
     lines = tuple(PreparedLine(
         e.entitlement_id, e.version, e.agreement_version, sites[e.site_id],
-        places[e.client_product_id].product_name, e.agreement_number, e.ends_on, e.ends_on + dt.timedelta(days=1),
+        places[e.client_product_id].product_name, e.agreement_number, booked_on[e.entitlement_id].id, e.ends_on,
+        e.ends_on + dt.timedelta(days=1),
         *of_contract.get(e.entitlement_id, (None, None))) for e in found)
     # The contract that ends last says who pays, who follows it, and the currency.
     last = next((e for e in reversed(found) if e.agreement_id), None)
@@ -359,35 +372,56 @@ def prepare(db: Session, entitlement_ids: Sequence[str]) -> Prepared:
             owner_id = None
     amounts = [line.amount for line in lines]
     comparable = None not in amounts and {line.currency for line in lines} == {currency}  # never added across
+    # A year from the first start; if that ends before another line starts, a year from the latest start.
+    end_date = _year_from(lines[0].starts_on)
+    if end_date < lines[-1].starts_on:
+        end_date = _year_from(lines[-1].starts_on)
     return Prepared(client_id, clients.client_names(db, [client_id])[client_id], currency,
                     sum(amounts, Decimal(0)) if comparable else None, billed_to_id, owner_id,
-                    _year_from(lines[0].starts_on), lines)
+                    end_date, lines)
 
 
-def renew(db: Session, agreement_id: str, chosen: Sequence[Chosen], terms: deals.Terms, *,
+def _request(client_id: str, chosen: Sequence[Chosen], terms: deals.Terms, agreed: bool) -> dict:
+    """What was sent, as it is kept on the event of the first save: a second press is known by it."""
+    def money(value: Decimal | None) -> str | None:
+        return None if value is None else format(value.normalize(), "f")
+
+    typed = {name: getattr(terms, name) for name in
+             ("owner_id", "follow_up_on", "billed_to_id", "currency", "pricing", "end_date")}
+    return audit.plain(typed | {
+        "client_id": client_id, "agreed": agreed, "total": money(terms.total),
+        "lines": sorted([c.entitlement_id, c.seen.version, c.seen.agreement_version, c.client_product_id,
+                         money(c.amount)] for c in chosen)})
+
+
+def _sent_already(db: Session, agreement_id: str, request: dict) -> Agreement | None:
+    """The contract this very request saved, however it was changed since. None: the id is free."""
+    saved = db.get(Agreement, agreement_id, populate_existing=True)
+    if saved is None:
+        return None
+    first = db.scalar(select(Event.detail).where(Event.agreement_id == agreement_id).order_by(Event.at).limit(1))
+    if saved.created_by != context.current_actor().person_id or (first or {}).get("request") != request:
+        raise deals.SavedOtherwise
+    return saved
+
+
+def renew(db: Session, agreement_id: str, client_id: str, chosen: Sequence[Chosen], terms: deals.Terms, *,
           agreed: bool = False) -> Agreement:
-    """A new contract, or deal, for these lines. `terms`: what the person typed, without start date and lines, which
-    come from what is renewed. The same sent again is saved once. A cover or contract changed since the person saw it
-    raises StaleDataError."""
+    """A new contract, or deal, for these lines. `client_id` and each line's product line are those the form was filled
+    for; `terms` is what the person typed, without start date and lines, which come from what is renewed. The same sent
+    again is saved once. Anything changed since the person saw it raises StaleDataError."""
+    request = _request(client_id, chosen, terms, agreed)
+    if saved := _sent_already(db, agreement_id, request):
+        return saved
+    deals.lock_clients(db, client_id, terms.billed_to_id)  # first: two renewals at once take turns, and no move runs
+    if saved := _sent_already(db, agreement_id, request):
+        return saved
     wanted = {c.entitlement_id for c in chosen}
-    client_id, of = _of(db, wanted)
-    deals.lock_clients(db, client_id, terms.billed_to_id)  # first: two renewals at once take turns
-    # Booked at the site that counts: a joined site's own line is archived (CON-12).
-    renewed = clients.cover_lines(db, [line_id for line_id, _ in of.values()])
-    at = {cover_id: renewed[line_id] for cover_id, (line_id, _) in of.items()}
-
-    def with_lines(starts: dict[str, dt.date]) -> deals.Terms:
-        lines = tuple(deals.Line(at[c.entitlement_id].counts_at, at[c.entitlement_id].product_id, c.amount,
-                                 start_date=starts[c.entitlement_id],
-                                 renews_entitlement_id=c.entitlement_id) for c in chosen)
-        return replace(terms, start_date=min(starts.values()), lines=lines)
-
-    if db.get(Agreement, agreement_id) is not None:  # a second press, or an id used for something else
-        starts = dict(db.execute(select(AgreementLine.renews_entitlement_id, AgreementLine.start_date).where(
-            AgreementLine.agreement_id == agreement_id, AgreementLine.state == "live")).all())
-        if set(starts) != wanted:
-            raise deals.SavedOtherwise
-        return deals.create(db, agreement_id, client_id, with_lines(starts), agreed=agreed, may_add_products=False)
+    now_of, of = _of(db, wanted)
+    booked_on = _booked_on(db, now_of, of)
+    if now_of != client_id or any(getattr(booked_on[c.entitlement_id], "id", None) != c.client_product_id
+                                  for c in chosen):
+        raise StaleDataError("the client or the product line is another one now")
 
     versions, covers = _locked(db, of)
     _claim(db, wanted)  # before the versions: the renewal that was first also moved them
@@ -395,13 +429,16 @@ def renew(db: Session, agreement_id: str, chosen: Sequence[Chosen], terms: deals
     found = _renewable(db, of, dt.datetime.now(dt.timezone.utc))
     for old_id, version in versions.items():
         changes.touch_agreement(db, old_id, version)
+    lines = tuple(deals.Line(booked_on[c.entitlement_id].site_id, booked_on[c.entitlement_id].product_id, c.amount,
+                             start_date=found[c.entitlement_id].ends_on + dt.timedelta(days=1),
+                             renews_entitlement_id=c.entitlement_id) for c in chosen)
     agreement = deals.create(db, agreement_id, client_id,
-                             with_lines({i: e.ends_on + dt.timedelta(days=1) for i, e in found.items()}),
-                             agreed=agreed, may_add_products=False)
-    # From the contract of the cover that ends last: whether new installations are included, and a special SLA policy
-    # unless that is archived.
-    last = max(found.values(), key=lambda e: (e.ends_on, e.entitlement_id))
-    if last.agreement_id:
+                             replace(terms, start_date=min(line.start_date for line in lines), lines=lines),
+                             agreed=agreed, may_add_products=False, request=request)
+    # From the contract that ends last (cover without one says nothing): whether new installations are included, and a
+    # special SLA policy unless that is archived.
+    ordered = sorted(found.values(), key=lambda e: (e.ends_on, e.entitlement_id))
+    if last := next((e for e in reversed(ordered) if e.agreement_id), None):
         agreement.includes_new_installations = db.scalar(
             select(Agreement.includes_new_installations).where(Agreement.id == last.agreement_id))
         policy_id = db.scalar(select(SlaPolicy.id).join(Agreement, Agreement.sla_policy_id == SlaPolicy.id)

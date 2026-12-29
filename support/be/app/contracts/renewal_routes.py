@@ -97,6 +97,7 @@ class NotRenewing(Storable):
 
 
 class ChosenLine(SeenLine):
+    client_product_id: str = Field(pattern=ID)  # as `prepare` answered it
     amount: str | None = Field(None, pattern=AMOUNT)
 
 
@@ -104,6 +105,7 @@ class NewRenewal(Storable):
     model_config = ConfigDict(extra="forbid")
 
     id: uuid.UUID  # made by the browser, one for each renewal it wants to add
+    client_id: str = Field(pattern=ID)  # as `prepare` answered it
     lines: list[ChosenLine] = Field(min_length=1, max_length=200)
     agreed: bool = False  # "Save as agreed"
     owner_id: str | None = Field(None, max_length=36)
@@ -124,6 +126,7 @@ class PreparedLine(BaseModel):
     site_name: str
     product_name: str
     agreement_number: str | None
+    client_product_id: str
     ends_on: dt.date
     starts_on: dt.date
     amount: Decimal | None
@@ -202,6 +205,7 @@ def prepare_renewal(request: Request, entitlement_id: list[str] = Query(min_leng
                     _who: SignedIn = Depends(WRITE)):
     """What the form of a renewal of these lines is filled with."""
     with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # one snapshot for all it says
         try:
             if any("\0" in cover_id for cover_id in entitlement_id):
                 raise renewals.UnknownCover
@@ -216,11 +220,11 @@ def prepare_renewal(request: Request, entitlement_id: list[str] = Query(min_leng
 
 @router.post("", response_model=Deal, responses=ANSWERS | {409: {"model": RenewalTaken}})
 def renew(new: NewRenewal, request: Request, _who: SignedIn = Depends(WRITE)):
-    """A new contract or deal for lines of the list. The same id again, with the same contents, answers with what was
-    saved."""
+    """A new contract or deal for lines of the list. The same id again, with the same contents, answers with what that
+    saved, as it is now."""
     agreement_id = str(new.id)
     chosen = [renewals.Chosen(line.entitlement_id, renewals.Seen(line.version, line.agreement_version),
-                              None if line.amount is None else Decimal(line.amount)) for line in new.lines]
+                              line.client_product_id, None if line.amount is None else Decimal(line.amount)) for line in new.lines]
     terms = deals.Terms(new.owner_id, new.follow_up_on, new.billed_to_id, new.currency, new.pricing,
                         None if new.total is None else Decimal(new.total), None, new.end_date, ())
 
@@ -228,7 +232,7 @@ def renew(new: NewRenewal, request: Request, _who: SignedIn = Depends(WRITE)):
         if any("\0" in c.entitlement_id for c in chosen) or "\0" in (new.owner_id or ""):
             raise renewals.UnknownCover
         try:
-            renewals.renew(db, agreement_id, chosen, terms, agreed=new.agreed)
+            renewals.renew(db, agreement_id, new.client_id, chosen, terms, agreed=new.agreed)
         except StaleDataError:  # here: `_save` would answer as if the new contract had been changed
             raise HTTPException(status_code=409, detail="changed meanwhile")
 

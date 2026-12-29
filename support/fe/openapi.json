@@ -595,6 +595,11 @@
             ],
             "title": "Amount"
           },
+          "client_product_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Client Product Id",
+            "type": "string"
+          },
           "entitlement_id": {
             "title": "Entitlement Id",
             "type": "string"
@@ -607,7 +612,8 @@
         "required": [
           "entitlement_id",
           "version",
-          "agreement_version"
+          "agreement_version",
+          "client_product_id"
         ],
         "title": "ChosenLine",
         "type": "object"
@@ -3477,6 +3483,11 @@
             ],
             "title": "Billed To Id"
           },
+          "client_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Client Id",
+            "type": "string"
+          },
           "currency": {
             "default": "EGP",
             "maxLength": 3,
@@ -3550,6 +3561,7 @@
         },
         "required": [
           "id",
+          "client_id",
           "lines",
           "end_date"
         ],
@@ -4045,6 +4057,10 @@
             ],
             "title": "Amount"
           },
+          "client_product_id": {
+            "title": "Client Product Id",
+            "type": "string"
+          },
           "currency": {
             "anyOf": [
               {
@@ -4090,6 +4106,7 @@
           "site_name",
           "product_name",
           "agreement_number",
+          "client_product_id",
           "ends_on",
           "starts_on",
           "amount",
@@ -8576,7 +8593,7 @@
         "summary": "Read Renewals"
       },
       "post": {
-        "description": "A new contract or deal for lines of the list. The same id again, with the same contents, answers with what was\nsaved.",
+        "description": "A new contract or deal for lines of the list. The same id again, with the same contents, answers with what that\nsaved, as it is now.",
         "operationId": "renew_api_renewals_post",
         "requestBody": {
           "content": {

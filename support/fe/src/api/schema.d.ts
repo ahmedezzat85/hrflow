@@ -1002,8 +1002,8 @@ export interface paths {
         put?: never;
         /**
          * Renew
-         * @description A new contract or deal for lines of the list. The same id again, with the same contents, answers with what was
-         *     saved.
+         * @description A new contract or deal for lines of the list. The same id again, with the same contents, answers with what that
+         *     saved, as it is now.
          */
         post: operations["renew_api_renewals_post"];
         delete?: never;
@@ -1454,6 +1454,8 @@ export interface components {
             agreement_version: number | null;
             /** Amount */
             amount?: string | null;
+            /** Client Product Id */
+            client_product_id: string;
             /** Entitlement Id */
             entitlement_id: string;
             /** Version */
@@ -2504,6 +2506,8 @@ export interface components {
             agreed: boolean;
             /** Billed To Id */
             billed_to_id?: string | null;
+            /** Client Id */
+            client_id: string;
             /**
              * Currency
              * @default EGP
@@ -2701,6 +2705,8 @@ export interface components {
             agreement_version: number | null;
             /** Amount */
             amount: string | null;
+            /** Client Product Id */
+            client_product_id: string;
             /** Currency */
             currency: string | null;
             /**
