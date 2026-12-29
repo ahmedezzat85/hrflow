@@ -23,7 +23,6 @@ from app.clients.sites import add_site, time_zones
 from app.clients.search import find_clients, ids_matching, mark_opened
 from app.clients.similar import find_similar, find_similar_names
 
-<<<<<<< HEAD
 __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient", "MoveSite",
            "NamedClient", "Place", "ProductRefused", "RecordChanged", "Seen", "UnknownClient", "archived_ids",
            "client_names", "clients_by_id", "clients_named", "cover_lines", "distributor_router", "find_clients",
