@@ -102,7 +102,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M6 | BIL-5 Reissue | S | 2 | Planned | | |
 | M6 | BIL-6 Daily check | M | 2 | Planned | | |
 | M6 | BIL-7 Match the payer | M | 2 | Planned | | |
-| M6 | BIL-8 Choose a customer quickly | S | 2 | Planned | | |
+| M6 | BIL-8 Choose a customer quickly | S | 2 | In review | | |
 | M7 | CLD-1 Cloud base | L | - | Planned | | |
 | M7 | CLD-2 Release pipeline | M | - | Planned | | |
 | M7 | CLD-3 Sign-in fixes 2 to 5 | L | - | Planned | | |

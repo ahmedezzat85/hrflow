@@ -437,6 +437,8 @@ class CustomerResponse(CustomerBase):
     is_active: bool
     created_at: Optional[datetime] = None
     receivables: List[CustomerReceivableItem] = Field(default_factory=list)
+    # Issue date of the latest issued invoice (drafts and voids do not count); orders the invoice form's picker (BIL-8)
+    last_invoiced_on: Optional[str] = None
 
     class Config:
         from_attributes = True

@@ -17,6 +17,7 @@ import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
+import NewContract from "./NewContract.vue";
 import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
 
@@ -27,16 +28,34 @@ const state = ref<"loading" | "ready" | "missing" | "error">("loading");
 const notice = ref<"agree" | "back" | null>(null);
 const stepForm = ref<InstanceType<typeof DealStep> | null>(null);
 const followUpForm = ref<InstanceType<typeof FollowUpForm> | null>(null);
+const dealForm = ref<InstanceType<typeof NewContract> | null>(null);
+const dealSaved = ref(false);
 const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
 const done = (step: Step) => (notice.value = step === "lost" ? null : step);
+// A proposed deal's products and price; the form reads the client, so it needs that right too.
+// The window stays when someone else moved the deal on meanwhile, so that its answer is seen.
+const mayFillDeals = computed(() => mayWrite.value && (session.person?.permissions.has("contracts.client.read") ?? false));
+const mayEditTerms = computed(() => mayFillDeals.value && contract.value?.status === "proposed");
+function editTerms(): void {
+  dealSaved.value = false;
+  notice.value = null;
+  if (contract.value) void dealForm.value?.openDeal(contract.value);
+}
+async function dealTried(saved: boolean): Promise<void> {
+  const now = await refresh();
+  if (!saved) return;
+  dealSaved.value = true;
+  if (!now) state.value = "error";
+}
 
 async function load(): Promise<void> {
   const mine = ++asked;
   const id = route.params.id as string;
   notice.value = null;
+  dealSaved.value = false;
   state.value = "loading";
   let data: ContractPage | undefined;
   let status = 0;
@@ -189,6 +208,13 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         </p>
       </div>
 
+      <div
+        v-if="dealSaved"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 font-semibold text-fv-area-green-ink"
+      >
+        {{ t("editDeal.saved") }}
+      </div>
       <ReleaseActions
         :key="`release-${contract.id}`"
         ref="release"
@@ -230,6 +256,8 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         :key="contract.id"
         class="mt-4"
         :contract="contract"
+        :editable="mayEditTerms"
+        @edit="editTerms"
       />
       <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <SignedFile
@@ -250,8 +278,16 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           ref="stepForm"
           :contract="contract"
           :refresh="refresh"
+          :may-fill="mayEditTerms"
           @done="done"
+          @fill="editTerms"
           @unread="state = 'error'"
+        />
+        <NewContract
+          v-if="mayFillDeals"
+          :key="`terms-${contract.id}`"
+          ref="dealForm"
+          @tried="dealTried"
         />
         <FollowUpForm
           :key="`follow-${contract.id}`"
