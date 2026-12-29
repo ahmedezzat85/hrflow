@@ -607,7 +607,7 @@ test.describe("the New client button", () => {
     await page.getByTestId("new-client").click();
     await page.keyboard.type(NEW);
     await expect(page.getByText("Is it one of these?")).toBeVisible();
-    expect(state.similarAsked.at(-1)).toMatchObject({ name: NEW });
+    await expect.poll(() => state.similarAsked.at(-1)).toMatchObject({ name: NEW }); // a pause while typing asks about half a name
     await expect(page.getByTestId("one-of-these")).toContainText("Archived");
     const held = gate();
     state.wait = held.wait;
