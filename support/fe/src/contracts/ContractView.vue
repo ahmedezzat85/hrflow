@@ -16,6 +16,7 @@ import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
+import EndActions from "./EndActions.vue";
 import FollowUpForm from "./FollowUpForm.vue";
 import NewContract from "./NewContract.vue";
 import ReleaseActions from "./ReleaseActions.vue";
@@ -34,6 +35,7 @@ const dealSaved = ref(false);
 const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
 const policyNow = ref(""); // the policy just chosen, said above the page
 const policyForm = ref<InstanceType<typeof PolicyDialog> | null>(null);
+const ending = ref<InstanceType<typeof EndActions> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
@@ -162,6 +164,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           </p>
         </div>
         <div class="flex flex-wrap justify-end gap-2 empty:hidden">
+          <button
+            v-if="ending?.action"
+            type="button"
+            class="btn btn-outline"
+            @click="ending.open()"
+          >
+            {{ ending.action.label }}
+          </button>
           <div
             v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
             class="flex flex-wrap gap-2"
@@ -230,6 +240,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
       >
         {{ t("editDeal.saved") }}
       </div>
+      <EndActions
+        :key="`end-${contract.id}`"
+        ref="ending"
+        class="mt-4"
+        :contract="contract"
+        :refresh="refresh"
+        @unread="state = 'error'"
+      />
       <ReleaseActions
         :key="`release-${contract.id}`"
         ref="release"

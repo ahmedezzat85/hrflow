@@ -174,6 +174,7 @@ class EndableLine(BaseModel):
     site_name: str
     product_name: str
     ends_on: dt.date
+    starts_on: dt.date | None
 
 
 class EndState(BaseModel):

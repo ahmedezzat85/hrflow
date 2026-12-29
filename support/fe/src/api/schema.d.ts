@@ -2440,6 +2440,8 @@ export interface components {
             product_name: string;
             /** Site Name */
             site_name: string;
+            /** Starts On */
+            starts_on: string | null;
         };
         /**
          * FirstContact
