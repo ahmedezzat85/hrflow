@@ -13,6 +13,7 @@ export type Rule = (perms: ReadonlySet<string>) => boolean;
 
 const has = (key: string): Rule => (p) => p.has(key);
 const anyOf = (...keys: string[]): Rule => (p) => keys.some((k) => p.has(k));
+const allOf = (...keys: string[]): Rule => (p) => keys.every((k) => p.has(k));
 const anyWith = (prefix: string): Rule => (p) => [...p].some((k) => k.startsWith(prefix));
 
 /** The whole app: the same rule as the backend's require_app ("any permission of the app"). */
@@ -86,7 +87,7 @@ export const MENUS: Record<AppId, MenuItem[]> = {
     { name: "contracts-renewals", path: "renewals", labelKey: "menu.renewals", icon: "renewals",
       rule: has("contracts.agreement.read") },
     { name: "contracts-waiting", path: "waiting", labelKey: "menu.toConfirm", icon: "clock",
-      rule: (p) => ["contracts.cover.release", "contracts.client.read", "contracts.agreement.read"].every((k) => p.has(k)) },
+      rule: allOf("contracts.cover.release", "contracts.client.read", "contracts.agreement.read") },
     { name: "contracts-billing", path: "billing", labelKey: "menu.billing", icon: "billing",
       rule: has("contracts.billing.request") },
     { name: "contracts-clients", path: "clients", labelKey: "menu.clients", icon: "clients",

@@ -225,14 +225,15 @@ def _app_links(permissions):
     ]
 
 
-# The menu of each app on the Support site, in order: (path, rule, primary). A rule is a tuple of keys (any of them)
-# or a key prefix ending in "." (any key with it). Kept equal to MENUS in support/fe/src/shared/nav.ts (SIGN-6b);
+# The menu of each app on the Support site, in order: (path, rule, primary). A rule is a tuple of keys (any of them),
+# a set of keys (all of them) or a key prefix ending in "." (any key with it). Kept equal to MENUS in support/fe/src/shared/nav.ts (SIGN-6b);
 # be/tests/test_home_apps.py reads that file and checks it.
 _APP_MENUS = {
     "contracts": (
         ("", "contracts.", False),
         ("contracts", ("contracts.agreement.read",), False),
         ("renewals", ("contracts.agreement.read",), False),
+        ("waiting", {"contracts.cover.release", "contracts.client.read", "contracts.agreement.read"}, False),
         ("billing", ("contracts.billing.request",), False),
         ("clients", ("contracts.client.read",), False),
         ("distributors", ("contracts.client.read",), False),
@@ -253,7 +254,9 @@ def _app_home_path(app, perms):
     """Where an app opens for this person, the rule of nav.ts appHome: the first menu page they may open (the main
     button only when it is the only one), so a person whose only key is desk.release.manage opens Settings."""
     def allowed(rule):
-        return any(p.startswith(rule) for p in perms) if isinstance(rule, str) else any(k in perms for k in rule)
+        if isinstance(rule, str):
+            return any(p.startswith(rule) for p in perms)
+        return rule <= perms if isinstance(rule, set) else any(k in perms for k in rule)
     items = [(path, primary) for path, rule, primary in _APP_MENUS[app] if allowed(rule)]
     first = next((path for path, primary in items if not primary), items[0][0] if items else "")
     return f"/{app}/{first}"
