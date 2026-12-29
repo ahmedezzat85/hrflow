@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, Select, and_, case, func, literal, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from platform_kit.names import clean_name
 
@@ -37,6 +37,7 @@ class FoundClient:
     phone: str | None
     main_contact: str | None
     archived: bool
+    moved_from: str | None = None  # CON-12: a duplicate of this name was moved here
 
 
 @dataclass(frozen=True)
@@ -80,7 +81,8 @@ def matches(typed: str) -> Select | None:
         return None
     found = union_all(*parts).subquery()
     # A moved duplicate (CON-12) is found as the client it was moved to.
-    return select(func.coalesce(Client.moved_to_id, Client.id).label("client_id"), found.c.rank).join(
+    return select(func.coalesce(Client.moved_to_id, Client.id).label("client_id"), found.c.rank,
+                  case((Client.moved_to_id.is_not(None), Client.id)).label("moved_id")).join(
         Client, Client.id == found.c.client_id)
 
 
@@ -96,8 +98,12 @@ def find_clients(db: Session, person_id: str, typed: str = "", include_archived:
         if hits is None:
             return Found(0, [])
         rows = hits.subquery()
-        best = select(rows.c.client_id, func.min(rows.c.rank).label("rank")).group_by(rows.c.client_id).subquery()
-        query = (query.add_columns(best.c.rank).join(best, best.c.client_id == Client.id).outerjoin(RecentClient, recent)
+        best = (select(rows.c.client_id, func.min(rows.c.rank).label("rank"), func.min(rows.c.moved_id).label("moved_id"))
+                .group_by(rows.c.client_id).subquery())
+        moved = aliased(Client)  # the duplicate that matched, to say that it was moved here
+        query = (query.add_columns(best.c.rank, moved.name.label("moved_from"))
+                 .join(best, best.c.client_id == Client.id).outerjoin(moved, moved.id == best.c.moved_id)
+                 .outerjoin(RecentClient, recent)
                  .order_by(best.c.rank, RecentClient.opened_at.desc().nulls_last(), Client.name_clean, Client.id)
                  .limit(MOST_FOUND))
     else:
@@ -106,7 +112,8 @@ def find_clients(db: Session, person_id: str, typed: str = "", include_archived:
         query = query.where(Client.archived_at.is_(None))
     found = db.execute(query).all()
     return Found(found[0].total if typed and found else len(found),
-                 [FoundClient(r.id, r.name, r.name_ar, r.city, r.phone, r.main_contact, r.archived) for r in found],
+                 [FoundClient(r.id, r.name, r.name_ar, r.city, r.phone, r.main_contact, r.archived,
+                              r.moved_from if typed else None) for r in found],
                  bool(typed and found and found[0].rank == SAME))
 
 

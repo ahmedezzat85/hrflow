@@ -89,7 +89,7 @@ def test_an_answer_holds_what_a_row_of_the_box_shows_and_no_more(db, reader):
                      contacts=[dict(name="Second Person", phone="0100 000 0003", email="second@example.test"),
                                dict(name="Main Person", phone="0100 000 0002", is_main=True)])
     row = {"id": client.id, "name": "Example Gate Hospital", "name_ar": "مستشفى البوابة", "city": "Tanta",
-           "phone": "+20 100 000 0001", "main_contact": "Main Person", "archived": False}
+           "phone": "+20 100 000 0001", "main_contact": "Main Person", "archived": False, "moved_from": None}
     for typed in ("example", "  GATE  hospital ", "Gate LLC", "البوابه", "Example-Hospital", "hosp exam"):
         assert _search(reader, typed) == {"total": 1, "clients": [row], "exact": False}, typed
     for typed in ("example clinic", "Road", "100-200", "Made-up", "Main Person", "second@", "-", "ـ"):

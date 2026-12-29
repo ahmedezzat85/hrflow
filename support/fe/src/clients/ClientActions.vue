@@ -1,16 +1,18 @@
 <script setup lang="ts">
 // What can be done with a client on its page: edit, archive, restore. Shown only to a person who may change clients (ClientView.vue).
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
+import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import ArchiveQuestion from "./ArchiveQuestion.vue";
 import { useAction } from "./change";
 import type { ClientPage } from "./client";
 import ClientEdit from "./ClientEdit.vue";
+import MoveClient from "./MoveClient.vue";
 
 const props = defineProps<{ client: ClientPage }>();
 const emit = defineEmits<{ changed: [client: ClientPage]; addSite: [] }>();
@@ -19,6 +21,11 @@ const BUTTON = "btn btn-outline";
 
 const edit = ref<InstanceType<typeof ClientEdit> | null>(null);
 const archive = ref<InstanceType<typeof ArchiveQuestion> | null>(null);
+// A manager's action (CON-12): it names contracts and cover, so it needs the right to read them too.
+const session = useSession();
+const mayMove = computed(() => ["contracts.agreement.read", "contracts.cover.release"]
+  .every((permission) => session.person?.permissions.has(permission)));
+const move = ref<InstanceType<typeof MoveClient> | null>(null);
 const { busy, problem, run } = useAction((client) => emit("changed", client));
 
 /** Archives or restores. */
@@ -70,6 +77,15 @@ function openArchive(): void {
         >
           {{ t("client.addSiteTitle") }}
         </button>
+        <!-- No phone layout is drawn for moving a duplicate. -->
+        <button
+          v-if="mayMove"
+          type="button"
+          :class="[BUTTON, 'max-sm:hidden']"
+          @click="move?.open()"
+        >
+          {{ t("move.open") }}
+        </button>
         <button
           type="button"
           :class="BUTTON"
@@ -89,6 +105,11 @@ function openArchive(): void {
       ref="edit"
       :client="client"
       @changed="$emit('changed', $event)"
+    />
+    <MoveClient
+      v-if="mayMove && !client.archived_at"
+      ref="move"
+      :client="client"
     />
     <ArchiveQuestion
       ref="archive"

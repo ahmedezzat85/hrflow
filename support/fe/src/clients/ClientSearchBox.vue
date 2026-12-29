@@ -284,6 +284,10 @@ onBeforeUnmount(() => {
                 :key="i"
               ><template v-if="i > 0"> · </template><bdi>{{ part }}</bdi></template>
             </span>
+            <span
+              v-if="client.moved_from"
+              class="block truncate text-sm text-ink-muted"
+            >{{ t("clientSearch.movedHere", { name: client.moved_from }) }}</span>
           </span>
           <kbd
             v-if="n === active"

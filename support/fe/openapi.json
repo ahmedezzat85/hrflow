@@ -936,6 +936,17 @@
             ],
             "title": "Main Contact"
           },
+          "moved_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved From"
+          },
           "name": {
             "title": "Name",
             "type": "string"

@@ -1546,6 +1546,8 @@ export interface components {
             id: string;
             /** Main Contact */
             main_contact: string | null;
+            /** Moved From */
+            moved_from?: string | null;
             /** Name */
             name: string;
             /** Name Ar */
