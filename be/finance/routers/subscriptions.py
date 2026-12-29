@@ -180,12 +180,14 @@ async def log_subscription_charge(
     amount: float = Form(..., description="Actual charge amount"),
     billing_date: str = Form(..., description="Charge date (YYYY-MM-DD)"),
     currency: str = Form("USD", description="Currency"),
-    create_bill: Optional[bool] = Form(False, description="Whether to generate/match a vendor bill"),
+    create_bill: Optional[bool] = Form(None, description="Whether to create a vendor bill; omitted = the subscription's own setting"),
     variance_reason: Optional[str] = Form(None, description="Explanation for price or usage variance"),
     note: Optional[str] = Form("", description="Charge notes or memo"),
     bank_account_id: Optional[int] = Form(None, description="Bank account paying the charge"),
+    expected_charge_id: Optional[int] = Form(None, description="The open expected charge this one settles"),
     file: Optional[UploadFile] = File(None, description="Receipt or invoice attachment"),
     current_user: dict = Depends(require_permission("finance.subscription.write")),
+    access: AccessContext = Depends(get_access_context),
     service: SubscriptionsService = Depends(get_subscriptions_service),
 ):
     """
@@ -197,13 +199,16 @@ async def log_subscription_charge(
         amount=amount,
         billing_date=billing_date,
         currency=currency,
-        create_bill=create_bill or False,
+        create_bill=create_bill,
         variance_reason=variance_reason,
         note=note or "",
         bank_account_id=bank_account_id,
+        expected_charge_id=expected_charge_id,
     )
     user_email = current_user.get("email") or current_user.get("name") or "system"
-    return await service.log_charge(charge_data, file=file, created_by=user_email)
+    from finance.services.bills_service import BillActor
+    actor = BillActor(email=access.email, is_super_admin=access.is_super_admin, permissions=frozenset(access.permissions))
+    return await service.log_charge(charge_data, file=file, created_by=user_email, actor=actor)
 
 
 @router.get("/attachments/{attachment_id}/download")
