@@ -198,13 +198,16 @@ def _fill(agreement: Agreement, terms: Terms, total: Decimal | None) -> None:
 
 
 def record_event(db: Session, kind: str, agreement: Agreement, note: str | None = None,
-                 cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None) -> None:
+                 cover: list[Entitlement] | None = None, added: dict[tuple[str, str], dict] | None = None,
+                 request: dict | None = None) -> None:
     """The facts of the contract as they are now, names included, for its history. `cover`: the rows this step made or
-    cancelled. `added`: see `_set_lines`."""
+    cancelled. `added`: see `_set_lines`. `request`: what was sent, where a second press is known by it (CON-4)."""
     held = {row.agreement_line_id: row.id for row in cover or ()}
     lines = [{"line_id": line.id, "entitlement_id": held.get(line.id), "site_id": place.site_id,
               "site_name": place.site_name, "product_id": place.product_id, "product_name": place.product_name,
               "amount": line.amount}
+             # A line with days of its own (added later, imported) says them; the others have the contract's.
+             | ({"start_date": line.start_date, "end_date": line.end_date} if line.start_date else {})
              for line, place in lines_of(db, agreement.id)]
     names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
     facts = {name: getattr(agreement, name) for name in
@@ -214,6 +217,7 @@ def record_event(db: Session, kind: str, agreement: Agreement, note: str | None 
               for (site_id, product_id), how in (added or {}).items()]
     events.record(db, kind, note=note, client_id=agreement.client_id, agreement_id=agreement.id,
                   detail=facts | ({"added": bought} if bought else {}) |
+                  ({"request": request} if request else {}) |
                   {"lines": lines, "client_name": names[agreement.client_id],
                                    "billed_to_name": names.get(agreement.billed_to_id)})
 

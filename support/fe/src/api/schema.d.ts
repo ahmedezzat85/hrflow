@@ -220,7 +220,7 @@ export interface paths {
         };
         /**
          * Suggest Line Price
-         * @description The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet.
+         * @description The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet, in `time_zone`.
          */
         get: operations["suggest_line_price_api_agreements__agreement_id__lines_suggestion_get"];
         put?: never;
@@ -1189,6 +1189,11 @@ export interface components {
             product_id: string;
             /** Site Id */
             site_id: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
         };
         /** AddedSite */
         AddedSite: {
@@ -3151,6 +3156,7 @@ export interface operations {
             query: {
                 product_id: string;
                 site_id?: string | null;
+                time_zone?: string | null;
                 end_date?: string | null;
             };
             header?: never;

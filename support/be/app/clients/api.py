@@ -2,7 +2,7 @@
 from app.clients.changing import UnknownClient
 from app.clients.cover_lines import CoverLine, cover_lines, lines_in_use
 from app.clients.distributor_routes import router as distributor_router
-from app.clients.guard import Line, set_guard, site_time_zones
+from app.clients.guard import Line, set_guard, site_time_zones, site_zone
 from app.clients.import_save import add_client as import_client
 from app.clients.import_save import add_product as import_product
 from app.clients.import_save import add_site as import_site
@@ -16,7 +16,7 @@ from app.clients.record_routes import router as record_router
 from app.clients.records import RecordChanged
 from app.clients.records import lock as lock_client
 from app.clients.routes import router
-from app.clients.sites import add_site
+from app.clients.sites import add_site, time_zones
 from app.clients.search import find_clients, ids_matching, mark_opened
 from app.clients.similar import find_similar, find_similar_names
 
@@ -27,4 +27,4 @@ __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "Na
            "mark_opened", "places", "product_router", "products_named",
            "record_router",
            "router", "seen_line", "set_guard", "set_installed_on",
-           "site_time_zones", "sites_of"]
+           "site_time_zones", "site_zone", "sites_of", "time_zones"]

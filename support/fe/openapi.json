@@ -28,6 +28,7 @@
         "type": "object"
       },
       "AddLines": {
+        "additionalProperties": false,
         "properties": {
           "lines": {
             "items": {
@@ -123,6 +124,7 @@
         "type": "object"
       },
       "AddedLine": {
+        "additionalProperties": false,
         "properties": {
           "amount": {
             "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
@@ -177,18 +179,25 @@
             "pattern": "^[0-9A-Za-z-]{1,36}$",
             "title": "Site Id",
             "type": "string"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "site_id",
           "product_id",
-          "amount"
+          "amount",
+          "starts_on"
         ],
         "title": "AddedLine",
         "type": "object"
       },
       "AddedSite": {
+        "additionalProperties": false,
         "properties": {
           "id": {
             "format": "uuid",
@@ -4988,7 +4997,7 @@
     },
     "/api/agreements/{agreement_id}/lines/suggestion": {
       "get": {
-        "description": "The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet.",
+        "description": "The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet, in `time_zone`.",
         "operationId": "suggest_line_price_api_agreements__agreement_id__lines_suggestion_get",
         "parameters": [
           {
@@ -5025,6 +5034,23 @@
                 }
               ],
               "title": "Site Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "time_zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time Zone"
             }
           },
           {

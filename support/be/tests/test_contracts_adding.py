@@ -10,7 +10,7 @@ from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import client, products, seller  # noqa: F401
-from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_clients_search import OTHER, _client, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contracts_deals import READ, WRITE, _count, _id, _new, _ok, _why, officer  # noqa: F401
 from tests.test_contracts_release import END, START, TODAY, _covers, _do, contract, manager  # noqa: F401
 
@@ -34,7 +34,8 @@ def running(manager, contract):  # noqa: F811
 
 
 def _line(client, product_id, **changed) -> dict:  # noqa: F811
-    return {"id": _id(), "site_id": client.main_site, "product_id": product_id, "amount": "300.00"} | changed
+    return {"id": _id(), "site_id": client.main_site, "product_id": product_id, "amount": "300.00",
+            "starts_on": str(TODAY)} | changed
 
 
 def _add(browser, deal, *lines, **body):
@@ -72,6 +73,8 @@ def test_an_added_line_waits_raises_the_total_and_changes_nothing_else(officer, 
     [new] = [c for c in _covers(db, deal) if c.id not in cover]
     assert (new.status, new.start_date, new.end_date, new.covered_from) == ("waiting", TODAY, END, None)
     said = db.scalar(select(Event).where(Event.kind == "lines_added"))
+    [told] = [row for row in said.detail["lines"] if row["entitlement_id"]]
+    assert (told["start_date"], told["end_date"]) == (str(TODAY), str(END))
     assert [row["entitlement_id"] for row in said.detail["lines"] if row["entitlement_id"]] == [new.id]
 
     assert _ok(_add(officer, deal, line)) == saved  # the second press
@@ -101,10 +104,10 @@ def test_dates_products_and_contracts_that_take_no_line(officer, db, client, pro
     assert len(_rows(db, deal)) == 1 and _agreement(db, deal).total == 1000
     not_running = contract("C")
     assert _why(_add(officer, not_running, _line(client, product_b))) == "wrong status"
-    site_date[0] = END + dt.timedelta(days=1)
-    assert _why(_add(officer, deal, _line(client, product_b))) == "date before the start"
+    site_date[0] = after = END + dt.timedelta(days=1)
+    assert _why(_add(officer, deal, _line(client, product_b, starts_on=str(after)))) == "date before the start"
     site_date[0] = END  # on the last day
-    _ok(_add(officer, deal, _line(client, product_b)))
+    _ok(_add(officer, deal, _line(client, product_b, starts_on=str(END))))
     assert _rows(db, deal)[1][2:4] == (END, END)
 
 
@@ -138,11 +141,12 @@ def test_the_price_offered_is_for_the_days_left(officer, client, products, runni
     def offered(**params):
         return officer.get(f"/api/agreements/{deal['id']}/lines/suggestion", params=params)
 
+    zone = {"time_zone": "Africa/Cairo"}
     answer = _ok(offered(product_id=other, site_id=client.main_site))
     assert answer == {"currency": "EGP", "starts_on": "2027-07-01", "ends_on": str(END), "days": 193, "amount": "600.00"}
-    assert _ok(offered(product_id=on_it))["amount"] == "600.00"  # a new site
-    assert _ok(offered(product_id=other, end_date="2027-07-01"))["amount"] is None  # rounds to nothing
-    assert _why(offered(product_id=other, end_date=str(END + dt.timedelta(days=1)))) == "date after the contract ends"
+    assert _ok(offered(product_id=on_it, **zone))["amount"] == "600.00"  # a new site
+    assert _ok(offered(product_id=other, end_date="2027-07-01", **zone))["amount"] is None  # rounds to nothing
+    assert _why(offered(product_id=other, end_date=str(END + dt.timedelta(days=1)), **zone)) == "date after the contract ends"
 
 
 def test_an_older_version_is_refused(officer, db, client, products, running):  # noqa: F811
@@ -150,6 +154,83 @@ def test_an_older_version_is_refused(officer, db, client, products, running):  #
     _ok(_add(officer, deal, _line(client, products("B"))))
     assert _add(officer, deal, _line(client, products("C"))).status_code == 409
     assert len(_rows(db, deal)) == 2
+
+
+def test_a_price_is_offered_only_for_a_site_of_this_client_or_a_planned_zone(officer, db, client,  # noqa: F811
+                                                                            products, running, monkeypatch):  # noqa: F811
+    deal, product = running(), products("B")
+    monkeypatch.setattr(adding, "today_in", lambda zone: TODAY + dt.timedelta(days=zone == "Asia/Tokyo"))
+
+    def offered(**params):
+        return officer.get(f"/api/agreements/{deal['id']}/lines/suggestion", params={"product_id": product} | params)
+
+    assert _ok(offered(time_zone="Asia/Tokyo"))["starts_on"] == str(TODAY + dt.timedelta(days=1))
+    for params in ({}, {"time_zone": "Mars/Base"}):
+        assert _why(offered(**params)) == "unknown time zone"
+    assert _why(offered(site_id=_id())) == "unknown site"
+    other = _client(db, "Another Example Hospital")
+    elsewhere = _id()
+    clients.add_site(db, other.id, elsewhere, name="Elsewhere", time_zone="Africa/Cairo", city="", address="", note="")
+    db.commit()
+    assert _why(offered(site_id=elsewhere)) == "unknown site"
+
+
+@pytest.mark.parametrize("change", ["site name", "site zone", "site left out", "buying", "amount", "end date",
+                                    "one row only", "a row more", "another person"])
+def test_only_the_very_same_save_again_is_a_second_press(officer, app, hrflow, db, client, products,  # noqa: F811
+                                                         running, change):  # noqa: F811
+    deal = running()
+    site = {"id": _id(), "name": "North annex", "time_zone": "Africa/Cairo"}
+    lines = [_line(client, products("B"), site_id=site["id"]), _line(client, products("C"))]
+    saved = _ok(_add(officer, deal, *lines, new_site=site))
+    assert _ok(_add(officer, deal, *lines[::-1], new_site=site)) == saved
+    browser, body = officer, {"new_site": site}
+    if change.startswith("site "):
+        body = {} if change == "site left out" else {"new_site": site | (
+            {"name": "South annex"} if change == "site name" else {"time_zone": "Asia/Tokyo"})}
+    elif change == "buying":
+        lines[0]["bought"] = "direct"
+    elif change == "amount":
+        lines[0]["amount"] = "301.00"
+    elif change == "end date":
+        lines[0]["end_date"] = str(END)
+    elif change == "one row only":
+        lines = lines[:1]
+    elif change == "a row more":
+        lines.append(_line(client, products("D")))
+    else:
+        browser = _signed_in(app, hrflow, dict(OTHER, permissions=[READ, WRITE, "contracts.client.write"]))
+    assert _add(browser, deal, *lines, **body).status_code == 409
+    assert len(_rows(db, deal)) == 3
+
+
+def test_what_cannot_be_saved_as_sent_is_refused(officer, db, client, products, running):  # noqa: F811
+    deal, one = running(), _id()
+    b, c = products("B"), products("C")
+    assert _why(_add(officer, deal, _line(client, b, id=one), _line(client, c, id=one))) == "line twice"
+    assert _add(officer, deal, _line(client, b, currency="EGP")).status_code == 422
+    assert _add(officer, deal, _line(client, b), currency="EGP").status_code == 422
+    taken = str(db.scalar(select(AgreementLine.id)))
+    assert _add(officer, deal, _line(client, b, id=taken)).status_code == 409  # the id of another line
+    assert len(_rows(db, deal)) == 1
+
+
+def test_an_id_taken_at_the_same_moment_is_a_conflict(officer, db, client, products, running,  # noqa: F811
+                                                      monkeypatch):
+    deal = running()
+    monkeypatch.setattr(adding, "_saved_before", lambda *_: False)  # it was not there when looked for
+    taken = str(db.scalar(select(AgreementLine.id)))
+    assert _add(officer, deal, _line(client, products("B"), id=taken)).status_code == 409
+    assert len(_rows(db, deal)) == 1
+
+
+def test_midnight_between_the_price_and_the_save_saves_nothing(officer, db, client, products,  # noqa: F811
+                                                              running, site_date):  # noqa: F811
+    deal, line = running(), _line(client, products("B"), end_date=str(TODAY))
+    site_date[0] = TODAY + dt.timedelta(days=1)
+    response = _add(officer, deal, line)
+    assert (response.status_code, response.json()) == (409, {"detail": "the day changed"})
+    assert len(_rows(db, deal)) == 1
 
 
 @pytest.mark.parametrize("when", ["right after the first look", "as the event is written"])

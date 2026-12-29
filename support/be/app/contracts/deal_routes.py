@@ -14,7 +14,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -110,22 +110,29 @@ class KeepWaiting(SeenVersion):
 
 
 class AddedLine(Storable):
+    model_config = ConfigDict(extra="forbid")  # nothing sent may be dropped silently, such as a currency
+
     id: uuid.UUID  # made by the browser, one for each line it wants to add
     site_id: str = Field(pattern=ID)
     product_id: str = Field(pattern=ID)
     amount: str = Field(pattern=AMOUNT)
+    starts_on: dt.date  # as the suggestion answered: another day by now saves nothing
     end_date: dt.date | None = None  # None: the day the contract ends
     bought: Literal["not_set", "direct", "distributor"] = "not_set"
     distributor_id: str | None = Field(None, pattern=ID)
 
 
 class AddedSite(Storable):
+    model_config = ConfigDict(extra="forbid")
+
     id: uuid.UUID
     name: str = Field(max_length=255)
     time_zone: str = Field(max_length=64)
 
 
 class AddLines(SeenVersion):
+    model_config = ConfigDict(extra="forbid")
+
     new_site: AddedSite | None = None
     lines: list[AddedLine] = Field(min_length=1, max_length=MOST_LINES)
 
@@ -457,14 +464,15 @@ def cancel_contract(agreement_id: str, new: CancelContract, request: Request, _w
 @router.get("/{agreement_id}/lines/suggestion", response_model=LineSuggestion,
             responses={422: {"model": DealRefused}}, dependencies=[Depends(READ)])
 def suggest_line_price(agreement_id: str, request: Request, product_id: str = Query(pattern=ID),
-                       site_id: str | None = Query(None, pattern=ID), end_date: dt.date | None = Query(None),
+                       site_id: str | None = Query(None, pattern=ID), time_zone: str | None = Query(None, max_length=64),
+                       end_date: dt.date | None = Query(None),
                        _who: SignedIn = Depends(WRITE)):
-    """The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet."""
+    """The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet, in `time_zone`."""
     with request.app.state.sessions() as db:
         try:
             if "\0" in agreement_id:
                 raise deals.UnknownAgreement
-            return asdict(adding.suggestion(db, agreement_id, product_id, site_id, end_date))
+            return asdict(adding.suggestion(db, agreement_id, product_id, site_id, time_zone, end_date))
         except deals.UnknownAgreement:
             raise HTTPException(status_code=404, detail="not found")
         except deals.Refused as refused:
@@ -474,7 +482,8 @@ def suggest_line_price(agreement_id: str, request: Request, product_id: str = Qu
 @router.post("/{agreement_id}/lines", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
 def add_lines(agreement_id: str, new: AddLines, request: Request, who: SignedIn = Depends(WRITE)):
     """The same line ids again, with the same contents, answer with the lines already added."""
-    lines = [adding.NewLine(str(line.id), line.site_id, line.product_id, Decimal(line.amount), line.end_date,
+    lines = [adding.NewLine(str(line.id), line.site_id, line.product_id, Decimal(line.amount), line.starts_on,
+                            line.end_date,
                             line.bought, line.distributor_id) for line in new.lines]
     site = new.new_site and adding.NewSite(str(new.new_site.id), new.new_site.name, new.new_site.time_zone)
     return _save(request, agreement_id, lambda db: adding.add_lines(
