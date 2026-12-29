@@ -66,13 +66,13 @@ defineExpose({ open, close });
         <div class="min-w-0 grow">
           <h2
             :id="`${id}-title`"
-            class="dialog-title"
+            class="dialog-title wrap-anywhere"
           >
             {{ title }}
           </h2>
           <p
             :id="`${id}-text`"
-            class="text-sm text-ink-muted"
+            class="text-sm text-ink-muted wrap-anywhere"
           >
             {{ text }}
           </p>

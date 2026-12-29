@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// One contract's page (CON-1c): its cover today, its terms, its lines by site and its history. It only shows.
+// One contract's page (CON-1c): its cover today, its terms, its lines by site and its history. A proposed deal is moved on from here,
+// and an agreed one moved back.
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
@@ -14,16 +15,25 @@ import { dateText, moneyText, periodText, STATUS_CHIP, type ContractPage, type S
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
+import DealStep, { type Step } from "./DealStep.vue";
+import FollowUpForm from "./FollowUpForm.vue";
 
 const route = useRoute();
 const session = useSession();
 const contract = ref<ContractPage | null>(null);
 const state = ref<"loading" | "ready" | "missing" | "error">("loading");
+const notice = ref<"agree" | "back" | null>(null);
+const stepForm = ref<InstanceType<typeof DealStep> | null>(null);
+const followUpForm = ref<InstanceType<typeof FollowUpForm> | null>(null);
 let asked = 0;
+
+const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
+const done = (step: Step) => (notice.value = step === "lost" ? null : step);
 
 async function load(): Promise<void> {
   const mine = ++asked;
   const id = route.params.id as string;
+  notice.value = null;
   state.value = "loading";
   let data: ContractPage | undefined;
   let status = 0;
@@ -37,6 +47,16 @@ async function load(): Promise<void> {
   if (mine !== asked) return;
   contract.value = data ?? null;
   state.value = data ? "ready" : status === 404 ? "missing" : "error";
+}
+/** The page as it is now, without clearing the screen: a window over it stays open. */
+async function refresh(): Promise<ContractPage | null> {
+  const mine = ++asked;
+  const id = route.params.id as string;
+  const { data } = await api.GET("/api/agreements/{agreement_id}/page", { params: { path: { agreement_id: id } } })
+    .catch(() => ({ data: undefined }));
+  if (mine !== asked || !data) return null;
+  contract.value = data;
+  return data;
 }
 watch(() => route.params.id, (id) => id && void load(), { immediate: true });
 
@@ -106,26 +126,80 @@ const facts = computed(() => {
         </RouterLink>
         <span aria-hidden="true"> › </span>{{ contract.number }}
       </nav>
-      <h2 class="flex flex-wrap items-center gap-x-2 text-xl wrap-anywhere">
-        <span class="max-md:hidden">{{ contract.number }}</span>
-        <span
-          class="max-md:hidden"
-          aria-hidden="true"
-        >·</span>
-        <RouterLink
-          v-if="clientLinks"
-          :to="{ name: 'contracts-client', params: { id: contract.client_id } }"
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="flex flex-wrap items-center gap-x-2 text-xl wrap-anywhere">
+            <span class="max-md:hidden">{{ contract.number }}</span>
+            <span
+              class="max-md:hidden"
+              aria-hidden="true"
+            >·</span>
+            <RouterLink
+              v-if="clientLinks"
+              :to="{ name: 'contracts-client', params: { id: contract.client_id } }"
+            >
+              <bdi>{{ contract.client_name }}</bdi>
+            </RouterLink>
+            <bdi v-else>{{ contract.client_name }}</bdi>
+            <span :class="['pill', STATUS_CHIP[contract.status as Status]]">
+              {{ t(`contractList.status.${contract.status as Status}`) }}
+            </span>
+          </h2>
+          <p class="text-ink-muted wrap-anywhere">
+            <span class="md:hidden">{{ contract.number }} · </span>{{ subtitle }}
+          </p>
+        </div>
+        <div
+          v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
+          class="flex flex-wrap gap-2"
+          data-testid="deal-actions"
         >
-          <bdi>{{ contract.client_name }}</bdi>
-        </RouterLink>
-        <bdi v-else>{{ contract.client_name }}</bdi>
-        <span :class="['pill', STATUS_CHIP[contract.status as Status]]">
-          {{ t(`contractList.status.${contract.status as Status}`) }}
-        </span>
-      </h2>
-      <p class="text-ink-muted wrap-anywhere">
-        <span class="md:hidden">{{ contract.number }} · </span>{{ subtitle }}
-      </p>
+          <template v-if="contract.status === 'proposed'">
+            <button
+              type="button"
+              class="btn btn-outline"
+              @click="stepForm?.open('lost')"
+            >
+              {{ t("dealStep.lost.button") }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              @click="followUpForm?.open()"
+            >
+              {{ t("dealStep.edit.title") }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-fill"
+              @click="stepForm?.open('agree')"
+            >
+              {{ t("dealStep.agree.button") }}
+            </button>
+          </template>
+          <button
+            v-else
+            type="button"
+            class="btn btn-outline"
+            @click="stepForm?.open('back')"
+          >
+            {{ t("dealStep.back.button") }}
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="notice"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink"
+      >
+        <p class="font-semibold">
+          {{ t(`dealStep.${notice}.done`) }}
+        </p>
+        <p class="text-sm">
+          {{ t(`dealStep.${notice}.doneText`) }}
+        </p>
+      </div>
 
       <CoverState
         class="mt-4"
@@ -164,6 +238,23 @@ const facts = computed(() => {
         class="mt-4"
         :history="contract.history"
       />
+      <template v-if="mayWrite">
+        <DealStep
+          :key="`step-${contract.id}`"
+          ref="stepForm"
+          :contract="contract"
+          :refresh="refresh"
+          @done="done"
+          @unread="state = 'error'"
+        />
+        <FollowUpForm
+          :key="`follow-${contract.id}`"
+          ref="followUpForm"
+          :contract="contract"
+          :refresh="refresh"
+          @unread="state = 'error'"
+        />
+      </template>
     </div>
   </div>
 </template>
