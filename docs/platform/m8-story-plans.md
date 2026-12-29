@@ -1,6 +1,6 @@
 # M8 story plans: installed systems
 
-**Status:** Draft of December 29, 2026, **waiting for the owner**. No M8 code is written. The decisions in section 1 are proposals, and the new mock-ups in section 5 are not approved. Coding starts after the owner accepts the M5 demo, approves what this page needs for the story (section 5) and gives the go-ahead.
+**Status:** Written December 29, 2026. The owner accepted the seven decisions in section 1 the same day (D-092). **The new mock-ups in section 5 are not approved yet.** No M8 code is written. Coding starts after the owner accepts the M5 demo, approves what this page needs for the story (section 5) and gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Service records for every site" and section 6), [implementation-plan.md](implementation-plan.md) (M8), [round 3 screens](mocks/round-3/README.md) (approved December 27, 2026).
 
 M8 is now **6 small stories**, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones".
@@ -27,11 +27,11 @@ A **system** is one installed copy of our software at a client's site: which ver
 
 **How this meets tickets (M9):** opening a ticket needs no version typed. The ticket shows what is recorded for the site (TKT-4), and an install or upgrade ticket records the new version before it can close (OPS-2).
 
-## 1. Decisions for the owner
+## 1. Decisions of the owner
 
-None of these is decided. Each has a proposal that the plan is written with; answer "yes" or say what instead.
+All accepted December 29, 2026 (D-092).
 
-| # | Question | Proposal | Used in |
+| # | Question | Decision | Used in |
 |---|---|---|---|
 | 1 | Which release is "current"? Sites with a lower one are "behind" | The highest version number, also when it is marked "known fault" or was released before a lower one | SYS-1, 3, 5a |
 | 2 | What may a version number look like? "Sorts correctly" needs a rule | Numbers and dots only, up to four parts (8, 8.1, 12.4.0.3). "SP1" or a build name goes into the note | SYS-1 |
@@ -41,7 +41,7 @@ None of these is decided. Each has a proposal that the plan is written with; ans
 | 6 | Before tickets exist, how does a person in Support Desk reach the list of sites? Its menu has no Clients item | A menu item "Sites" in Support Desk. M9 decides whether it stays | SYS-2b |
 | 7 | M6 and M8 at the same time: how many builders? | One for M6 and one for M8, so two in all, as today's rule says. One owner check at a time still holds | Section 2 |
 
-**This page changes the accepted plan** in two ways: building M6 and M8 together changes the order of D-081 (M3, M5, M6, M8, ...), and SYS-4 is dropped. Both need a line in the decision log when the owner accepts this page, with the next free number (D-090 is the latest today; the M6 plan may take one too).
+**This page changes the accepted plan** in two ways, both recorded in D-092: M8 may be built beside M6, not after it (D-081), and SYS-4 is dropped.
 
 ## 2. The small stories
 
@@ -60,7 +60,7 @@ None of these is decided. Each has a proposal that the plan is written with; ans
 
 | Rule | Why |
 |---|---|
-| **M6's base story and SYS-1a are never open at the same time.** Both add a Support migration. The one that is ready first is merged; the other then starts from `main` and takes the next number | `AGENTS.md`: two open pull requests never add a migration to the same service |
+| **M6's base story (BIL-1a) and SYS-1a are never open at the same time.** Both add a Support migration. The one that is ready first is merged; the other then starts from `main` and takes the next number | `AGENTS.md`: two open pull requests never add a migration to the same service |
 | Only SYS-1a adds a migration in M8. A later M8 or M6 migration in Support waits for the other to be merged | The same |
 | SYS-1a goes early. It is small and adds tables only, so it does not hold M6 up for long | Every other M8 story waits for it |
 | M8 changes nothing in HRFlow (`be/`, `fe/`) | M6's Finance screens cannot clash with M8 |

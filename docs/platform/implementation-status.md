@@ -113,7 +113,7 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M8 | SYS-1 Product versions | S | 3 | Planned | | |
 | M8 | SYS-2 Systems at a site | M | 3 | Planned | | |
 | M8 | SYS-3 Version history | M | 3 | Planned | | |
-| M8 | SYS-4 Connection details | S | 3 | Planned | | |
+| M8 | SYS-4 Connection details | - | - | Removed (D-092) | | |
 | M8 | SYS-5 Import and version report | M | 3 | Planned | | |
 | M8 | SYS-6 Site follow-ups | M | 3 | Planned | | |
 | M9 | TKT-1 Open a ticket | M | 4 | Planned | | |

@@ -898,3 +898,11 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** Instalments are not used now. A typed invoice number can be wrong. Payer matching and linking need real customers and invoices to be judged.
 - **Consequence:** Replaces the instalment rules of the architecture plan. Adds an exception to the rule that real data goes only where the go-live checklist has passed.
 - **Related References:** `docs/platform/m6-story-plans.md`, `docs/platform/architecture-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.
+
+### D-092 — A Smaller M8, Built Beside M6
+
+- **Status:** Accepted by the owner, December 29, 2026. Not implemented.
+- **Decision:** (1) M8 records released versions, what each site runs, its history and a list of sites. (2) Connection details (SYS-4) are removed: no TeamViewer or other access data is recorded. (3) Site follow-ups (SYS-6) and the import of current systems are later; the import is done before go-live. (4) Only installed software has systems; a subscription product has none. (5) M8 may be built beside M6, with one builder each. (6) The seven decisions in section 1 of the M8 story plans are accepted.
+- **Reason:** Remote sessions all use TeamViewer, whose details arrive by email. One installed application and one cloud service are sold, so the rest is not needed yet.
+- **Consequence:** Changes the order of D-081 for M8. The new M8 mock-ups still need approval.
+- **Related References:** `docs/platform/m8-story-plans.md`, `docs/platform/implementation-plan.md`, `docs/platform/architecture-plan.md`.
