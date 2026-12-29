@@ -20,6 +20,22 @@
 
           <!-- 1. Invoices Sub-View -->
           <div id="financeInvoicesContainer">
+            <!-- Payers of Contracts that wait for a customer (BIL-7). Put into the page only with the platform link on. -->
+            <template id="financeWaitingTemplate">
+            <div class="fv-waiting" id="financeWaitingPayers" style="display:none;">
+              <div class="fv-callout fv-callout--warn" role="status"><span class="fv-strong" id="financeWaitingCount"></span> No invoice exists until the payer is matched.</div>
+              <div class="fv-table-card">
+                <div class="fv-table-scroll">
+                  <table class="fv-table responsive-card-table sticky-actions" id="financeWaitingTable">
+                    <thead>
+                      <tr><th>Payer</th><th>Contract</th><th>Asked</th><th class="cell-money fv-num">Amount before tax</th><th class="col-actions"><span class="fv-sr-only">Actions</span></th></tr>
+                    </thead>
+                    <tbody id="financeWaitingTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            </template>
             <div class="fv-pills-row">
               <div class="fv-pills" id="financeInvoiceWorkQueueTabs" role="tablist" aria-label="Invoice status">
                 <button type="button" class="filter-tab fv-pill active" id="tabQueueAll" data-queue="all" role="tab" aria-selected="true" onclick="setInvoiceWorkQueue('all')">All <span class="fv-pill__count" id="badgeQueueAll">0</span></button>
@@ -35,6 +51,7 @@
               <label for="financeInvoiceOverdueOnly" class="fv-toggle">
                 <input type="checkbox" id="financeInvoiceOverdueOnly" onchange="onInvoiceOverdueOnlyChange(this.checked)"> Overdue only <span class="fv-toggle__count" id="financeInvoiceOverdueCount">0</span>
               </label>
+              <button type="button" class="btn btn-outline" id="financeMatchedPayersBtn" onclick="FinancePayers.openMatches()" style="display:none;">Matched payers</button>
             </div>
 
             <div class="fv-table-card">

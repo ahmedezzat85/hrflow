@@ -9,6 +9,7 @@ from sqlalchemy import func, or_
 from finance.models import CustomerDB, SalesInvoiceDB
 from finance import company_defaults as cd
 from finance import invoice_status as inv_status
+from finance.name_match import name_keys, number_key
 
 
 class CustomersRepository:
@@ -42,7 +43,7 @@ class CustomersRepository:
     def get_by_name(self, name: str) -> Optional[CustomerDB]:
         return self.db.query(CustomerDB).filter(CustomerDB.name.ilike(name.strip())).first()
 
-    def create(self, data: dict) -> CustomerDB:
+    def create(self, data: dict, commit: bool = True) -> CustomerDB:
         customer = CustomerDB(
             name=data["name"].strip(),
             legal_name=data.get("legal_name", "").strip() if data.get("legal_name") else None,
@@ -62,6 +63,9 @@ class CustomersRepository:
             is_active=bool(data.get("is_active", True)),
         )
         self.db.add(customer)
+        if not commit:  # the caller's transaction (payer matching, BIL-7)
+            self.db.flush()
+            return customer
         self.db.commit()
         self.db.refresh(customer)
         return customer
@@ -119,24 +123,9 @@ class CustomersRepository:
         contact_email: Optional[str] = None,
         exclude_id: Optional[int] = None,
     ) -> List[dict]:
-        import re
-
-        def _clean_str(v: Optional[str]) -> str:
-            if not v:
-                return ""
-            s = v.lower().strip()
-            for sfx in [r"\binc\b", r"\bllc\b", r"\bcorp\b", r"\bcorporation\b", r"\bltd\b", r"\blimited\b", r"\bco\b", r"\bpartners\b"]:
-                s = re.sub(sfx, "", s)
-            return re.sub(r"[^a-z0-9]", "", s)
-
-        def _clean_tax(v: Optional[str]) -> str:
-            if not v:
-                return ""
-            return re.sub(r"[^a-z0-9]", "", v.lower().strip())
-
-        norm_name = _clean_str(name)
-        norm_legal = _clean_str(legal_name)
-        norm_tax = _clean_tax(tax_id)
+        norm_name = name_keys(name)
+        norm_legal = name_keys(legal_name)
+        norm_tax = number_key(tax_id)
         norm_email = (contact_email or "").lower().strip()
 
         all_customers = self.db.query(CustomerDB).all()
@@ -147,15 +136,15 @@ class CustomersRepository:
             if exclude_id and c.id == exclude_id:
                 continue
 
-            c_name = _clean_str(c.name)
-            c_legal = _clean_str(c.legal_name)
-            c_tax = _clean_tax(c.tax_id)
+            c_name = name_keys(c.name)
+            c_legal = name_keys(c.legal_name)
+            c_tax = number_key(c.tax_id)
             c_email = (c.contact_email or "").lower().strip()
 
             matched_field = None
-            if norm_name and (norm_name == c_name or (c_legal and norm_name == c_legal)):
+            if norm_name & (c_name | c_legal):
                 matched_field = "name"
-            elif norm_legal and ((c_legal and norm_legal == c_legal) or norm_legal == c_name):
+            elif norm_legal & (c_legal | c_name):
                 matched_field = "legal_name"
             elif norm_tax and c_tax and norm_tax == c_tax:
                 matched_field = "tax_id"

@@ -22,6 +22,7 @@ export const FINANCE_API_ORDER = [
   'payroll-api.js',
   'statutory-api.js',
   'imports-api.js',
+  'billing-api.js',
 ];
 
 export function assembleFinanceApi() {

@@ -89,7 +89,7 @@ def handle_requested(session: Session, envelope) -> None:
     )
     session.add(row)
     session.flush()
-    if match is not None:
+    if match is not None and match.customer.is_active:  # a customer deactivated since waits for the accountant
         make_draft(session, row, match.customer)
     send_state(session, row, changed=True)
 

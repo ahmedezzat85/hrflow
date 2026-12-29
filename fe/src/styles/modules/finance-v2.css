@@ -1616,6 +1616,89 @@
   background: var(--warning-soft);
 }
 
+/* ---------- Payers of Contracts that wait for a customer, and the matching window (BIL-7) ---------- */
+.fv .fv-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.fv .fv-pick-head {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.fv .fv-sent {
+  display: grid;
+  grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+
+.fv .fv-sent dt {
+  color: var(--ink-muted);
+}
+
+.fv .fv-sent dd {
+  margin: 0;
+  color: var(--ink-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.fv .fv-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.fv .fv-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--fv-line);
+  border-radius: 11px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+
+.fv .fv-pick .fv-strong {
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+
+.fv .fv-pick:has(input:checked) {
+  border-color: var(--fv-h, var(--brand));
+  background: color-mix(in srgb, var(--fv-h, var(--brand)) var(--fv-tint-pct), transparent);
+}
+
+.fv .fv-pick:has(input:disabled) {
+  cursor: default;
+}
+
+.fv .fv-pick input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.fv .fv-pick__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .fv .fv-callout__actions {
   display: flex;
   gap: 8px;

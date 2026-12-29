@@ -100,6 +100,7 @@ function _updateInvoiceCounts(all) {
 async function loadFinanceInvoices() {
   const bar = document.getElementById("financeInvoicesLoadingBar");
   if (bar) bar.style.display = "block";
+  FinancePayers.load(); // payers of Contracts that wait (BIL-7); on its own, so a failure does not hide the invoices
 
   try {
     const cachedState = FinanceTable.getState("finance_invoices");

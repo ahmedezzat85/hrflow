@@ -1,0 +1,64 @@
+"""
+be/finance/routers/billing.py
+Billing requests from Contracts, as Finance handles them. Matching a payer (BIL-7):
+ - finance.invoice.read and finance.customer.read  (waiting requests, the matching window)
+ - finance.customer.write                          (match a payer, correct a match)
+Mounted only when PLATFORM_LINK_ENABLED is on (main.py, the link block); off, the routes do not exist.
+"""
+from typing import Optional
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, model_validator
+from sqlalchemy.orm import Session
+
+from core.permissions import require_permission
+from db import get_db
+from finance.schemas import CustomerCreate
+from finance.services import payer_matching
+
+router = APIRouter(
+    prefix="/api/finance/billing", tags=["Finance - Billing from Contracts"],
+    dependencies=[Depends(require_permission("finance.invoice.read")),
+                  Depends(require_permission("finance.customer.read"))],
+)
+
+
+class PayerMatchRequest(BaseModel):
+    customer_id: Optional[int] = None
+    new_customer: Optional[CustomerCreate] = None
+    expected_customer_id: Optional[int] = None  # the match the screen showed; None when it showed none
+
+    @model_validator(mode="after")
+    def one_choice(self):
+        if (self.customer_id is None) == (self.new_customer is None):
+            raise ValueError("Choose a customer or enter a new one.")
+        return self
+
+
+@router.get("/waiting")
+def waiting_requests(db: Session = Depends(get_db)):
+    return payer_matching.waiting(db)
+
+
+@router.get("/matches")
+def payer_matches(db: Session = Depends(get_db)):
+    return payer_matching.matches(db)
+
+
+@router.get("/requests/{request_id}/payer")
+def payer_of_request(request_id: int, db: Session = Depends(get_db)):
+    return payer_matching.payer_of(db, request_id)
+
+
+@router.post("/requests/{request_id}/match")
+def match_payer(
+    request_id: int,
+    payload: PayerMatchRequest,
+    current_user: dict = Depends(require_permission("finance.customer.write")),
+    db: Session = Depends(get_db),
+):
+    actor = current_user.get("email") or current_user.get("sub") or "user"
+    return payer_matching.match_payer(
+        db, request_id, actor=actor, customer_id=payload.customer_id, new_customer=payload.new_customer,
+        expected_customer_id=payload.expected_customer_id,
+    )

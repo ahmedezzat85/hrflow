@@ -96,7 +96,7 @@ class CustomersService:
         if float(rate) > 0 and not sp_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a salesperson to earn the commission rate")
 
-    def create_customer(self, payload: CustomerCreate) -> CustomerResponse:
+    def create_customer(self, payload: CustomerCreate, commit: bool = True) -> CustomerResponse:
         existing = self.repo.get_by_name(payload.name)
         if existing:
             raise HTTPException(
@@ -105,7 +105,7 @@ class CustomersService:
             )
         data = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
         self._validate_commission(data)
-        created = self.repo.create(data)
+        created = self.repo.create(data, commit=commit)
         return self.to_response(created)
 
     def update_customer(self, customer_id: int, payload: CustomerUpdate) -> CustomerResponse:
