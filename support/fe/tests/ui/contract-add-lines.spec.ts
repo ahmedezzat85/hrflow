@@ -79,9 +79,13 @@ test("a product is added with the suggested price, which can be changed", async 
   const { sent } = await open(page);
   await button(page).click();
   await expect(send(page)).toBeDisabled();
-  await dictation(page).check();
-  await window_(page).getByLabel(/^Price of/).fill("20,000");
-  await send(page).click();
+  // Each step waits, with its own short limit, for what the window should show: a hang then names its step.
+  await dictation(page).check({ timeout: 10_000 });
+  const price = window_(page).getByLabel(/^Price of/);
+  await expect(price).toHaveValue("23600.00");
+  await price.fill("20,000", { timeout: 5_000 });
+  await expect(send(page)).toBeEnabled();
+  await send(page).click({ timeout: 5_000 });
   await expect(window_(page)).toBeHidden();
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ version: 2, new_site: null, lines: [{ site_id: "site-1", product_id: "dictation",
