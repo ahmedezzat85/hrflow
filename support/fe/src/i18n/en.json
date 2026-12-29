@@ -663,6 +663,72 @@
     "openRight": "Open {name}",
     "noEnd": "from {start}, no end date"
   },
+  "dealStep": {
+    "notSaved": "Not saved",
+    "failed": "Something went wrong. Check the page and try again.",
+    "notAllowed": "You do not have access to do this.",
+    "statusChanged": "The status of this contract has changed. Close this window to see it.",
+    "lookAgain": "The page behind shows it as it is now. Check it, then press the button again.",
+    "ownerNeeded": "Choose the owner and the follow-up date.",
+    "ownerNotChoice": "That person cannot be chosen as owner.",
+    "ownersFailed": "The list of people could not be read. Close this window and try again.",
+    "next": "What happens next",
+    "close": "Close",
+    "agree": {
+      "title": "Mark as agreed?",
+      "notReady": "Not ready to agree",
+      "button": "Mark as agreed",
+      "products": "Products",
+      "price": "Price",
+      "dates": "Dates",
+      "billedTo": "Billed to",
+      "have": "there",
+      "lack": "missing",
+      "missing": {
+        "products": "Add at least one line",
+        "price": "A total, or a price per line",
+        "dates": "Start and end date",
+        "billedTo": "Who pays"
+      },
+      "beforeTax": "{total} before tax",
+      "heldOne": "The line is held for this contract.",
+      "held": "The {count} lines are held for this contract.",
+      "release": "It is not covered until a manager releases it.",
+      "fixed": "Lines and prices are then fixed.",
+      "atSite": "{product} at {site}",
+      "covered": "Already covered for these dates: {what}.",
+      "productTwice": "Two lines are the same product at one site. The deal must be changed before it can be agreed.",
+      "renewedChanged": "The cover this deal renews has changed. The deal must be saved again before it can be agreed.",
+      "done": "Marked as agreed",
+      "doneText": "Next: a manager releases it when cover should start."
+    },
+    "lost": {
+      "title": "Mark as lost?",
+      "button": "Mark as lost",
+      "why": "Why was it lost?",
+      "hint": "Do not write patient information.",
+      "needed": "Write why it was lost.",
+      "closes": "The deal closes and nothing is covered.",
+      "final": "It cannot be reopened. You can make a new contract."
+    },
+    "back": {
+      "title": "Back to proposed?",
+      "button": "Back to proposed",
+      "why": "Use this to correct a mistake. It is possible while no cover has started.",
+      "freedOne": "The held line is freed.",
+      "freed": "The {count} held lines are freed.",
+      "change": "It is a deal again, and can be agreed or lost.",
+      "history": "The history keeps this step with your name.",
+      "started": "Cover has started, so it cannot go back to proposed.",
+      "billed": "It is already invoiced or paid, so it cannot go back to proposed.",
+      "done": "Back to proposed",
+      "doneText": "It is a deal again."
+    },
+    "edit": {
+      "title": "Edit deal",
+      "button": "Save"
+    }
+  },
   "contractPage": {
     "trail": "Breadcrumb",
     "dates": "{start} to {end}",
