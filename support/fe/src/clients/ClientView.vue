@@ -76,6 +76,8 @@ const filter = ref<CoverFilter>("all");
 const { cover, lines: coverLines, state: coverState, read: readCover } = useCover(client, readAgain, () => {
   filter.value = "all"; // a changed line is never left hidden behind a tab
 });
+// Cover is given and ended in the Contracts app only, and never for an archived client.
+const mayActOnCover = computed(() => route.name === "contracts-client" && !client.value?.archived_at);
 // Grace (CON-5a): a manager, in the Contracts app. Read again with the cover.
 const grace = useGrace(() => (mayActOnCover.value && cover.value && client.value
   ? { client: client.value.id, stamp: JSON.stringify(cover.value.of) } : null));
@@ -88,8 +90,6 @@ function graceGiven(until: string, covers: GraceCover[]): void {
   const what = covers.length === 1 ? covers[0]!.product_name : t("grace.lines", { count: String(covers.length) });
   said.value = { title: t("grace.done"), text: t("grace.doneClient", { what, date: dateText(until) }) };
 }
-// Cover is given and ended in the Contracts app only, and never for an archived client.
-const mayActOnCover = computed(() => route.name === "contracts-client" && !client.value?.archived_at);
 const toConfirm = computed(() => cover.value?.lines.some((line) => line.result === "to_confirm") ?? false);
 const mainContact = computed(() => client.value?.contacts.find((c) => c.is_main)?.name);
 // The label stays outside the name, so that an Arabic name keeps its own direction.
