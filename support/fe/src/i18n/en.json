@@ -721,5 +721,49 @@
       "cover_ran_out": "Cover ended",
       "other": "Changed"
     }
+  },
+  "newContract": {
+    "title": "New contract",
+    "step": "Step {step} of 5",
+    "steps": "Steps",
+    "stepName": {
+      "client": "Client",
+      "products": "Sites and products",
+      "prices": "Prices",
+      "dates": "Dates",
+      "check": "Check"
+    },
+    "who": "Who is the contract with?",
+    "needClient": "Choose the client.",
+    "needDistributor": "Choose the distributor.",
+    "what": "What is covered?",
+    "checked": "Each tick is one line of cover. Checked for {start} to {end}.",
+    "noProducts": "This client has no products yet. What you tick is added to the client when you save.",
+    "noProductsReadOnly": "This client has no products yet, and you may not add them. You can save a deal without products.",
+    "usedHere": "Used here",
+    "through": "Bought through {name}",
+    "newHere": "Added to the client when you save",
+    "covered": "Already covered: {what} until {date}",
+    "coveredNoEnd": "Already covered: {what}, no end date",
+    "kind": {
+      "annual": "contract",
+      "free_first_year": "free first year",
+      "cloud": "cloud subscription",
+      "free": "free cover",
+      "grace": "grace",
+      "other": "other cover"
+    },
+    "addProduct": "Add another product at {site}",
+    "addSite": "Add a site",
+    "boughtFor": "For the new products you tick.",
+    "chooseDistributor": "Choose the distributor",
+    "changeDistributor": "Change",
+    "ticked": "{count} lines of cover ticked.",
+    "oneTicked": "1 line of cover ticked.",
+    "withoutProducts": "You can save it as a deal without products.",
+    "back": "Back",
+    "cancel": "Cancel",
+    "nextProducts": "Next: sites and products",
+    "nextPrices": "Next: prices"
   }
 }
