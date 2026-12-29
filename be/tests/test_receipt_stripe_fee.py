@@ -210,11 +210,11 @@ def test_accountant_sheet_shows_the_fee_once_as_a_bank_fee(app_client, admin_coo
 def test_accountant_sheet_drops_a_corrected_fee_and_keeps_an_equal_one(app_client, admin_cookies):
     acc, inv = _setup(app_client, admin_cookies, amount=2000.0)
     wrong = _stripe(app_client, admin_cookies, inv, acc).json()["id"]
-    assert _stripe(app_client, admin_cookies, inv, acc, amount=900.0, date="2025-03-11").status_code == 201  # same fee
+    assert _stripe(app_client, admin_cookies, inv, acc, date="2025-03-11").status_code == 201   # an equal receipt
     assert _reverse(app_client, admin_cookies, inv["id"], wrong, reversal_date="2025-03-12").status_code == 200
     lines = _sheet_lines(acc)
     assert [(ln.date, ln.usd_out) for ln in _fee_lines(lines)] == [("2025-03-11", 29.3)]
-    assert [(ln.date, ln.usd_in) for ln in lines if ln.usd_in] == [("2025-03-11", 900.0)]
+    assert [(ln.date, ln.usd_in) for ln in lines if ln.usd_in] == [("2025-03-11", 1000.0)]
 
 
 def test_accountant_sheet_keeps_both_sides_of_a_refund(app_client, admin_cookies):
@@ -224,3 +224,25 @@ def test_accountant_sheet_keeps_both_sides_of_a_refund(app_client, admin_cookies
     fees = _fee_lines(_sheet_lines(acc))
     assert [(ln.date, ln.usd_in, ln.usd_out) for ln in fees] == [(DATE, 0.0, 29.3), ("2025-03-12", 29.3, 0.0)]
     assert fees[1].category == "" and fees[1].description.startswith("رد ")
+
+
+def test_accountant_sheet_pairs_each_reversal_with_its_own_equal_receipt(app_client, admin_cookies):
+    acc, inv = _setup(app_client, admin_cookies, amount=2000.0)
+    first = _stripe(app_client, admin_cookies, inv, acc).json()["id"]
+    second = _stripe(app_client, admin_cookies, inv, acc, date="2025-04-11").json()["id"]
+    # the older one is refunded, then the newer one corrected: matching by figures dropped the refund's receipt
+    assert _reverse(app_client, admin_cookies, inv["id"], first, reversal_date="2025-05-12", kind="refund").status_code == 200
+    assert _reverse(app_client, admin_cookies, inv["id"], second, reversal_date="2025-05-13").status_code == 200
+    lines = _sheet_lines(acc)
+    assert [(ln.date, ln.usd_in, ln.usd_out) for ln in lines] == [
+        (DATE, 1000.0, 0.0), (DATE, 0.0, 29.3), ("2025-05-12", 0.0, 1000.0), ("2025-05-12", 29.3, 0.0)]
+
+
+def test_accountant_sheet_still_matches_a_reversal_that_names_no_receipt(app_client, admin_cookies):
+    acc, inv = _setup(app_client, admin_cookies)
+    pid = receipt(app_client, admin_cookies, inv["id"], acc, 1000.0, date=DATE).json()["id"]
+    assert _reverse(app_client, admin_cookies, inv["id"], pid, reversal_date="2025-03-12").status_code == 200
+    with get_db_context() as db:
+        db.query(LedgerTransactionDB).filter(LedgerTransactionDB.source == "payment_reversal").update(
+            {"description": "made-up old reversal"})
+    assert _sheet_lines(acc) == []

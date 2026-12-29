@@ -237,6 +237,17 @@ class RowBuilder:
                 if payment is not None and payment.reversal_kind != "refund" and any(t.id == original_id for t in txs):
                     dropped.update({original_id, reversal.id})
                 continue
+            own = self._reversed_payment(reversal)
+            if own is not None:
+                # its own receipt, never an equal one; a receipt outside this year stays unmatched
+                original = next((t for t in txs if t.id == own.ledger_transaction_id and t.id not in dropped), None)
+                if original is None:
+                    continue
+                if own.reversal_kind == "refund":
+                    self.refunds[reversal.id] = original
+                else:
+                    dropped.update({original.id, reversal.id})
+                continue
             candidates = [
                 t for t in txs
                 if t.id not in dropped and t.source in originals and t.account_id == reversal.account_id
@@ -256,6 +267,14 @@ class RowBuilder:
         if dropped:
             self.notes.append(f"{len(dropped) // 2} reversed entries are left out together with their reversal.")
         return [t for t in txs if t.id not in dropped]
+
+    def _reversed_payment(self, reversal):
+        """The receipt an invoice reversal names ("... of payment #N"); None sends it to the matching by figures."""
+        if reversal.source != "payment_reversal":
+            return None
+        match = re.match(r"(?:Refund|Reversal) of payment #(\d+)", reversal.description or "")
+        payment = self.db.get(PaymentDB, int(match.group(1))) if match else None
+        return payment if payment is not None and payment.ledger_transaction_id else None
 
     def _fee_payment(self, reversal):
         match = re.fullmatch(r"REV-FEE-(\d+)", reversal.reference or "")

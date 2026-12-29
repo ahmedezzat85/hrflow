@@ -461,9 +461,12 @@ class InvoicesRepository:
         """
         from finance.repositories.ledger_repository import LedgerRepository
 
+        # Locked and re-read until commit: a second reversal of the same receipt waits, then sees is_reversed
         payment = (
             self.db.query(PaymentDB)
             .filter(PaymentDB.id == payment_id, PaymentDB.related_invoice_id == invoice_id)
+            .with_for_update()
+            .populate_existing()
             .first()
         )
         if not payment:
