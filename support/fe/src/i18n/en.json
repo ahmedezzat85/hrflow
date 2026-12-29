@@ -1288,6 +1288,57 @@
     "mixed": "The cover is not the same on every line. Each line says its own.",
     "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
     },
+  "endEarly": {
+    "button": "End early",
+    "title": "End early",
+    "what": "What ends?",
+    "whole": "The whole contract",
+    "some": "Chosen lines",
+    "day": "Last covered day",
+    "dayHint": "Today or later. Earlier days stay covered in the history.",
+    "early": "Choose today, {date}, or a later day.",
+    "late": "Choose {date} or an earlier day: nothing is covered after it.",
+    "why": "Why?",
+    "pick": "Choose at least one line.",
+    "dayNeeded": "Choose the last covered day.",
+    "needed": "Write the reason.",
+    "refunds": "Refunds are recorded in Finance, not here. The contract total does not change.",
+    "sendWhole": "End the contract",
+    "sendOne": "End 1 line",
+    "send": "End {count} lines",
+    "done": {
+      "title": "Cover was changed",
+      "text": "Check the lines below for each one's cover and dates. By {name} today. Refunds are recorded in Finance."
+    },
+    "refused": {
+      "date": "Choose today or a later day.",
+      "afterEnd": "Choose an earlier day: nothing is covered after the current end.",
+      "nothing": "There is nothing left to end. Close this window and look again.",
+      "started": "Cover has started. Close this window and end it early instead."
+    },
+    "cancel": {
+      "button": "Cancel contract",
+      "title": "Cancel this contract?",
+      "next": "It was never covered, so it becomes Cancelled at once.",
+      "freedOne": "The held line is freed for another contract.",
+      "freed": "The {count} held lines are freed for another contract.",
+      "refunds": "Refunds, if any, are recorded in Finance.",
+      "keep": "Keep it",
+      "send": "Cancel contract",
+      "done": "Cancelled"
+    },
+    "outcome": {
+      "title": "What happens to each line",
+      "cancelled": "cancelled, its cover had not started",
+      "shortened": "now ends on {date}",
+      "unchanged": "no change, ends on {date}"
+    },
+    "warning": {
+      "title": "This cannot be undone",
+      "one": "1 line has not started by that day. It is cancelled outright and cannot be restored.",
+      "some": "{count} lines have not started by that day. They are cancelled outright and cannot be restored."
+    }
+  },
   "release": {
     "releases": "Releases",
     "whole": "The whole contract",

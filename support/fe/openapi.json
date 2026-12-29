@@ -2931,13 +2931,26 @@
           "site_name": {
             "title": "Site Name",
             "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
           }
         },
         "required": [
           "line_id",
           "site_name",
           "product_name",
-          "ends_on"
+          "ends_on",
+          "starts_on"
         ],
         "title": "EndableLine",
         "type": "object"

@@ -71,6 +71,7 @@ def test_one_line_of_three_ends_on_the_chosen_day(manager, db, running):  # noqa
     deal = running("A", "B", "C")
     offered = _ending(manager, deal)
     assert (offered["earliest_day"], offered["can_cancel"], len(offered["lines"])) == (str(TODAY), False, 3)
+    assert all(line["starts_on"] and line["starts_on"] <= str(TODAY) for line in offered["lines"])
     chosen = offered["lines"][0]["line_id"]
     last = TODAY + dt.timedelta(days=19)
     after = _ok(_end(manager, deal, last, line_ids=[chosen]))
