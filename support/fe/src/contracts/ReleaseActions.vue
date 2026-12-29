@@ -37,7 +37,7 @@ const running = computed(() => props.contract.status === "agreed" || props.contr
 
 const found = ref<State | null>(null);
 const failed = ref(false);
-const done = ref<{ title: string; text: string } | null>(null);
+const done = ref<{ title: string; text: string; lines: string[] } | null>(null);
 let asked = 0;
 
 async function read(): Promise<void> {
@@ -93,17 +93,21 @@ const lines = computed(() => {
   const waiting = seen.value?.waiting ?? [];
   return mode.value === "answer" && !outOfDate.value ? waiting.filter((line) => line.asked) : waiting;
 });
+/** Lines that start on different days are named one by one, each with its own day: no one date is true of them all. */
+const ownDays = computed(() => (new Set(lines.value.map((line) => line.starts_on)).size > 1
+  ? lines.value.map((line) => t("release.lineFrom",
+    { site: line.site_name, product: line.product_name, date: dateText(line.starts_on, "long") }))
+  : []));
 const summary = computed(() => {
   const count = String(lines.value.length);
   const sites = siteSummary([...new Set(lines.value.map((line) => line.site_name))]);
-  const starts = [...new Set(lines.value.map((line) => line.starts_on))].sort();
   const whole = !seen.value?.started_before && lines.value.length === seen.value?.waiting.length;
   return [
     { label: t("release.releases"), value: whole ? t("release.whole")
       : lines.value.length === 1 ? t("release.oneLine") : t("release.someLines", { count }) },
     { label: t("release.where"), value: `${count} · ${sites}` },
-    { label: t("release.starts"), value: !starts.length ? "" : starts.length === 1 ? dateText(starts[0]!, "long")
-      : t("release.from", { date: dateText(starts[0]!, "long") }) },
+    { label: t("release.starts"), value: ownDays.value.length ? t("release.ownDays")
+      : lines.value[0] ? dateText(lines.value[0].starts_on, "long") : "" },
   ];
 });
 
@@ -132,7 +136,8 @@ async function submit(keep = false): Promise<void> {
   const params = { path: { agreement_id: props.contract.id } };
   const body = { version: shown.version, reason: why };
   const request_id = which === "answer" ? shown.request?.id : undefined;
-  const summaryStart = summary.value[2]!.value;
+  const starts = summary.value[2]!.value;
+  const each = ownDays.value;
   busy.value = true;
   const answer = await sent(which === "ask"
     ? api.POST("/api/agreements/{agreement_id}/release/ask", { params, body })
@@ -150,7 +155,8 @@ async function submit(keep = false): Promise<void> {
   if ("ok" in answer) {
     dialog.value?.close();
     if (which !== "ask" && !keep) {
-      done.value = { title: t("release.done"), text: t("release.doneText", { date: summaryStart }) };
+      done.value = { title: t("release.done"), lines: each,
+        text: each.length ? t("release.doneEach") : t("release.doneText", { date: starts }) };
     }
     if (!now) emit("unread");
   } else if ("other" in answer) changedByOther.value = true;
@@ -177,6 +183,17 @@ defineExpose({ headerAction, open });
       <p class="text-sm">
         {{ done.text }}
       </p>
+      <ul
+        v-if="done.lines.length"
+        class="text-sm wrap-anywhere"
+      >
+        <li
+          v-for="each in done.lines"
+          :key="each"
+        >
+          <bdi>{{ each }}</bdi>
+        </li>
+      </ul>
     </div>
     <div
       v-if="failed"
@@ -297,6 +314,18 @@ defineExpose({ headerAction, open });
             </dd>
           </div>
         </dl>
+        <ul
+          v-if="ownDays.length"
+          class="grid gap-1 text-sm wrap-anywhere"
+          :aria-label="t('release.where')"
+        >
+          <li
+            v-for="each in ownDays"
+            :key="each"
+          >
+            <bdi>{{ each }}</bdi>
+          </li>
+        </ul>
         <div>
           <label
             :for="`${id}-reason`"

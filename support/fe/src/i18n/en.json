@@ -1087,7 +1087,8 @@
     "someLines": "{count} lines",
     "where": "Lines and sites",
     "starts": "Cover starts",
-    "from": "From {date}",
+    "ownDays": "Each line has its own day",
+    "lineFrom": "{site} · {product}: from {date}",
     "needed": "Write the reason.",
     "hint": "Saved in the history with your name. Do not write patient information.",
     "now": {
@@ -1095,21 +1096,21 @@
       "added": "Release the added lines",
       "title": "Release cover early",
       "why": "Why release before payment?",
-      "next": "These lines are covered from the day above. Payment is still expected.",
+      "next": "Each of these lines is covered from its day above. Payment is still expected.",
       "send": "Release cover"
     },
     "ask": {
       "button": "Ask for early release",
       "title": "Ask for early release",
       "why": "Why should cover start before payment?",
-      "next": "A manager answers, and you see the answer on this page. Nothing is covered until then.",
+      "next": "A manager answers, and you see the answer on this page. The lines asked for are not covered until then.",
       "send": "Send request"
     },
     "answer": {
       "button": "Answer",
       "title": "Answer the request",
       "why": "Reason for your answer",
-      "next": "Release: these lines are covered from the day above, and payment is still expected. Keep waiting: nothing changes, and your reason is shown.",
+      "next": "Release: each of these lines is covered from its day above, and payment is still expected. Keep waiting: nothing changes, and your reason is shown.",
       "send": "Release",
       "keep": "Keep waiting"
     },
@@ -1121,6 +1122,7 @@
     "outOfDate": "What was asked for has changed since. Releasing now releases all that waits today, and closes the request.",
     "done": "Released",
     "doneText": "Cover starts: {date}. Payment is still expected.",
+    "doneEach": "Each line is covered from its own day. Payment is still expected.",
     "unread": "What waits for release could not be read.",
     "again": "Try again",
     "refused": {

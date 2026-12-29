@@ -126,6 +126,26 @@ test("lines added later have their own band", async ({ page }) => {
   await expect(form(page)).not.toContainText("The whole contract");
 });
 
+test("lines that start on different days each say their own day, before and after", async ({ page }) => {
+  const two = [{ ...waiting(1), starts_on: "2027-03-26" }, { ...waiting(2), starts_on: "2027-04-05" }];
+  const server = await answer(page, "owner", { ...STATE, waiting: two });
+  await page.getByRole("button", { name: "Release cover early" }).click();
+  const each = ["Main branch · Example product 1: from 26 March 2027", "Main branch · Example product 2: from 5 April 2027"];
+  for (const words of ["Each line has its own day", ...each]) await expect(form(page)).toContainText(words);
+  server.after = () => (server.state = { ...STATE, version: 3, started_before: true, waiting: [] });
+  await why(page).fill("Payment promised");
+  await page.getByRole("button", { name: "Release cover", exact: true }).click();
+  for (const words of ["Each line is covered from its own day.", ...each]) await expect(main(page)).toContainText(words);
+  await expect(main(page)).not.toContainText("Cover starts:");
+});
+
+test("asking for added lines speaks only of those asked for", async ({ page }) => {
+  await answer(page, "officer", { ...STATE, started_before: true, waiting: [waiting(2)] });
+  await page.getByRole("button", { name: "Ask for early release" }).click();
+  await expect(form(page)).toContainText("The lines asked for are not covered until then.");
+  await expect(form(page)).not.toContainText("Nothing is covered");
+});
+
 test("a contract changed meanwhile stops the window", async ({ page }) => {
   const server = await answer(page, "owner");
   await page.getByRole("button", { name: "Release cover early" }).click();
