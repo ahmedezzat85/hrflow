@@ -16,9 +16,9 @@ from test_sign_in_codes import link_on  # noqa: E402,F401
 NUMBER = "INV-EXAMPLE-3A"
 
 
-def _drafted(make):  # noqa: F811
+def _drafted(make, **customer):  # noqa: F811
     """A request and its draft: (message, invoice)."""
-    payer, _customer = _matched(make)
+    payer, _customer = _matched(make, **customer)
     message = _message(payer)
     _receive(make, message)
     return message, _stored(make, message)[1]
@@ -29,8 +29,8 @@ def _ok(answer, *codes):
     return answer.json()
 
 
-def _issued(make, client, cookies):  # noqa: F811
-    message, invoice = _drafted(make)
+def _issued(make, client, cookies, **customer):  # noqa: F811
+    message, invoice = _drafted(make, **customer)
     _ok(client.put(f"{BASE}/{invoice.id}", json={"invoice_number": f"{NUMBER}-{invoice.id}"}, cookies=cookies))
     _ok(client.post(f"{BASE}/{invoice.id}/send", cookies=cookies))
     return message, _stored(make, message)[1]
@@ -77,14 +77,17 @@ def test_issue_receipts_reversal_and_payment_again(make, app_client, admin_cooki
 
 
 def test_withheld_tax_counts_as_paid(make, app_client, admin_cookies):  # noqa: F811
-    message, invoice = _issued(make, app_client, admin_cookies)
-    _ok(app_client.put(f"{BASE}/{invoice.id}", json={"withholding_tax_rate": 5}, cookies=admin_cookies), 200, 400, 409)
+    message, invoice = _issued(make, app_client, admin_cookies, withholding_tax_rate=5)
+    assert invoice.withholding_tax_rate == 5
+    kept = round(invoice.subtotal * 0.05, 2)
+    assert kept > 0
     account = make_account(app_client, admin_cookies, currency=invoice.currency)
-    kept = round(invoice.subtotal * 0.05, 2) if _stored(make, message)[1].withholding_tax_rate else 0.0
-    _ok(receipt(app_client, admin_cookies, invoice.id, account, round(invoice.total - kept, 2),
-                currency=invoice.currency, withheld_amount=kept))
+    paid = receipt(app_client, admin_cookies, invoice.id, account, round(invoice.total - kept, 2),
+                   currency=invoice.currency, withheld_amount=kept)
+    assert paid.status_code == 201, paid.text
     state = _last(make, message)
-    assert state["invoice"]["status"] == "paid" and state["invoice"]["withheld"] == f"{kept:.2f}"
+    assert state["invoice"]["status"] == "paid" and state["invoice"]["open"] == "0.00"
+    assert state["invoice"]["withheld"] == f"{kept:.2f}"
 
 
 def test_a_bank_statement_line_linked_to_the_invoice_is_seen(make, app_client, admin_cookies):  # noqa: F811
@@ -93,7 +96,8 @@ def test_a_bank_statement_line_linked_to_the_invoice_is_seen(make, app_client, a
     _ok(app_client.post(f"/api/finance/accounts/{account}/transactions", cookies=admin_cookies, json={
         "date": "2026-09-12", "amount": invoice.total, "direction": "in", "currency": invoice.currency,
         "description": "Made-up statement line", "linked_invoice_id": invoice.id}))
-    assert _last(make, message)["invoice"]["status"] == "paid"
+    state = _last(make, message)
+    assert state["invoice"]["status"] == "paid" and state["payments"][0]["recorded_by"]
 
 
 def test_a_void_is_sent_also_after_a_refusal(make, app_client, admin_cookies):  # noqa: F811
@@ -193,6 +197,73 @@ def test_two_receipts_at_once_get_two_versions_and_the_last_holds_both(pg):  # n
     assert _last(pg, message)["invoice"]["paid"] == "30.00"
     with pg() as db:
         assert db.get(SalesInvoiceDB, invoice.id) is not None
+
+
+@pytest.mark.parametrize("second", ["receipt", "reversal"])
+def test_receipts_and_reversals_of_one_invoice_wait_for_each_other(pg, monkeypatch, second):  # noqa: F811
+    """The first holds its transaction open while the second starts: the status must still come out of both."""
+    from finance.models import FinanceBankAccountDB, SalesInvoiceDB
+    from finance.repositories.invoices_repository import InvoicesRepository
+    from finance.repositories.ledger_repository import LedgerRepository
+    from finance.revenue import ensure_sources
+    from finance.seed_data import seed_finance_lookups
+
+    message, invoice = _drafted(pg)
+    half = round(invoice.total / 2, 2)
+    with pg() as db:
+        seed_finance_lookups(db)
+        ensure_sources(db)  # as at start-up; made on first use they would commit a receipt half-way
+        account = FinanceBankAccountDB(account_name="Made-up account", bank_name="Test Bank", account_number="1",
+                                       currency=invoice.currency)
+        db.add(account)
+        db.get(SalesInvoiceDB, invoice.id).status = "sent"
+        db.commit()
+        account_id = account.id
+
+    def pay(amount, reference):
+        with pg() as db:
+            return InvoicesRepository(db).record_payment({
+                "related_invoice_id": invoice.id, "amount": amount, "payment_date": "2026-09-15",
+                "bank_account_id": account_id, "reference": reference}).id
+
+    def reverse(payment_id):
+        with pg() as db:
+            InvoicesRepository(db).reverse_payment(invoice.id, payment_id)
+
+    earlier = pay(half, "R1") if second == "reversal" else None
+    held, release, failed = threading.Event(), threading.Event(), []
+    recalculate = LedgerRepository.recalculate_account_running_balances
+
+    def pause(self, *args, **kw):
+        result = recalculate(self, *args, **kw)
+        if threading.current_thread().name == "first":
+            held.set()
+            release.wait(10)
+        return result
+
+    monkeypatch.setattr(LedgerRepository, "recalculate_account_running_balances", pause)
+
+    def run(act, *args):
+        try:
+            act(*args)
+        except Exception as error:  # pragma: no cover
+            failed.append(error)
+
+    first = threading.Thread(target=run, args=(pay, round(invoice.total - half, 2), "R2"), name="first")
+    other = threading.Thread(target=run, args=(reverse, earlier) if second == "reversal" else (pay, half, "R3"))
+    first.start()
+    assert held.wait(20)
+    other.start()
+    other.join(2)  # without the lock it would finish here, on receipts that are out of date
+    release.set()
+    first.join(30)
+    other.join(30)
+    assert not failed, failed
+    state = _last(pg, message)["invoice"]
+    if second == "receipt":
+        assert (state["status"], state["open"]) == ("paid", "0.00")
+    else:
+        assert (state["status"], state["open"]) == ("partially_paid", f"{half:.2f}")
 
 
 def test_no_code_changes_invoices_or_receipts_around_the_session(monkeypatch):

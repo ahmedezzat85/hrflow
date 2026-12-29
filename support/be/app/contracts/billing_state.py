@@ -2,8 +2,10 @@
 
 - The copy (`invoice_ref`) is replaced whole. The inbox drops a repeat and an older version before this is called.
 - Refused or withdrawn: the request is closed and its lines can be asked for again.
-- Paid in full: the request's waiting cover starts (`start_cover`), from the day of the last receipt. When nothing can
-  start (ended, contract cancelled or lost), the history keeps why; the message is still applied.
+- Paid in full (status paid and nothing open): the request's waiting cover starts (`start_cover`), from the day of the
+  last receipt, never a later day than today. Tried on every such message, so a newer one starts what could not start
+  before. When nothing can start (ended, contract cancelled or lost), the history keeps why, once; the message is still
+  applied.
 - A reversed payment opens an alert. Cover does not stop. The alert is resolved when the invoice is paid again.
 
 Money stays in the currency it came in. Nothing here adds or converts amounts. The caller commits.
@@ -11,14 +13,14 @@ Money stays in the currency it came in. Nothing here adds or converts amounts. T
 import datetime as dt
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import changes, events
-from app.contracts.models import (Agreement, AgreementLine, BillingRequest, BillingRequestLine, Entitlement, InvoiceRef,
-                                  ManagerRequest, PaymentAlert)
+from app.contracts import changes, events, starting
+from app.contracts.models import (Agreement, AgreementLine, BillingRequest, BillingRequestLine, Entitlement, Event,
+                                  InvoiceRef, ManagerRequest, PaymentAlert)
 from app.contracts.starting import start_cover
 from app.service.inbox import CannotStore
 
@@ -69,8 +71,14 @@ def apply(db: Session, envelope) -> None:
             note("invoice_voided")
 
     _alerts(db, request, said, note)
-    if status == "paid" and before_status != "paid" and state not in CLOSED:
+    if _paid_in_full(said) and state not in CLOSED:
         _start(db, agreement, request, said, archived, note)
+
+
+def _paid_in_full(said: dict) -> bool:
+    """Both, not the status alone: a status that disagrees with what is open starts nothing and resolves nothing."""
+    invoice = said["invoice"]
+    return bool(invoice) and invoice["status"] == "paid" and invoice["open"] == "0.00"
 
 
 def _lock(db: Session, agreement_id: str) -> tuple[Agreement, bool]:
@@ -157,7 +165,7 @@ def _alerts(db: Session, request: BillingRequest, said: dict, note) -> None:
             db.add(alert)
             note("payment_reversed", payment_id=payment["id"], amount=payment["amount"],
                  payment_currency=payment["currency"], by=payment["reversed_by"])
-    if said["invoice"] and said["invoice"]["status"] == "paid":
+    if _paid_in_full(said):
         now = dt.datetime.now(dt.timezone.utc)
         for alert in known.values():
             alert.resolved_at = alert.resolved_at or now
@@ -178,18 +186,29 @@ def _start(db: Session, agreement: Agreement, request: BillingRequest, said: dic
             return
         why = "client_archived" if archived else {"cancelled": "cancelled", "lost": "lost"}.get(agreement.status,
                                                                                                "not_agreed")
-        note("cover_not_started", reason=why)
+        _not_started(db, agreement, request, note, why)
         return
-    day = max(days)
+    # Money dated ahead (Finance accepts it) does not push the start of cover into the future.
+    day = min(max(days), starting.today_in("Africa/Cairo"))
     done = start_cover(db, agreement.id, start_kind="payment", day=day, line_ids=line_ids)
     if done.started:
-        note("cover_started", paid_on=day, covers=len(done.started))
+        first_days = db.scalars(select(func.distinct(Entitlement.covered_from))
+                                .where(Entitlement.id.in_(done.started))).all()
+        note("cover_started", paid_on=day, covers=len(done.started), started_on=sorted(first_days))
         _close_release_request(db, agreement)
     if done.expired:
-        note("cover_not_started", reason="ended", paid_on=day, covers=len(done.expired))
+        _not_started(db, agreement, request, note, "ended", paid_on=day, covers=len(done.expired))
     if not done.started and not done.expired and covers and all(
             cover.status == "cancelled" and not cover.covered_from for cover in covers):
-        note("cover_not_started", reason="cover_cancelled", paid_on=day)
+        _not_started(db, agreement, request, note, "cover_cancelled", paid_on=day)
+
+
+def _not_started(db: Session, agreement: Agreement, request: BillingRequest, note, why: str, **more) -> None:
+    """Says once for each request and reason why its paid cover did not start."""
+    said = db.scalars(select(Event.detail).where(Event.agreement_id == agreement.id,
+                                                 Event.kind == "cover_not_started"))
+    if not any(one.get("request_id") == request.id and one.get("reason") == why for one in said):
+        note("cover_not_started", reason=why, **more)
 
 
 def _close_release_request(db: Session, agreement: Agreement) -> None:

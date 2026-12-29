@@ -78,11 +78,17 @@ def _kind(event: Event) -> str:
 def _history(db: Session, agreement: Agreement, stands: listing.Standing, ran: list[listing.Days]) -> list[Past]:
     events = db.scalars(select(Event).where(Event.agreement_id == agreement.id).order_by(Event.at, Event.id)).all()
     names = names_of(db, [event.actor_id for event in events])
-    # "Cover started" is shown once, from the covers themselves (below). Why paid cover did not start is in the kind.
+    # "Cover started" comes from the covers themselves (below). Why paid cover did not start is in the kind.
     past = [Past(event.at.astimezone(CAIRO).date(), _kind(event), names.get(event.actor_id or ""))
             for event in events if event.kind != "cover_started"]
     if ran:  # the earliest day that has arrived, each at its own site
-        past.append(Past(min(first for first, _ in ran), "cover_started"))
+        earliest = min(first for first, _ in ran)
+        past.append(Past(earliest, "cover_started"))
+        # A later payment that started more cover (added lines) is shown on its own day, once that day has arrived.
+        today = dt.datetime.now(CAIRO).date()
+        later = {dt.date.fromisoformat(day) for event in events if event.kind == "cover_started"
+                 for day in event.detail.get("started_on", ())}
+        past.extend(Past(day, "cover_started") for day in sorted(later) if earliest < day <= today)
     if stands.note == "ended" and stands.on is not None:
         past.append(Past(stands.on, "cover_ran_out"))
     # A stable sort, then reversed: of one day, what was done later is above.

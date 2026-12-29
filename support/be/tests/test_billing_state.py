@@ -181,6 +181,51 @@ def test_added_lines_start_only_their_own(db, contract, deliver):  # noqa: F811
     assert sorted(cover.status for cover in _covers(db, deal)) == ["active", "waiting"]
 
 
+def test_a_paid_status_with_something_open_starts_and_resolves_nothing(db, contract, deliver):  # noqa: F811
+    deal = contract()
+    request = _asked(db, deal)
+    wrong = _state(request, 1, "paid", [_paid(reversed=True), _paid("502", amount="500.00")])
+    wrong["payload"]["invoice"]["open"] = "500.00"
+    deliver(wrong)
+    db.rollback()
+    assert db.scalar(select(PaymentAlert.resolved_at)) is None
+    assert {c[0] for c in _covered(db, deal)} == {"waiting"}
+
+
+def test_money_dated_ahead_does_not_put_cover_off(db, contract, deliver):  # noqa: F811
+    deal = contract()
+    deliver(_state(_asked(db, deal), 1, "paid", [_paid(date=TODAY + 40 * DAY)]))
+    assert _covered(db, deal) == {("active", TODAY, "payment", False)}
+
+
+def test_a_newer_state_starts_what_could_not_start_before(db, contract, client, deliver):  # noqa: F811
+    deal = contract()
+    request = _asked(db, deal)
+    client.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    deliver(_state(request, 1, "paid", [_paid()]))
+    deliver(_state(request, 2, "paid", [_paid()]))  # still archived: the reason is not written twice
+    assert _kinds(db, deal).count("cover_not_started") == 1
+    client.archived_at = None
+    db.commit()
+    deliver(_state(request, 3, "paid", [_paid()]))
+    deliver(_state(request, 4, "paid", [_paid()]))
+    assert _covered(db, deal) == {("active", TODAY, "payment", False)}
+    assert _kinds(db, deal).count("cover_started") == 1 and _kinds(db, deal).count("invoice_paid") == 1
+
+
+def test_a_later_start_of_added_lines_shows_in_the_history(db, contract, manager, deliver):  # noqa: F811
+    today = dt.date.today()
+    deal = contract("A", "B", start=today - 30 * DAY, end=today + 300 * DAY)
+    lines = [cover.agreement_line_id for cover in _covers(db, deal)]
+    for number, (line, paid_on) in enumerate(zip(lines, (today - 9 * DAY, today - 2 * DAY))):
+        request = _asked(db, deal, lines=[line], kind="added_lines")
+        deliver(_state(request, 1, "paid", [_paid(str(501 + number), paid_on)], number=f"INV-EXAMPLE-{number}"))
+    history = _ok(manager.get(f"/api/agreements/{deal['id']}/page"))["history"]
+    assert [one["on"] for one in history if one["kind"] == "cover_started"] == [
+        str(today - 2 * DAY), str(today - 9 * DAY)]
+
+
 def test_a_reversal_alerts_cover_stays_and_paying_again_resolves_it(db, contract, deliver):  # noqa: F811
     deal = contract()
     request = _asked(db, deal)

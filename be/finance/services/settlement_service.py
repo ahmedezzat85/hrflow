@@ -219,7 +219,12 @@ class SettlementService:
         Creates the PaymentDB (in the invoice's currency) and sets the status; the caller owns the
         ledger row and the balance recalculation. `currency` is accepted for compatibility and ignored.
         """
-        invoice = self.db.query(SalesInvoiceDB).filter(SalesInvoiceDB.id == invoice_id).first()
+        # Locked and re-read until commit, before the receipts are read: a receipt or a reversal of the same invoice
+        # waits here, so none derives the status from receipts that are already out of date. Lock order: invoice,
+        # account, billing request.
+        self.db.flush()
+        invoice = (self.db.query(SalesInvoiceDB).filter(SalesInvoiceDB.id == invoice_id)
+                   .with_for_update().populate_existing().first())
         if not invoice:
             raise ValueError(f"Invoice #{invoice_id} not found")
 
@@ -261,6 +266,7 @@ class SettlementService:
         existing_payments = (
             self.db.query(PaymentDB)
             .filter(PaymentDB.related_invoice_id == invoice.id, PaymentDB.is_reversed == False)  # noqa: E712
+            .populate_existing()
             .all()
         )
         paid_so_far = inv_status.settled_amount(existing_payments)
