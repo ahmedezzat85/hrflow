@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The new contract form (CON-1d), in a window over the list: the client, sites and products, prices, dates, and a
 // check with "Save as a deal" or "Save as agreed". What opens it must show only with "contracts.agreement.write".
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { api } from "@/api/client";
@@ -206,6 +206,8 @@ async function save(agreed: boolean): Promise<void> {
           await addToNew(data.id, attach);
           if (mine !== visit) return; // closed meanwhile: the contract's page still says if the file is missing
         }
+        busy.value = sending.value = false; // unlocked, so that it closes
+        await nextTick();
         dialog.value?.close();
         await router.push({ name: "contracts-contract", params: { id: data.id } });
         return;
@@ -234,6 +236,7 @@ async function save(agreed: boolean): Promise<void> {
     icon="edit"
     :title="t('newContract.title')"
     :text="subtitle"
+    :locked="busy"
     @closed="visit += 1"
   >
     <div data-testid="new-contract">
@@ -363,6 +366,7 @@ async function save(agreed: boolean): Promise<void> {
       <button
         type="button"
         class="btn btn-link"
+        :disabled="busy"
         @click="dialog?.close()"
       >
         {{ t("newContract.cancel") }}

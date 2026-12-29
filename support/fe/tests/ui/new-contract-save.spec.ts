@@ -263,6 +263,42 @@ for (const [status, body, words] of [[500, {}, "the file was not added"],
   });
 }
 
+test("the window cannot be closed while saving or uploading, so the file is not dropped", async ({ page }) => {
+  let release = () => {};
+  const held = () => new Promise<void>((done) => { release = done; });
+  const { api, uploads } = await toFile(page, { status: 200, body: { files: [] } });
+  let gate = held();
+  await page.route("**/api/agreements", async (r) => {
+    await gate;
+    await r.fallback();
+  });
+  await page.route("**/api/agreements/*/files?*", async (r) => {
+    await gate;
+    await r.fallback();
+  });
+  await form(page).locator("input[type=file]").setInputFiles(PDF);
+  await form(page).getByRole("checkbox").check();
+  await press(page, "Next: check");
+  await press(page, "Save as agreed");
+  const window = page.getByRole("dialog");
+  const stays = async () => {
+    await expect(window.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await expect(window.getByRole("button", { name: "Close" })).toBeDisabled();
+    for (let n = 0; n < 3; n++) await page.keyboard.press("Escape");
+    await expect(window).toBeVisible();
+  };
+  await stays();
+  const saving = release;
+  gate = held();
+  saving();
+  await expect(window).toContainText("Uploading the file");
+  await stays();
+  release();
+  await expect(page).toHaveURL(new RegExp(`/contracts/contracts/${SAVED}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect([api.sent.length, uploads.length]).toEqual([1, 1]);
+});
+
 test("a removed file is not sent", async ({ page }) => {
   const { uploads } = await toFile(page, { status: 200, body: { files: [] } });
   await form(page).locator("input[type=file]").setInputFiles(PDF);
