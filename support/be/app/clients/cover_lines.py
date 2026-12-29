@@ -58,6 +58,18 @@ def lines_in_use(db: Session, client_id: str) -> list[str]:
                                                           ClientProduct.archived_at.is_(None))))
 
 
+def line_ids_counting_at(db: Session, site_ids) -> dict[str, str]:
+    """Every product line that counts at one of these sites, archived ones too: the site's own and those of sites joined
+    into it, directly or through another (CON-12). Line id to the site it counts at. Sites joined into another one hold
+    nothing of their own. One query."""
+    joined = select(ClientSite.id.label("at"), ClientSite.id.label("site")).where(
+        ClientSite.id.in_(set(site_ids)), ClientSite.merged_into_id.is_(None)).cte(recursive=True)
+    joined = joined.union_all(select(joined.c.at, ClientSite.id)
+                              .join(joined, ClientSite.merged_into_id == joined.c.site))
+    return dict(db.execute(select(ClientProduct.id, joined.c.at)
+                           .join(joined, ClientProduct.site_id == joined.c.site)).all())
+
+
 def archived_among(db: Session, line_ids) -> set[str]:
     """Which of these product lines are archived, or belong to an archived client."""
     return set(db.scalars(select(ClientProduct.id).join(Client, Client.id == ClientProduct.client_id).where(

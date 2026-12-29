@@ -597,6 +597,6 @@ def test_what_hangs_on_a_joined_site_holds_the_surviving_line(db, editor, client
 
 
 def test_without_a_guard_nothing_is_archived(db, client, line, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(guard, "_guard", None)
+    monkeypatch.setattr(guard, "_guards", ())
     with pytest.raises(RuntimeError):
         guard.check("lines_archive", db, [])

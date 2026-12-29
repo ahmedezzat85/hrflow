@@ -15,6 +15,7 @@ from platform_kit.web import CorrelationMiddleware
 from app.clients import api as clients
 from app.config import Settings, load_settings
 from app.contracts import api as contracts
+from app.desk import api as desk
 from app.migrate import head_revision
 from app.pages import add_pages
 from app.registry import load_message_handlers
@@ -60,7 +61,7 @@ def create_app(
     app.state.files_root = settings.files_root
     app.state.file_scanner = None  # none is connected: a new file waits to be checked and cannot be opened
     load_message_handlers()
-    clients.set_guard(contracts.LineGuard())  # clients may not call contracts, so the check is handed in here
+    clients.set_guard(contracts.LineGuard(), desk.SystemGuard())  # clients may not call these, so handed in here
     app.include_router(internal.router)
     app.include_router(sign_in_module.router)
     app.include_router(clients.router)
