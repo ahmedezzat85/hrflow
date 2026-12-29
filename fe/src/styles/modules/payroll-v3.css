@@ -936,6 +936,13 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+#a-finance-payroll #payrollScreen2 .pv-total-with-bonus {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
 #a-finance-payroll #payrollScreen2 table.payroll-worksheet tfoot td#fBonus {
   text-align: left !important;
   font-variant-numeric: tabular-nums;

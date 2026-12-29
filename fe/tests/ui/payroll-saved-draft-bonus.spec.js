@@ -62,4 +62,31 @@ test.describe('Payroll: bonuses on a saved draft run', () => {
     const bonuses = await page.evaluate((id) => PayrollApp.rows.find((r) => r.id === id).bonuses.map((b) => [b.id, b.type, b.amount, b.source]), id);
     expect(bonuses).toEqual([['adj_a', 'Bonus', 275, 'internal'], ['adj_b', 'Support Commission', 40, 'external']]);
   });
+
+  test('the totals row shows each source with its bonuses under the base total', async ({ page }) => {
+    const money = (n) => page.evaluate((v) => PayrollApp.money(v), n);
+    const base = await page.evaluate(() => {
+      PayrollApp.rows.forEach((r) => { r.bonuses = []; r.baseExt = 12500; r.baseInt = 15250.25; });
+      PayrollApp.drawTable();
+      const t = PayrollApp.rollup();
+      return { ext: t.baseExt, int: t.baseInt };
+    });
+    await expect(page.locator('.pv-total-with-bonus')).toHaveCount(0);
+
+    await page.evaluate(() => {
+      PayrollApp.rows[0].bonuses = [{ type: 'Bonus', amount: 275, source: 'internal' }, { type: 'Sales Commission', amount: 40, source: 'external' }];
+      PayrollApp.rows[1].bonuses = [{ type: 'Bonus', amount: 100.5, source: 'internal' }];
+      PayrollApp.drawTable();
+    });
+    await expect(page.locator('#fBaseInt')).toHaveText(`${await money(base.int)}Total ${await money(base.int + 375.5)}`);
+    await expect(page.locator('#fBaseExt')).toHaveText(`${await money(base.ext)}Total ${await money(base.ext + 40)}`);
+    await expect(page.locator('#fNet')).toHaveText(await money(base.int + base.ext + 415.5));
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      expect(await page.locator('#payrollScreen2 .payroll-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const fits = await page.locator('.pv-total-with-bonus').evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth));
+      expect(fits).toBe(true);
+    }
+  });
 });
