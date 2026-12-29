@@ -50,7 +50,7 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
   viewer: {
     strip: ["contracts", "desk"],
     contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-clients",
-      "contracts-distributors"],
+      "contracts-distributors", "contracts-settings"],
     desk: ["desk-home", "desk-faults"],
   },
 };
@@ -159,7 +159,7 @@ test.describe("common states", () => {
   });
 
   test("no access to a page of the app", async ({ page }) => {
-    await open(page, "/contracts/settings", sessionFor("viewer"));
+    await open(page, "/contracts/billing", sessionFor("viewer"));
     await expect(page.locator("[data-state='no-access']")).toContainText("You do not have access to this page");
     await expect(page.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/contracts/");
   });
