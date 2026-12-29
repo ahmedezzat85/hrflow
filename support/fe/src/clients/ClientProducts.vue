@@ -13,7 +13,7 @@ import { useArchiving } from "./archiving";
 import type { ClientPage } from "./client";
 import { coverGroup, type CoverFilter, type LineCover } from "./cover";
 import CoverStatus from "./CoverStatus.vue";
-import { type LineManage } from "./directCover";
+import { dayAfter, type LineManage } from "./directCover";
 import DirectCoverDialog from "./DirectCoverDialog.vue";
 import type { Said } from "./form";
 import ProductLineForm from "./ProductLineForm.vue";
@@ -47,21 +47,28 @@ function actions(line: Line): Action[] {
   if (!found) return [];
   const asked = { clientName: props.client.name, productName: line.product_name, today: found.today,
     siteName: props.client.sites.find((site) => site.id === line.site_id)?.name ?? "" };
-  if (found.direct.length) {
-    return found.direct.map((cover) => ({
-      key: cover.id,
-      fill: cover.status === "to_confirm",
-      label: cover.status === "to_confirm" ? t("direct.confirmOrRefuse")
-        : found.direct.length > 1 ? t("direct.changeFrom", { date: dateText(cover.start_date) }) : t("direct.change"),
-      run: () => dialog.value?.open({ ...asked, cover, kind: cover.kind as "cloud" | "free",
-        mode: cover.status === "to_confirm" ? "confirm" : "change", mayRefuse: true }),
-    }));
-  }
+  const stands = found.direct.map((cover): Action => ({
+    key: cover.id,
+    fill: cover.status === "to_confirm",
+    label: cover.status === "to_confirm" ? t("direct.confirmOrRefuse")
+      : found.direct.length > 1 ? t("direct.changeFrom", { date: dateText(cover.start_date) }) : t("direct.change"),
+    run: () => dialog.value?.open({ ...asked, cover, kind: cover.kind as "cloud" | "free",
+      others: found.direct.filter((one) => one.id !== cover.id),
+      mode: cover.status === "to_confirm" ? "confirm" : "change", mayRefuse: true }),
+  }));
+  // New cover can be given where days are still free: none runs open-ended already, and the line is not covered, is on
+  // grace, or has direct cover whose days end or have not begun. The server has the last word.
   const cover = props.cover.get(line.id);
-  if (cover?.result !== "not_covered" || cover.reason_code === "waits_release" || cover.reason_code === "waits_manager") return [];
+  const taken = found.direct.some((one) => one.status === "to_confirm" || (!one.end_date && one.start_date <= found.today));
+  const free = found.direct.length > 0 || (cover?.result === "covered" && cover.kind === "grace")
+    || (cover?.result === "not_covered" && cover.reason_code !== "waits_release" && cover.reason_code !== "waits_manager");
+  if (taken || !free) return stands;
+  const running = found.direct.find((one) => one.start_date <= found.today && one.end_date);
+  const from = running?.end_date ? dayAfter(running.end_date) : undefined;
   const kind = found.in_subscription ? "cloud" as const : "free" as const;
-  return [{ key: "give", label: t(kind === "cloud" ? "direct.setCloud" : "direct.giveFree"),
-    run: () => dialog.value?.open({ ...asked, kind, mode: "give", line: { id: line.id, version: line.version, today: found.today } }) }];
+  return [...stands, { key: "give", label: t(kind === "cloud" ? "direct.setCloud" : "direct.giveFree"),
+    run: () => dialog.value?.open({ ...asked, kind, mode: "give",
+      line: { id: line.id, version: line.version, today: found.today, from } }) }];
 }
 const decidedElsewhere = (line: Line): boolean => !props.manage && props.cover.get(line.id)?.result === "to_confirm";
 /** Whether the last column has anything to show. */

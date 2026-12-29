@@ -40,9 +40,11 @@ onMounted(read);
 
 const CELL = "block min-w-0 break-words py-1 md:table-cell md:px-3 md:py-3 md:align-top md:first:pl-4 md:last:pr-4";
 
-function boughtText(row: Row): string {
-  if (row.distributor_name) return t("waiting.bought", { name: row.distributor_name });
-  return t(row.bought === "direct" ? "waiting.direct" : "waiting.boughtNotSet");
+/** With the site on a phone, under the product on a wide screen (WaitList, PhoneWait). */
+function boughtText(row: Row, wide: boolean): string {
+  if (row.distributor_name) return t(wide ? "client.boughtThroughName" : "waiting.bought", { name: row.distributor_name });
+  if (row.bought === "direct") return t(wide ? "client.direct" : "waiting.direct");
+  return t(wide ? "client.boughtNotSet" : "waiting.boughtNotSet");
 }
 
 function ask(row: Row, mode: "confirm" | "refuse"): void {
@@ -123,7 +125,7 @@ function saved(now: Said): void {
           v-for="row in rows"
           :key="row.id"
           role="row"
-          class="block border-b border-fv-line px-4 py-3 last:border-b-0 md:table-row md:p-0"
+          class="flex flex-col border-b border-fv-line px-4 py-3 last:border-b-0 md:table-row md:p-0"
         >
           <th
             role="rowheader"
@@ -138,7 +140,7 @@ function saved(now: Said): void {
             </RouterLink>
             <span class="block text-sm font-normal text-ink-muted">
               <bdi>{{ row.site_name }}</bdi><template v-if="row.joined_from_site_name"> ({{ t("waiting.joined", { site: row.joined_from_site_name }) }})</template>
-              · <bdi>{{ boughtText(row) }}</bdi>
+              <span class="md:hidden">{{ " · " }}<bdi>{{ boughtText(row, false) }}</bdi></span>
             </span>
           </th>
           <td
@@ -146,10 +148,11 @@ function saved(now: Said): void {
             :class="CELL"
           >
             <bdi>{{ row.product_name }}</bdi>
+            <span class="text-sm text-ink-muted max-md:hidden md:block"><bdi>{{ boughtText(row, true) }}</bdi></span>
           </td>
           <td
             role="cell"
-            :class="CELL"
+            :class="[CELL, 'max-md:order-1']"
           >
             <span class="md:hidden">{{ `${t("waiting.added")} ` }}</span>{{ dateText(row.added_on) }}
             <span
@@ -175,7 +178,7 @@ function saved(now: Said): void {
           </td>
           <td
             role="cell"
-            :class="[CELL, 'max-md:pt-2 md:text-right']"
+            :class="[CELL, 'max-md:order-2 max-md:pt-2 md:text-right']"
           >
             <span class="inline-flex flex-wrap gap-2">
               <button

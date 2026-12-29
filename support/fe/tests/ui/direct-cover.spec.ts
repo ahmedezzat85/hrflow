@@ -28,8 +28,9 @@ async function setUp(page: Page, role: RoleName = "manager") {
   const releaser = role === "manager";
   const state = {
     saved: [] as { method: string; path: string; body: Record<string, unknown> }[],
-    reply: null as null | { status: number; json: object },
+    reply: null as null | { status?: number; json: object },
     reads: 0,
+    hold: null as null | Promise<void>,
     cover: {
       day: TODAY, contracts: [], billed_to: [],
       lines: [answer("l1", "to_confirm", "to_confirm", "cloud"), answer("l2", "not_covered", "refused", "cloud"),
@@ -45,11 +46,17 @@ async function setUp(page: Page, role: RoleName = "manager") {
     state.reads++;
     return state.cover;
   });
-  await page.route("**/api/contracts/direct-cover**", (r) => {
+  await page.route("**/api/contracts/direct-cover**", async (r) => {
     const request: Request = r.request();
     state.saved.push({ method: request.method(), path: new URL(request.url()).pathname.replace("/api/contracts/direct-cover", ""),
       body: request.postDataJSON() as Record<string, unknown> });
-    return r.fulfill(state.reply ?? { json: { id: "c1", version: 3, line_id: "l1", kind: "cloud", status: "active", start_date: TODAY, end_date: null } });
+    await state.hold;
+    if (state.reply) return r.fulfill(state.reply);
+    // What the server would now hold: the cover saved, with the days sent.
+    const sent = request.postDataJSON() as { start_date?: string; end_date?: string | null; last_day?: string };
+    const path = new URL(request.url()).pathname;
+    return r.fulfill({ json: { id: "c1", version: 3, line_id: "l1", kind: "cloud", status: path.endsWith("/refuse") ? "refused" : "active",
+      start_date: sent.start_date ?? "2026-12-01", end_date: sent.last_day ?? sent.end_date ?? null } });
   });
   return state;
 }
@@ -98,7 +105,7 @@ test("refusing from the confirm window needs a reason", async ({ page }) => {
   expect(state.saved).toEqual([]);
   await why(page).fill("No order");
   await inDialog(page, "Refuse").click();
-  await expect(page.getByTestId("client-said")).toContainText("Refused");
+  await expect(page.getByTestId("client-said")).toContainText("RefusedThe product is not covered. Your reason: No order");
   expect(state.saved[0]).toEqual({ method: "POST", path: "/c1/refuse", body: { reason: "No order", version: 2 } });
 });
 
@@ -124,17 +131,17 @@ test("change, and end from the same window", async ({ page }) => {
   await open(page);
   await press(page, "Change: Plain Viewer");
   await dialog(page).getByLabel(/^Ends/).fill("2027-01-15");
-  await expect(dialog(page).getByTestId("direct-next")).toContainText("Not covered after 15 January 2027.");
+  await expect(dialog(page).getByTestId("direct-next")).toContainText("This cover stops after 15 January 2027.");
   await why(page).fill("Shorter");
   await inDialog(page, "Save").click();
   await expect(page.getByTestId("client-said")).toContainText("SavedCovered until 15 January 2027.");
   await press(page, "Change: Plain Viewer");
   await inDialog(page, "End cover").click();
   await expect(dialog(page).getByLabel(/^Last covered day/)).toHaveValue(TODAY);
-  await expect(dialog(page).getByTestId("direct-next")).toContainText("Not covered after this day.");
+  await expect(dialog(page).getByTestId("direct-next")).toContainText("This cover stops after this day.");
   await why(page).fill("Done");
   await inDialog(page, "End cover").click();
-  await expect(page.getByTestId("client-said")).toContainText("Free cover ended29 December 2026 is the last covered day.");
+  await expect(page.getByTestId("client-said")).toContainText("Free cover ended29 December 2026 is the last day of this cover.");
   expect(state.saved.map((one) => [one.method, one.path])).toEqual([["PUT", "/c3"], ["POST", "/c3/end"]]);
 });
 
@@ -145,7 +152,7 @@ test("a refusal by the server is said in the window; a change by someone else re
   await press(page, "Give free cover: Plain Bridge");
   await why(page).fill("Because");
   await inDialog(page, "Give free cover").click();
-  await expect(dialog(page).getByRole("alert")).toContainText("Another cover of this product is in those days.");
+  await expect(dialog(page).getByRole("alert")).toContainText("Another cover of this product is in those days:");
   await expect(why(page)).toHaveValue("Because");
   const before = state.reads;
   state.reply = { status: 409, json: {} };
@@ -154,6 +161,73 @@ test("a refusal by the server is said in the window; a change by someone else re
   await expect.poll(() => state.reads).toBeGreaterThan(before);
   // The same id both times: a lost answer does not make two covers.
   expect(state.saved[0]!.body.id).toBe(state.saved[1]!.body.id);
+});
+
+test("what is said after saving is what the server stored, and nothing can be edited meanwhile", async ({ page }) => {
+  const state = await setUp(page);
+  await open(page);
+  let release = () => {};
+  state.hold = new Promise<void>((done) => (release = done));
+  state.reply = { json: { id: "n1", version: 1, line_id: "l4", kind: "free", status: "active", start_date: TODAY, end_date: "2027-01-05" } };
+  await press(page, "Give free cover: Plain Bridge");
+  await dialog(page).getByLabel(/^Ends/).fill("2027-01-31");
+  await why(page).fill("During the upgrade");
+  await inDialog(page, "Give free cover").click();
+  await expect(dialog(page).getByLabel(/^Ends/)).toBeDisabled();
+  await expect(why(page)).toBeDisabled();
+  release();
+  await expect(page.getByTestId("client-said")).toContainText("Free cover givenCovered until 5 January 2027.");
+});
+
+test("a repeat that finds the cover refused since says it was changed, not saved", async ({ page }) => {
+  const state = await setUp(page);
+  await open(page);
+  state.reply = { json: { id: "n1", version: 2, line_id: "l4", kind: "free", status: "refused", start_date: TODAY, end_date: null } };
+  await press(page, "Give free cover: Plain Bridge");
+  await why(page).fill("Because");
+  await inDialog(page, "Give free cover").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("This was changed meanwhile.");
+  await expect(page.getByTestId("client-said")).not.toContainText("Free cover given");
+});
+
+test("new cover is offered beside grace and beside direct cover for other days", async ({ page }) => {
+  const state = await setUp(page);
+  state.cover.lines[2] = answer("l3", "covered", "active", "free", "2027-03-31");
+  state.cover.lines[3] = answer("l4", "covered", "active", "grace", "2027-01-05");
+  state.cover.manage![1] = manage("l2", true, [direct("c2", "cloud", "active", "2027-02-01")]);
+  await open(page);
+  await expect(page.getByRole("button", { name: "Give free cover: Plain Bridge" })).toBeVisible(); // on grace
+  await expect(page.getByRole("button", { name: "Change: Cloud Archive" })).toBeVisible();
+  await press(page, "Set cloud cover: Cloud Archive"); // the other cover has not begun
+  await expect(dialog(page).getByLabel(/^Covered from/)).toHaveValue(TODAY);
+  await inDialog(page, "Cancel").click();
+  await press(page, "Give free cover: Plain Viewer"); // the cover running today ends
+  await expect(dialog(page).getByLabel(/^Covered from/)).toHaveValue("2027-04-01");
+});
+
+test("cover saved meanwhile is shown with its days, and what was typed stays", async ({ page }) => {
+  const state = await setUp(page);
+  await open(page);
+  state.reply = { status: 422, json: { detail: "already covered", clashes: [{ site_id: "s1", product_id: "l4", kind: "free",
+    agreement_id: null, number: null, start_date: "2027-01-01", end_date: "2027-03-31" }] } };
+  await press(page, "Give free cover: Plain Bridge");
+  await why(page).fill("Because");
+  const before = state.reads;
+  await inDialog(page, "Give free cover").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("free, by our decision, 1 January 2027 to 31 March 2027.");
+  await expect.poll(() => state.reads).toBeGreaterThan(before);
+  await expect(why(page)).toHaveValue("Because");
+});
+
+test("shortening names the later cover that stays", async ({ page }) => {
+  const state = await setUp(page);
+  state.cover.manage![2] = manage("l3", false, [direct("c3", "free", "active", "2026-12-01", "2027-03-31"),
+    direct("c4", "free", "active", "2027-05-01")]);
+  await open(page);
+  await press(page, "Change from 1 December 2026: Plain Viewer");
+  await dialog(page).getByLabel(/^Ends/).fill("2027-01-15");
+  await expect(dialog(page).getByTestId("direct-next")).toContainText("Cover that starts on 1 May 2027 stays.");
+  await expect(dialog(page).getByTestId("direct-next")).not.toContainText("Not covered");
 });
 
 test("without the right to decide there are no buttons, only who decides", async ({ page }) => {
@@ -190,7 +264,12 @@ test("the waiting list: late ones say by how much, and an answered one leaves", 
   await expect(rowsOf(page).nth(0)).toContainText("Late3 working days");
   await expect(rowsOf(page).nth(1)).toContainText("Late1 working day");
   await expect(rowsOf(page).nth(2)).toContainText("Newanswer by 30 December 2026");
-  await expect(rowsOf(page).nth(0)).toContainText("Main site · bought through Atlas Example Trade");
+  await expect(rowsOf(page).nth(0)).toContainText("Bought through Atlas Example Trade"); // under the product
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(rowsOf(page).nth(0).getByRole("rowheader")).toContainText("Main site · bought through Atlas Example Trade");
+  const top = async (text: string | RegExp) => (await rowsOf(page).nth(0).getByText(text).first().boundingBox())!.y;
+  expect(await top("3 working days")).toBeLessThan(await top("21 December 2026"));
+  await page.setViewportSize({ width: 1280, height: 720 });
   await rowsOf(page).nth(0).getByRole("button", { name: /^Confirm:/ }).click();
   await expect(inDialog(page, "Refuse")).toHaveCount(0);
   await dialog(page).getByLabel(/^Subscription started/).fill("2026-12-24");
