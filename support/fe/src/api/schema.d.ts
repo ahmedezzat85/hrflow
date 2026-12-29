@@ -2370,8 +2370,8 @@ export interface components {
         };
         /** NotRenewing */
         NotRenewing: {
-            /** Entitlement Ids */
-            entitlement_ids: string[];
+            /** Lines */
+            lines: components["schemas"]["SeenLine"][];
             /** Reason */
             reason: string;
         };
@@ -2569,6 +2569,8 @@ export interface components {
             agreement_id: string | null;
             /** Agreement Number */
             agreement_number: string | null;
+            /** Agreement Version */
+            agreement_version: number | null;
             /** Amount */
             amount: string | null;
             /** Days Left */
@@ -2584,6 +2586,10 @@ export interface components {
             grace_until: string | null;
             /** Kind */
             kind: string;
+            /** Original Site Id */
+            original_site_id: string;
+            /** Original Site Name */
+            original_site_name: string;
             /** Product Id */
             product_id: string;
             /** Product Name */
@@ -2593,6 +2599,8 @@ export interface components {
             site_id: string;
             /** Site Name */
             site_name: string;
+            /** Version */
+            version: number;
         };
         /** RenewalList */
         RenewalList: {
@@ -2671,6 +2679,18 @@ export interface components {
         };
         /** SeenCover */
         SeenCover: {
+            /** Entitlement Id */
+            entitlement_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SeenLine
+         * @description A line as it was listed.
+         */
+        SeenLine: {
+            /** Agreement Version */
+            agreement_version: number | null;
             /** Entitlement Id */
             entitlement_id: string;
             /** Version */

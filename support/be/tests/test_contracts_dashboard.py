@@ -205,3 +205,15 @@ def test_only_who_sees_contracts_reads_and_only_the_three_lists(app, hrflow, off
     assert nobody.get("/api/dashboard").status_code == 403
     assert nobody.get("/api/dashboard/contracts", params={"show": "covered"}).status_code == 403
     assert officer.get("/api/dashboard/contracts", params={"show": "all"}).status_code == 422
+
+
+def test_cover_of_an_archived_client_is_not_ending(officer, db, client, contract):  # noqa: F811
+    deal = contract(end=10, agreed=True)
+    line = db.scalar(select(AgreementLine).where(AgreementLine.agreement_id == deal["id"]))
+    cover_row = db.scalar(select(Entitlement).where(Entitlement.agreement_line_id == line.id))
+    cover_row.status, cover_row.covered_from = "active", cover_row.start_date
+    db.commit()
+    assert [i["kind"] for i in _ok(officer.get("/api/dashboard"))["attention"]] == ["ending"]
+    client.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    assert _ok(officer.get("/api/dashboard"))["attention"] == []

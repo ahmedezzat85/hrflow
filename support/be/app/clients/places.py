@@ -34,6 +34,10 @@ def archived_ids(db: Session, client_ids: Collection[str]) -> set[str]:
     return set(db.scalars(select(Client.id).where(Client.id.in_(set(client_ids)), Client.archived_at.is_not(None))))
 
 
+def site_names(db: Session, site_ids: Collection[str]) -> dict[str, str]:
+    return dict(db.execute(select(ClientSite.id, ClientSite.name).where(ClientSite.id.in_(set(site_ids)))).all())
+
+
 def client_names(db: Session, client_ids: Collection[str | None]) -> dict[str, str]:
     wanted = {c for c in client_ids if c}
     return dict(db.execute(select(Client.id, Client.name).where(Client.id.in_(wanted))).all())

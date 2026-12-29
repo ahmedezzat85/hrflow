@@ -26,6 +26,8 @@ class EndingCover:
     not_renewing: bool
     renewal_id: str | None = None  # the contract a renewal of it is booked in
     replaced: bool = False  # standing cover that was given already runs on after it
+    version: int = 0  # of the cover, and of its contract, read together with the dates above
+    agreement_version: int | None = None
 
 
 def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = False,
@@ -33,7 +35,8 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
     """Standing cover that was given and whose last day is at most `within_days` away, soonest first. `include_ended`
     adds what already ended. `today` empty: today at each site, at the
     instant `at` or now. Grace is not listed: the cover it follows is."""
-    utc_today = today or (today_in("UTC", at) if at else today_in("UTC"))
+    at = at or dt.datetime.now(dt.timezone.utc)  # one instant for every site
+    utc_today = today or today_in("UTC", at)
     day = dt.timedelta(days=1)  # a site's today is at most one day from UTC's
     query = select(Entitlement.client_product_id).where(
         Entitlement.status == "active", Entitlement.kind.in_(STANDING_KINDS),
@@ -50,7 +53,7 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
 
     listed = []
     for line in lines.values():
-        now = today or (today_in(line.time_zone, at) if at else today_in(line.time_zone))
+        now = today or today_in(line.time_zone, at)
         for cover in by_line.get(line.id, ()):
             row = cover.row
             if row.status != "active" or row.kind not in STANDING_KINDS or row.end_date is None:
@@ -64,5 +67,12 @@ def ending_soon(db: Session, within_days: int = 60, *, include_ended: bool = Fal
             listed.append(EndingCover(
                 row.id, line.client_id, line.id, line.counts_at, line.product_id, row.kind, cover.agreement_id,
                 cover.agreement_number, row.end_date, left, row.id in booked or bool(runs_on),
-                row.not_renewing_at is not None, booked.get(row.id), "active" in runs_on))
+                row.not_renewing_at is not None, booked.get(row.id), "active" in runs_on, row.version,
+                row.agreement_version))
     return sorted(listed, key=lambda e: (e.ends_on, e.entitlement_id))
+
+
+def without_archived(db: Session, found: list[EndingCover]) -> list[EndingCover]:
+    """Without the cover of archived clients: nobody renews that. For Renewals and the dashboard."""
+    archived = clients.archived_ids(db, [e.client_id for e in found])
+    return [e for e in found if e.client_id not in archived]

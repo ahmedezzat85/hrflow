@@ -1,7 +1,7 @@
 """The browser API for Renewals (CON-6). The rules are in app/contracts/renewals.py.
 
 Reading needs the read right; taking lines off the list the write right too. A rule that is broken answers 422 with a
-fixed text the screens know.
+fixed text the screens know; cover or a contract changed since it was listed answers 409.
 """
 import datetime as dt
 from dataclasses import asdict
@@ -10,7 +10,8 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
 from app.contracts import deals, renewals
@@ -34,9 +35,13 @@ class Booked(BaseModel):
 
 class RenewalLine(BaseModel):
     entitlement_id: str
+    version: int
+    agreement_version: int | None
     kind: str
     site_id: str
     site_name: str
+    original_site_id: str
+    original_site_name: str
     product_id: str
     product_name: str
     agreement_id: str | None
@@ -61,11 +66,28 @@ class RenewalList(BaseModel):
     rows: list[RenewalRow]
 
 
+class SeenLine(Storable):
+    """A line as it was listed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entitlement_id: str
+    version: int
+    agreement_version: int | None
+
+
 class NotRenewing(Storable):
     model_config = ConfigDict(extra="forbid")
 
-    entitlement_ids: list[str] = Field(min_length=1, max_length=200)
+    lines: list[SeenLine] = Field(min_length=1, max_length=200)
     reason: str = Field(max_length=2000)
+
+    @field_validator("lines")
+    @classmethod
+    def each_once(cls, lines: list[SeenLine]) -> list[SeenLine]:
+        if len({line.entitlement_id for line in lines}) != len(lines):
+            raise ValueError("a line is there twice")
+        return lines
 
 
 class TakenOff(BaseModel):
@@ -91,12 +113,15 @@ def not_renewing(new: NotRenewing, request: Request, _who: SignedIn = Depends(WR
     """Takes lines of one client off the list, with a reason. The same sent twice is saved once."""
     with request.app.state.sessions() as db:
         try:
-            if any("\0" in cover_id for cover_id in new.entitlement_ids):
+            if any("\0" in line.entitlement_id for line in new.lines):
                 raise renewals.UnknownCover
-            taken = renewals.not_renewing(db, new.entitlement_ids, new.reason)
+            seen = {line.entitlement_id: renewals.Seen(line.version, line.agreement_version) for line in new.lines}
+            taken = renewals.not_renewing(db, seen, new.reason)
             db.commit()
         except (renewals.UnknownCover, clients.UnknownClient):
             raise HTTPException(status_code=404, detail="not found")
+        except StaleDataError:
+            raise HTTPException(status_code=409, detail="changed meanwhile")
         except deals.Refused as refused:
             return JSONResponse(status_code=422, content={"detail": refused.why})
         except clients.RecordChanged:  # the client was archived meanwhile

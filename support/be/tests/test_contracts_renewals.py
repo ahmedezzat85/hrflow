@@ -5,7 +5,8 @@ import pytest
 from sqlalchemy import select
 
 from app.contracts import ending, releasing, starting
-from app.contracts.models import AgreementLine, Entitlement, Event
+from app.clients.models import ClientSite
+from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import client, products, seller  # noqa: F401
@@ -24,7 +25,7 @@ def site_date(monkeypatch):
     """Today at every site. A test may move it."""
     day = [TODAY]
     for module in (releasing, starting, ending):
-        monkeypatch.setattr(module, "today_in", lambda zone: day[0])
+        monkeypatch.setattr(module, "today_in", lambda zone, *at: day[0])
     return day
 
 
@@ -46,8 +47,9 @@ def _lines(browser, tab="yearly") -> list[dict]:
 
 
 def _take(browser, lines, reason="The client closed this site"):
-    return browser.post(URL + "/not-renewing",
-                        json={"entitlement_ids": [line["entitlement_id"] for line in lines], "reason": reason})
+    seen = [{"entitlement_id": line["entitlement_id"], "version": line.get("version", 1),
+             "agreement_version": line.get("agreement_version")} for line in lines]
+    return browser.post(URL + "/not-renewing", json={"lines": seen, "reason": reason})
 
 
 def _later(officer, client, old):  # noqa: F811
@@ -120,7 +122,9 @@ def test_only_what_is_on_the_list_is_taken_off_all_or_none(officer, db, running)
     far = running("B", days=90)
     [near] = _lines(officer)
     [later] = _covers(db, far)
-    assert _why(_take(officer, [near, {"entitlement_id": later.id}])) == "not on the list"
+    unlisted = {"entitlement_id": later.id, "version": later.version,
+                "agreement_version": db.get(Agreement, far["id"]).version}
+    assert _why(_take(officer, [near, unlisted])) == "not on the list"
     assert _take(officer, [near, {"entitlement_id": _id()}]).status_code == 404
     assert _lines(officer) == [near]
 
@@ -162,3 +166,48 @@ def test_grace_that_still_counts_is_named_and_an_archived_client_is_left_out(off
     client.archived_at = dt.datetime.now(dt.timezone.utc)
     db.commit()
     assert _lines(officer, "cloud_free") == []
+
+
+def test_what_changed_after_it_was_listed_is_not_taken_off(officer, manager, db, running):  # noqa: F811
+    deal = running("A", "B")
+    seen = _lines(officer)
+    covers = _covers(db, deal)
+    covers[0].end_date -= dt.timedelta(days=5)  # as ending early would
+    db.commit()
+    assert _take(officer, seen).status_code == 409
+    seen = _lines(officer)
+    db.get(Agreement, deal["id"]).updated_at = dt.datetime.now(dt.timezone.utc)  # the contract's next version
+    db.commit()
+    assert _take(officer, seen).status_code == 409
+    assert _count(db, Event, Event.kind == "not_renewing") == 0 and len(_lines(officer)) == 2
+    seen = _lines(officer)
+    _ok(_take(officer, seen[:1]))
+    # A screen that showed the contract before is told.
+    assert _lines(officer)[0]["agreement_version"] == seen[0]["agreement_version"] + 1
+    assert _take(officer, seen[1:]).status_code == 409
+    assert _take(officer, [seen[1], seen[1]]).status_code == 422
+
+
+def test_only_a_whole_earlier_action_counts_as_sent_twice(officer, db, running):  # noqa: F811
+    running("A", "B", "C")
+    first, second, third = _lines(officer)
+    _ok(_take(officer, [first, second]))
+    [third] = _lines(officer)
+    _ok(_take(officer, [third]))
+    for part in ([first], [first, second, third]):  # a part of one action, two actions together
+        assert _why(_take(officer, part)) == "already taken off"
+    _ok(_take(officer, [second, first]))
+
+
+def test_a_line_of_a_joined_site_is_shown_at_the_site_that_counts(officer, db, client, products):  # noqa: F811
+    old = ClientSite(client_id=client.id, name="Old branch", time_zone="Africa/Cairo")
+    db.add(old)
+    db.commit()
+    _active(db, _product_line(db, client, products("A"), old.id), "cloud", start=START, end=TODAY)
+    old.merged_into_id, old.merged_from = client.main_site, TODAY - dt.timedelta(days=1)
+    old.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    [line] = _lines(officer, "cloud_free")
+    assert (line["site_id"], line["original_site_id"], line["original_site_name"]) == (
+        client.main_site, old.id, "Old branch")
+    assert line["site_name"] != "Old branch"

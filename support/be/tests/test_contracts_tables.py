@@ -44,7 +44,7 @@ def pinned_today(monkeypatch):
     run. Sites of other time zones keep their own day."""
     for module, name in ((rules, "today_in"), (ending, "today_in"), (starting, "today_in"), (line_guard, "_today")):
         real = getattr(module, name)
-        monkeypatch.setattr(module, name, lambda zone, real=real: TODAY if zone == numbering.CAIRO.key else real(zone))
+        monkeypatch.setattr(module, name, lambda zone, *at, real=real: TODAY if zone == numbering.CAIRO.key else real(zone, *at))
 
 
 def _new(db, row):  # noqa: F811
