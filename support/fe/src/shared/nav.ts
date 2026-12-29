@@ -97,7 +97,8 @@ export const MENUS: Record<AppId, MenuItem[]> = {
     { name: "contracts-import", path: "import", labelKey: "menu.import", icon: "import",
       rule: has("contracts.agreement.write"), group: "setup" },
     { name: "contracts-settings", path: "settings", labelKey: "menu.settings", icon: "settings",
-      rule: anyOf("contracts.client.write", "contracts.sla.manage", "contracts.trusted_client.manage"),
+      rule: anyOf("contracts.agreement.read", "contracts.client.write", "contracts.sla.manage",
+        "contracts.trusted_client.manage"),
       group: "setup" },
   ],
   desk: [

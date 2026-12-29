@@ -238,7 +238,8 @@ _APP_MENUS = {
         ("clients", ("contracts.client.read",), False),
         ("distributors", ("contracts.client.read",), False),
         ("import", ("contracts.agreement.write",), False),
-        ("settings", ("contracts.client.write", "contracts.sla.manage", "contracts.trusted_client.manage"), False),
+        ("settings", ("contracts.agreement.read", "contracts.client.write", "contracts.sla.manage",
+                      "contracts.trusted_client.manage"), False),
     ),
     "desk": (
         ("new", ("desk.ticket.write",), True),
