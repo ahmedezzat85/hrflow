@@ -80,3 +80,11 @@ def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
                               zones[counts_at[row.site_id]], family[counts_at[row.site_id], row.product_id],
                               row.installed_on, bool(row.included_in_subscription), joined_from[row.site_id])
             for row in lines}
+
+
+def bought_through(db: Session, line_ids) -> dict[str, tuple[str, str | None]]:
+    """How each line was bought: the stored code, and the distributor's name when it was through one."""
+    found = db.execute(select(ClientProduct.id, ClientProduct.bought, Client.name)
+                       .outerjoin(Client, Client.id == ClientProduct.distributor_id)
+                       .where(ClientProduct.id.in_(set(line_ids))))
+    return {line_id: (bought, name) for line_id, bought, name in found}

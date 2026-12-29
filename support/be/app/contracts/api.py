@@ -3,6 +3,7 @@ from app.contracts.answering_routes import router as answering_router
 from app.contracts.cover import CoverAnswer, UnknownLine, check_cover, check_cover_many, decide_cover, explain
 from app.contracts.dashboard_routes import router as dashboard_router
 from app.contracts.deal_routes import router
+from app.contracts.direct_routes import router as direct_router
 from app.contracts.ending import EndingCover, ending_soon
 from app.contracts.free_year_routes import router as free_year_router
 from app.contracts.grace_routes import router as grace_router
@@ -14,6 +15,6 @@ from app.contracts.sla_routes import router as sla_router
 from app.contracts.starting import CannotStart, Started, start_cover
 
 __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", "UnknownLine", "answering_router",
-           "check_cover", "check_cover_many", "dashboard_router", "decide_cover", "ending_soon", "explain",
-           "free_year_router", "grace_router", "import_router", "move_router", "renewal_router", "router",
+           "check_cover", "check_cover_many", "dashboard_router", "decide_cover", "direct_router", "ending_soon",
+           "explain", "free_year_router", "grace_router", "import_router", "move_router", "renewal_router", "router",
            "sla_router", "start_cover"]

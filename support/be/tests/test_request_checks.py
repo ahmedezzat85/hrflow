@@ -257,6 +257,7 @@ SIGNED_IN_ANSWERS = {
     "/api/contracts/import/template": 200,
     "/api/distributors": 200,
     "/api/distributors/{client_id}": 200,
+    "/api/contracts/waiting": 403,  # a manager's list; the test person is not one
     "/api/health": 200,
     "/api/health/ready": 200,
     "/api/products": 200,

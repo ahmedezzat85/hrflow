@@ -1118,6 +1118,39 @@
         "title": "ClientSearchAnswer",
         "type": "object"
       },
+      "Confirm": {
+        "properties": {
+          "check_note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Check Note",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "start_date"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
       "Confirmed": {
         "properties": {
           "at": {
@@ -1358,6 +1391,66 @@
           "choices"
         ],
         "title": "ContractPolicy",
+        "type": "object"
+      },
+      "CoverChange": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "start_date"
+        ],
+        "title": "CoverChange",
+        "type": "object"
+      },
+      "CoverRefused": {
+        "properties": {
+          "clashes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Clash"
+            },
+            "title": "Clashes",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "CoverRefused",
         "type": "object"
       },
       "CoveredProducts": {
@@ -1787,6 +1880,175 @@
         "title": "DecisionMonth",
         "type": "object"
       },
+      "DirectCover": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "line_id",
+          "kind",
+          "status",
+          "start_date",
+          "end_date"
+        ],
+        "title": "DirectCover",
+        "type": "object"
+      },
+      "DirectWaiting": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By"
+          },
+          "added_on": {
+            "format": "date",
+            "title": "Added On",
+            "type": "string"
+          },
+          "answer_by": {
+            "format": "date",
+            "title": "Answer By",
+            "type": "string"
+          },
+          "bought": {
+            "title": "Bought",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "distributor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "joined_from_site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined From Site Name"
+          },
+          "late_working_days": {
+            "title": "Late Working Days",
+            "type": "integer"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "line_id",
+          "client_id",
+          "client_name",
+          "site_name",
+          "joined_from_site_name",
+          "product_name",
+          "bought",
+          "distributor_name",
+          "added_on",
+          "added_by",
+          "answer_by",
+          "late_working_days"
+        ],
+        "title": "DirectWaiting",
+        "type": "object"
+      },
+      "DirectWaitingList": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DirectWaiting"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "DirectWaitingList",
+        "type": "object"
+      },
       "Distributor": {
         "properties": {
           "archived": {
@@ -1907,6 +2169,33 @@
           "clients"
         ],
         "title": "DistributorRow",
+        "type": "object"
+      },
+      "EndCover": {
+        "properties": {
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "last_day"
+        ],
+        "title": "EndCover",
         "type": "object"
       },
       "EndEarly": {
@@ -3329,6 +3618,66 @@
         "title": "NewContact",
         "type": "object"
       },
+      "NewCover": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "cloud",
+              "free"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Line Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "start_date",
+          "id",
+          "line_id",
+          "kind"
+        ],
+        "title": "NewCover",
+        "type": "object"
+      },
       "NewDeal": {
         "properties": {
           "agreed": {
@@ -4475,6 +4824,27 @@
           "version"
         ],
         "title": "ProductSettings",
+        "type": "object"
+      },
+      "Refuse": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "Refuse",
         "type": "object"
       },
       "Release": {
@@ -8156,6 +8526,291 @@
         "summary": "Archive Site"
       }
     },
+    "/api/contracts/direct-cover": {
+      "post": {
+        "description": "Cloud or free cover on a product line. The same id again answers with the cover already set.",
+        "operationId": "set_cover_api_contracts_direct_cover_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCover"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectCover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Set Cover"
+      }
+    },
+    "/api/contracts/direct-cover/{cover_id}": {
+      "put": {
+        "operationId": "change_cover_api_contracts_direct_cover__cover_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectCover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Change Cover"
+      }
+    },
+    "/api/contracts/direct-cover/{cover_id}/confirm": {
+      "post": {
+        "operationId": "confirm_cover_api_contracts_direct_cover__cover_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectCover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Confirm Cover"
+      }
+    },
+    "/api/contracts/direct-cover/{cover_id}/end": {
+      "post": {
+        "operationId": "end_cover_api_contracts_direct_cover__cover_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCover"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectCover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "End Cover"
+      }
+    },
+    "/api/contracts/direct-cover/{cover_id}/refuse": {
+      "post": {
+        "operationId": "refuse_cover_api_contracts_direct_cover__cover_id__refuse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Refuse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectCover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Refuse Cover"
+      }
+    },
     "/api/contracts/free-year": {
       "post": {
         "description": "One year of cover from the installation date, without a contract. The same id again answers with the year already\nstarted.",
@@ -8380,6 +9035,25 @@
           }
         },
         "summary": "Preview Move"
+      }
+    },
+    "/api/contracts/waiting": {
+      "get": {
+        "description": "Cloud subscriptions that wait for confirmation, oldest first.",
+        "operationId": "read_waiting_api_contracts_waiting_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectWaitingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Waiting"
       }
     },
     "/api/dashboard": {

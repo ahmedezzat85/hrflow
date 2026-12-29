@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.clients import contacts, product_lines, reading, sites
 from app.clients.changing import UnknownClient
+from app.clients.guard import DayChanged
 from app.clients.records import RecordChanged, Refused
 from app.clients.routes import CHANGED, WRITE, SeenVersion, Storable
 from app.service.api import changed_by_other
@@ -79,6 +80,8 @@ def _change(request: Request, client_id: str, change, *record_id: str):
             raise HTTPException(status_code=404, detail="not found")
         except Refused as refused:
             raise HTTPException(status_code=422, detail=refused.why)
+        except DayChanged:  # not committed: asking again gives today's answer
+            raise HTTPException(status_code=409, detail="the day changed")
         except RecordChanged as changed:
             db.rollback()  # gives the client's row free
             return changed_by_other(db, changed.model, changed.record_id)

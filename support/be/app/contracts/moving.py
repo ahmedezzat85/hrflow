@@ -18,11 +18,13 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from platform_kit import context
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.clients import api as clients
 from app.contracts import events
 from app.contracts.cover import DayChanged, today_in
-from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event
+from app.contracts.models import REQUEST_KINDS, STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event
+from app.contracts.starting import ask_again
 
 SITE_UNKNOWN = "unknown site"  # fixed texts the screens know
 SAME_CLIENT = "same client"
@@ -245,6 +247,11 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
              "sites": len(duplicate.sites), "joined_sites": len(joins), "contacts": duplicate.contacts,
              "product_lines": duplicate.lines_in_use, "contracts": [a.number for a in named]}
     with events.decision(db, "client_moved", reason, detail=facts, client_id=right_id):
+        theirs = {line.id for line in lines.values() if line.client_id == duplicate_id}
+        covers = {cover.id: cover for cover in db.scalars(select(Entitlement).where(
+            Entitlement.client_product_id.in_(theirs)).order_by(Entitlement.id).with_for_update()
+            .execution_options(populate_existing=True))}
+        before = {cover_id: cover.version for cover_id, cover in covers.items()}
         # Cover first: the database compares standing cover at the joined place as soon as it counts there.
         moved = {line.id: line for line in lines.values() if line.counts_at in days}
         for cover in db.scalars(select(Entitlement).where(
@@ -253,6 +260,15 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
             target, day = days[moved[cover.client_product_id].counts_at]
             if cover.end_date is None or cover.end_date >= day:
                 cover.guard_site_id, cover.guard_from = target, day
+        # Cover without a contract (CON-13) now belongs to another client, so a screen read before the move must not
+        # change it: it moves to its next version also where nothing else in it changes.
+        for cover in covers.values():
+            if cover.kind in ("cloud", "free") and cover.status in ("active", "to_confirm"):
+                flag_modified(cover, "status")
+        db.flush()
+        # What waits for a manager is asked again instead: an answer read before the move conflicts, a fresh one works.
+        ask_again(db, {cover_id: c for cover_id, c in covers.items() if c.status == "pending_approval"}, before,
+                  kinds=REQUEST_KINDS, why="asked again: the client was moved", always=True)
         for agreement in named:
             if agreement.client_id == duplicate_id:
                 agreement.client_id = right_id

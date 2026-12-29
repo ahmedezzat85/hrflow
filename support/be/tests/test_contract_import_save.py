@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlalchemy import event as sql_event, func, select, text
 
-from app.clients.models import Client, ClientProduct, ClientSite
+from app.clients.models import Client, ClientProduct, ClientSite, ProductSetting
 from app.contracts import decisions, import_save
 from app.contracts.models import (Agreement, AgreementLine, Entitlement, Event, ImportBatch, ImportRow as Receipt,
                                   ManagerRequest, ManagerRequestTarget)
@@ -513,3 +513,12 @@ def test_midnight_passing_as_an_event_is_written_saves_nothing(db, manager, pacs
         sql_event.remove(Event, "before_insert", midnight)
     assert passed and answer.status_code == 409, answer.text
     assert _number(db, *SAVED) == before
+
+
+def test_an_imported_subscription_product_is_not_asked_to_be_confirmed(db, manager, pacs):  # noqa: F811
+    db.get(ProductSetting, pacs).included_in_subscription = True
+    db.commit()
+    _import(manager, _cloud(client="Cloud Hospital", start_date="2026-03-03"), _row(client="Waiting Hospital"))
+    cover = _by_client(db)
+    assert {name: [(c.kind, c.status) for c in rows] for name, rows in cover.items()} == {
+        "Cloud Hospital": [("cloud", "active")], "Waiting Hospital": [("annual", "waiting")]}

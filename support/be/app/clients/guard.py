@@ -3,7 +3,8 @@ may not call that module, so app/main.py hands the check in (set_guard).
 
 A guard has `line_change(db, line)`, `lines_archive(db, lines)`, `site_archive(db, site_id, time_zone, lines)` and
 `client_archive(db, client_id, lines)`; each answers a fixed text the screens know, or None. Without a guard every such
-change fails: cover must never be moved because something was not connected.
+change fails: cover must never be moved because something was not connected. It is also told of a product that is new to
+a client (`line_added(db, line)`, CON-13).
 """
 from dataclasses import dataclass
 
@@ -21,6 +22,11 @@ class Refused(Exception):
     def __init__(self, why: str):
         super().__init__(why)
         self.why = why
+
+
+class DayChanged(Exception):
+    """Midnight passed at the site while something that depends on its day was being saved: nothing of it may be
+    kept."""
 
 
 @dataclass(frozen=True)
@@ -69,3 +75,10 @@ def check(change: str, db: Session, *args) -> None:
     why = getattr(_guard, change)(db, *args)
     if why:
         raise Refused(why)
+
+
+def tell(news: str, db: Session, *args) -> None:
+    """Call after the change, in the same transaction, with the client's row locked."""
+    if _guard is None:
+        raise RuntimeError("no guard is connected (app.clients.api.set_guard)")
+    getattr(_guard, news)(db, *args)

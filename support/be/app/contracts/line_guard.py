@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
+from app.contracts import direct_cover
 from app.contracts.models import Agreement, AgreementLine, Entitlement
 
 COVER_STAYS = "cover or contract stands"  # fixed texts the screens know
@@ -53,6 +54,9 @@ def _names_in_force(db: Session, client_id: str) -> bool:
 
 
 class LineGuard:
+    def line_added(self, db: Session, line: clients.Line) -> None:
+        direct_cover.ask_for_confirmation(db, line.id)
+
     def line_change(self, db: Session, line: clients.Line) -> str | None:
         """A new site or product for the line."""
         if db.scalar(select(Entitlement.id).where(Entitlement.client_product_id.in_(line.family)).limit(1)):

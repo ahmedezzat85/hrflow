@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.clients import api as clients
-from app.clients.models import Client, ClientContact, ClientProduct, ClientSite
+from app.clients.models import Client, ClientContact, ClientProduct, ClientSite, ProductSetting
 from app.contracts import cover, line_guard, moving
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
 from tests.test_clients_page import staff  # noqa: F401
@@ -407,3 +407,55 @@ def test_only_the_same_person_with_the_same_reason_pressed_twice(db, app, hrflow
     assert _move(other, duplicate, client, **sent).status_code == 409
     assert _move(manager, duplicate, client, reason="Another reason", **sent).status_code == 409
     assert _state(db) == after
+
+
+def test_a_product_carried_over_by_a_move_asks_for_no_confirmation(db, manager, client, duplicate, products):  # noqa: F811
+    """CON-13 sets a cloud cover waiting when a subscription product is added. A move is a transfer, not a new sale."""
+    product = products("Example subscription")
+    db.get(ProductSetting, product).included_in_subscription = True
+    db.commit()
+    _line(manager, db, duplicate, product)
+    waiting = select(Entitlement.id).where(Entitlement.status == "to_confirm")
+    before = db.scalars(waiting).all()
+    assert len(before) == 1  # the one asked for when the duplicate got the product
+    _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site)]))
+    db.rollback()
+    carried = db.scalars(select(ClientProduct.id).where(ClientProduct.site_id == client.main_site,
+                                                        ClientProduct.product_id == product)).one()
+    assert db.scalars(select(Entitlement.id).where(Entitlement.client_product_id == carried)).all() == []
+    assert db.scalars(waiting).all() == before
+
+
+def test_cover_without_a_contract_read_before_a_move_cannot_be_changed_after_it(db, manager, client,  # noqa: F811
+                                                                               duplicate, products):  # noqa: F811
+    """CON-13: the line changes client without a join, so nothing else in the cover would change."""
+    product = products("Example subscription")
+    db.get(ProductSetting, product).included_in_subscription = True
+    db.commit()
+    _second_site(db, duplicate, "Annex")
+    annex = db.scalar(select(ClientSite.id).where(ClientSite.client_id == duplicate.id, ClientSite.name == "Annex"))
+    line = _line(manager, db, duplicate, product, site=annex)
+    [cover_] = db.scalars(select(Entitlement).where(Entitlement.client_product_id == line.id)).all()
+    seen = cover_.version
+    _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site)]))
+    old = manager.post(f"/api/contracts/direct-cover/{cover_.id}/confirm",
+                       json={"version": seen, "start_date": str(TODAY), "reason": WHY})
+    assert old.status_code == 409, old.text
+    [row] = manager.get("/api/contracts/waiting").json()["rows"]
+    assert (row["client_id"], row["version"]) == (client.id, seen + 1)
+
+
+def test_a_subscription_waiting_at_a_joined_site_is_listed_at_the_site_that_counts(db, manager, client,  # noqa: F811
+                                                                                  duplicate, products):  # noqa: F811
+    product = products("Example subscription")
+    db.get(ProductSetting, product).included_in_subscription = True
+    db.commit()
+    annex = _second_site(db, duplicate, "Annex")
+    old = _line(manager, db, duplicate, product, site=annex).id
+    _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site), (annex, client.main_site)]))
+    db.rollback()
+    carried = db.scalars(select(ClientProduct.id).where(ClientProduct.site_id == client.main_site,
+                                                        ClientProduct.product_id == product)).one()
+    [row] = manager.get("/api/contracts/waiting").json()["rows"]
+    assert carried != old and (row["line_id"], row["site_name"], row["joined_from_site_name"]) == (
+        carried, db.get(ClientSite, client.main_site).name, "Annex")

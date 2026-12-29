@@ -67,7 +67,8 @@ def _check(db: Session, client_id: str, line: ClientProduct | None, fields: dict
             raise Refused("product is at this site")
 
 
-def add_line(db: Session, client_id: str, line_id: str, **typed) -> None:
+def add_line(db: Session, client_id: str, line_id: str, *, sold: bool = False, **typed) -> None:
+    """`sold`: added by a contract that pays for its support, so no cover of its own is asked for (CON-13)."""
     lock(db, client_id)
     fields = _fields(**typed)
     if added_before(db, ClientProduct, client_id, line_id, fields):
@@ -75,6 +76,8 @@ def add_line(db: Session, client_id: str, line_id: str, **typed) -> None:
     _check(db, client_id, None, fields)
     db.add(ClientProduct(id=line_id, client_id=client_id, **fields))
     db.flush()
+    if not sold:
+        guard.tell("line_added", db, guard.lines_where(db, ClientProduct.id == line_id)[0])
 
 
 def line_for(db: Session, client_id: str, site_id: str, product_id: str, *, bought: str = NOT_SET,
@@ -89,7 +92,7 @@ def line_for(db: Session, client_id: str, site_id: str, product_id: str, *, boug
         return found
     line_id = str(uuid.uuid4())
     add_line(db, client_id, line_id, site_id=site_id, product_id=product_id, bought=bought,
-             distributor_id=distributor_id or "", installed_on=None)
+             distributor_id=distributor_id or "", installed_on=None, sold=True)
     return line_id
 
 
@@ -98,11 +101,14 @@ def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) 
     line = read(db, ClientProduct, client_id, line_id, version)
     fields = _fields(**typed)
     _check(db, client_id, line, fields)
+    new_product = fields["product_id"] != line.product_id
     if (fields["site_id"], fields["product_id"]) != (line.site_id, line.product_id):
         guard.check("line_change", db, guard.lines_where(db, ClientProduct.id == line.id)[0])
     for field, value in fields.items():
         setattr(line, field, value)
     db.flush()
+    if new_product:
+        guard.tell("line_added", db, guard.lines_where(db, ClientProduct.id == line.id)[0])
 
 
 def seen_line(db: Session, client_id: str, line_id: str, version: int) -> None:

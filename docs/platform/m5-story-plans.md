@@ -149,6 +149,10 @@ Defaults until the owner says otherwise:
 
 For the tests of CON-12: a joined subscription product that is missing on the destination is a transfer, not a new sale, so no cloud cover is created for it. When both lines cover today and one ends today, the move can be tried again only from the next day in the destination's time zone; test this with a chain of two moves.
 
+**Decided while building CON-13** (the owner, December 29, 2026)
+
+- A subscription product added by saving a deal gets no cloud cover. The same holds for imported lines and lines carried over by a move: a waiting cloud cover is asked for only when a person adds the product to a client, or changes a line to one.
+
 ### CON-1b Deals and their rules (M)
 
 - **Delivers:** the API to save a deal, change it and move it along. No screen.
