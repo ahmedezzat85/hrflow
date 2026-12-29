@@ -1168,12 +1168,15 @@
       }
 
       let rowsHtml = '';
-      let totExt = 0, totInt = 0, totBonus = 0, totTotal = 0;
+      let totExt = 0, totInt = 0, bonusExt = 0, bonusInt = 0, totBonus = 0, totTotal = 0;
 
       filtered.forEach(r => {
         const c = this.computeRow(r);
         totExt += r.baseExt;
         totInt += r.baseInt;
+        const split = this.bonusTotals(r);
+        bonusExt += split.external;
+        bonusInt += split.internal;
         totBonus += c.bonusTotal;
         totTotal += (r.baseExt + r.baseInt + c.bonusTotal);
 
@@ -1225,8 +1228,19 @@
       const fNet = document.getElementById('fNet');
       const fLbl = document.getElementById('fTotalsLabel');
       if (fLbl) fLbl.textContent = `Totals \u00b7 ${filtered.length} ${filtered.length === 1 ? 'employee' : 'employees'}`;
-      if (fExt) fExt.textContent = this.money(totExt);
-      if (fInt) fInt.textContent = this.money(totInt);
+      // The base total stays on top; under it, the same source with its bonuses and commissions (gross).
+      const setBaseTotal = (cell, base, bonus) => {
+        if (!cell) return;
+        cell.textContent = this.money(base);
+        if (!bonus) return;
+        const sub = document.createElement('span');
+        sub.className = 'pv-total-with-bonus';
+        sub.title = 'Base plus bonus and commission, gross';
+        sub.textContent = `Total ${this.money(base + bonus)}`;
+        cell.append(sub);
+      };
+      setBaseTotal(fExt, totExt, bonusExt);
+      setBaseTotal(fInt, totInt, bonusInt);
       if (fBon) fBon.textContent = this.money(totBonus);
       if (fNet) fNet.textContent = this.money(totTotal);
     },
