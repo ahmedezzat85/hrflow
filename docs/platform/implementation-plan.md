@@ -28,7 +28,7 @@ flowchart LR
 | M2 | Sign-in and permissions | Sign in once and open both (empty) apps | 6 | M1, design round 0 |
 | M3 | Clients and sites | Add and find clients in seconds, with their sites and the products they use; a clearer Home page | 9 | M2, design round 1 |
 | M5 | Contracts | Enter contracts, see what is covered, renew | 13 | M3, design round 1, all work flows agreed |
-| M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 8 | M5, design round 2 |
+| M6 | Billing through Finance | Go from an agreed contract to a paid invoice | 7 | M5, design round 2 |
 | M8 | Installed systems | See what runs at each site, and which version | 6 | M5, design round 3 |
 | M9 | Tickets | Log and work every request, with cover checked | 8 | M8, design round 4 |
 | M10 | Deadlines and paid work | Track SLAs, sessions and incidents; charge for on-demand work | 7 | M9, M6 |
@@ -65,7 +65,7 @@ A checkpoint is a short look at finished work in the middle of a milestone, so t
 | 5.2 | CON-3, CON-4, CON-5, CON-11, CON-13 | The system says correctly what is covered today and why, for one client with a cloud product, a product under annual support and one without cover, and for your own real-life examples with made-up names |
 | **M5 demo** | CON-6 to CON-9, CON-12 | Renewals, dashboard, import and moving a duplicate client |
 | 6.1 | BIL-1, BIL-2, BIL-7 | A contract reaches Finance, the accountant matches the payer once, and a draft invoice appears; the accountant completes or refuses it |
-| **M6 demo** | BIL-3 to BIL-6, BIL-8 | A contract goes from deal to paid invoice, with instalments, a reissue and the daily check |
+| **M6 demo** | BIL-3, BIL-5, BIL-6, BIL-8 | A contract goes from deal to paid invoice, with a reissue and the daily check |
 | 8.1 | SYS-1, SYS-2, SYS-3 | You see what is installed at a site, and its version history |
 | **M8 demo** | SYS-4, SYS-5, SYS-6 | Connection details, import, the version report and follow-ups |
 | 9.1 | TKT-1, TKT-2, TKT-3 | A support engineer opens a ticket in under a minute for your three examples (annual support, not covered, cloud through a distributor), sees whether each is covered, and finds it in the queue |
@@ -319,6 +319,8 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 
 ### M6 Billing through Finance
 
+Split into small stories, with details and the owner's decisions (D-091), in [m6-story-plans.md](m6-story-plans.md).
+
 **BIL-1 Request an invoice (L).** As a contracts officer, I want an agreed contract to reach Finance as a draft invoice.
 - One draft appears in HRFlow, even after a crash or a repeated request, and even if that invoice was voided.
 - It has the right lines, currency, period and catalogue items.
@@ -334,8 +336,7 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 - A reversed payment alerts a manager and does not stop cover.
 - Finance marks payments by hand, as bank transfer or Stripe link; a Stripe fee is recorded separately. Automatic status from Stripe is later.
 
-**BIL-4 Instalments (M).** As a contracts officer, I want to bill a contract in parts.
-- Each part has its own date and request, and they add up to the contract. Overdue parts alert a manager.
+**BIL-4 Instalments: removed** (owner, December 29, 2026, D-091). A contract has one invoice and one payment.
 
 **BIL-5 Reissue (S).** As an accountant, I want to replace a voided invoice.
 - Only Finance can do it. The new invoice is linked to the same request, and Contracts shows the new one.
@@ -379,6 +380,8 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 
 ### M8 Installed systems
 
+Split into small stories in [m8-story-plans.md](m8-story-plans.md) (D-092). SYS-4 is removed; SYS-6 and the import of SYS-5 are later. M8 may be built beside M6.
+
 **SYS-1 Product versions (S).** As a support manager, I want a list of released versions for each product.
 - Versions sort correctly (2.10 after 2.9).
 - A release can be marked "known fault" or "no longer supported". Releases are managed inside Supported products.
@@ -391,7 +394,9 @@ Split into small stories, with details and the owner's decisions (D-084), in [m5
 - The current version is calculated, never typed. Past records can be added with their real date.
 - The history sits in the site's details pane; there is no separate installed-versions tab.
 
-**SYS-4 Connection details (S).** As a support manager, I want access details protected.
+**SYS-4 Connection details: removed** (owner, December 29, 2026, D-092). The original story, kept for reference:
+
+**SYS-4 (S).** As a support manager, I want access details protected.
 - Hidden until opened, need a permission, and each view is logged. The form warns against entering passwords.
 
 **SYS-5 Import and version report (M).** As a support manager, I want to load current systems and see which sites run an old version.

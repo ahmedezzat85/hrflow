@@ -890,3 +890,19 @@ The following items are established architectural baseline rules or future roadm
 - **Alternatives not chosen:** `develop` plus `master` (every tool and session targets `main` already, and a release would be a new, untested merge commit); a release branch per version (only one version is live); fixing on `main` and cherry-picking (easy to pick too much or too little; kept only for a fix that is already on `main`).
 - **Consequence:** `production` is the last release even when its deployment failed or was rolled back; that is corrected with a hotfix. HRFlow and Support share the branch. Separate version tags come with DEP-9; if Support ever needs its own hotfix line, that is a new decision.
 - **Related References:** `AGENTS.md` ("Branches and Releases"), `deploy/prod/RUNBOOK.md`, `docs/platform/deployment-phases.md`, `.github/scripts/release-plan.sh`, `be/tests/test_release_plan.py`.
+
+### D-091 — M6 Billing Rules and a Test Copy With Real Data
+
+- **Status:** Accepted by the owner, December 29, 2026. Not implemented.
+- **Decision:** (1) A contract has one invoice and one payment. Instalments are not built, and story BIL-4 is removed. A site or product added later still has its own invoice. (2) An imported contract that names an HRFlow invoice is linked only after the accountant confirms it. (3) The owner may run a test copy of HRFlow with Contracts and Support Desk on a clone of production HRFlow, on the development PC only. Agents build it with made-up data and never run it on real data. (4) The M6 story plans and the five new M6 screens are approved.
+- **Reason:** Instalments are not used now. A typed invoice number can be wrong. Payer matching and linking need real customers and invoices to be judged.
+- **Consequence:** Replaces the instalment rules of the architecture plan. Adds an exception to the rule that real data goes only where the go-live checklist has passed.
+- **Related References:** `docs/platform/m6-story-plans.md`, `docs/platform/architecture-plan.md`, `docs/platform/deployment-and-cloud-plan.md`.
+
+### D-092 — A Smaller M8, Built Beside M6
+
+- **Status:** Accepted by the owner, December 29, 2026. Not implemented.
+- **Decision:** (1) M8 records released versions, what each site runs, its history and a list of sites. (2) Connection details (SYS-4) are removed: no TeamViewer or other access data is recorded. (3) Site follow-ups (SYS-6) and the import of current systems are later; the import is done before go-live. (4) Only installed software has systems; a subscription product has none. (5) M8 may be built beside M6, with one builder each. (6) The decisions in section 1 of the M8 story plans are accepted. (7) No environment is recorded: every system is in live use.
+- **Reason:** Remote sessions all use TeamViewer, whose details arrive by email. One installed application and one cloud service are sold, so the rest is not needed yet.
+- **Consequence:** Changes the order of D-081 for M8. The new M8 mock-ups still need approval.
+- **Related References:** `docs/platform/m8-story-plans.md`, `docs/platform/implementation-plan.md`, `docs/platform/architecture-plan.md`.

@@ -65,6 +65,7 @@ for (const theme of THEMES) {
       await expect(lines(page).nth(1).getByRole("link")).toHaveAttribute("href", "/contracts/waiting");
       await expect(lines(page).nth(2)).toContainText("answer by 28 December 2026");
       await expect(lines(page).nth(3)).toContainText("Imported cover to answer");
+      await expect(lines(page).nth(3).getByRole("link")).toHaveAttribute("href", "/contracts/waiting");
       await expect(lines(page).nth(4)).toContainText("deal");
       await expect(lines(page).nth(5)).toContainText("A cover line ends in 19 days");
       await expect(lines(page).nth(5).getByRole("link", { name: /^Renew/ }))

@@ -57,7 +57,7 @@ export function action(item: Item): { label: string; to: RouteLocationRaw } {
   const kind: string = item.kind;
   const label = kind === "release_asked" ? t("dashboard.answer")
     : kind === "ending" && item.agreement_id ? t("dashboard.renew") : t("dashboard.open");
-  if (kind === "cloud_to_confirm") return { label, to: { name: "contracts-waiting" } };
+  if (kind === "cloud_to_confirm" || kind === "import_asked") return { label, to: { name: "contracts-waiting" } };
   const to = item.agreement_id
     ? { name: "contracts-contract", params: { id: item.agreement_id } }
     : { name: "contracts-client", params: { id: item.client_id } };

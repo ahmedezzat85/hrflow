@@ -3690,6 +3690,10 @@
             ],
             "title": "Ended On"
           },
+          "in_subscription": {
+            "title": "In Subscription",
+            "type": "boolean"
+          },
           "kind": {
             "anyOf": [
               {
@@ -3747,7 +3751,8 @@
           "covered_until",
           "starts_on",
           "ended_on",
-          "refused_on"
+          "refused_on",
+          "in_subscription"
         ],
         "title": "LineCover",
         "type": "object"

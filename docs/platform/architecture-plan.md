@@ -227,13 +227,13 @@ Contracts and Support are modules of one service, so they share one client and s
 
 ### Three records instead of one
 
-The first draft put the deal, the cover and the invoice in one agreement record. That fails when a site joins mid-year, a client pays in instalments, or on-demand work needs more hours. They are now separate:
+The first draft put the deal, the cover and the invoice in one agreement record. That fails when a site joins mid-year, a client pays in parts, or on-demand work needs more hours. They are now separate:
 
 | Record | Answers | How many per agreement |
 |---|---|---|
 | Agreement | What was agreed, with whom, for how much | 1 |
 | Entitlement | Which product is covered at which site, why, for what work, from when to when | One per site, product and period. Some have no agreement: see "Why a product is covered" |
-| Billing request | What Finance should invoice now | One or more: each instalment, added site or product, or extra hours |
+| Billing request | What Finance should invoice now | One or more: the contract, each added site or product, or extra hours |
 
 | | Annual | On-demand |
 |---|---|---|
@@ -250,7 +250,7 @@ The first draft put the deal, the cover and the invoice in one agreement record.
 
 Rules:
 
-- An agreement and the entitlements it was sold with become `active` when the agreed amount is fully paid, or when a manager releases it early with a reason. Instalment contracts always start by early release. After that, instalments do not switch cover on or off; an overdue one alerts a manager.
+- An agreement and the entitlements it was sold with become `active` when the agreed amount is fully paid, or when a manager releases it early with a reason. A contract has one invoice and one payment; there are no instalments (D-091).
 - **A product is covered at a site when there is an active entitlement for that product and site, and today is inside its dates.** The database refuses two overlapping entitlements for the same product and site when neither is cancelled and both are standing cover (annual, free first year, cloud subscription or free by our decision). Grace and on-demand work are not standing cover.
 - **One site can have several contracts,** each with its own products, dates, price, included work and SLA. They renew separately.
 - **A contract for "everything at this site"** is entered by ticking all its products. Each becomes its own entitlement. A product installed later is not covered until someone adds it; the system reminds them when the installation is recorded.
@@ -377,7 +377,7 @@ Installed systems and history belong to Support, because the engineer doing the 
 
 | Record | Holds |
 |---|---|
-| Site system | One per installation: product, environment (production, test), server details, how to connect, last checked date. A site can have several |
+| Site system | One per installation: product, last checked date (no environment, all are in live use; no connection details, D-092). A site can have several |
 | Version record | Install, upgrade, rollback, version found on inspection, imported starting point, or correction; from and to version; when it happened, when it was recorded, who; result and notes |
 | Configuration change | What changed and why |
 | Remote session | Engineer, client contact, tool, start and end time, summary |
@@ -399,7 +399,7 @@ Rules:
 - Records are kept for former clients. Closed records are corrected by an added note. A client is never deleted, only archived with its history.
 - A site sold to another client keeps its history; the change of owner is dated, and the new owner's reports start from that date.
 
-**Connection details are sensitive.** Server addresses and access notes are a map into client hospitals. They need their own permission, are hidden until clicked, and each view is logged. No passwords or access codes are stored; the system records where the credential is kept.
+**No connection details are recorded** (D-092): remote sessions use TeamViewer, and its details arrive by email.
 
 ### Attachments
 
@@ -510,7 +510,7 @@ Phases say **what** is built. Where it runs (PC, laptop, cloud) is in the [deplo
 | # | Phase | Milestones | Done when |
 |---|---|---|---|
 | 1 | Platform base: the Support service, sign-in with permissions, messages, home page, clients and sites | M1 to M3 | Staff sign in once and open both apps from the home page on the test stack; stopping either service loses no message |
-| 2 | Contracts: agreements, cover, renewals, SLA policies, import, billing through Finance | M5, M6 | A renewal, a mid-year site, an instalment plan and a site with two contracts each go from deal to paid invoice |
+| 2 | Contracts: agreements, cover, renewals, SLA policies, import, billing through Finance | M5, M6 | A renewal, a mid-year site and a site with two contracts each go from deal to paid invoice |
 | 3a | Site systems and version records | M8 | Every supported site shows its products, their current versions, and whether each is covered |
 | 3b | Tickets, cover checks, SLA clocks, sessions, incidents, on-demand charging | M9, M10 | One covered, one on-demand and one critical request are completed end to end |
 | | **Deployment, after all development (D-081)**: laptop test, cloud move, Contracts go-live, then Support Desk go-live | M4, M7, M11 | HRFlow, Contracts and Support Desk run in the cloud with real data, and the team works from them every day |
@@ -535,7 +535,7 @@ Each go-live needs only the tests for what it switches on, plus all earlier ones
 1. The Support service crashes right after an agreement is accepted: one draft invoice still appears, never two.
 2. The same message arrives twice, and an old one arrives late: nothing changes. This holds even if the invoice was voided in between.
 3. HRFlow is down: signed-in staff can still work on agreements and request an invoice, which arrives once HRFlow is back.
-4. A site or product joins mid-year and a client pays in instalments: each has its own invoice.
+4. A site or product joins mid-year: it has its own invoice.
 5. A renewal is paid late after grace: the anniversary does not move and no days are counted twice.
 6. A payment is reversed: a manager is alerted and cover continues.
 7. A user is archived: the Support service refuses them within a minute, or within 1 hour if every message fails.
@@ -563,7 +563,7 @@ Each go-live needs only the tests for what it switches on, plus all earlier ones
 **Accepted by the owner (December 23, 2026):**
 
 - One default SLA policy; a contract can override it.
-- Instalments are allowed; a manager releases the contract early.
+- No instalments: one invoice and one payment for a contract (D-091, replacing the earlier rule).
 - Between expiry and renewal: 30 days' grace, only if a manager turns it on.
 - Critical incident on an uncovered product: work first, charge afterwards.
 - One site can have separate contracts for different products.
@@ -588,7 +588,6 @@ Each go-live needs only the tests for what it switches on, plus all earlier ones
 
 | Question | Default | Needed by |
 |---|---|---|
-| Instalments: one request per part (as above), or part payments on one invoice (simpler, proposed)? | One request per part | M6 |
 | After Finance refuses a request, "send again" needs a new request, because a repeated one returns the same answer | A new request linked to the refused one (proposed) | M6 |
 | Who fills in a new payer's billing details? | The accountant, when matching the payer to a customer | M6 |
 | How does the home page, served by HRFlow, learn what waits in Contracts and Support Desk? | HRFlow's backend asks Support, with a short timeout; if that fails the card says it cannot check (proposed) | The first story that creates Contracts or Support work |

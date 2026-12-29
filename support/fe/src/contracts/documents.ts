@@ -24,6 +24,20 @@ export const sendFile = (agreementId: string, file: File) =>
     headers: { "Content-Type": "application/pdf" },
   });
 
+/** A contract just saved whose file did not go up: its page says so, once. */
+export const notAdded = new Map<string, "refused" | "failed">();
+
+export async function addToNew(agreementId: string, file: File): Promise<void> {
+  try {
+    const { data, error } = await sendFile(agreementId, file);
+    if (data) return;
+    const why = (error as { detail?: unknown } | undefined)?.detail;
+    notAdded.set(agreementId, why === "did not pass the check" ? "refused" : "failed");
+  } catch {
+    notAdded.set(agreementId, "failed"); // No answer: the page reads the list and says so only when it is empty.
+  }
+}
+
 /** Downloads the file; the server records it. False when it did not come. */
 export async function openFile(agreementId: string, doc: Doc): Promise<boolean> {
   try {

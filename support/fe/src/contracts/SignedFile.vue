@@ -7,14 +7,17 @@ import { t } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
 import AppIcon from "@/shared/AppIcon.vue";
 
-import { addedText, listFiles, openFile, type Doc } from "./documents";
+import { addedText, listFiles, notAdded, openFile, type Doc } from "./documents";
 import SignedFileDialog from "./SignedFileDialog.vue";
 
 const props = defineProps<{ agreementId: string; where: string; mayWrite: boolean }>();
 
 const files = ref<Doc[] | null>(null);
 const failed = ref(false);
-const refused = ref(false); // the file just sent did not pass, and was not saved
+const unsent = notAdded.get(props.agreementId);
+notAdded.delete(props.agreementId);
+const refused = ref(unsent === "refused"); // the file just sent did not pass, and was not saved
+const lost = ref(unsent === "failed"); // the contract was saved, its file was not
 const notOpened = ref(false);
 const form = ref<InstanceType<typeof SignedFileDialog> | null>(null);
 const earlierWindow = ref<InstanceType<typeof AppDialog> | null>(null);
@@ -37,7 +40,7 @@ onMounted(read);
 function saved(now: Doc[]): void {
   asked++; // an older read must not put the earlier list back
   files.value = now;
-  refused.value = false;
+  refused.value = lost.value = false;
   failed.value = false;
 }
 
@@ -46,7 +49,7 @@ async function open(doc: Doc): Promise<void> {
 }
 
 function add(): void {
-  refused.value = false;
+  refused.value = lost.value = false;
   form.value?.open();
 }
 
@@ -78,6 +81,13 @@ const about = (doc: Doc): string => {
         {{ t("signedFile.refusedText") }}
       </p>
     </div>
+    <p
+      v-if="lost && files && !current"
+      role="alert"
+      class="mb-3 rounded-lg bg-fv-area-danger-bg p-3 text-sm text-fv-area-danger-ink"
+    >
+      {{ t("signedFile.savedWithout") }}
+    </p>
     <p
       v-if="notOpened"
       role="alert"

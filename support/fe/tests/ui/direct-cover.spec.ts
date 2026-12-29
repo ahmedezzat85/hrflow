@@ -253,6 +253,7 @@ async function setUpList(page: Page) {
   const state = await setUp(page);
   const rows = [waits("a", "Palm Bay Imaging", 3), waits("b", "مستشفى الكوكب الأزرق التخصصي", 1), waits("c", "River Palm Clinic", 0)];
   await page.route("**/api/contracts/waiting", (r) => r.fulfill({ json: { rows } }));
+  await page.route("**/api/requests", (r) => r.fulfill({ json: { requests: [] } }));
   return { state, rows };
 }
 const rowsOf = (page: Page) => page.getByRole("table", { name: "To confirm" }).locator("tbody tr");

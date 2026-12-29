@@ -19,6 +19,7 @@ import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
 import { sameDecision, useGrace, type GraceCover } from "./grace";
 import GraceDialog from "./GraceDialog.vue";
+import ReleaseActions from "./ReleaseActions.vue";
 import SignedFile from "./SignedFile.vue";
 
 const route = useRoute();
@@ -28,6 +29,7 @@ const state = ref<"loading" | "ready" | "missing" | "error">("loading");
 const notice = ref<"agree" | "back" | null>(null);
 const stepForm = ref<InstanceType<typeof DealStep> | null>(null);
 const followUpForm = ref<InstanceType<typeof FollowUpForm> | null>(null);
+const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
@@ -147,51 +149,61 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             <span class="md:hidden">{{ contract.number }} · </span>{{ subtitle }}
           </p>
         </div>
-        <div
-          v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
-          class="flex flex-wrap gap-2"
-          data-testid="deal-actions"
-        >
-          <template v-if="contract.status === 'proposed'">
+        <div class="flex flex-wrap justify-end gap-2 empty:hidden">
+          <div
+            v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
+            class="flex flex-wrap gap-2"
+            data-testid="deal-actions"
+          >
+            <template v-if="contract.status === 'proposed'">
+              <button
+                type="button"
+                class="btn btn-outline"
+                @click="stepForm?.open('lost')"
+              >
+                {{ t("dealStep.lost.button") }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline"
+                @click="followUpForm?.open()"
+              >
+                {{ t("dealStep.edit.title") }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-fill"
+                @click="stepForm?.open('agree')"
+              >
+                {{ t("dealStep.agree.button") }}
+              </button>
+            </template>
             <button
+              v-else
               type="button"
               class="btn btn-outline"
-              @click="stepForm?.open('lost')"
+              @click="stepForm?.open('back')"
             >
-              {{ t("dealStep.lost.button") }}
+              {{ t("dealStep.back.button") }}
             </button>
-            <button
-              type="button"
-              class="btn btn-outline"
-              @click="followUpForm?.open()"
-            >
-              {{ t("dealStep.edit.title") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-fill"
-              @click="stepForm?.open('agree')"
-            >
-              {{ t("dealStep.agree.button") }}
-            </button>
-          </template>
+          </div>
           <button
-            v-else
+            v-if="release?.headerAction"
+            type="button"
+            class="btn btn-fill"
+            @click="release.open()"
+          >
+            {{ release.headerAction.label }}
+          </button>
+          <button
+            v-if="graceDue"
             type="button"
             class="btn btn-outline"
-            @click="stepForm?.open('back')"
+            @click="graceForm?.open(graceDue)"
           >
-            {{ t("dealStep.back.button") }}
+            {{ t("grace.button") }}
           </button>
         </div>
-        <button
-          v-if="graceDue"
-          type="button"
-          class="btn btn-outline"
-          @click="graceForm?.open(graceDue)"
-        >
-          {{ t("grace.button") }}
-        </button>
       </div>
 
       <div
@@ -247,6 +259,15 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t(`dealStep.${notice}.doneText`) }}
         </p>
       </div>
+
+      <ReleaseActions
+        :key="`release-${contract.id}`"
+        ref="release"
+        class="mt-4"
+        :contract="contract"
+        :refresh="refresh"
+        @unread="state = 'error'"
+      />
 
       <CoverState
         class="mt-4"

@@ -90,6 +90,9 @@ function graceGiven(until: string, covers: GraceCover[]): void {
   const what = covers.length === 1 ? covers[0]!.product_name : t("grace.lines", { count: String(covers.length) });
   said.value = { title: t("grace.done"), text: t("grace.doneClient", { what, date: dateText(until) }) };
 }
+// The free first year is staff's own step, not a manager's (CON-11).
+const mayStartFree = computed(() => mayActOnCover.value
+  && (session.person?.permissions.has("contracts.agreement.write") ?? false));
 const toConfirm = computed(() => cover.value?.lines.some((line) => line.result === "to_confirm") ?? false);
 const mainContact = computed(() => client.value?.contacts.find((c) => c.is_main)?.name);
 // The label stays outside the name, so that an Arabic name keeps its own direction.
@@ -277,6 +280,7 @@ const headLine = computed(() => [
       :filter="filter"
       :manage="mayActOnCover ? cover?.manage ?? null : null"
       :grace="graceByLine"
+      :may-start-free="mayStartFree"
       @grace="graceForm?.open($event)"
       @changed="show"
       @said="said = $event"
