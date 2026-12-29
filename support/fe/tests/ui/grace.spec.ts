@@ -109,10 +109,12 @@ test("a manager gives grace to all the contract's covers, and must say why", asy
   await expect(dialog(page)).toBeHidden();
   expect(server.sent).toEqual([{ until: "2027-02-01", reason: "Renewal agreed",
     covers: [{ entitlement_id: "cover-1", version: 1 }, { entitlement_id: "cover-2", version: 1 }] }]);
-  await expect(page.getByRole("status")).toContainText("Covered until 1 February 2027.");
+  await expect(page.getByRole("status")).toContainText("Covered until 1 February 2027, and grace cannot be given again for:");
+  await expect(page.getByRole("status")).toContainText(`Main site · ${LONG} 2`);
   // Given once: the button now only says so.
   await button(page).click();
-  await expect(page.getByTestId("grace-used")).toContainText("Hany Example gave grace on 27 December 2026");
+  await expect(page.getByTestId("grace-used")).toContainText("Hany Example gave grace on 27 December 2026.");
+  await expect(page.getByTestId("grace-used")).toContainText(`${LONG} 2: until 21 February 2027`);
   await expect(save(page)).toHaveCount(0);
 });
 

@@ -131,9 +131,21 @@ defineExpose({ open });
           {{ t("grace.once") }}
         </p>
         <p class="text-sm wrap-anywhere">
-          {{ t("grace.gaveOn", { name: given.by ?? t("contractPage.unknownName"), date: givenOn(given.at), until: dateText(given.until) }) }}
+          {{ t("grace.gaveOn", { name: given.by ?? t("contractPage.unknownName"), date: givenOn(given.at) }) }}
         </p>
       </div>
+      <ul
+        class="grid gap-1 text-sm"
+        :aria-label="t('grace.where')"
+      >
+        <li
+          v-for="cover in seen"
+          :key="cover.entitlement_id"
+          class="wrap-anywhere"
+        >
+          <bdi>{{ cover.site_name }} · {{ cover.product_name }}</bdi>: {{ t("grace.givenUntil", { date: dateText(cover.given?.until ?? "") }) }}
+        </li>
+      </ul>
       <p>{{ t("grace.after") }}</p>
     </div>
     <form

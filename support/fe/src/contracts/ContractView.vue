@@ -17,7 +17,7 @@ import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
 import DealStep, { type Step } from "./DealStep.vue";
 import FollowUpForm from "./FollowUpForm.vue";
-import { sameDecision, useGrace } from "./grace";
+import { sameDecision, useGrace, type GraceCover } from "./grace";
 import GraceDialog from "./GraceDialog.vue";
 import SignedFile from "./SignedFile.vue";
 
@@ -85,10 +85,12 @@ const graceDue = computed(() => {
   return one ? sameDecision(one, all) : null;
 });
 const graceForm = ref<InstanceType<typeof GraceDialog> | null>(null);
-const graceUntil = ref("");
-watch(() => route.params.id, () => (graceUntil.value = ""));
-function graceGiven(until: string): void {
-  graceUntil.value = dateText(until, "long");
+/** What was just given, line by line: other lines of the contract may end on another day and have none. */
+const graceDone = ref<{ until: string; lines: string[] } | null>(null);
+watch(() => route.params.id, () => (graceDone.value = null));
+function graceGiven(until: string, covers: GraceCover[]): void {
+  graceDone.value = { until: dateText(until, "long"),
+    lines: covers.map((cover) => `${cover.site_name} · ${cover.product_name}`) };
 }
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
@@ -193,7 +195,7 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
       </div>
 
       <div
-        v-if="graceUntil"
+        v-if="graceDone"
         role="status"
         class="mt-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink"
       >
@@ -201,8 +203,16 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t("grace.done") }}
         </p>
         <p class="text-sm">
-          {{ t("grace.doneContract", { date: graceUntil }) }}
+          {{ t("grace.doneContract", { date: graceDone.until }) }}
         </p>
+        <ul class="text-sm wrap-anywhere">
+          <li
+            v-for="each in graceDone.lines"
+            :key="each"
+          >
+            <bdi>{{ each }}</bdi>
+          </li>
+        </ul>
       </div>
       <div
         v-if="grace.failed.value"
