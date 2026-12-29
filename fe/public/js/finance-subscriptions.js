@@ -564,14 +564,14 @@ async function openSubscriptionHistoryModal(subId) {
       }
 
       const state = c.status || "settled";
-      const statusCell = state === "expected" ? FinanceUI.statusPill("waiting", "Expected")
+      const statusHtml = state === "expected" ? FinanceUI.statusPill("waiting", "Expected")
         : state === "skipped" ? `${FinanceUI.statusPill("closed", "Skipped")}${c.skipped_reason ? `<span class="fv-sub">${escapeHtml(c.skipped_reason)}</span>` : ""}`
           : FinanceUI.statusPill("settled", "Settled");
       const recorded = [
         c.linked_transaction_id ? '<span><i class="fa-solid fa-link" aria-hidden="true"></i> Payment</span>' : "",
         c.linked_bill_id ? '<span><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Bill</span>' : "",
       ].filter(Boolean).join("");
-      const recordedCell = recorded ? `<div class="fv-date">${recorded}</div>` : `<span class="fv-muted">${state === "settled" ? "Not linked" : "–"}</span>`;
+      const recordedHtml = recorded ? `<div class="fv-date">${recorded}</div>` : `<span class="fv-muted">${state === "settled" ? "Not linked" : "–"}</span>`;
 
       const attachmentLinks = (c.attachments || []).length
         ? `<span style="display:inline-flex; gap:6px;">${c.attachments.map((att) => `
@@ -584,8 +584,8 @@ async function openSubscriptionHistoryModal(subId) {
       <tr>
         <td data-label="Date"><strong>${FinanceUI.formatDate(c.billing_date)}</strong></td>
         <td data-label="Amount"><strong>${amountStr}</strong>${varianceBadge}</td>
-        <td data-label="Status">${statusCell}</td>
-        <td data-label="Recorded as">${recordedCell}</td>
+        <td data-label="Status">${statusHtml}</td>
+        <td data-label="Recorded as">${recordedHtml}</td>
         <td data-label="Proof">${attachmentLinks}</td>
       </tr>
       `;
