@@ -37,7 +37,7 @@ export function when(item: Item, today: string): string {
   if (!item.on) return item.by ?? "";
   const on = item.on === today ? t("dashboard.today") : dateText(item.on, "long");
   if (kind === "released_unpaid") return t("dashboard.released", { date: dateText(item.on, "long") });
-  if (kind === "cloud_to_confirm" || kind === "import_asked") return t("dashboard.answerBy", { date: dateText(item.on, "long") });
+  if (kind === "cloud_to_confirm") return t("dashboard.answerBy", { date: dateText(item.on, "long") });
   return item.by ? t("dashboard.byOn", { by: item.by, on }) : on;
 }
 
@@ -57,7 +57,7 @@ export function action(item: Item): { label: string; to: RouteLocationRaw } {
   const kind: string = item.kind;
   const label = kind === "release_asked" ? t("dashboard.answer")
     : kind === "ending" && item.agreement_id ? t("dashboard.renew") : t("dashboard.open");
-  if (kind === "cloud_to_confirm") return { label, to: { name: "contracts-waiting" } };
+  if (kind === "cloud_to_confirm" || kind === "import_asked") return { label, to: { name: "contracts-waiting" } };
   const to = item.agreement_id
     ? { name: "contracts-contract", params: { id: item.agreement_id } }
     : { name: "contracts-client", params: { id: item.client_id } };
