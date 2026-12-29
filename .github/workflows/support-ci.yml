@@ -2,10 +2,10 @@ name: Support service CI
 
 # GitHub-hosted runners only. Never add `self-hosted` here: that label is the production PC.
 # No path filters on the triggers: the `changes` job decides what runs, so a documentation-only pull request
-# skips the checks below, and every push to main runs them all.
+# skips the checks below, and every push to main or production runs them all.
 on:
   push:
-    branches: [main]
+    branches: [main, production]
   pull_request:
   workflow_dispatch:
 

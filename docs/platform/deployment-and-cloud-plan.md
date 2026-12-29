@@ -202,6 +202,8 @@ What happens to a request to `support.domain.ai`:
 
 ### Releases
 
+Releases follow the two-branch rules of D-090 (`AGENTS.md`, "Branches and Releases").
+
 1. GitHub's own machines test the code, build one image and store it with its fingerprint.
 2. The same image goes to staging, then production. It is not rebuilt.
 3. Production needs a manual approval.
