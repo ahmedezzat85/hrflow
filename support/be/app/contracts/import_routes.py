@@ -20,7 +20,7 @@ from app.contracts.free_year import free_year_end
 from app.contracts.import_file import MAX_BYTES, ImportFileError, read_sheet
 from app.clients import api as clients
 from app.contracts import import_save
-from app.contracts.import_preview import Preview, UnknownChoice, preview, seen_token
+from app.contracts.import_preview import BOUGHT_OTHERWISE, Preview, UnknownChoice, preview, seen_token
 from app.contracts.import_rows import CAIRO, ImportRow, check_rows
 from app.contracts.import_template import SITUATIONS, TITLES, build_template
 from app.contracts.money import CURRENCIES
@@ -179,7 +179,9 @@ def check_file(body: PreviewRequest, request: Request, who: SignedIn = Depends(W
                   reference=f.row.reference, start_date=f.row.start_date,
                   end_date=_end(f.row), currency=f.row.currency,
                   amount=None if f.row.amount is None else str(f.row.amount), status=f.status,
-                  problems=[Problem(column=p.column, message=p.message) for p in f.row.problems], notes=f.notes)
+                  problems=[Problem(column=p.column, message=p.message if may_read else p.plain or p.message)
+                            for p in f.row.problems],
+                  notes=f.notes if may_read else [n for n in f.notes if n != BOUGHT_OTHERWISE])
               for f in found.rows]
     counts: dict[str, int] = {}
     for row in answer:

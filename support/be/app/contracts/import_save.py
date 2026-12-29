@@ -84,7 +84,9 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
                                                      Event.detail["batch"].astext == batch_id))
         if saved.imported_by != person or not first or first["request"] != asked:
             raise OutOfDate
-        return first["result"]
+        if can_read_clients:
+            return first["result"]
+        return first["result"] | {"not_covered_clients": _file_names(read(), first)}
     found = preview(db, read(), choices, can_release=can_release)
     named = {i for f in found.rows for i in (f.client_id, f.payer_id, f.distributor_id) if i}
     for client_id in sorted(named):
@@ -98,9 +100,11 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
         raise OutOfDate
     if any(f.status == "error" for f in found.rows) or any(c.chosen is None for c in found.choices):
         raise HasErrors
-    result = asdict(_save(db, batch_id, sha, found, can_edit_clients, can_read_clients))
+    saved, uncovered_rows = _save(db, batch_id, sha, found, can_edit_clients, can_read_clients)
+    result = asdict(saved)
     # The request and its answer, kept as they were: what is saved may change afterwards.
-    events.record(db, "imported", detail={"batch": batch_id, "request": asked, "result": result})
+    events.record(db, "imported", detail={"batch": batch_id, "request": asked, "result": result,
+                                          "uncovered_rows": uncovered_rows})
     db.flush()
     # The clock may pass midnight at a site while the rows are saved: what was checked for that day is then not true.
     # Looked at only here, after the last write, those of the manager decisions included.
@@ -109,8 +113,17 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
     return result
 
 
+def _file_names(rows: list[ImportRow], first: dict) -> list[str]:
+    """For a first answer given again to who may not see clients (any more): the clients without cover, as the file
+    names them. An answer kept without their rows names only those the file spells as the answer does."""
+    in_file = {row.number: row.client for row in rows}
+    if "uncovered_rows" in first:
+        return sorted({in_file[number] for number in first["uncovered_rows"]})
+    return sorted(set(first["result"]["not_covered_clients"]) & set(in_file.values()))
+
+
 def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients: bool,
-          can_read_clients: bool) -> "Result":
+          can_read_clients: bool) -> tuple["Result", list[int]]:
     person = context.current_actor().person_id
     statuses = [f.status for f in found.rows]
     skipped, waiting = sum(s in SKIPPED for s in statuses), statuses.count("waits_for_manager")
@@ -421,8 +434,10 @@ def _covered_today(cover: Entitlement | None, time_zone: str) -> bool:
     return cover.covered_from <= today_in(time_zone) <= last
 
 
-def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str], can_read_clients: bool) -> Result:
-    """What was saved, as of today at each site: cover that begins later is not counted as covered."""
+def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str],
+            can_read_clients: bool) -> tuple[Result, list[int]]:
+    """What was saved, as of today at each site: cover that begins later is not counted as covered. With it, one row
+    for each client named as not covered."""
     lines = clients.cover_lines(db, {item.line_id for item in rows})
     created = [i for i in rows if not i.waits]
     uncovered = [i for i in created  # a grace row is covered by its old period, then by the grace
@@ -430,10 +445,11 @@ def _result(db: Session, batch_id: str, rows: list[_Row], statuses: list[str], c
     # Who may not see clients gets the names of the file, not the saved ones.
     names = (clients.client_names(db, {i.client_id for i in uncovered}) if can_read_clients
              else {i.client_id: i.row.client for i in uncovered})
-    return Result(
+    result = Result(
         imported=len(rows), covered=len(created) - len(uncovered), waiting_for_manager=len(rows) - len(created),
         not_covered_yet=len(uncovered), not_covered_clients=sorted(set(names.values())),
         already_here=statuses.count("already_here"), changed=statuses.count("changed"),
         contracts_created=db.scalar(select(func.count()).select_from(Agreement).where(
             Agreement.import_batch_id == batch_id)),
         without_contract=sum(i.row.situation in WITHOUT_CONTRACT for i in rows))
+    return result, sorted({i.client_id: i.row.number for i in uncovered}.values())

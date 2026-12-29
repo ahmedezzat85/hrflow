@@ -493,6 +493,54 @@ def test_without_the_right_to_see_clients_the_result_names_them_as_the_file_does
     assert _import(agreements_only, later)["not_covered_clients"] == ["EXAMPLE HOSPITAL"]
 
 
+@pytest.mark.parametrize("renamed", [False, True])
+def test_a_first_answer_given_again_after_the_right_is_gone_names_no_saved_client(db, app, hrflow,  # noqa: F811
+                                                                                 manager, pacs, renamed):  # noqa: F811
+    _import(manager, _row())
+    file = _file(_row(client="EXAMPLE HOSPITAL", contract_reference="C-2", start_date="2028-01-01",
+                      end_date="2028-12-31"))
+    person = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c909")
+    batch = str(uuid.uuid4())
+    reader = _signed_in(app, hrflow, person)
+    seen = _checked(reader, file)["seen"]
+    first = _send(reader, file, seen, batch).json()
+    assert first["not_covered_clients"] == ["Example Hospital"]
+    if renamed:
+        db.scalar(select(Client)).name = "Example Hospital East"
+        db.commit()
+    without = _signed_in(app, hrflow, person | {"permissions": ["contracts.agreement.write"]})
+    again = _send(without, file, seen, batch)
+    assert again.status_code == 200, again.text
+    assert again.json() == first | {"not_covered_clients": ["EXAMPLE HOSPITAL"]}
+
+
+@pytest.mark.parametrize("kept_rows", [True, False])
+def test_a_repeated_answer_without_the_right_names_only_the_clients_without_cover(db, app, hrflow,  # noqa: F811
+                                                                                 manager, pacs,  # noqa: F811
+                                                                                 kept_rows, monkeypatch):
+    _import(manager, _row())
+    file = _file(_row(client="EXAMPLE HOSPITAL", contract_reference="C-2", start_date="2028-01-01",
+                      end_date="2028-12-31"),
+                 _paid(client="Delta Clinic", contract_reference="C-3"))
+    person = dict(OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c90a")
+    batch = str(uuid.uuid4())
+    reader = _signed_in(app, hrflow, person)
+    seen = _checked(reader, file)["seen"]
+    if not kept_rows:  # an answer kept before the rows were
+        record = import_save.events.record
+        monkeypatch.setattr(import_save.events, "record", lambda db, kind, **more: record(db, kind, **more | {
+            "detail": {key: value for key, value in more["detail"].items() if key != "uncovered_rows"}}
+            if kind == "imported" and "batch" in more.get("detail", {}) else more))
+    first = _send(reader, file, seen, batch).json()
+    assert (first["covered"], first["not_covered_clients"]) == (1, ["Example Hospital"])
+    db.scalar(select(Client).where(Client.name == "Example Hospital")).name = "Example Hospital East"
+    db.commit()
+    without = _signed_in(app, hrflow, person | {"permissions": ["contracts.agreement.write"]})
+    again = _send(without, file, seen, batch)
+    assert again.status_code == 200, again.text
+    assert again.json() == first | {"not_covered_clients": ["EXAMPLE HOSPITAL"] if kept_rows else []}
+
+
 # Note for CON-13: an import records what is already sold, so it must not make "to confirm" cloud cover. Once
 # `product_lines.add_line` takes `sold`, `clients.import_save.add_product` passes sold=True, and a test here checks
 # that an imported subscription product gets only the cover its row says.
