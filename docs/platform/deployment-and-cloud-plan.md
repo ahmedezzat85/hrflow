@@ -17,7 +17,7 @@
 
 1. The same container images run in all three. Only settings and secrets change.
 2. Test and production never share a database, a secret, a Google sign-in client, a file folder or a network. A test app never calls production HRFlow.
-3. **Real client, employee or payroll data goes only where the go-live checklist (section 6) has passed.** HRFlow production on the current PC is the one existing exception. `deploy/local/prod-copy.ps1` creates a real copy of production, so its output must never be placed on the laptop.
+3. **Real client, employee or payroll data goes only where the go-live checklist (section 6) has passed.** HRFlow production on the current PC is the one existing exception. `deploy/local/prod-copy.ps1` creates a real copy of production, so its output must never be placed on the laptop. A second exception (D-091): the owner may run a test copy of HRFlow with Contracts and Support Desk on such a copy, on the development PC only ([TEST-1](m6-story-plans.md)).
 
 HRFlow production stays on the current PC until stage 3. The Support service (which runs the Contracts and Support Desk apps) signs in through HRFlow, so stages 1 and 2 each run their own **test HRFlow** with made-up staff.
 

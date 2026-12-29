@@ -354,7 +354,7 @@ All are drawn and approved: [M5 screens](mocks/round-1/m5-screens.md). Phone ver
 
 ## 7. Not in M5
 
-- **Asking Finance for an invoice, payment, instalments:** M6.
+- **Asking Finance for an invoice, and payment:** M6.
 - **On-demand work, trusted clients and waivers:** M10. The tables allow on-demand cover, but nothing creates it yet.
 - **SLA clocks:** M10.
 - **Tickets on the client's page:** M9.

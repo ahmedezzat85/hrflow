@@ -8,7 +8,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - Clients and distributors are the same records in both apps. In Support Desk their pages show no money and no contract actions, to keep them short. It is not a restriction: support staff see the amounts and work on contracts in Contracts (D-079).
 - **New client is not a long form any more:** a client is added from the [search box](#client-search-box) or with the "New client" button, with only a name (CLI-3c, D-086). Similar names appear in both (CLI-3a).
 - **M3 screens** are listed in [m3-story-plans.md](../../m3-story-plans.md), section 5, with the open points.
-- **Not drawn:** instalments (BIL-4). The other gaps of this round are drawn on the [M5 page](m5-screens.md).
+- **Instalments** (BIL-4) are not built (D-091). The other gaps of this round are drawn on the [M5 page](m5-screens.md).
 
 ## Client search box
 
