@@ -71,15 +71,16 @@ three test-only parts, all mounted from this folder and never built into an imag
 
 | Part | Folder | Does |
 |---|---|---|
-| Fake Google | `fake-google/` | Sign-in page (type a made-up email, then Continue or Cancel), token endpoint with PKCE, keys (`/oauth2/v1/certs`, `/oauth2/v3/certs`). `POST http://127.0.0.1:58082/_test/mode` with `mode=refused` or `mode=unavailable` makes the token endpoint answer 400 or 503; `mode=normal` resets it |
+| Fake Google | `fake-google/` | Sign-in page (a button for each made-up person, or type an email, then Continue or Cancel), token endpoint with PKCE, keys (`/oauth2/v1/certs`, `/oauth2/v3/certs`). `POST http://127.0.0.1:58082/_test/mode` with `mode=refused` or `mode=unavailable` makes the token endpoint answer 400 or 503; `mode=normal` resets it |
 | Start script | `hrflow-start/start.py` | Starts the test HRFlow like the production entrypoint (migrate, one uvicorn worker) after pointing its Google calls at the fake Google, in that process only |
 | Front door | `frontdoor/` | nginx from HRFlow's web image, with this folder's settings mounted over its own. HTTPS with a certificate made again at every start (`certs` container, never committed). HRFlow: its pages and `/api/`. Support: `/`, `/contracts`, `/desk`, `/assets/` and `/api/`. Anything else, `/internal` included, answers 404 |
 
 Open [https://hrflow.demo.localhost:58443](https://hrflow.demo.localhost:58443) (Support: `https://support.demo.localhost:58443`).
 Both names reach `127.0.0.1` only. The browser warns about the throwaway certificate; that is expected.
 
-`deploy/test/browser.sh` adds the made-up people `test.admin@example.test` and `test.agent@example.test` (app
-permissions only, `app_person.py`), then runs the browser tests in `browser/`: HRFlow sign-in, unknown person,
+`up.sh` adds the made-up people with `people.sh`: `test.admin@example.test` (Super-Admin), `test.agent@example.test`
+and `test.leaver@example.test` (app permissions only, `app_person.py`). The sign-in page has a button for each.
+`deploy/test/browser.sh` runs the browser tests in `browser/`: HRFlow sign-in, unknown person,
 cancel, Google refusing, Google unavailable, and (SIGN-2d) a signed-out person opening Support, signing in once at
 Google through HRFlow and landing in Support, cancel and unknown person on that path. It then checks that no log
 line of HRFlow, Support, the fake Google or the front door holds a sign-in code or state.
