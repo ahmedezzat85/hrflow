@@ -71,16 +71,16 @@ async function load(): Promise<boolean> {
       covered.value = taken.data.covered;
       // A tick stays only for a line that can still be chosen and is still what was ticked: not covered, at a site
       // that is there, and the same purchase of the client's (or still a product to be added). Otherwise it is taken
-      // away, and staff tick again what they see now.
-      const blocked = new Set(taken.data.covered.map((one) => lineKey(one.site_id, one.product_id))
-        .filter((key) => !keptKeys.value.includes(key)));
+      // away, and staff tick again what they see now. A line the deal already has is only ever unticked by the person:
+      // saving the deal keeps its product line at the client, whatever is read about it now.
+      const blocked = new Set(taken.data.covered.map((one) => lineKey(one.site_id, one.product_id)));
       const open = new Set(found.products.map((line) => lineKey(line.site_id, line.product_id)));
       for (const site of mayChange.value ? client.data.sites : []) {
         for (const product of products.value) open.add(lineKey(site.id, product.id));
       }
       const there = new Set(found.sites.map((site) => site.id));
-      const kept = draft.value.ticked.filter((key) => open.has(key) && !blocked.has(key)
-        && there.has(key.split("|")[0]!) && draft.value.seen[key] === purchase(found, key));
+      const kept = draft.value.ticked.filter((key) => keptKeys.value.includes(key) || (open.has(key) && !blocked.has(key)
+        && there.has(key.split("|")[0]!) && draft.value.seen[key] === purchase(found, key)));
       dropped.value = kept.length < draft.value.ticked.length;
       draft.value.ticked = kept;
       page.value = shown.value = found;

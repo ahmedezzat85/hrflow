@@ -120,6 +120,13 @@ async function readDeal(contract: ContractPage, mine: number): Promise<void> {
     missing.value = t("dealStep.statusChanged");
     return;
   }
+  // The window says what the page said, so both must be one saving of the deal: a payer set since would otherwise be
+  // lost unseen. The page is read again, and opening once more shows it all.
+  if (deal.data.version !== contract.version || deal.data.billed_to_id !== contract.billed_to_id) {
+    missing.value = t("editDeal.stale");
+    emit("tried", false);
+    return;
+  }
   // The deal's own ids, with the names the page shows for the same lines.
   const kept = deal.data.lines.map((line) => {
     const shown = contract.lines.find((one) => one.id === line.id);

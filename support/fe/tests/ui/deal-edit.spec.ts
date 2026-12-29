@@ -41,7 +41,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 async function open(page: Page, made: ReturnType<typeof deal>, permissions = sessionFor("officer").permissions) {
   const api = { made, sent: [] as unknown[], status: 200, answer: {} as unknown, failDeal: false,
-    covered: [] as unknown[] };
+    covered: [] as unknown[], client: structuredClone(client) };
   await page.route("**/api/session", (r) => json(r, { ...sessionFor("officer"), permissions }));
   await page.route("**/api/agreements/*/files", (r) => json(r, { files: [] }));
   await page.route("**/api/agreements/*/page", (r) => json(r, api.made.page));
@@ -50,7 +50,7 @@ async function open(page: Page, made: ReturnType<typeof deal>, permissions = ses
     api.sent.push(r.request().postDataJSON());
     return json(r, api.status === 200 ? api.made.deal : api.answer, api.status);
   });
-  await page.route(`**/api/clients/${CLIENT}`, (r) => json(r, client));
+  await page.route(`**/api/clients/${CLIENT}`, (r) => json(r, api.client));
   await page.route("**/api/products", (r) => json(r, { products: Object.entries(NAMES).map(([id, name]) =>
     ({ id, name, code: "EX", is_supported: true })) }));
   await page.route("**/api/agreements/cover?*", (r) => json(r, { covered: api.covered }));
@@ -118,6 +118,31 @@ test("a split someone typed is kept, and must still add up", async ({ page }) =>
   await press(page, "Save changes");
   await expect(dialog(page)).toHaveCount(0);
   expect((api.sent[0] as { lines: { amount: string }[] }).lines.map((l) => l.amount)).toEqual(["100000.00", "20000.00"]);
+});
+
+test("a line the deal has stays, with its price, when what is known of the purchase changes", async ({ page }) => {
+  const api = await open(page, deal([["main", "pacs", "120000.05"], ["east", "list", "15000.10"]],
+    { total: "135000.15" }));
+  await page.getByRole("button", { name: "Change products and price" }).click();
+  await expect(dialog(page).getByRole("checkbox", { checked: true })).toHaveCount(2);
+  api.client.products[0]!.bought = "not_set";
+  api.client.products.splice(1, 1); // and the other is no longer on the client's list
+  await toCheck(page);
+  await press(page, "Save changes");
+  await expect(dialog(page)).toHaveCount(0);
+  expect((api.sent[0] as { lines: { amount: string }[] }).lines.map((l) => l.amount)).toEqual(["120000.05", "15000.10"]);
+});
+
+test("a deal saved since the page was read is not opened over what the page showed", async ({ page }) => {
+  const api = await open(page, deal(TWO));
+  api.made = deal(TWO, { billed_to_id: "payer-2", version: 3 });
+  const stale = deal(TWO).page;
+  let reads = 0;
+  await page.route("**/api/agreements/*/page", (r) => json(r, reads++ ? api.made.page : stale));
+  await page.getByRole("button", { name: "Change products and price" }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText("changed meanwhile");
+  await expect(dialog(page).getByRole("button", { name: /^(Next|Save)/ })).toBeDisabled();
+  expect(api.sent).toEqual([]);
 });
 
 test("from \"not ready to agree\" straight to what is missing", async ({ page }) => {

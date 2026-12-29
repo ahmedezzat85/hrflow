@@ -1272,7 +1272,8 @@
     "next": "The deal stays proposed. Nothing is held or covered until it is agreed.",
     "standing": "Cover already stands on these dates. Check it before agreeing.",
     "ownStarts": "These lines start on their own day:",
-    "onDeal": "Already on this deal"
+    "onDeal": "Already on this deal",
+    "stale": "This deal was changed meanwhile. Close this window, check the page and open it again."
   },
   "release": {
     "lineFrom": "{site} · {product}: from {date}"
