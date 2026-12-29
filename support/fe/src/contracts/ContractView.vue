@@ -11,7 +11,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { dateText, moneyText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
+import { contractFacts, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
 import CoverState from "./CoverState.vue";
@@ -71,32 +71,7 @@ const subtitle = computed(() => {
     || t(c.total === null ? "contractPage.noTerms" : "contractPage.noDates");
 });
 
-const facts = computed(() => {
-  const c = contract.value;
-  if (!c) return [];
-  const closed = c.status === "lost" || c.status === "cancelled";
-  const person = (id: string | null, name: string | null) =>
-    name ?? t(id ? "contractPage.unknownName" : "contractPage.notSet");
-  return [
-    { label: t("contractPage.total"),
-      value: c.total === null ? t("contractList.notPriced") : moneyText(c.total, c.currency) },
-    { label: t("contractPage.payer"), value: c.billed_to_name ?? t("contractPage.notChosen"),
-      client: c.billed_to_id },
-    { label: t("contractPage.owner"), value: person(c.owner_id, c.owner_name) },
-    ...(c.status === "proposed"
-      ? [{ label: t("contractPage.followUp"),
-           value: c.follow_up_on ? dateText(c.follow_up_on, "long") : t("contractPage.notSet") }]
-      : []),
-    ...(["proposed", "agreed", "active"].includes(c.status)
-      ? [{ label: t("contractPage.sla"), value: c.sla_policy_name ?? t("contractPage.notSet") }]
-      : []),
-    ...(closed && c.closed_reason && c.closed_on
-      ? [{ label: t("contractPage.why"), wide: true,
-           value: t("contractPage.whyBy", { reason: c.closed_reason, date: dateText(c.closed_on, "long"),
-                                            name: c.closed_by_name ?? t("contractPage.unknownName") }) }]
-      : []),
-  ];
-});
+const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
 </script>
 
 <template>

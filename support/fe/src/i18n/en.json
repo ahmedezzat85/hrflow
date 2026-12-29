@@ -1078,5 +1078,12 @@
     "needsCheckOrRemove": "Tick that the file has no patient information, or remove the file.",
     "sending": "Contract saved. Uploading the file…",
     "savedWithout": "The contract was saved, but the file was not added. Add it here."
+  },
+  "quickView": {
+    "full": "Open full page",
+    "more": "Not shown here: other sites {sites}, lines {lines}. Open the full page to see all.",
+    "period": "Period",
+    "mixed": "The cover is not the same on every line. Each line says its own.",
+    "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
   }
 }

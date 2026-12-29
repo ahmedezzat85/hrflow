@@ -2,7 +2,7 @@ name: Finance UX CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, production]
   # No path filters: these jobs are required checks for pull requests, so they must run for every PR
   pull_request:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
   changes:
     # Decides whether the frontend jobs are needed. Only pull requests can skip them, and only when no file under fe/
     # or .github/ changed (the UI tests run against the mock API, so backend-only changes cannot affect them).
-    # Every push to main and every manual run always runs everything: the release gate requires the frontend checks
+    # Every push to main or production and every manual run always runs everything: the release gate requires the frontend checks
     # on the commit it tags to be "success", and a skipped job is not.
     name: Detect UI changes
     runs-on: ubuntu-latest

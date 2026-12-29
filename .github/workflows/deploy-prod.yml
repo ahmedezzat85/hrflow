@@ -43,17 +43,17 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse "refs/tags/$VERSION^{commit}")" >> "$GITHUB_OUTPUT"
 
-      - name: The tagged commit must come from main
+      - name: The tagged commit must come from production
         env:
           VERSION: ${{ steps.v.outputs.version }}
           EVENT: ${{ github.event_name }}
         run: |
           SHA=$(git rev-parse "refs/tags/$VERSION^{commit}")
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "$VERSION is not on main; refusing to deploy"; exit 1; }
-          # A new release (tag push) must be the latest main, i.e. the result of the last accepted pull request.
-          # Re-deploying or rolling back to an older release tag is only possible by starting the workflow by hand.
+          git merge-base --is-ancestor "$SHA" origin/production || { echo "$VERSION is not on the production branch; refusing to deploy"; exit 1; }
+          # A new release (tag push) must be the tip of production. Re-deploying or rolling back to an older release tag
+          # is only possible by starting the workflow by hand.
           if [ "$EVENT" = "push" ]; then
-            [ "$SHA" = "$(git rev-parse origin/main)" ] || { echo "$VERSION is not the latest main ($(git rev-parse --short origin/main)); tag the latest main"; exit 1; }
+            [ "$SHA" = "$(git rev-parse origin/production)" ] || { echo "$VERSION is not the latest production ($(git rev-parse --short origin/production)); use the Release workflow"; exit 1; }
           fi
 
       - name: The tagged commit must have passed the required checks

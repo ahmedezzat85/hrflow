@@ -82,7 +82,7 @@ To fill an empty copy or to repair a damaged one, without a restore, run the sam
 - Windows: set Docker Desktop to start at sign-in and keep the PC from sleeping.
 
 ## Testing a release on a copy of production (local)
-Before a release, run `main` (or any branch) from your dev checkout against a private copy of the production database and files with `deploy/local/prod-copy.ps1`. Production is only read, never written.
+Before a release, run `main` (for a hotfix: its branch) from your dev checkout against a private copy of the production database and files with `deploy/local/prod-copy.ps1`. Production is only read, never written.
 
 ```powershell
 .\deploy\local\prod-copy.ps1 refresh   # dump prod, restore into hrflow-local-pg (127.0.0.1:5434), revoke copied sessions, alembic upgrade head, mirror documents
@@ -165,22 +165,27 @@ Run `cloudflared` pointing at `http://web:80` on the `internal` network, add the
 
 
 ## Releases and automatic deploy
-Production updates itself from release tags. A pull request into `main` (checks must pass) is the only way code reaches `main`; a release is a tag on a `main` commit.
+Production updates itself from release tags on the `production` branch. `main` is for development and never deploys by itself. The rules are in `AGENTS.md`, "Branches and Releases" (D-090).
 
-1. Merge your PR into `main` and wait for the checks on `main` to turn green.
-2. Create the release on the latest `main`: `git fetch && git tag v1.2.0 origin/main` and `git push origin v1.2.0` (or create a release on GitHub targeting `main`). A new release tag must point at the current tip of `main`; the images are always built from that commit.
-3. The workflow **Deploy production** runs: it refuses a tag that is not on `main` or whose required checks are not green, then the self-hosted runner on this PC runs `deploy/prod/scripts/deploy.ps1`: encrypted backup, build the new images (the old version keeps running), stop the app, apply the database migrations as their own step, start the new version, wait for `http://localhost/api/health` (which also checks the database). If any of these fails, it starts the previous version again on the database as it is, and the workflow fails. Nothing entered before the deploy is lost.
-4. On success `HRFLOW_VERSION` in `D:/services/hrflow-prod/.env` is set to the deployed tag.
+| You want | Run | Contains |
+|---|---|---|
+| A hotfix, after its pull request into `production` is merged | `gh workflow run release.yml -f type=hotfix` | The last release plus the fix; nothing else from `main` |
+| A normal release | `gh workflow run release.yml -f type=release -f bump=minor` (or `major`) | Everything on `main` |
+| A normal release of a commit you tested earlier | the same with `-f commit=<sha>` | `main` up to that commit |
+| Only a preview | add `-f dry_run=true` | Changes nothing |
 
-### One-click release
-After the PR is merged and you want it in production, run the **Release** workflow instead of tagging by hand:
+Or GitHub > Actions > Release > Run workflow, on the `main` branch. Follow it with `gh run watch`.
 
-```bash
-gh workflow run release.yml -f bump=patch      # patch: fixes, minor: new features, major: breaking changes
-gh workflow run release.yml -f bump=patch -f dry_run=true   # only show the version it would create
-gh run watch                                    # follow it; then Actions > Deploy production for the deploy itself
-```
-Or GitHub > Actions > Release > Run workflow (pick the bump, tick `dry_run` to preview). It waits for the three required checks on the latest `main` (if no CI run exists for that commit after 2 minutes, it starts **Finance UX CI** itself), creates the next `vX.Y.Z` tag on exactly that commit, and starts **Deploy production** for the tag. Everything after that is the deploy described above. It refuses to run if `main` is already tagged, a required check failed, or `main` moved while it waited. It must be started from the `main` branch (a dry run may start anywhere). Rolling back is unchanged (run **Deploy production** with an older tag).
+1. **Release** works out the version and refuses what is not allowed: nothing new to release, or a hotfix on `production` that was not merged back into `main`.
+2. It waits for the three required checks on that commit. If no CI run exists after 2 minutes, it starts **Finance UX CI** itself. When a newer merge cancelled the checks of the commit, start Release again or choose a commit whose checks are green.
+3. It creates the tag and moves `production` to it in one step, and starts **Deploy production**.
+4. **Deploy production** refuses a tag that is not on `production` or whose checks are not green. Then the self-hosted runner on this PC runs `deploy/prod/scripts/deploy.ps1`: encrypted backup, build the new images (the old version keeps running), stop the app, apply the database migrations as their own step, start the new version, wait for `http://localhost/api/health` (which also checks the database). If any of these fails, it starts the previous version again on the database as it is, and the workflow fails. Nothing entered before the deploy is lost.
+5. On success `HRFLOW_VERSION` in `D:/services/hrflow-prod/.env` is set to the deployed tag. That is the version that runs; `production` is the last release, also when its deployment failed.
+6. **After a hotfix, merge `production` back into `main`** with a merge commit. The commands are in the summary of the Release run.
+
+**The first hotfix after v1.4.17** is special: that version has no migration step of its own, so the deploy takes the scripts and the compose file from `main`. This was built for rolling back. Try the hotfix first with `deploy/local/prod-copy.ps1`.
+
+**Branch protection:** `production` requires the three checks and refuses forced pushes and deletion, also for administrators. After the first normal release, add the Support checks that `main` requires; v1.4.17 does not have them yet.
 
 ### Database migrations in a release
 Migrations ship inside the release: the Alembic files in `be/migrations/versions/` are part of the tagged commit, and `deploy.ps1` runs them once per deploy, after the backup and while the app is stopped (the `migrate` service in `docker-compose.yml`). They run in one transaction: when one fails, the database is exactly as it was. Starting the app never changes the schema. You do not run anything by hand.

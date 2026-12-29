@@ -21,6 +21,17 @@
 
 PostgreSQL is the only database in every environment from the end of phase 1. **Proposed, for the owner to confirm:** BETA replaces the old laptop in milestone M4, and its remote-access and failure tests run on BETA.
 
+## Branches: the base of every release (D-090)
+
+| Branch | Holds | Goes to |
+|---|---|---|
+| `main` | All new work | Phase 1: the local test copy. Phase 2: also BETA |
+| `production` | The last release | PROD, only through a version tag |
+
+The rules are in `AGENTS.md`, "Branches and Releases". They work the same in both phases; only the place where the images are built and tested changes. Because `production` moves to the very commit that was tested, "build once" (DEP-9) needs no rebuild: the image built for that commit is the one that runs. A hotfix gets its own image, built from `production`.
+
+Work in either phase must not add another permanent branch, deploy a branch instead of a tag to PROD, or remove the check that a hotfix was merged back.
+
 ## Where the phases fit (D-081)
 
 | Work | When |
@@ -45,7 +56,7 @@ Phase 1 deploys nothing of the new apps. The link to Support stays off in produc
 | **DEP-6 HRFlow tests on PostgreSQL** | The backend tests also run on PostgreSQL in GitHub. Measure the time first, fix the differences, then make it a required check | L | - | All backend tests pass on PostgreSQL, and a failure blocks the merge |
 | **DEP-7 Retire SQLite** | Local development uses a PostgreSQL container. SQLite leaves the settings, code and tests. Migrations already applied are not edited | M | DEP-6 | A new checkout runs and tests with PostgreSQL only |
 | **DEP-8 Release rehearsal** | One command on a fresh private copy of production: apply the database changes, start the new version, run the checks, then start the previous version on the changed database | M | DEP-1 | It gives a clear pass or fail and always takes its copy from the live production database |
-| **DEP-9 Build once** | GitHub builds each image once and stores it with its fingerprint. PROD downloads it instead of building. HRFlow and Support have separate version tags and release workflows | M | DEP-1 | The image that was tested and the image that runs have the same fingerprint, and Support can be released without HRFlow |
+| **DEP-9 Build once** | GitHub builds each image once and stores it with its fingerprint. PROD downloads it instead of building. Images are built for commits of `main` and `production` (D-090). HRFlow and Support have separate version tags and release workflows | M | DEP-1 | The image that was tested and the image that runs have the same fingerprint, and Support can be released without HRFlow |
 
 **Order:** DEP-1 comes before the next HRFlow release that changes the database. DEP-2 follows. DEP-3, DEP-5 and DEP-6 can run beside each other. DEP-7, DEP-8 and DEP-9 come last.
 
@@ -122,13 +133,13 @@ Until this is decided, section 4 of the deployment plan stays as it is.
 
 ## How a release reaches PROD
 
-1. A pull request passes its checks and is merged.
-2. GitHub builds the images once and deploys them to BETA.
+1. A pull request passes its checks and is merged into `main`.
+2. GitHub builds the images of that commit once and deploys them to BETA.
 3. BETA runs the database changes, the checks and a rollback test.
-4. The owner tests on BETA and approves.
+4. The owner tests on BETA and approves that commit. The Release workflow tags it and moves `production` to it.
 5. PROD: backup, database change, the same images, health check, and automatic rollback if it fails.
 
-Urgent fixes take the same path with a shorter check on BETA. Nobody changes BETA or PROD by hand.
+An urgent fix starts from `production` instead of `main`, is built from there, and takes the same path with a shorter check on BETA. BETA then shows the hotfix instead of `main` until the check is done. It is merged back into `main` afterwards. Nobody changes BETA or PROD by hand.
 
 **HRFlow and Support are released separately.** When a message between them changes, the receiver learns the new form first and the sender uses it in a later release. GitHub checks each new version against the live version of the other. HRFlow keeps working when Support is down; new sign-ins to Support need HRFlow.
 

@@ -94,6 +94,34 @@ A session ends when Google refuses the stored refresh token, the `auth_sessions`
 - Store only repository-approved storage references; never use a publicly shareable Drive link as an authorization mechanism or bypass the backend authorization layer.
 - When serving a document, authorize the current user against the associated record before streaming the stored file.
 
+## Branches and Releases
+
+This is the development process for every person and agent (D-090). It overrides older plans and handoffs that say a release is made from the latest `main`.
+
+| Branch | Holds | Changes only by |
+|---|---|---|
+| `main` | All new work; the default base | Pull request |
+| `production` | The last release, which is what users have | The Release workflow, or a hotfix pull request |
+
+- **Everyday work:** a short-lived branch from `origin/main`, a small pull request into `main`. No long-lived feature branch and no other permanent branch.
+- **Unfinished work** goes to `main` in small pieces that production users cannot see or trigger: behind a setting that is off by default (such as `PLATFORM_LINK_ENABLED`), or in a service that is not deployed. `main` must be releasable at any time. Say in the pull request what is hidden and how it is switched on.
+- **Never** push to `production`, open a pull request from `main` into it, move or delete a release tag, or tag by hand.
+- **Only the owner decides to release.** Never start the Release or Deploy production workflow without the owner asking for it in the current conversation; a dry run is allowed.
+- **Release** (minor or major version): the Release workflow takes a tested commit of `main`, tags it and moves `production` to it. Commands: `deploy/prod/RUNBOOK.md`, "Releases and automatic deploy".
+
+### Hotfix
+
+For a fault in production that cannot wait for the next release. Ask the owner when it is not clear that it cannot wait.
+
+1. Branch from production: `git fetch origin && git switch -c hotfix/<name> origin/production`. Make the smallest fix, with its test, and nothing else.
+2. Open the pull request with `--base production`. Use the checks and review of its risk class; urgency does not lower them.
+3. After the merge, and with the owner's go-ahead: `gh workflow run release.yml -f type=hotfix` (patch version).
+4. **Merge back the same day.** The hotfix is not done before this is merged: `git switch -c merge-back/<version> origin/main && git merge --no-ff origin/production`, then a pull request into `main`, merged with **a merge commit** (`gh pr merge --merge`), never squash or rebase. The next release is refused while `main` lacks a commit of `production`.
+
+- **The fix is already on `main`:** do steps 1 to 4 with `git cherry-pick -x <commit>` in step 1. This is the only use of cherry-picking.
+- **Database change:** avoid it in a hotfix. If there is no other way, ask the owner first; it only adds, and the merge-back joins the two migration heads with `alembic merge`.
+- **A release that failed or was rolled back** stays on `production`. Correct it with a hotfix.
+
 ## Engineering Workflow
 
 Choose the lightest workflow that matches the task's risk and blast radius:
@@ -201,8 +229,8 @@ npx playwright test tests/ui/finance-bill-repository.spec.js --headed
 - Inspect `git status` and the final `git diff`; ensure no temporary, scratch, generated, or test-output files are included.
 - Stage only relevant source, documentation, and test files.
 - Use a descriptive commit message explaining what changed and why; include a story identifier such as `FUX-XXX` when applicable.
-- Determine the target branch from the current task, repository state, and active feature branch.
-- Once implementation passes all checks, automatically stage relevant files, commit with a descriptive message (including story ID where applicable), and push to the active remote branch without waiting for a separate prompt.
+- The target branch is `main`, or `production` for a hotfix. See "Branches and Releases".
+- Once implementation passes all checks, automatically stage relevant files, commit with a descriptive message (including story ID where applicable), and push to your own branch without waiting for a separate prompt. This never includes a release.
 - For large files or reconstructed patches, read back the resulting content or inspect the diff before and after committing.
 
 ## Definition of Done
