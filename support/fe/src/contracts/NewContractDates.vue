@@ -7,14 +7,15 @@ import type { ClientPage } from "@/clients/client";
 import { t } from "@/i18n";
 import ErrorState from "@/shared/states/ErrorState.vue";
 
-import { coveredText, lineKey, type Clash, type Draft } from "./newContract";
+import { coveredText, lineKey, type Clash, type Draft, type Kept } from "./newContract";
 
-const props = defineProps<{ page: ClientPage }>();
+const props = defineProps<{ page: ClientPage; kept?: Kept[] }>(); // `kept`: see NewContractProducts
 const draft = defineModel<Draft>("draft", { required: true });
 const fit = defineModel<boolean>("fit", { required: true }); // these dates are checked and nothing is in the way
 
 const id = useId();
 const clashes = ref<Clash[]>([]);
+const standing = ref<Clash[]>([]); // on lines the deal already has: said, but they stop nothing here
 const failed = ref(false);
 const checking = ref(false);
 let turn = 0;
@@ -24,7 +25,7 @@ async function check(): Promise<void> {
   const mine = ++turn;
   const { startsOn: start_date, endsOn: end_date, client, ticked } = draft.value;
   fit.value = failed.value = false;
-  clashes.value = [];
+  clashes.value = standing.value = [];
   checking.value = false;
   if (!start_date || !end_date || end_date < start_date) return;
   checking.value = true;
@@ -36,7 +37,11 @@ async function check(): Promise<void> {
     failed.value = true;
     return;
   }
-  clashes.value = data.covered.filter((one) => ticked.includes(lineKey(one.site_id, one.product_id)));
+  const found = data.covered.filter((one) => ticked.includes(lineKey(one.site_id, one.product_id)));
+  const kept = (one: Clash) => !!props.kept?.some((line) =>
+    line.site_id === one.site_id && line.product_id === one.product_id);
+  clashes.value = found.filter((one) => !kept(one));
+  standing.value = found.filter(kept);
   fit.value = clashes.value.length === 0;
 }
 watch(() => [draft.value.startsOn, draft.value.endsOn], check, { immediate: true });
@@ -67,6 +72,21 @@ function nameOf(clash: Clash): string {
       </p>
       <p class="text-sm">
         {{ t("newContract.dates.change") }}
+      </p>
+    </div>
+    <div
+      v-if="standing.length"
+      class="rounded-lg bg-fv-area-ochre-bg p-3 text-fv-area-ochre-ink wrap-anywhere"
+    >
+      <p class="font-semibold">
+        {{ t("editDeal.standing") }}
+      </p>
+      <p
+        v-for="(clash, n) in standing"
+        :key="n"
+        class="text-sm"
+      >
+        <bdi>{{ nameOf(clash) }}</bdi>. {{ coveredText(clash) }}
       </p>
     </div>
     <h3 class="font-semibold text-ink-strong">

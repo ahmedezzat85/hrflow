@@ -1354,5 +1354,22 @@
     "outOfRange": "Check the installation date on the product.",
     "stale": "This was changed meanwhile. Close this and look again.",
     "failed": "Not saved. Try again."
+  },
+  "editDeal": {
+    "title": "Products and price",
+    "button": "Change products and price",
+    "add": "Add products and price",
+    "missing": "Add what is missing",
+    "step": "Step {step} of 4",
+    "save": "Save changes",
+    "saved": "Deal saved",
+    "unread": "The deal could not be read. Close this window and try again.",
+    "changed": "Not saved. Someone else changed this deal. Close this window, check the page and open it again.",
+    "renewalStarts": "A renewed line starts the day after what it renews. Choose dates that hold those days.",
+    "next": "The deal stays proposed. Nothing is held or covered until it is agreed.",
+    "standing": "Cover already stands on these dates. Check it before agreeing.",
+    "ownStarts": "These lines start on their own day:",
+    "onDeal": "Already on this deal",
+    "stale": "This deal was changed meanwhile. Close this window, check the page and open it again."
   }
 }
