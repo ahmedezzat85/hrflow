@@ -30,6 +30,7 @@ async function answer(page: Page, contract: object = AGREED, status = 200, permi
   const session = sessionFor("officer");
   await page.route("**/api/session", (r) => json(r, { ...session, permissions: permissions ?? session.permissions }));
   await page.route("**/api/agreements/*/page", (r) => json(r, status === 200 ? contract : {}, status));
+  await page.route("**/api/agreements/*/files", (r) => r.fulfill({ json: { files: [] } }));
   await page.goto(`/contracts/contracts/${ID}`);
 }
 

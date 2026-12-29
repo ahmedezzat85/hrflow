@@ -57,6 +57,8 @@ def create_app(
     app.state.sessions = make_session_factory(engine)
     app.state.service_verifier = verifier or build_verifier(settings)
     app.state.sign_in = sign_in or sign_in_module.build_sign_in(settings)
+    app.state.files_root = settings.files_root
+    app.state.file_scanner = None  # none is connected: a new file waits to be checked and cannot be opened
     load_message_handlers()
     clients.set_guard(contracts.LineGuard())  # clients may not call contracts, so the check is handed in here
     app.include_router(internal.router)
@@ -76,6 +78,7 @@ def create_app(
     app.include_router(contracts.answering_router)
     app.include_router(contracts.direct_router)
     app.include_router(contracts.cover_router)
+    app.include_router(contracts.document_router)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     expected = head_revision()
 
