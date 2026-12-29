@@ -2739,6 +2739,8 @@ export interface components {
             covered_until: string | null;
             /** Ended On */
             ended_on: string | null;
+            /** In Subscription */
+            in_subscription: boolean;
             /** Kind */
             kind: string | null;
             /** Line Id */

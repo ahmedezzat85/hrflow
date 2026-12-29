@@ -15,7 +15,7 @@ READER = dict(public_id="5f0c1d2e-0000-4000-8000-00000000c3b1", name="Reader Exa
 CLIENT_ONLY = dict(public_id="5f0c1d2e-0000-4000-8000-00000000c3b3", name="Desk Example",
                    permissions=["contracts.client.read"])
 LINE_KEYS = {"line_id", "result", "reason_code", "kind", "agreement_number", "covered_until", "starts_on", "ended_on",
-             "refused_on"}
+             "refused_on", "in_subscription"}
 CONTRACT_KEYS = {"id", "number", "start_date", "end_date", "status", "sites", "never_released_on"}
 OTHER = dict(public_id="5f0c1d2e-0000-4000-8000-00000000c3b2", name="Other Example",
              permissions=["contracts.agreement.read", "desk.ticket.read"])
