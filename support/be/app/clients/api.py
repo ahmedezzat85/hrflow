@@ -21,10 +21,10 @@ from app.clients.records import RecordChanged
 from app.clients.records import lock as lock_client
 from app.clients.routes import router
 from app.clients.sites import add_site, time_zones
-from app.clients.search import find_clients, ids_matching, mark_opened
+from app.clients.search import ClientSummary, find_clients, ids_matching, mark_opened, summaries
 from app.clients.similar import find_similar, find_similar_names
 
-__all__ = ["CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient",
+__all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient",
            "MoveSite", "NamedClient", "PageStamp", "Place", "ProductRefused", "RecordChanged", "Seen", "UnknownClient",
            "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
            "clients_named", "cover_lines", "distributor_router", "find_clients", "find_similar",
@@ -33,4 +33,4 @@ __all__ = ["CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
            "move_records", "page_stamp", "places", "product_router", "products_named", "record_router", "router",
            "seen_line", "seen_records", "set_guard", "set_installed_on", "site_names", "site_time_zones", "site_zone",
-           "sites_of", "time_zones"]
+           "sites_of", "summaries", "time_zones"]

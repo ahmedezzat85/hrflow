@@ -87,13 +87,6 @@ def client_opened(client_id: str, request: Request, who: SignedIn = Depends(READ
         db.commit()
 
 
-@router.get("/added-last", response_model=list[reading.AddedClient])
-def clients_added_last(request: Request, _who: SignedIn = Depends(READ)):
-    """The clients added last, newest first, without archived ones."""
-    with request.app.state.sessions() as db:
-        return reading.added_last(db)
-
-
 @router.get("/{client_id}", response_model=reading.ClientPage)
 def read_client(client_id: str, request: Request, _who: SignedIn = Depends(READ)):
     """One client with its sites and contacts, for the client page of both apps."""

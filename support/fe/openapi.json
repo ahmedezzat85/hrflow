@@ -63,66 +63,6 @@
         "title": "AddLines",
         "type": "object"
       },
-      "AddedClient": {
-        "properties": {
-          "added_at": {
-            "format": "date-time",
-            "title": "Added At",
-            "type": "string"
-          },
-          "added_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Added By"
-          },
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "name_ar": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name Ar"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "name_ar",
-          "city",
-          "added_at",
-          "added_by"
-        ],
-        "title": "AddedClient",
-        "type": "object"
-      },
       "AddedLine": {
         "additionalProperties": false,
         "properties": {
@@ -2209,6 +2149,121 @@
           "version"
         ],
         "title": "DealChange",
+        "type": "object"
+      },
+      "DealClient": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "follow_up_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up On"
+          },
+          "main_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Contact"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Ar"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "stands": {
+            "enum": [
+              "contract",
+              "proposed"
+            ],
+            "title": "Stands",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "client_id",
+          "name",
+          "name_ar",
+          "city",
+          "main_contact",
+          "stands",
+          "number",
+          "until",
+          "follow_up_on"
+        ],
+        "title": "DealClient",
+        "type": "object"
+      },
+      "DealClients": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DealClient"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "rows"
+        ],
+        "title": "DealClients",
         "type": "object"
       },
       "DealLine": {
@@ -7300,6 +7355,25 @@
         "summary": "Add Deal"
       }
     },
+    "/api/agreements/clients": {
+      "get": {
+        "description": "The clients with a contract or a proposed deal, where the Clients page starts (CON-1c).",
+        "operationId": "clients_with_deals_api_agreements_clients_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealClients"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Clients With Deals"
+      }
+    },
     "/api/agreements/cover": {
       "get": {
         "description": "Which of a client's products are covered between two days: those cannot be ticked for a new contract.",
@@ -8607,29 +8681,6 @@
           }
         },
         "summary": "Add Client"
-      }
-    },
-    "/api/clients/added-last": {
-      "get": {
-        "description": "The clients added last, newest first, without archived ones.",
-        "operationId": "clients_added_last_api_clients_added_last_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AddedClient"
-                  },
-                  "title": "Response Clients Added Last Api Clients Added Last Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Clients Added Last"
       }
     },
     "/api/clients/search": {

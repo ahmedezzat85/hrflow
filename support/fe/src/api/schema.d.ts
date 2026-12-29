@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clients With Deals
+         * @description The clients with a contract or a proposed deal, where the Clients page starts (CON-1c).
+         */
+        get: operations["clients_with_deals_api_agreements_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreements/cover": {
         parameters: {
             query?: never;
@@ -387,26 +407,6 @@ export interface paths {
          * @description Adds a client with its first site. The same id again answers with the client already added.
          */
         post: operations["add_client_api_clients_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/clients/added-last": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Clients Added Last
-         * @description The clients added last, newest first, without archived ones.
-         */
-        get: operations["clients_added_last_api_clients_added_last_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1516,24 +1516,6 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** AddedClient */
-        AddedClient: {
-            /**
-             * Added At
-             * Format: date-time
-             */
-            added_at: string;
-            /** Added By */
-            added_by: string | null;
-            /** City */
-            city: string | null;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Name Ar */
-            name_ar: string | null;
-        };
         /** AddedLine */
         AddedLine: {
             /** Amount */
@@ -2183,6 +2165,37 @@ export interface components {
             total?: string | null;
             /** Version */
             version: number;
+        };
+        /** DealClient */
+        DealClient: {
+            /** City */
+            city: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Follow Up On */
+            follow_up_on: string | null;
+            /** Main Contact */
+            main_contact: string | null;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string | null;
+            /** Number */
+            number: string;
+            /**
+             * Stands
+             * @enum {string}
+             */
+            stands: "contract" | "proposed";
+            /** Until */
+            until: string | null;
+        };
+        /** DealClients */
+        DealClients: {
+            /** Rows */
+            rows: components["schemas"]["DealClient"][];
+            /** Total */
+            total: number;
         };
         /** DealLine */
         DealLine: {
@@ -4013,6 +4026,26 @@ export interface operations {
             };
         };
     };
+    clients_with_deals_api_agreements_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealClients"];
+                };
+            };
+        };
+    };
     covered_products_api_agreements_cover_get: {
         parameters: {
             query: {
@@ -4949,26 +4982,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    clients_added_last_api_clients_added_last_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddedClient"][];
                 };
             };
         };

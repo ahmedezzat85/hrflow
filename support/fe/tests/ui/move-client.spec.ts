@@ -50,9 +50,9 @@ async function answer(page: Page, options: { role?: RoleName; moved?: boolean } 
         phone: null, main_contact: null, archived: false, moved_from });
       return json(r, { total: 2, exact: false, clients: [row(DUP, dup.name, null), row(RIGHT, right.name, dup.name)] });
     }
-    if (path.endsWith("/added-last")) return json(r, []);
     return json(r, path.endsWith(RIGHT) ? right : old);
   });
+  await page.route("**/api/agreements/clients", (r) => json(r, { total: 0, rows: [] }));
   await page.route("**/api/contracts/move-client/preview", (r) => {
     const body = r.request().postDataJSON() as Body & { joins: unknown[] };
     state.previews.push(body);

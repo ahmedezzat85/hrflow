@@ -31,6 +31,7 @@ from app.service.sign_in import SignedIn, require_permission
 READ = require_permission("contracts.agreement.read")
 WRITE = require_permission("contracts.agreement.write")
 RELEASE = require_permission("contracts.cover.release")
+READ_CLIENTS = require_permission("contracts.client.read")
 
 router = APIRouter(prefix="/api/agreements")
 
@@ -356,6 +357,30 @@ def search_agreements(wanted: ListWanted, request: Request, _who: SignedIn = Dep
     """The contract list. It changes nothing; a POST so that a typed name stays out of addresses and logs."""
     with request.app.state.sessions() as db:
         return asdict(listing.listed(db, wanted.tab, wanted.text))
+
+
+class DealClient(BaseModel):
+    client_id: str
+    name: str
+    name_ar: str | None
+    city: str | None
+    main_contact: str | None
+    stands: Literal["contract", "proposed"]
+    number: str
+    until: dt.date | None
+    follow_up_on: dt.date | None
+
+
+class DealClients(BaseModel):
+    total: int  # `rows` holds only the first ones
+    rows: list[DealClient]
+
+
+@router.get("/clients", response_model=DealClients, dependencies=[Depends(READ_CLIENTS)])
+def clients_with_deals(request: Request, _who: SignedIn = Depends(READ)):
+    """The clients with a contract or a proposed deal, where the Clients page starts (CON-1c)."""
+    with request.app.state.sessions() as db:
+        return asdict(listing.clients_with_deals(db))
 
 
 @router.get("/owners", response_model=OwnerChoices)

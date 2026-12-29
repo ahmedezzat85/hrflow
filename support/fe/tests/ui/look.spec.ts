@@ -41,10 +41,12 @@ async function open(page: Page, theme: Theme, path: string): Promise<void> {
   await page.route("**/api/session", (r) => json(r, { ...session, permissions }));
   await page.route("**/api/time-zones", (r) => json(r, [{ id: "Africa/Cairo", offset_minutes: 120 }]));
   await page.route("**/api/products", (r) => json(r, { products: PRODUCTS }));
+  await page.route("**/api/agreements/clients", (r) => json(r, { total: 1, rows: [{ ...CLIENT, client_id: CLIENT.id,
+    main_contact: null, stands: "contract", number: "AGR-2026-0001", until: "2027-06-30", follow_up_on: null }] }));
   await page.route("**/api/clients/**", (r) => {
     const path = new URL(r.request().url()).pathname;
     if (path.endsWith("/opened")) return r.fulfill({ status: 204 });
-    return json(r, path.endsWith("/added-last") ? [CLIENT] : path.endsWith("/search") ? { total: 0, clients: [], exact: false } : CLIENT);
+    return json(r, path.endsWith("/search") ? { total: 0, clients: [], exact: false } : CLIENT);
   });
   await page.goto(path);
   await page.getByTestId("account-button").waitFor();

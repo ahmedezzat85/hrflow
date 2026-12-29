@@ -1,6 +1,5 @@
 // Small helpers of the client screens.
 import type { components } from "@/api/schema";
-import { t } from "@/i18n";
 
 export type ClientRow = components["schemas"]["ClientRow"];
 /** What a screen needs to know of a chosen client. */
@@ -43,20 +42,6 @@ export function matchParts(name: string, typed: string): { text: string; hit: bo
   ].filter((part) => part.text);
 }
 
-const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-
 export function longDate(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
-}
-
-/** "Today 10:12", "Yesterday", "24 Dec", and with the year when it is another one. */
-export function shortDate(iso: string, now = new Date()): string {
-  const at = new Date(iso);
-  const days = Math.round((day(now) - day(at)) / 86_400_000);
-  if (days === 0) {
-    return t("clients.today", { time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(at) });
-  }
-  if (days === 1) return t("clients.yesterday");
-  const year = at.getFullYear() === now.getFullYear() ? undefined : "numeric";
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year }).format(at);
 }

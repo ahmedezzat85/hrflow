@@ -55,9 +55,9 @@ async function answer(page: Page, options: { permissions?: string[]; similar?: u
     if (!state.clients.has(id)) state.clients.set(id, saved(id, String(body.name), String(body.phone) || null));
     return finish(route, state.clients.get(id)!);
   });
+  await page.route("**/api/agreements/clients", (r) => json(r, { total: 0, rows: [] }));
   await page.route("**/api/clients/**", async (route) => {
     const [id = "", what] = new URL(route.request().url()).pathname.replace("/api/clients/", "").split("/");
-    if (id === "added-last") return json(route, []);
     if (what === "opened") return route.fulfill({ status: 204 });
     const client = state.clients.get(id) ?? [PALM, RIVAR, OLD].filter((c) => c.id === id).map((c) => saved(c.id, c.name))[0];
     if (!client) return json(route, { detail: "not found" }, 404);
