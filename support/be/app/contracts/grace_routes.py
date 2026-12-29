@@ -71,6 +71,7 @@ class DecisionLine(BaseModel):
     site_name: str
     product_name: str
     end_date: dt.date | None
+    no_days: bool
 
 
 class ManagerDecision(BaseModel):

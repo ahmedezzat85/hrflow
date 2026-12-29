@@ -263,6 +263,7 @@ SIGNED_IN_ANSWERS = {
     "/api/renewals": 200,
     "/api/session": 200,
     "/api/session/start": 302,
+    "/api/requests": 403,  # needs the release right and both read rights
     "/api/sla": 200,
     "/api/time-zones": 200,
     "/contracts": 200,

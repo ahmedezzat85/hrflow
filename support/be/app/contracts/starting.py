@@ -1,15 +1,19 @@
 """Starting the waiting cover of a contract (CON-3a): the one way for early release (CON-5a), the import (CON-9b) and,
 from BIL-3, payment."""
 import datetime as dt
+import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from platform_kit import context
+
 from app.clients import api as clients
 from app.contracts.cover import today_in
-from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement
+from app.contracts.models import (STANDING_KINDS, Agreement, AgreementLine, Entitlement, ManagerRequest,
+                                  ManagerRequestTarget)
 
 STARTS_BY = ("release", "payment", "paid_outside")
 
@@ -71,6 +75,7 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
     graces = db.scalars(select(Entitlement).where(
         Entitlement.client_product_id.in_(renewed), Entitlement.kind == "grace", Entitlement.status != "cancelled")
         .order_by(Entitlement.id).with_for_update().execution_options(populate_existing=True)).all()
+    asked = _asked_about(graces)
 
     started, expired = [], []
     for cover in waiting:
@@ -90,7 +95,14 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
             cap_grace(graces, line, cover)
         started.append(cover.id)
     db.flush()
+    _ask_again(db, graces, asked)
     return Started(tuple(started), tuple(expired))
+
+
+def _standing_active(db: Session, line_ids: set[str]) -> list[Entitlement]:
+    return list(db.scalars(select(Entitlement).where(
+        Entitlement.client_product_id.in_(line_ids), Entitlement.status == "active",
+        Entitlement.kind.in_(STANDING_KINDS)).order_by(Entitlement.covered_from, Entitlement.id)))
 
 
 def cap_graces(db: Session, line_ids) -> None:
@@ -98,24 +110,95 @@ def cap_graces(db: Session, line_ids) -> None:
     standing cover that is active begins, whichever of the two was saved first. The caller holds the client's lock."""
     lines = clients.cover_lines(db, set(line_ids))
     family = {member for line in lines.values() for member in line.family}
-    saved = db.scalars(select(Entitlement).where(
-        Entitlement.client_product_id.in_(family), Entitlement.status == "active",
-        Entitlement.kind.in_(STANDING_KINDS)).order_by(Entitlement.covered_from, Entitlement.id)).all()
+    saved = _standing_active(db, family)
     graces = db.scalars(select(Entitlement).where(
         Entitlement.client_product_id.in_(family), Entitlement.kind == "grace", Entitlement.status != "cancelled")
         .order_by(Entitlement.id).with_for_update()).all()
+    asked = _asked_about(graces)
     for line in lines.values():
         for renewal in saved:
             if renewal.client_product_id in line.family:
                 cap_grace(graces, line, renewal)
     db.flush()
+    _ask_again(db, graces, asked)
+
+
+def _asked_about(graces: list[Entitlement]) -> dict[str, tuple]:
+    """Each grace that waits for a manager, as it is before any cap."""
+    return {g.id: (g.version, g.capped_on) for g in graces if g.status == "pending_approval"}
+
+
+def _ask_again(db: Session, graces: list[Entitlement], before: dict[str, tuple]) -> None:
+    """Call after the caps are saved. A cap on grace that waits for a manager changes what accepting it gives, and its
+    request can no longer be answered as asked. The request is closed and asked again, so that a screen that showed the
+    old one is told. What was asked about is add only; in the new one only a grace that nothing but the cap changed is
+    brought up to date, and whatever else was out of date stays so."""
+    capped = {g.id: g for g in graces if g.id in before and g.capped_on != before[g.id][1]}
+    if not capped:
+        return
+    named = select(ManagerRequestTarget.request_id).where(ManagerRequestTarget.entitlement_id.in_(capped))
+    for old in db.scalars(select(ManagerRequest).where(
+            ManagerRequest.id.in_(named), ManagerRequest.status == "open", ManagerRequest.kind == "grace")
+            .order_by(ManagerRequest.id).with_for_update().execution_options(populate_existing=True)).all():
+        targets = db.scalars(select(ManagerRequestTarget).where(ManagerRequestTarget.request_id == old.id)).all()
+        fresh = {t.entitlement_id: capped[t.entitlement_id].version for t in targets
+                 if t.entitlement_id in capped and t.entitlement_version == before[t.entitlement_id][0]
+                 and (t.proposed_start, t.proposed_end)
+                 == (capped[t.entitlement_id].start_date, capped[t.entitlement_id].end_date)}
+        if not fresh:
+            continue
+        actor = context.current_actor()
+        old.status, old.answered_at = "closed", dt.datetime.now(dt.timezone.utc)
+        old.answered_by = actor.person_id or old.asked_by
+        old.answer_reason = "asked again: a renewal shortened the grace"
+        db.flush()  # one open request for a contract and kind
+        new = ManagerRequest(id=str(uuid.uuid4()), kind=old.kind, agreement_id=old.agreement_id, reason=old.reason,
+                             asked_by=old.asked_by, asked_at=old.asked_at)
+        db.add(new)
+        db.flush()
+        db.add_all(ManagerRequestTarget(
+            request_id=new.id, entitlement_id=t.entitlement_id,
+            entitlement_version=fresh.get(t.entitlement_id, t.entitlement_version),
+            proposed_start=t.proposed_start, proposed_end=t.proposed_end) for t in targets)
+        db.flush()
 
 
 def cap_grace(graces: list[Entitlement], line: clients.CoverLine, renewal: Entitlement) -> None:
     """A renewal replaces grace of the same product at the same site from the day it covers. Grace never comes back."""
     last_day = renewal.covered_from - dt.timedelta(days=1)
     for grace in graces:
-        if (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
-                and (renewal.end_date is None or grace.start_date <= renewal.end_date)
-                and min(grace.end_date, grace.capped_on or dt.date.max) >= renewal.covered_from):
+        if _replaces(grace, line, renewal, renewal.covered_from):
             grace.capped_on = last_day
+
+
+def _replaces(grace: Entitlement, line: clients.CoverLine, renewal: Entitlement, covered_from: dt.date) -> bool:
+    return (grace.client_product_id in line.family and grace.grace_for_id != renewal.id
+            and (renewal.end_date is None or grace.start_date <= renewal.end_date)
+            and min(grace.end_date, grace.capped_on or dt.date.max) >= covered_from)
+
+
+def grace_last_days(db: Session, graces: list[Entitlement],
+                    starting: list[Entitlement] = ()) -> dict[str, dt.date]:
+    """The last day each grace would count if it were given now, together with the waiting cover `starting`, from its
+    own first day. A day before the grace's start: it would give nothing."""
+    lines = clients.cover_lines(db, {grace.client_product_id for grace in graces})
+    return last_days_among(lines, standing_active(db, lines), graces, starting)
+
+
+def standing_active(db: Session, lines: dict[str, clients.CoverLine]) -> list[Entitlement]:
+    """The standing cover that is active at these lines' products and sites, for `last_days_among`."""
+    return _standing_active(db, {member for line in lines.values() for member in line.family})
+
+
+def last_days_among(lines: dict[str, clients.CoverLine], active: list[Entitlement], graces: list[Entitlement],
+                    starting: list[Entitlement] = ()) -> dict[str, dt.date]:
+    """`grace_last_days` from what is already read, for a list of many requests. Reads nothing."""
+    renewals = [(r, r.covered_from) for r in active]
+    renewals += [(r, r.start_date) for r in starting if r.kind in STANDING_KINDS]
+    last = {}
+    for grace in graces:
+        line = lines[grace.client_product_id]
+        ends = [first - dt.timedelta(days=1) for r, first in renewals
+                if r.client_product_id in line.family and _replaces(grace, line, r, first)]
+        last[grace.id] = min(grace.end_date, grace.capped_on or dt.date.max, *ends)
+    return last
