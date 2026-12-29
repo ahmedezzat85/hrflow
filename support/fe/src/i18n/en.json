@@ -1097,9 +1097,9 @@
       "import_asked": "Imported cover to answer",
       "cloud_to_confirm": "Cloud cover to confirm"
     },
-    "endsToday": "Ends today",
-    "endsOne": "Ends in 1 day",
-    "endsMany": "Ends in {days} days",
+    "endsToday": "A cover line ends today",
+    "endsOne": "A cover line ends in 1 day",
+    "endsMany": "A cover line ends in {days} days",
     "noRenewal": "no renewal yet",
     "today": "today",
     "byOn": "{by}, {on}",
