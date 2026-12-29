@@ -121,12 +121,13 @@ def waiting(db: Session) -> list[Request]:
     line_ids = {cover.client_product_id for named in targets.values() for _, cover in named}
     owners, places = clients.line_clients(db, line_ids), clients.places(db, line_ids)
     client_names = clients.client_names(db, set(owners.values()))
-    archived = clients.archived_among(db, line_ids)
     numbers = dict(db.execute(select(Agreement.id, Agreement.number).where(
         Agreement.id.in_({request.agreement_id for request in requests}))).all())
     names = names_of(db, [request.asked_by for request in requests])
 
     cover_lines = clients.cover_lines(db, line_ids)
+    archived = clients.gone_among(db, cover_lines)
+    sites = clients.site_names(db, {line.counts_at for line in cover_lines.values()})  # the joined-into one (CON-12)
     graced = any(cover.kind == "grace" for named in targets.values() for _, cover in named)
     active = standing_active(db, cover_lines) if graced else []
     at = dt.datetime.now(dt.timezone.utc)  # one instant for the whole list
@@ -151,8 +152,8 @@ def waiting(db: Session) -> list[Request]:
                 _, source = terms[cover.grace_for_id]
                 term = Term(source.start_date, source.end_date, outcomes[source.id])
             no_days = end is not None and end < cover.start_date
-            lines.append(Line(places[cover.client_product_id].site_name, places[cover.client_product_id].product_name,
-                              cover.start_date, None if no_days else end, no_days, term))
+            lines.append(Line(sites[cover_lines[cover.client_product_id].counts_at],
+                              places[cover.client_product_id].product_name, cover.start_date, None if no_days else end, no_days, term))
         listed.append(Request(
             request.id, request.version, request.kind, client_id, client_names[client_id], request.agreement_id,
             numbers.get(request.agreement_id), request.reason, names.get(request.asked_by), request.asked_at,
@@ -191,14 +192,14 @@ def answer(db: Session, request_id: str, version: int, seen: str, reason: str, *
     db.scalars(select(Entitlement.id).where(Entitlement.client_product_id.in_(line_ids))
                .order_by(Entitlement.id).with_for_update()).all()
     named = _targets(db, [request_id])[request_id]
-    archived = clients.archived_among(db, line_ids)
+    lines = clients.cover_lines(db, line_ids)
+    archived = clients.gone_among(db, lines)
     if accept and not _holds(named, archived):
         raise deals.Refused("request is out of date")
     pending = [cover for _, cover in named if cover.status == "pending_approval"]
     days: dict[str, dt.date] = {}  # today at each site that decided what refusing does
     outcomes: dict[str, str] = {}  # of each term a grace follows, if refused
     if request.kind == "grace":
-        lines = clients.cover_lines(db, line_ids)
         for target, cover in named:
             if cover.kind != "grace":
                 zone = lines[cover.client_product_id].time_zone

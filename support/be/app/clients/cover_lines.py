@@ -57,6 +57,14 @@ def archived_among(db: Session, line_ids) -> set[str]:
         or_(ClientProduct.archived_at.is_not(None), Client.archived_at.is_not(None)))))
 
 
+def gone_among(db: Session, lines: dict[str, CoverLine]) -> set[str]:
+    """Which of these lines can take no more cover: archived, or of an archived client. A line left behind at a joined
+    site (CON-12) is not gone while its product has a line in use where it counts today."""
+    gone = archived_among(db, {member for line in lines.values() for member in (line.id, *line.family)})
+    return {line.id for line in lines.values()
+            if line.id in gone and (line.counts_at == line.site_id or gone.issuperset(line.family))}
+
+
 def cover_lines(db: Session, line_ids) -> dict[str, CoverLine]:
     """The lines by id; an unknown id is left out. The number of queries does not grow with the number of lines."""
     lines = db.execute(select(ClientProduct.id, ClientProduct.client_id, ClientProduct.site_id,

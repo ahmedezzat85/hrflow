@@ -440,3 +440,50 @@ def test_an_imported_row_moved_to_another_client_is_asked_again(db, app, hrflow,
     [new] = _waiting(manager)
     assert new["id"] != old["id"] and new["client_id"] == client.id and not new["out_of_date"]
     assert _send(manager, new, how).status_code == 200
+
+
+def _joined(db, app, hrflow, officer, manager, client, row) -> tuple[dict, dict]:  # noqa: F811
+    """An imported row's client is moved into `client`, its site into the main site there. The request before and after."""
+    _import(officer, row)
+    [old] = _waiting(manager)
+    mover = _signed_in(app, hrflow, MOVER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13f"})
+    db.get(ClientSite, client.main_site).name = "Head office"
+    db.commit()
+    duplicate = db.get(Client, old["client_id"])
+    [theirs] = db.scalars(select(ClientSite.id).where(ClientSite.client_id == duplicate.id)).all()
+    _ok(_move(mover, duplicate, client, [(theirs, client.main_site)]))
+    [new] = _waiting(manager)
+    return old, new
+
+
+@pytest.mark.parametrize("how", ("accept", "refuse"))
+@pytest.mark.parametrize("row", (_free, _grace))
+def test_an_imported_row_at_a_joined_site_is_asked_again_and_answered(db, app, hrflow, officer, manager,  # noqa: F811
+                                                                      pacs, client, row, how):  # noqa: F811
+    old, new = _joined(db, app, hrflow, officer, manager, client, row())
+    assert new["id"] != old["id"] and new["client_id"] == client.id and not new["out_of_date"]
+    assert [line["site_name"] for line in new["lines"]] == ["Head office"]  # where it counts now
+    assert _send(manager, old, how).status_code == 409
+    answer = _send(manager, new, how)
+    assert answer.status_code == 200, answer.text
+    db.expire_all()
+    rows = db.scalars(select(Entitlement)).all()
+    kept = {"active"} if row is _grace else set()  # a term that is over stays as history when its grace is refused
+    assert {c.status for c in rows} == ({"active"} if how == "accept" else {"cancelled"} | kept)
+    if how == "accept":  # the cover stays on its own line, and counts at the site that was joined into
+        [line_at] = db.scalars(select(ClientProduct.id).where(ClientProduct.site_id == client.main_site)).all()
+        assert line_at not in {c.client_product_id for c in rows}
+        assert cover.check_cover(db, line_at, DAY, "problem").result == "covered"
+
+
+def test_a_joined_row_whose_line_was_removed_since_can_only_be_refused(db, app, hrflow, officer,  # noqa: F811
+                                                                       manager, pacs, client):  # noqa: F811
+    _old, new = _joined(db, app, hrflow, officer, manager, client, _free())
+    line = db.scalars(select(ClientProduct).where(ClientProduct.site_id == client.main_site)).one()
+    line.archived_at = dt.datetime.now(dt.timezone.utc)  # behind the guard's back
+    db.commit()
+    [listed] = _waiting(manager)
+    assert listed["id"] == new["id"] and listed["out_of_date"]
+    refused = _send(manager, listed, "accept")
+    assert (refused.status_code, refused.json()["detail"]) == (422, "request is out of date")
+    assert _send(manager, listed, "refuse").status_code == 200
