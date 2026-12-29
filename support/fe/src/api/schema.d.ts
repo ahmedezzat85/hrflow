@@ -1000,7 +1000,12 @@ export interface paths {
          */
         get: operations["read_renewals_api_renewals_get"];
         put?: never;
-        post?: never;
+        /**
+         * Renew
+         * @description A new contract or deal for lines of the list. The same id again, with the same contents, answers with what that
+         *     saved, as it is now.
+         */
+        post: operations["renew_api_renewals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1021,6 +1026,26 @@ export interface paths {
          * @description Takes lines of one client off the list, with a reason. The same sent twice is saved once.
          */
         post: operations["not_renewing_api_renewals_not_renewing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/renewals/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prepare Renewal
+         * @description What the form of a renewal of these lines is filled with.
+         */
+        get: operations["prepare_renewal_api_renewals_prepare_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1487,6 +1512,19 @@ export interface components {
             options: components["schemas"]["Option"][];
             /** Rows */
             rows: number[];
+        };
+        /** ChosenLine */
+        ChosenLine: {
+            /** Agreement Version */
+            agreement_version: number | null;
+            /** Amount */
+            amount?: string | null;
+            /** Client Product Id */
+            client_product_id: string;
+            /** Entitlement Id */
+            entitlement_id: string;
+            /** Version */
+            version: number;
         };
         /** Clash */
         Clash: {
@@ -2545,6 +2583,47 @@ export interface components {
             reason: string;
             targets: components["schemas"]["Targets"];
         };
+        /** NewRenewal */
+        NewRenewal: {
+            /**
+             * Agreed
+             * @default false
+             */
+            agreed: boolean;
+            /** Billed To Id */
+            billed_to_id?: string | null;
+            /** Client Id */
+            client_id: string;
+            /**
+             * Currency
+             * @default EGP
+             */
+            currency: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Follow Up On */
+            follow_up_on?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["ChosenLine"][];
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Pricing
+             * @default total
+             * @enum {string}
+             */
+            pricing: "total" | "per_line";
+            /** Total */
+            total?: string | null;
+        };
         /** NewSite */
         NewSite: {
             /**
@@ -2679,6 +2758,59 @@ export interface components {
             policy_version: number;
             /** Reason */
             reason: string;
+            /** Version */
+            version: number;
+        };
+        /** Prepared */
+        Prepared: {
+            /** Billed To Id */
+            billed_to_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Last Total */
+            last_total: string | null;
+            /** Lines */
+            lines: components["schemas"]["PreparedLine"][];
+            /** Owner Id */
+            owner_id: string | null;
+        };
+        /** PreparedLine */
+        PreparedLine: {
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Agreement Version */
+            agreement_version: number | null;
+            /** Amount */
+            amount: string | null;
+            /** Client Product Id */
+            client_product_id: string;
+            /** Currency */
+            currency: string | null;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /** Entitlement Id */
+            entitlement_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
             /** Version */
             version: number;
         };
@@ -2876,6 +3008,22 @@ export interface components {
             lines: components["schemas"]["RenewalLine"][];
             /** Total */
             total: string | null;
+        };
+        /** RenewalTaken */
+        RenewalTaken: {
+            /** Agreement Id */
+            agreement_id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Detail */
+            detail: string;
+            /** Number */
+            number: string;
         };
         /**
          * Reopen
@@ -5429,6 +5577,48 @@ export interface operations {
             };
         };
     };
+    renew_api_renewals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRenewal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalTaken"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
     not_renewing_api_renewals_not_renewing_post: {
         parameters: {
             query?: never;
@@ -5449,6 +5639,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakenOff"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalRefused"];
+                };
+            };
+        };
+    };
+    prepare_renewal_api_renewals_prepare_get: {
+        parameters: {
+            query: {
+                entitlement_id: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prepared"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalTaken"];
                 };
             };
             /** @description Unprocessable Entity */

@@ -260,7 +260,7 @@ SIGNED_IN_ANSWERS = {
     "/api/health": 200,
     "/api/health/ready": 200,
     "/api/products": 200,
-    "/api/renewals": 200,
+    "/api/renewals": 200, "/api/renewals/prepare": 422,
     "/api/session": 200,
     "/api/session/start": 302,
     "/api/requests": 403,  # needs the release right and both read rights
