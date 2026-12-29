@@ -142,7 +142,7 @@ def upgrade() -> None:
     _table("payment_alert", _id(), _ref("request_id", "contracts.billing_request.id"),
            _text("payment_id", 64, null=False), _money("amount", null=False), _text("currency", 3, null=False),
            sa.Column("reversed_on", sa.Date()), _created("raised_at"), _text("noted_by", 64), _moment("noted_at"),
-           _text("noted_reason"), _version(),
+           _text("noted_reason"), _moment("resolved_at"), _version(),
            sa.UniqueConstraint("request_id", "payment_id", name="uq_payment_alert_payment"),
            currency="currency ~ '^[A-Z]{3}$'",
            noted="num_nonnulls(noted_by, noted_at, noted_reason) = 0 OR "

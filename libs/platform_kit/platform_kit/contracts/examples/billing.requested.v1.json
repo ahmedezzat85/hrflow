@@ -18,7 +18,8 @@
       "name_ar": "موزع تجريبي",
       "legal_name": "Example Distributor LLC",
       "tax_number": "000-000-000",
-      "address": "1 Example Street, Example City"
+      "address": "1 Example Street",
+      "city": "Example City"
     },
     "currency": "USD",
     "lines": [
@@ -39,6 +40,8 @@
     },
     "note": null,
     "replaces": null,
-    "existing_invoice_number": null
+    "existing_invoice_number": null,
+    "agreement_id": "55555555-5555-4555-8555-555555555555",
+    "asked_at": "2027-02-01T09:30:00Z"
   }
 }

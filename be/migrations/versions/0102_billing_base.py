@@ -20,6 +20,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 FEE_FK = 'fk_finance_payments_fee_ledger_transaction_id'
+PAID_BY_CHECK = 'ck_finance_payments_paid_by'
 TABLES = ('finance_billing_requests', 'finance_payer_matches', 'finance_billing_differences', 'finance_billing_checks')
 
 
@@ -46,12 +47,17 @@ def upgrade() -> None:
     has_column = 'fee_ledger_transaction_id' in _columns('finance_payments')
     keys = sa.inspect(op.get_bind()).get_foreign_keys('finance_payments')
     has_key = any(key['constrained_columns'] == ['fee_ledger_transaction_id'] for key in keys)
-    if not has_column or not has_key:
+    has_check = PAID_BY_CHECK in {c['name'] for c in sa.inspect(op.get_bind()).get_check_constraints('finance_payments')}
+    if not has_column or not has_key or not has_check:
         with op.batch_alter_table('finance_payments') as batch_op:
+            if not has_check:
+                batch_op.create_check_constraint(PAID_BY_CHECK,
+                                                 'paid_by IS NULL OR ' + _one_of('paid_by', ('bank_transfer', 'stripe_link')))
             if not has_column:
                 batch_op.add_column(sa.Column('fee_ledger_transaction_id', sa.Integer(), nullable=True))
-            batch_op.create_foreign_key(FEE_FK, 'finance_ledger_transactions', ['fee_ledger_transaction_id'], ['id'],
-                                        ondelete='SET NULL')
+            if not has_key:
+                batch_op.create_foreign_key(FEE_FK, 'finance_ledger_transactions', ['fee_ledger_transaction_id'], ['id'],
+                                            ondelete='SET NULL')
 
     if 'finance_billing_requests' not in existing:
         op.create_table(
@@ -92,7 +98,7 @@ def upgrade() -> None:
             sa.Column('source', sa.String(32), nullable=False),
             sa.Column('payer_id', sa.String(36), nullable=False),
             sa.Column('customer_id', sa.Integer(),
-                      sa.ForeignKey('finance_customers.id', ondelete='CASCADE'), nullable=False),
+                      sa.ForeignKey('finance_customers.id', ondelete='RESTRICT'), nullable=False),
             sa.Column('matched_by', sa.String(255), nullable=False),
             sa.Column('matched_at', sa.DateTime(), nullable=False),
             sa.UniqueConstraint('source', 'payer_id', name='uq_finance_payer_matches_source_payer'),
@@ -140,6 +146,8 @@ def downgrade() -> None:
         for key in foreign_keys:
             if key['constrained_columns'] == ['fee_ledger_transaction_id'] and key['name']:
                 batch_op.drop_constraint(key['name'], type_='foreignkey')
+        if PAID_BY_CHECK in {c['name'] for c in sa.inspect(op.get_bind()).get_check_constraints('finance_payments')}:
+            batch_op.drop_constraint(PAID_BY_CHECK, type_='check')
         batch_op.drop_column('fee_ledger_transaction_id')
         batch_op.drop_column('paid_by')
     with op.batch_alter_table('finance_sales_invoices') as batch_op:

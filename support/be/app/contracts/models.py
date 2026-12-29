@@ -585,3 +585,4 @@ class PaymentAlert(_Versioned, Base):
     noted_by: Mapped[str | None] = _person()
     noted_at: Mapped[dt.datetime | None] = _moment()
     noted_reason: Mapped[str | None] = _col(Text, rule=Rule.DECISION)
+    resolved_at: Mapped[dt.datetime | None] = _moment()  # paid again, as a later billing.state says: no person decides it

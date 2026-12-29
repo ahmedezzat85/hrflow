@@ -654,6 +654,7 @@ class PaymentDB(Base):
               sqlite_where=text("voucher_number IS NOT NULL"), postgresql_where=text("voucher_number IS NOT NULL")),
         CheckConstraint(_one_of("direction", ("incoming", "outgoing")), name="ck_finance_payments_direction"),
         CheckConstraint("reversal_kind IS NULL OR " + _one_of("reversal_kind", ("refund", "correction")), name="ck_finance_payments_reversal_kind"),
+        CheckConstraint("paid_by IS NULL OR " + _one_of("paid_by", ("bank_transfer", "stripe_link")), name="ck_finance_payments_paid_by"),
     )
 
     ledger_transaction = relationship("LedgerTransactionDB", foreign_keys=[ledger_transaction_id])
@@ -1368,7 +1369,7 @@ class PayerMatchDB(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     source = Column(String(32), nullable=False)
     payer_id = Column(String(36), nullable=False)
-    customer_id = Column(Integer, ForeignKey("finance_customers.id", ondelete="CASCADE"), nullable=False, index=True)
+    customer_id = Column(Integer, ForeignKey("finance_customers.id", ondelete="RESTRICT"), nullable=False, index=True)
     matched_by = Column(String(255), nullable=False)
     matched_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
