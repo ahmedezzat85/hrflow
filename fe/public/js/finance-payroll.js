@@ -171,10 +171,10 @@
       });
     },
 
-    // The bonuses and commissions saved on a run, as the rows show them.
-    _bonusesFromRun(run) {
+    // Bonuses and commissions stored on the server (a saved run's, or a preview's pending ones), as the rows show them.
+    _bonusRows(adjustments) {
       const out = {};
-      (Array.isArray(run && run.adjustments) ? run.adjustments : []).forEach(a => {
+      (Array.isArray(adjustments) ? adjustments : []).forEach(a => {
         const description = String(a.description || '');
         const label = a.type === 'BONUS' ? 'Bonus' : (/support/i.test(description) ? 'Support Commission' : 'Sales Commission');
         (out[a.employee_id] = out[a.employee_id] || []).push({
@@ -189,7 +189,7 @@
       const lines = Array.isArray(run && run.lines) ? run.lines : [];
       if (!run) return;
       this._syncRosterToRunPeople(run, lines);
-      const saved = this._bonusesFromRun(run);
+      const saved = this._bonusRows(run.adjustments);
       if (Array.isArray(run.adjustments)) {
         (this.rows || []).forEach(r => { r.bonuses = saved[r.id] || []; });
       }
@@ -380,7 +380,8 @@
       const totalInternal = (row.baseInt || 0) + b.internal;
       const deductions = Number(row.deductions !== undefined ? row.deductions : (row.deductions_total || 0));
       // Egyptian statutory policy: Internal cash payment is whole-dollar rounded (quantize_integer_currency)
-      const internal = Math.round(totalInternal - deductions);
+      // Only the salary is rounded: the saved run holds each bonus on its own line, cents included.
+      const internal = Math.round((row.baseInt || 0) - deductions) + b.internal;
       const external = (row.baseExt || 0) + b.external;
       const net = internal + external;
       return { bonusTotal: b.total, totalInternal, deductions, internal, external, net };
@@ -1249,7 +1250,7 @@
       const existingHtml = bonuses.length > 0
         ? `<div class="existing"><b>Existing additions</b>${bonuses.map((b, idx) => `
             <span class="tag">${escapeHtml(b.type || 'Bonus')} · ${this.money(b.amount)} · ${b.source === 'external' ? 'EXT' : 'INT'}
-              <i class="fa-solid fa-xmark" style="cursor:pointer; margin-left:4px; opacity:0.7;" onclick="PayrollApp.deleteBonus(${empId}, ${idx}, ${b.id || 'null'})" title="Remove"></i>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; margin-left:4px; opacity:0.7;" onclick="PayrollApp.deleteBonus(${empId}, ${idx}, ${b.id ? `'${b.id}'` : 'null'})" title="Remove"></i>
             </span>`).join('')}</div>`
         : `<div class="existing"><b>Add a variable component for this employee</b></div>`;
 
@@ -1337,7 +1338,11 @@
           this.showBanner(err.message || 'Could not save the bonus on this run.', 'red');
           return;
         }
-      } else if (typeof FinanceApi !== 'undefined' && typeof FinanceApi.addPreviewAdjustment === 'function' && this.currentPreview && this.currentPreview.preview_id) {
+      } else if (typeof FinanceApi !== 'undefined' && typeof FinanceApi.addPreviewAdjustment === 'function') {
+        if (!(this.currentPreview && this.currentPreview.preview_id)) {
+          this.showBanner('The payroll preview is not loaded, so the bonus was not added.', 'red');
+          return;
+        }
         try {
           // the period lets the server store the bonus even when this preview lives in another worker process
           const adj = await FinanceApi.addPreviewAdjustment(this.currentPreview.preview_id, {
@@ -1407,7 +1412,9 @@
         try {
           await FinanceApi.deletePreviewAdjustment(this.currentPreview.preview_id, adjId);
         } catch (err) {
-          console.warn('[PayrollApp] Error deleting preview adjustment:', err);
+          // it is still pending on the server and would be paid, so it stays on screen
+          this.showBanner(err.message || 'Could not remove the bonus.', 'red');
+          return;
         }
       }
       const row = this.rows.find(r => r.id === empId);
@@ -1812,7 +1819,8 @@
         const eid = Number(l.employee_id);
         if (!lineMap.has(eid)) lineMap.set(eid, { ext: 0, int: 0 });
         const entry = lineMap.get(eid);
-        if (l.compensation_type === 'external_usd') {
+        // a bonus or commission line says which account pays it in payment_source
+        if (l.compensation_type === 'external_usd' || l.payment_source === 'EXT') {
           entry.ext += Number(l.net_pay || l.amount || 0);
         } else {
           entry.int += Number(l.final_internal_payment_usd !== undefined && l.final_internal_payment_usd !== null ? l.final_internal_payment_usd : (l.net_pay || l.amount || 0));
@@ -2670,9 +2678,18 @@
           });
         }
 
+        // a slow answer for a month the user has already left is ignored
+        if (preview && preview.period_label && preview.period_label !== this.month) return;
+
         if (preview) {
           this.currentPreview = preview;
           this.syncRosterToPreview(preview);
+          // Until the run is saved, the server's pending bonuses are the rows' bonuses: saving adopts all of them,
+          // so one that is not shown here would be paid unseen (or twice, if typed again).
+          if (!(this.currentRun && this.currentRun.id) && Array.isArray(preview.adjustments)) {
+            const pending = this._bonusRows(preview.adjustments);
+            (this.rows || []).forEach(r => { r.bonuses = pending[r.id] || []; });
+          }
           if (preview.fx_rate_value !== undefined && preview.fx_rate_value !== null) {
             this.fxResolved = true;
             this.resolvedFxRate = Number(preview.fx_rate_value);
@@ -2696,6 +2713,9 @@
         console.warn('[PayrollApp] Could not fetch payroll preview:', err);
         // No silent default rate: say what is missing and block saving until a rate is typed in
         this.fxResolved = false;
+        // never leave another month's bonuses on screen
+        const stale = !this.currentPreview || this.currentPreview.period_label !== this.month;
+        if (stale && !(this.currentRun && this.currentRun.id)) (this.rows || []).forEach(r => { r.bonuses = []; });
         this.showBanner(err && err.message ? err.message : 'Could not calculate the payroll preview.', 'red');
       }
     },

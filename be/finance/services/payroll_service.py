@@ -12,6 +12,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from finance import vouchers
+from finance.payroll_legs import is_external, match_adjustments
 import csv
 import io
 from fastapi import HTTPException, status
@@ -340,8 +341,9 @@ class PayrollService:
     def _require_funding_accounts(self, run: PayrollRunDB) -> None:
         """Stops payment and journal posting until each funding leg that carries net pay has an active account."""
         lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
-        ext_net = sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type == "external_usd")
-        int_net = sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type != "external_usd")
+        matched = match_adjustments(lines, run.adjustments or [])
+        ext_net = sum(float(l.net_pay or 0.0) for l in lines if is_external(l, matched))
+        int_net = sum(float(l.net_pay or 0.0) for l in lines if not is_external(l, matched))
         needed = []
         if ext_net > 0:
             needed.append(("external", run.external_funding_account_id))
@@ -2353,8 +2355,10 @@ class PayrollService:
             name = emp_lines[0].employee_name if emp_lines else f"Emp #{eid}"
             dept = emp_lines[0].department if emp_lines else "General"
 
-            base_int = sum(l.net_pay for l in emp_lines if l.compensation_type != "external_usd" and not getattr(l, "is_adjustment", False))
-            base_ext = sum(l.net_pay for l in emp_lines if l.compensation_type == "external_usd" and not getattr(l, "is_adjustment", False))
+            # A line that pays an adjustment is counted below under Commissions / Bonuses, not as base pay
+            matched = match_adjustments(emp_lines, emp_adjs)
+            base_int = sum(l.net_pay for l in emp_lines if l.compensation_type != "external_usd" and l.id not in matched)
+            base_ext = sum(l.net_pay for l in emp_lines if l.compensation_type == "external_usd")
 
             comm_int = sum(a.amount for a in emp_adjs if a.type == "COMMISSION" and a.payment_source == "INT")
             comm_ext = sum(a.amount for a in emp_adjs if a.type == "COMMISSION" and a.payment_source == "EXT")
@@ -2505,8 +2509,9 @@ class PayrollService:
 
         run_currency = (run.currency or "USD").upper()
         lines = self.db.query(PayrollLineDB).filter(PayrollLineDB.payroll_run_id == run.id).order_by(PayrollLineDB.employee_id, PayrollLineDB.id).all()
-        ext_net = round(sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type == "external_usd"), 2)
-        int_net = round(sum(float(l.net_pay or 0.0) for l in lines if l.compensation_type != "external_usd"), 2)
+        matched = match_adjustments(lines, run.adjustments or [])
+        ext_net = round(sum(float(l.net_pay or 0.0) for l in lines if is_external(l, matched)), 2)
+        int_net = round(sum(float(l.net_pay or 0.0) for l in lines if not is_external(l, matched)), 2)
 
         legs = []  # (suffix, label, amount, account_id, counterparty)
         if ext_net > 0:
@@ -2872,6 +2877,10 @@ class PayrollService:
                 row["bank_name"] = bank_name or "Unassigned"
                 row["bank_account_masked"] = masked or "Not Provided"
         summary["payment_line_count"] = len(run.lines)
+
+        matched = match_adjustments(run.lines, run.adjustments or [])
+        for line, row in zip(run.lines, summary["lines"]):
+            row["payment_source"] = "EXT" if is_external(line, matched) else "INT"
 
         adjs = [
             {
