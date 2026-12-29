@@ -1306,10 +1306,8 @@
     "sendOne": "End 1 line",
     "send": "End {count} lines",
     "done": {
-      "whole": "The contract ends on {date}",
-      "one": "1 line ends on {date}",
-      "some": "{count} lines end on {date}",
-      "text": "{lines}. By {name} today. Refunds are recorded in Finance."
+      "title": "Cover was changed",
+      "text": "Check the lines below for each one's cover and dates. By {name} today. Refunds are recorded in Finance."
     },
     "refused": {
       "date": "Choose today or a later day.",
@@ -1327,6 +1325,17 @@
       "keep": "Keep it",
       "send": "Cancel contract",
       "done": "Cancelled"
+    },
+    "outcome": {
+      "title": "What happens to each line",
+      "cancelled": "cancelled, its cover had not started",
+      "shortened": "now ends on {date}",
+      "unchanged": "no change, ends on {date}"
+    },
+    "warning": {
+      "title": "This cannot be undone",
+      "one": "1 line has not started by that day. It is cancelled outright and cannot be restored.",
+      "some": "{count} lines have not started by that day. They are cancelled outright and cannot be restored."
     }
   },
   "release": {

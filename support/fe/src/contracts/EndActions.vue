@@ -31,7 +31,8 @@ const REFUSED: Record<string, () => string> = {
 const id = useId();
 const session = useSession();
 const mayEnd = computed(() => session.person?.permissions.has("contracts.cover.release") ?? false);
-const running = computed(() => props.contract.status === "agreed" || props.contract.status === "active");
+// "ended" is an active contract whose cover ran out on the dates; grace may still run, so the server is asked.
+const running = computed(() => ["agreed", "active", "ended"].includes(props.contract.status));
 
 const found = ref<State | null>(null);
 const done = ref<{ title: string; text: string } | null>(null);
@@ -114,16 +115,16 @@ async function open(): Promise<void> {
   await dialog.value?.open();
 }
 
-/** What is said on the page after an end that left the contract running. */
-function ended(): { title: string; text: string } {
-  const lines = chosen.value;
-  const date = dateText(lastDay.value, "long");
-  const title = whole.value ? t("endEarly.done.whole", { date })
-    : lines.length === 1 ? t("endEarly.done.one", { date })
-      : t("endEarly.done.some", { count: String(lines.length), date });
-  const names = lines.map((line) => `${line.site_name} · ${line.product_name}`).join("; ");
-  return { title, text: t("endEarly.done.text", { lines: names, name: session.person?.name ?? "" }) };
-}
+/** What the chosen last day does to each chosen line. A line whose cover has not started by then is lost for good. */
+const outcomes = computed(() => (!lastDay.value || dayProblem.value ? [] : chosen.value.map((line) => {
+  const cancelled = !line.starts_on || line.starts_on > lastDay.value;
+  const name = `${line.site_name} · ${line.product_name}`;
+  const text = cancelled ? t("endEarly.outcome.cancelled")
+    : line.ends_on > lastDay.value ? t("endEarly.outcome.shortened", { date: dateText(lastDay.value, "long") })
+      : t("endEarly.outcome.unchanged", { date: dateText(line.ends_on, "long") });
+  return { id: line.line_id, name, text, cancelled };
+})));
+const lost = computed(() => outcomes.value.filter((one) => one.cancelled).length);
 
 async function submit(): Promise<void> {
   const shown = seen.value;
@@ -136,7 +137,6 @@ async function submit(): Promise<void> {
   else if (!why) problem.value = t("endEarly.needed");
   if (problem.value || (ending && dayProblem.value)) return;
   const mine = opening;
-  const said = ending ? ended() : null;
   const count = freed();
   const params = { path: { agreement_id: props.contract.id } };
   busy.value = true;
@@ -152,8 +152,10 @@ async function submit(): Promise<void> {
   if ("ok" in answer) {
     dialog.value?.close();
     // Ending can leave no cover at all: then the contract is cancelled.
+    // The answer does not say what became of each line, so nothing is claimed: the page below shows it.
     done.value = !ending || now?.status === "cancelled"
-      ? { title: t("endEarly.cancel.done"), text: held.value.length ? count : "" } : said;
+      ? { title: t("endEarly.cancel.done"), text: held.value.length ? count : "" }
+      : { title: t("endEarly.done.title"), text: t("endEarly.done.text", { name: session.person?.name ?? "" }) };
     if (!now) emit("unread");
   } else if ("other" in answer) changedByOther.value = true;
   else if ("problem" in answer) problem.value = answer.problem;
@@ -285,6 +287,29 @@ defineExpose({ action, open });
               {{ dayProblem }}
             </p>
           </div>
+        </template>
+        <template v-if="mode === 'end' && outcomes.length">
+          <div
+            class="text-sm wrap-anywhere"
+            data-testid="end-outcomes"
+          >
+            <p class="font-semibold text-ink-strong">
+              {{ t("endEarly.outcome.title") }}
+            </p>
+            <ul class="grid gap-1">
+              <li
+                v-for="one in outcomes"
+                :key="one.id"
+              >
+                <bdi>{{ one.name }}</bdi>: <span :class="one.cancelled && 'font-semibold text-danger'">{{ one.text }}</span>
+              </li>
+            </ul>
+          </div>
+          <NotSaved
+            v-if="lost"
+            :title="t('endEarly.warning.title')"
+            :text="lost === 1 ? t('endEarly.warning.one') : t('endEarly.warning.some', { count: String(lost) })"
+          />
         </template>
         <div>
           <label

@@ -25,7 +25,7 @@ const contract = {
 };
 const state: EndState = { version: 2, earliest_day: "2026-12-27", can_cancel: false,
   lines: contract.lines.map((one) => ({ line_id: one.id, site_name: one.site_name, product_name: one.product_name,
-    ends_on: one.end_date })) };
+    ends_on: one.end_date, starts_on: one.start_date })) };
 
 async function open(page: Page, { end = state, status = "active", role = "manager" as RoleName,
   answers = [] as { status?: number; json: unknown }[] } = {}) {
@@ -83,9 +83,27 @@ test("chosen lines are ended with a date and a reason, and the page says so", as
   await window_(page).getByLabel(/^Why\?/).fill("The wing closed");
   await button(page, "End 1 line").click();
   await expect(window_(page)).toBeHidden();
-  await expect(page.getByTestId("end-done")).toContainText("1 line ends on 15 January 2027");
+  await expect(page.getByTestId("end-done")).toContainText("Cover was changed");
   expect(sent).toEqual([{ path: "end",
     body: { version: 2, reason: "The wing closed", last_day: "2027-01-15", line_ids: ["line-1"] } }]);
+});
+
+test("each line's outcome is shown before saving, and a line lost for good is warned about", async ({ page }) => {
+  const lines = [{ ...state.lines[0]!, starts_on: "2027-05-01" }, { ...state.lines[1]!, ends_on: "2027-03-20" }];
+  await open(page, { end: { ...state, lines } });
+  await page.getByRole("button", { name: "End early" }).click();
+  await window_(page).getByLabel(/^Last covered day/).fill("2027-04-04");
+  const said = window_(page).getByTestId("end-outcomes");
+  await expect(said).toContainText("Long-Term Image Archive: cancelled, its cover had not started");
+  await expect(said).toContainText("Example Dictation: no change, ends on 20 March 2027");
+  await expect(window_(page)).toContainText("cannot be restored");
+  await window_(page).getByLabel(/^Last covered day/).fill("2027-01-15");
+  await expect(said).toContainText("Example Dictation: now ends on 15 January 2027");
+});
+
+test("a contract whose cover ran out can still be ended while the server offers grace", async ({ page }) => {
+  await open(page, { status: "ended", end: { ...state, lines: [{ ...state.lines[0]!, ends_on: "2027-04-24" }] } });
+  await expect(page.getByRole("button", { name: "End early" })).toBeVisible();
 });
 
 test("the whole contract sends no lines; a refusal is said in the window", async ({ page }) => {
