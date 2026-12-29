@@ -328,6 +328,7 @@ const headLine = computed(() => [
     <ClientContracts
       v-if="cover"
       :contracts="cover.contracts"
+      :linked="route.name === 'contracts-client'"
     />
     <ClientSites
       ref="sites"

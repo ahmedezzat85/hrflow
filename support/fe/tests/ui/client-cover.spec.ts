@@ -141,6 +141,24 @@ test("contracts and history", async ({ page }) => {
   await expect(table.locator(".pill")).toHaveText(["Active", "Agreed", "Ended", "Cancelled"]);
 });
 
+test("a contract number opens the contract", async ({ page }) => {
+  await answer(page);
+  await open(page);
+  const link = page.getByTestId("client-contracts").getByRole("link", { name: "CT-2026-001", exact: true });
+  await expect(link).toHaveAttribute("href", /^\/contracts\/contracts\/[^/]+$/);
+  const to = await link.getAttribute("href");
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${to}$`));
+});
+
+test("in Support Desk, which has no contract page, the number is plain text", async ({ page }) => {
+  await answer(page);
+  await open(page, "desk");
+  const table = page.getByTestId("client-contracts");
+  await expect(table).toContainText("CT-2026-001");
+  await expect(table.getByRole("link")).toHaveCount(0);
+});
+
 test("an agreed contract whose dates passed says it was never released", async ({ page }) => {
   await answer(page, [CASES[0]!], { contracts: [{ ...contract("CT-2025-006", "agreed"), never_released_on: "2026-06-30" }] });
   await open(page);

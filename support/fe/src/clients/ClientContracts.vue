@@ -1,11 +1,14 @@
 <script setup lang="ts">
-// The client's contracts, running and past. Numbers are plain text until there is a contract page (CON-1c).
+// The client's contracts, running and past. The server names them only to who may read contracts. Both apps show this
+// list; the contract page is in Contracts, so only there a number opens it.
+import { RouterLink } from "vue-router";
+
 import { t } from "@/i18n";
 
 import type { ClientCover } from "./cover";
 import { dateText, shortDay } from "./products";
 
-defineProps<{ contracts: ClientCover["contracts"] }>();
+defineProps<{ contracts: ClientCover["contracts"]; linked: boolean }>();
 
 const CELL = "block min-w-0 py-1 break-words md:table-cell md:border-t md:border-fv-line md:px-3 md:py-2.5 md:align-middle md:first:pl-4 md:last:pr-4";
 const HEAD = "table-head first:pl-4 last:pr-4";
@@ -70,7 +73,14 @@ const period = (from: string | null, to: string | null) =>
             scope="row"
             :class="[CELL, 'text-left font-semibold text-ink-strong']"
           >
-            <bdi>{{ contract.number }}</bdi>
+            <RouterLink
+              v-if="linked"
+              :to="{ name: 'contracts-contract', params: { id: contract.id } }"
+              class="link"
+            >
+              <bdi>{{ contract.number }}</bdi>
+            </RouterLink>
+            <bdi v-else>{{ contract.number }}</bdi>
           </th>
           <td
             role="cell"
