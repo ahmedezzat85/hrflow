@@ -12,7 +12,7 @@ import { useSession } from "@/shared/session";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { contractFacts, periodText, STATUS_CHIP, type ContractPage, type ListRow, type Status } from "./contract";
+import { contractFacts, periodText, STATUS_CHIP, type ContractLine, type ContractPage, type ListRow, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import CoverState from "./CoverState.vue";
 import DealStep from "./DealStep.vue";
@@ -68,20 +68,33 @@ function closed(): void {
   row.value = contract.value = null;
 }
 
+/** A cancelled line is no part of the contract, unless nothing else is left to show. */
+const lines = computed(() => {
+  if (!contract.value) return [];
+  const live = liveLines(contract.value);
+  return live.length ? live : contract.value.lines;
+});
+// The banner and the period speak for the whole contract. Where a line says otherwise, each line says its own,
+// and every site is shown.
+const said = (cover: ContractPage["cover"]) => JSON.stringify([cover.state, cover.note, cover.on]);
+const coverDiffers = computed(() => lines.value.some((line) => said(line.cover) !== said(contract.value!.cover)));
+const datesDiffer = computed(() => lines.value.some((line) =>
+  line.start_date !== contract.value!.start_date || line.end_date !== contract.value!.end_date));
+
 const sites = computed(() => {
-  const all = contract.value?.lines ?? [];
-  // A cancelled line is no part of the contract, unless nothing else is left to show.
-  const lines = contract.value && liveLines(contract.value).length ? liveLines(contract.value) : all;
-  const found = new Map<string, { name: string; products: string[] }>();
-  for (const line of lines) {
-    const site = found.get(line.site_id) ?? { name: line.site_name, products: [] };
-    site.products.push(line.product_name);
+  const found = new Map<string, { name: string; lines: ContractLine[] }>();
+  for (const line of lines.value) {
+    const site = found.get(line.site_id) ?? { name: line.site_name, lines: [] };
+    site.lines.push(line);
     found.set(line.site_id, site);
   }
   return [...found].map(([key, site]) => ({ key, ...site }));
 });
-const rest = computed(() => sites.value.slice(FIRST_SITES));
-const restLines = computed(() => rest.value.reduce((sum, site) => sum + site.products.length, 0));
+const shown = computed(() => (coverDiffers.value || datesDiffer.value ? sites.value : sites.value.slice(0, FIRST_SITES)));
+const rest = computed(() => sites.value.slice(shown.value.length));
+const restLines = computed(() => rest.value.reduce((sum, site) => sum + site.lines.length, 0));
+/** Agreeing fixes the terms, so it is offered only where all of them can be seen here. */
+const allSeen = computed(() => !datesDiffer.value && !rest.value.length);
 
 defineExpose({ open });
 </script>
@@ -139,7 +152,14 @@ defineExpose({ open });
           v-else
           class="grid gap-4"
         >
+          <p
+            v-if="coverDiffers"
+            class="rounded-xl bg-fv-area-ochre-bg p-4 font-semibold text-fv-area-ochre-ink"
+          >
+            {{ t("quickView.mixed") }}
+          </p>
           <CoverState
+            v-else
             :cover="contract.cover"
             banner
           />
@@ -169,20 +189,29 @@ defineExpose({ open });
             </p>
             <ul class="grid gap-2">
               <li
-                v-for="site in sites.slice(0, FIRST_SITES)"
+                v-for="site in shown"
                 :key="site.key"
                 class="card p-3 wrap-anywhere"
               >
                 <p class="font-semibold text-ink-strong">
                   <bdi>{{ site.name }}</bdi>
                 </p>
-                <p
-                  v-for="(product, i) in site.products"
-                  :key="i"
-                  class="text-sm text-ink-muted"
+                <div
+                  v-for="line in site.lines"
+                  :key="line.id"
+                  class="text-sm"
                 >
-                  <bdi>{{ product }}</bdi>
-                </p>
+                  <p class="text-ink-muted">
+                    <bdi>{{ line.product_name }}</bdi>
+                  </p>
+                  <p v-if="datesDiffer">
+                    {{ periodText(line.start_date, line.end_date) || t("contractList.noDate") }}
+                  </p>
+                  <CoverState
+                    v-if="coverDiffers"
+                    :cover="line.cover"
+                  />
+                </div>
               </li>
             </ul>
             <p
@@ -204,8 +233,14 @@ defineExpose({ open });
       </div>
 
       <div class="dialog-foot justify-start! flex-wrap">
+        <p
+          v-if="contract?.status === 'proposed' && may('contracts.agreement.write') && !allSeen"
+          class="w-full text-sm text-ink-muted"
+        >
+          {{ t("quickView.agreeThere") }}
+        </p>
         <button
-          v-if="contract?.status === 'proposed' && may('contracts.agreement.write')"
+          v-if="contract?.status === 'proposed' && may('contracts.agreement.write') && allSeen"
           type="button"
           class="btn btn-fill"
           @click="stepForm?.open('agree')"

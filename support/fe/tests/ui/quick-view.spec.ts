@@ -5,7 +5,7 @@ import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
 
 const ID = "00000000-0000-4000-8000-000000000301";
-const cover = { state: "none", note: "not_agreed", on: null, days: null };
+const cover = { state: "none", note: "not_agreed", on: null as string | null, days: null };
 const line = (n: number, site: number) => ({
   id: `line-${n}`, site_id: `site-${site}`, site_name: `Site ${site}`, product_id: `product-${n}`,
   product_name: `Example product ${n} with a long name for image archive and teleradiology`,
@@ -28,7 +28,7 @@ const ROW = {
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-async function answer(page: Page, options: { permissions?: string[]; status?: number } = {}) {
+async function answer(page: Page, options: { permissions?: string[]; status?: number; contract?: typeof CONTRACT } = {}) {
   const seen = { pages: 0 };
   const session = sessionFor("officer");
   await page.route("**/api/session", (r) => json(r, { ...session, permissions: options.permissions ?? session.permissions }));
@@ -36,7 +36,7 @@ async function answer(page: Page, options: { permissions?: string[]; status?: nu
     json(r, { counts: { proposed: 1 }, total: 1, rows: [ROW] }));
   await page.route("**/api/agreements/*/page", (r) => {
     seen.pages += 1;
-    return json(r, options.status ? {} : CONTRACT, options.status ?? 200);
+    return json(r, options.status ? {} : options.contract ?? CONTRACT, options.status ?? 200);
   });
   await page.route("**/api/agreements/*/files", (r) => json(r, { files: [] }));
   await page.goto("/contracts/contracts");
@@ -65,13 +65,34 @@ test("a click shows the contract beside the list; Escape closes it; the page is 
 });
 
 test("a proposed deal can be marked as agreed from here, over the panel", async ({ page }) => {
-  await answer(page);
+  await answer(page, { contract: { ...CONTRACT, lines: CONTRACT.lines.slice(0, 4) } });
   await link(page).click();
   await panel(page).getByRole("button", { name: "Mark as agreed" }).click();
   await expect(page.getByTestId("deal-step")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("deal-step")).toBeHidden();
   await expect(panel(page)).toBeVisible();
+});
+
+test("sites left out: agreeing is for the full page", async ({ page }) => {
+  await answer(page);
+  await link(page).click();
+  await expect(panel(page)).toContainText("To mark this as agreed, open the full page");
+  await expect(panel(page).getByRole("button", { name: "Mark as agreed" })).toHaveCount(0);
+});
+
+test("lines with other dates or cover each say their own, and all are shown", async ({ page }) => {
+  const covered = { state: "covered", note: "until", on: "2027-12-31", days: null };
+  await answer(page, { contract: { ...CONTRACT, cover: covered, lines: CONTRACT.lines.map((l, i) => (i === 5
+    ? { ...l, start_date: "2027-04-05", cover: { state: "none", note: "ended", on: "2026-12-20", days: null } }
+    : { ...l, cover: covered })) } });
+  await link(page).click();
+  for (const words of ["The cover is not the same on every line", "Site 6", "5 Apr 2027 to 31 Dec 2027",
+    "contract ended on 20 December 2026"]) {
+    await expect(panel(page)).toContainText(words);
+  }
+  await expect(panel(page)).not.toContainText("Not shown here");
+  await expect(panel(page).getByRole("button", { name: "Mark as agreed" })).toHaveCount(0);
 });
 
 test("without the right to change contracts there is no step, and a failed read can be tried again", async ({ page }) => {
