@@ -37,6 +37,15 @@ test('a made-up person signs in to HRFlow', async ({ page, context }) => {
   expect(cookies.map((c) => c.name)).toContain('hrflow_session');
 });
 
+test('a test person signs in with one button', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('a.login-google-btn').click();
+  await page.getByRole('button', { name: PERSON.name, exact: true }).click();
+  await expectAt(page, 'https://hrflow.demo.localhost:58443/');
+  const me = await page.evaluate(async () => (await fetch('/api/auth/me', { credentials: 'same-origin' })).json());
+  expect(me.name).toBe(PERSON.name);
+});
+
 test('an unknown person is refused with a message', async ({ page }) => {
   await signInAs(page, 'nobody@example.test');
   await expect(page.getByText('This Google account is not registered in HRFlow', { exact: false })).toBeVisible();

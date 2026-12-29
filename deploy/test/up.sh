@@ -22,4 +22,5 @@ if [ ! -f .env ]; then
 fi
 
 docker compose -f compose.yml --env-file .env up -d --build --wait "$@"
+./people.sh
 ./check.sh
