@@ -12,11 +12,15 @@ import type { ClientPage } from "@/clients/client";
 import { t } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
 import AppIcon from "@/shared/AppIcon.vue";
+import LoadingState from "@/shared/states/LoadingState.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
+import { dateText, type ContractPage } from "./contract";
+import { sent as answered } from "./dealSteps";
 import { addToNew } from "./documents";
-import { billedDefault, draftLines, MOST_LINES, newDraft, priced, purchase, type Draft, type DraftLine } from "./newContract";
+import { billedDefault, dealDraft, draftLines, MOST_LINES, newDraft, priced, purchase, withKept, type Draft, type DraftLine,
+  type Kept } from "./newContract";
 import NewContractCheck from "./NewContractCheck.vue";
 import NewContractDates from "./NewContractDates.vue";
 import NewContractPrices from "./NewContractPrices.vue";
@@ -24,6 +28,8 @@ import NewContractProducts from "./NewContractProducts.vue";
 import PdfPick from "./PdfPick.vue";
 
 const emit = defineEmits<{
+  /** A deal was saved again, or may have been: the page is read again. */
+  tried: [saved: boolean];
   next: [chosen: { client_id: string; lines: DraftLine[]; billed_to_id: string | null; start_date: string; end_date: string }];
 }>();
 
@@ -46,10 +52,20 @@ let visit = 0; // which time step 2 is shown: a late answer of an earlier one ha
 // A save that got no answer may be stored: with nothing changed it is sent again exactly as it was.
 let unanswered: { chosen: string; body: components["schemas"]["NewDeal"] } | null = null;
 const draft = ref<Draft>(newDraft());
+/** Set while a proposed deal is changed: the same steps without the client, saved over the version opened. */
+const editing = ref<{
+  deal: components["schemas"]["Deal"] | null; number: string; clientName: string;
+  payer: { value: string; label: string } | null; kept: Kept[]; own: string[];
+} | null>(null);
+const first = computed(() => (editing.value ? 2 : 1));
 const page = ref<ClientPage | null>(null); // the client as step 2 last read it
 const missing = ref(""); // why "Next" did not go on
 
-const subtitle = computed(() => t("newContract.step", { step: String(step.value) }));
+const subtitle = computed(() => {
+  const e = editing.value;
+  if (!e) return t("newContract.step", { step: String(step.value) });
+  return [e.number, e.clientName, t("editDeal.step", { step: String(step.value - 1) })].join(" · ");
+});
 
 function back(): void {
   missing.value = "";
@@ -72,9 +88,50 @@ async function open(): Promise<void> {
   asking.value = busy.value = sending.value = fileChecked.value = false;
   file.value = null;
   unanswered = null;
+  editing.value = null;
   await dialog.value?.open();
 }
-defineExpose({ open });
+
+/** A proposed deal, from its page: its products, price, dates and who pays. */
+async function openDeal(contract: ContractPage): Promise<void> {
+  await open();
+  const mine = ++visit;
+  step.value = 2;
+  const own = contract.lines.filter((line) => line.start_date && line.start_date !== contract.start_date)
+    .map((line) => t("release.lineFrom", { site: line.site_name, product: line.product_name,
+      date: dateText(line.start_date!, "long") }));
+  editing.value = { deal: null, number: contract.number, clientName: contract.client_name, own, kept: [],
+    payer: contract.billed_to_id
+      ? { value: contract.billed_to_id, label: contract.billed_to_name ?? "" } : null };
+  await readDeal(contract, mine);
+}
+async function readDeal(contract: ContractPage, mine: number): Promise<void> {
+  missing.value = "";
+  const [deal, client] = await Promise.all([
+    api.GET("/api/agreements/{agreement_id}", { params: { path: { agreement_id: contract.id } } }),
+    api.GET("/api/clients/{client_id}", { params: { path: { client_id: contract.client_id } } }),
+  ]).catch(() => [{ data: undefined }, { data: undefined }] as const);
+  if (mine !== visit || !editing.value) return;
+  if (!deal.data || !client.data) {
+    missing.value = t("editDeal.unread");
+    return;
+  }
+  if (deal.data.status !== "proposed") {
+    missing.value = t("dealStep.statusChanged");
+    return;
+  }
+  // The deal's own ids, with the names the page shows for the same lines.
+  const kept = deal.data.lines.map((line) => {
+    const shown = contract.lines.find((one) => one.id === line.id);
+    return { site_id: line.site_id, product_id: line.product_id, site_name: shown?.site_name ?? "",
+      product_name: shown?.product_name ?? "" };
+  });
+  const full = withKept(client.data, kept);
+  draft.value = dealDraft(deal.data, full,
+    Object.fromEntries(full.products.map((line) => [line.product_id, line.product_name])));
+  editing.value = { ...editing.value, deal: deal.data, kept };
+}
+defineExpose({ open, openDeal });
 
 function choose(client: Draft["client"]): void {
   if (client?.id !== draft.value.client?.id) {
@@ -132,6 +189,9 @@ const payers = computed(() => {
   const client = page.value;
   if (!client) return [];
   const found = new Map([[client.id, client.name]]);
+  // Who a deal bills now stays a choice: it is never changed without being seen.
+  const now = editing.value?.payer;
+  if (now && draft.value.billedTo === now.value) found.set(now.value, now.label);
   for (const key of draft.value.ticked) {
     const has = client.products.find((line) => `${line.site_id}|${line.product_id}` === key);
     const seller = has ? has.distributor : draft.value.bought === "distributor" ? draft.value.distributor : null;
@@ -144,6 +204,37 @@ const billedTo = computed(() => {
   const chosen = draft.value.billedTo;
   return payers.value.some((one) => one.value === chosen) ? chosen : billedDefault(draft.value, page.value);
 });
+
+/** The draft as saved over the deal: every term, as the server takes it. */
+async function saveDeal(): Promise<void> {
+  const deal = editing.value?.deal;
+  if (busy.value || session.savesBlocked || !page.value || !deal) return;
+  missing.value = "";
+  const mine = visit;
+  const shown = draft.value;
+  const { total, amounts } = priced(shown);
+  const lines = draftLines(shown, page.value).map((line, n) => ({ ...line, amount: amounts[n] }));
+  const body = { version: deal.version, owner_id: deal.owner_id, follow_up_on: deal.follow_up_on,
+    billed_to_id: billedTo.value, currency: shown.currency, pricing: shown.pricing, total, lines,
+    start_date: shown.startsOn, end_date: shown.endsOn };
+  busy.value = true;
+  const answer = await answered(api.PUT("/api/agreements/{agreement_id}",
+    { params: { path: { agreement_id: deal.id } }, body }));
+  emit("tried", "ok" in answer); // whatever the answer: the save may be stored all the same
+  if (mine !== visit) return;
+  busy.value = false;
+  if ("ok" in answer) {
+    await nextTick();
+    dialog.value?.close();
+  } else if ("other" in answer) missing.value = t("editDeal.changed");
+  else if ("problem" in answer) missing.value = answer.problem;
+  else missing.value = REFUSED_AGAIN[answer.refused.detail]?.() ?? t("newContract.save.refused");
+}
+const REFUSED_AGAIN: Record<string, () => string> = {
+  "payer cannot be chosen": () => t("newContract.save.payer"),
+  "renewal starts are fixed": () => t("editDeal.renewalStarts"),
+  "wrong status": () => t("dealStep.statusChanged"),
+};
 
 const REFUSED: Record<string, () => string> = {
   "already covered": () => t("newContract.save.covered"),
@@ -234,7 +325,7 @@ async function save(agreed: boolean): Promise<void> {
   <AppDialog
     ref="dialog"
     icon="edit"
-    :title="t('newContract.title')"
+    :title="t(editing ? 'editDeal.title' : 'newContract.title')"
     :text="subtitle"
     :locked="busy"
     @closed="visit += 1"
@@ -246,6 +337,7 @@ async function save(agreed: boolean): Promise<void> {
       >
         <li
           v-for="(name, n) in STEPS"
+          v-show="!editing || n > 0"
           :key="name"
           :aria-current="n + 1 === step ? 'step' : undefined"
           :class="['flex items-center gap-1.5', n + 1 === step ? 'font-semibold text-accent-text' : 'text-ink-muted']"
@@ -259,14 +351,18 @@ async function save(agreed: boolean): Promise<void> {
               v-if="n + 1 < step"
               name="check"
             />
-            <template v-else>{{ n + 1 }}</template>
+            <template v-else>{{ n + 2 - first }}</template>
           </span>
           <span :class="n + 1 === step ? '' : 'max-sm:sr-only'">{{ t(`newContract.stepName.${name}`) }}</span>
         </li>
       </ol>
 
-      <div>
-        <div v-show="step === 1">
+      <LoadingState v-if="editing && !editing.deal && !missing" />
+      <div v-if="!editing || editing.deal">
+        <div
+          v-show="step === 1"
+          v-if="!editing"
+        >
           <h3 class="mb-2 font-semibold text-ink-strong">
             {{ t("newContract.who") }}
           </h3>
@@ -283,6 +379,7 @@ async function save(agreed: boolean): Promise<void> {
           ref="products"
           v-model:draft="draft"
           v-model:page="page"
+          :kept="editing?.kept"
         />
         <NewContractPrices
           v-if="step === 3 && page"
@@ -296,9 +393,10 @@ async function save(agreed: boolean): Promise<void> {
           v-model:draft="draft"
           v-model:fit="datesFit"
           :page="page!"
+          :kept="editing?.kept"
         />
         <div
-          v-if="step === 4"
+          v-if="step === 4 && !editing"
           class="mt-6"
         >
           <h3 class="mb-2 font-semibold text-ink-strong">
@@ -328,6 +426,8 @@ async function save(agreed: boolean): Promise<void> {
           :page="page!"
           :billed-name="payers.find((one) => one.value === billedTo)?.label ?? null"
           :asking="asking"
+          :editing="!!editing"
+          :own="editing?.own"
         />
         <p
           v-if="step === 5 && file"
@@ -355,7 +455,7 @@ async function save(agreed: boolean): Promise<void> {
 
     <template #buttons>
       <button
-        v-if="step > 1"
+        v-if="step > first"
         :disabled="busy"
         type="button"
         class="btn btn-outline mr-auto"
@@ -375,11 +475,19 @@ async function save(agreed: boolean): Promise<void> {
         v-if="step < 5"
         type="button"
         class="btn btn-fill"
-        :disabled="(step === 2 && (!page || !!page.archived_at)) || (step === 4 && !datesFit)"
+        :disabled="(!!editing && !editing.deal) || (step === 2 && (!page || !!page.archived_at)) || (step === 4 && !datesFit)"
         @click="next"
       >
         {{ t(`newContract.nextButton.${step as 1 | 2 | 3 | 4}`) }}
       </button>
+      <SaveButton
+        v-else-if="editing"
+        primary
+        :disabled="busy || !!priced(draft).problem"
+        @click="saveDeal"
+      >
+        {{ t("editDeal.save") }}
+      </SaveButton>
       <SaveButton
         v-else-if="asking"
         primary
