@@ -1,25 +1,38 @@
 name: Release
 
-# One click: tag the latest main with the next version and deploy it to production.
-#   gh workflow run release.yml -f bump=patch          (or GitHub > Actions > Release > Run workflow)
-# It waits for the required checks on the latest main, creates the next vX.Y.Z tag, then starts "Deploy production" for
-# that tag. If GitHub never started CI for that commit (a dropped push event), it starts CI itself and keeps waiting.
+# One click: tag the next version, move the production branch to it and deploy it.
+#   gh workflow run release.yml -f type=hotfix                  production as it is, next patch version (v1.4.18)
+#   gh workflow run release.yml -f type=release -f bump=minor   the latest main, next minor version (v1.5.0)
+#   ... -f commit=<sha>                                         an earlier commit of main that was tested
+#   ... -f dry_run=true                                         only show what would happen
+# The rules are in AGENTS.md, "Branches and Releases". A release is refused while production has a commit that main lacks,
+# so a hotfix that was not merged back cannot get lost. What is released is decided in .github/scripts/release-plan.sh.
+# It waits for the required checks on that commit, then starts "Deploy production" for the new tag. If CI never ran for
+# the tip of the branch, it starts CI itself and keeps waiting.
 # The deploy itself (backup, build, migrations, health check, automatic rollback) is in deploy/prod/scripts/deploy.ps1.
-# A dry run only prints the version it would create and the state of the checks; it creates no tag and deploys nothing.
 on:
   workflow_dispatch:
     inputs:
-      bump:
-        description: 'Version part to increase (patch: fixes, minor: new features, major: breaking changes)'
+      type:
+        description: 'hotfix: production plus the merged fix. release: everything on main'
         type: choice
-        options: [patch, minor, major]
-        default: patch
+        options: [hotfix, release]
+        required: true
+      bump:
+        description: 'For a release only (a hotfix is always a patch)'
+        type: choice
+        options: [minor, major]
+        default: minor
+      commit:
+        description: 'For a release only: a tested commit of main (empty: the latest)'
+        type: string
+        default: ''
       dry_run:
         description: 'Only show the version that would be released; do not tag or deploy'
         type: boolean
         default: false
 
-# contents: write creates the tag. actions: write starts "Deploy production" (a tag pushed with the built-in token
+# contents: write creates the tag and moves production. actions: write starts "Deploy production" (a tag pushed with the built-in token
 # does not start other workflows, so the deploy is started explicitly). checks: read reads the required checks.
 permissions:
   contents: write
@@ -32,7 +45,7 @@ concurrency:
 
 jobs:
   release:
-    name: Tag the latest main and deploy
+    name: Tag and deploy
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -47,43 +60,28 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
 
-      - name: Work out the next version
+      - name: Work out what to release
         id: v
         env:
+          TYPE: ${{ inputs.type }}
           BUMP: ${{ inputs.bump }}
+          COMMIT: ${{ inputs.commit }}
         run: |
-          git fetch --tags --force
-          SHA=$(git rev-parse HEAD)
-          LAST=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          LAST=${LAST:-v0.0.0}
-          if [ "$LAST" != "v0.0.0" ] && [ "$(git rev-parse "refs/tags/$LAST^{commit}")" = "$SHA" ]; then
-            echo "Nothing to release: the latest main ($SHA) is already tagged $LAST."
-            exit 1
-          fi
-          IFS=. read -r MAJOR MINOR PATCH <<< "${LAST#v}"
-          case "$BUMP" in
-            major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
-            minor) MINOR=$((MINOR+1)); PATCH=0 ;;
-            *)     PATCH=$((PATCH+1)) ;;
-          esac
-          NEXT="v$MAJOR.$MINOR.$PATCH"
-          if git rev-parse -q --verify "refs/tags/$NEXT" >/dev/null; then echo "$NEXT already exists"; exit 1; fi
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "last=$LAST" >> "$GITHUB_OUTPUT"
-          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
-          echo "Latest main: $SHA. Last release: $LAST. Next release: $NEXT ($BUMP)."
+          set -o pipefail   # without it a refusal by the script would be hidden by tee
+          git fetch origin --tags --force
+          bash .github/scripts/release-plan.sh "$TYPE" "$BUMP" "$COMMIT" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Wait for the required checks on the latest main
+      - name: Wait for the required checks on that commit
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.v.outputs.sha }}
+          BRANCH: ${{ steps.v.outputs.branch }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          # The same three checks "Deploy production" requires. Checks run on every push to main, so right after a
-          # merge they may still be running: wait for them (up to 35 minutes) instead of failing.
+          # The same three checks "Deploy production" requires. Checks run on every push to main and production, so right
+          # after a merge they may still be running: wait for them (up to 35 minutes) instead of failing.
           REQUIRED=("Backend tests (Python 3.12)" "Frontend build and tests (Node 22)" "Finance UX quality gate")
           DEADLINE=$((SECONDS + 2100))
           CI_GRACE=$((SECONDS + 120))
@@ -95,17 +93,21 @@ jobs:
               LINE=$(grep -F "$name	" checks.tsv | tail -1 || true)
               STATUS=$(echo "$LINE" | cut -f2); CONCLUSION=$(echo "$LINE" | cut -f3)
               if [ -z "$LINE" ] || [ "$STATUS" != "completed" ]; then PENDING=1; echo "waiting: $name (${STATUS:-not started})"
-              elif [ "$CONCLUSION" != "success" ]; then echo "FAILED: $name ($CONCLUSION) on $SHA. Fix main before releasing."; exit 1
+              elif [ "$CONCLUSION" != "success" ]; then echo "FAILED: $name ($CONCLUSION) on $SHA. Fix $BRANCH before releasing."; exit 1
               else echo "ok: $name"; fi
             done
             [ "$PENDING" = 0 ] && break
-            # No CI run at all for this commit means nothing will ever report: start it. Only when there is none,
+            # No CI run at all for this commit means nothing will ever report: start it. That is normal for the first
+            # hotfix after v1.4.17, whose own workflow does not run for production. Only when there is none,
             # because a second run would cancel one in progress (concurrency in finance-ux-ci.yml).
             if [ "$DRY_RUN" != "true" ] && [ "$CI_STARTED" = 0 ] && [ $SECONDS -ge $CI_GRACE ]; then
               RUNS=$(gh run list --repo "${{ github.repository }}" --workflow finance-ux-ci.yml --commit "$SHA" --json databaseId --jq length)
               if [ "$RUNS" = 0 ]; then
-                echo "No CI run exists for $SHA: starting Finance UX CI on main."
-                gh workflow run finance-ux-ci.yml --repo "${{ github.repository }}" --ref main
+                # CI can only be started for the tip of a branch.
+                TIP=$(gh api "repos/${{ github.repository }}/commits/$BRANCH" --jq .sha)
+                [ "$TIP" = "$SHA" ] || { echo "CI never ran for $SHA and it is not the latest $BRANCH. Choose another commit."; exit 1; }
+                echo "No CI run exists for $SHA: starting Finance UX CI on $BRANCH."
+                gh workflow run finance-ux-ci.yml --repo "${{ github.repository }}" --ref "$BRANCH"
                 CI_STARTED=1
               fi
             fi
@@ -116,22 +118,21 @@ jobs:
       - name: Dry run summary
         if: ${{ inputs.dry_run }}
         run: |
-          echo "DRY RUN: would tag ${{ steps.v.outputs.sha }} as ${{ steps.v.outputs.next }} (last release ${{ steps.v.outputs.last }}) and deploy it. Nothing was created."
+          echo "DRY RUN (${{ inputs.type }}): would tag ${{ steps.v.outputs.sha }} as ${{ steps.v.outputs.next }} (last release ${{ steps.v.outputs.last }}) and deploy it. Nothing was created."
           echo "Dry run: would release **${{ steps.v.outputs.next }}** (last: ${{ steps.v.outputs.last }}) from \`${{ steps.v.outputs.sha }}\`. Nothing was tagged or deployed." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Tag the release
+      - name: Tag the release and move production to it
         if: ${{ !inputs.dry_run }}
         env:
           NEXT: ${{ steps.v.outputs.next }}
           SHA: ${{ steps.v.outputs.sha }}
         run: |
-          # Never move main under the release: tag exactly the commit that was checked.
-          git fetch origin main
-          [ "$(git rev-parse origin/main)" = "$SHA" ] || { echo "main moved while waiting; run Release again."; exit 1; }
+          # Exactly the commit that was checked, also when main moved while waiting. Both or neither (--atomic), and
+          # never forced: if production got another commit meanwhile, git refuses and nothing is released.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$NEXT" "$SHA" -m "Release $NEXT"
-          git push origin "refs/tags/$NEXT"
+          git push --atomic origin "$SHA:refs/heads/production" "refs/tags/$NEXT"
 
       - name: Start "Deploy production" for the tag
         if: ${{ !inputs.dry_run }}
@@ -142,3 +143,20 @@ jobs:
           gh workflow run deploy-prod.yml --repo "${{ github.repository }}" --ref main -f version="$NEXT"
           echo "Released **$NEXT**. Follow the deployment under Actions > Deploy production." >> "$GITHUB_STEP_SUMMARY"
           echo "Tagged $NEXT and started Deploy production."
+
+      - name: Remind to merge the hotfix back
+        if: ${{ !inputs.dry_run && inputs.type == 'hotfix' }}
+        env:
+          NEXT: ${{ steps.v.outputs.next }}
+        run: |
+          # A pull request opened with the built-in token gets no checks and could not be merged, so a person or agent opens it.
+          {
+            echo ""
+            echo "**Still to do:** merge production back into main (AGENTS.md, \"Hotfix\"). Until then the next release is refused."
+            echo '```'
+            echo "git fetch origin && git switch -c merge-back/$NEXT origin/main && git merge --no-ff origin/production"
+            echo "git push -u origin merge-back/$NEXT && gh pr create --base main --fill"
+            echo "gh pr merge --merge --auto   # a merge commit, never a squash"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Merge production back into main; until then the next release is refused."

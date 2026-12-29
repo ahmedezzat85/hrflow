@@ -881,3 +881,12 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** A raise dated after the 1st made two base lines, which `uq_payroll_lines_base_pay` refused, so the month could not be saved. No proration (D-045).
 - **Consequence:** A mid-month raise pays the new rate for the whole month unless the amount is changed by hand.
 - **Related References:** `be/finance/services/payroll_service.py`; `be/tests/test_payroll_mid_month_raise.py`.
+
+### D-090 — Two Permanent Branches: `main` for Development, `production` for Releases
+
+- **Status:** Accepted by the owner, December 29, 2026.
+- **Decision:** (1) `main` stays the development branch for every pull request. (2) `production` holds the last release and starts at `v1.4.17`. (3) A release moves `production` forward to a tested commit of `main` without a new commit, so the tested commit and the released commit are the same. It is a minor or major version. (4) A hotfix is made from `production`, released as a patch version, and merged back into `main` with a merge commit. (5) The Release workflow refuses a release while `production` has a commit that `main` lacks. (6) Unfinished work is merged in small pieces and stays hidden in production; there are no long-lived feature branches.
+- **Reason:** Releases were always the latest `main`, so an urgent fix would have shipped all unreleased work with it.
+- **Alternatives not chosen:** `develop` plus `master` (every tool and session targets `main` already, and a release would be a new, untested merge commit); a release branch per version (only one version is live); fixing on `main` and cherry-picking (easy to pick too much or too little; kept only for a fix that is already on `main`).
+- **Consequence:** `production` is the last release even when its deployment failed or was rolled back; that is corrected with a hotfix. HRFlow and Support share the branch. Separate version tags come with DEP-9; if Support ever needs its own hotfix line, that is a new decision.
+- **Related References:** `AGENTS.md` ("Branches and Releases"), `deploy/prod/RUNBOOK.md`, `docs/platform/deployment-phases.md`, `.github/scripts/release-plan.sh`, `be/tests/test_release_plan.py`.
