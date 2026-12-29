@@ -9,7 +9,7 @@ M8 is now **6 small stories**, one pull request each. The working rules are in `
 
 | Change | Effect |
 |---|---|
-| **Connection details are not needed.** Every remote session uses TeamViewer | **SYS-4 is dropped.** No block, no table, no key. The permission "View connection details" stays unused |
+| **Connection details are not needed.** Every remote session uses TeamViewer, and its details mostly arrive by email. Nothing about them is recorded here, no ID either | **SYS-4 is dropped.** No block, no table, no key. The permission "View connection details" stays unused |
 | M8 is made smaller: versions, installed systems, history | **SYS-6 (follow-ups) and the spreadsheet import of SYS-5 are later** (section 6). The import is still needed before go-live, to load what is installed today |
 | The products are one Windows application and one cloud service | Only installed software has systems |
 
@@ -40,7 +40,6 @@ None of these is decided. Each has a proposal that the plan is written with; ans
 | 5 | "Installed on" in "Add a system": does it also set the installation date of the client's product, from which the free first year starts? | Yes, if that date is empty and the system is in live use. A date already there is never changed | SYS-2a |
 | 6 | Before tickets exist, how does a person in Support Desk reach the list of sites? Its menu has no Clients item | A menu item "Sites" in Support Desk. M9 decides whether it stays | SYS-2b |
 | 7 | M6 and M8 at the same time: how many builders? | One for M6 and one for M8, so two in all, as today's rule says. One owner check at a time still holds | Section 2 |
-| 8 | Is a TeamViewer ID worth keeping on each system, so nobody has to ask the client for it? | No, unless you say so. If yes: one optional number on the system, never a password | SYS-2a |
 
 **This page changes the accepted plan** in two ways: building M6 and M8 together changes the order of D-081 (M3, M5, M6, M8, ...), and SYS-4 is dropped. Both need a line in the decision log when the owner accepts this page, with the next free number (D-090 is the latest today; the M6 plan may take one too).
 
