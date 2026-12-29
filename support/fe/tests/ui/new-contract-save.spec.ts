@@ -203,6 +203,90 @@ test("no answer: sent again as it was; a changed product on the server: ticked a
   expect(api.sent[1]).toEqual(api.sent[0]);
 });
 
+const PDF = { name: "made-up.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 made up") };
+const saved = { id: SAVED, number: "AGR-2027-0001", version: 1, status: "agreed", client_id: CLIENT,
+  client_name: "Example Hospital", billed_to_id: null, billed_to_name: null, owner_id: null, owner_name: null,
+  follow_up_on: null, currency: "EGP", pricing: "total", total: null, start_date: "2027-01-01",
+  end_date: "2027-12-31", cover: { state: "waiting", note: "waits_release", on: null, days: null },
+  sla_policy_name: null, closed_reason: null, closed_by_name: null, closed_on: null, lines: [], history: [] };
+
+/** To step 4 with the file answers given; returns what was uploaded. */
+async function toFile(page: Page, reply: { status: number; body: unknown }) {
+  const api = await start(page);
+  const uploads: string[] = [];
+  await page.route("**/api/agreements/*/page", (r) => json(r, saved));
+  await page.route("**/api/agreements/*/files", (r) => json(r, { files: [] }));
+  await page.route("**/api/agreements/*/files?*", (r) => {
+    uploads.push(`${new URL(r.request().url()).pathname} ${r.request().headers()["x-file-name"]}`);
+    return json(r, reply.body, reply.status);
+  });
+  await toPrices(page, 1);
+  await form(page).getByLabel("Total, before tax").fill("100"); // "Save as agreed" needs a price
+  await press(page, "Next: dates");
+  return { api, uploads };
+}
+
+test("an attached file needs the tick, which is for one file, and is sent after saving", async ({ page }) => {
+  const { api, uploads } = await toFile(page, { status: 200, body: { files: [] } });
+  const field = form(page).locator("input[type=file]");
+  const tick = form(page).getByRole("checkbox");
+  await expect(tick).toBeDisabled();
+  await field.setInputFiles(PDF);
+  await tick.check();
+  await field.setInputFiles({ ...PDF, name: "other.pdf" });
+  await expect(tick).not.toBeChecked();
+  await press(page, "Next: check");
+  await expect(form(page).getByRole("alert")).toContainText("or remove the file");
+  await tick.check();
+  await press(page, "Next: check");
+  await expect(form(page)).toContainText("Signed contract: other.pdf");
+  await press(page, "Back");
+  await expect(tick).toBeChecked();
+  await press(page, "Next: check");
+  expect(uploads).toEqual([]);
+  await press(page, "Save as agreed");
+  await expect(page).toHaveURL(new RegExp(`/contracts/contracts/${SAVED}$`));
+  expect(api.sent).toHaveLength(1);
+  expect(uploads).toEqual([`/api/agreements/${SAVED}/files other.pdf`]);
+});
+
+for (const [status, body, words] of [[500, {}, "the file was not added"],
+  [422, { detail: "did not pass the check" }, "The file was refused"]] as const) {
+  test(`saved but the file did not go up (${status}): the contract's page says so`, async ({ page }) => {
+    const { api } = await toFile(page, { status, body });
+    await form(page).locator("input[type=file]").setInputFiles(PDF);
+    await form(page).getByRole("checkbox").check();
+    await press(page, "Next: check");
+    await press(page, "Save as agreed");
+    await expect(page.getByTestId("signed-file").getByRole("alert")).toContainText(words);
+    expect(api.sent).toHaveLength(1);
+  });
+}
+
+test("a removed file is not sent", async ({ page }) => {
+  const { uploads } = await toFile(page, { status: 200, body: { files: [] } });
+  await form(page).locator("input[type=file]").setInputFiles(PDF);
+  await press(page, "Remove the file");
+  await press(page, "Next: check");
+  await press(page, "Save as agreed");
+  await expect(page).toHaveURL(new RegExp(`/contracts/contracts/${SAVED}$`));
+  expect(uploads).toEqual([]);
+});
+
+for (const theme of THEMES) {
+  test(`${theme}: step 4 with a long file name can be read and fits a phone`, async ({ page }) => {
+    await useTheme(page, theme);
+    await toFile(page, { status: 200, body: { files: [] } });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await form(page).locator("input[type=file]").setInputFiles({ ...PDF, name: `${"Example-contract-".repeat(8)}.pdf` });
+    await form(page).getByRole("checkbox").scrollIntoViewIfNeeded();
+    expect(await unreadable(page)).toEqual([]);
+    const body = page.locator("dialog[open] .dialog-body").first();
+    expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await page.screenshot({ path: `/tmp/m5a-new-${theme}.png` });
+  });
+}
+
 for (const theme of THEMES) {
   for (const width of [390, 1280]) {
     test(`${theme}, ${width}px: prices, dates and check can be read and fit`, async ({ page }) => {

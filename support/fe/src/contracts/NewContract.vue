@@ -15,11 +15,13 @@ import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
+import { addToNew } from "./documents";
 import { billedDefault, draftLines, MOST_LINES, newDraft, priced, purchase, type Draft, type DraftLine } from "./newContract";
 import NewContractCheck from "./NewContractCheck.vue";
 import NewContractDates from "./NewContractDates.vue";
 import NewContractPrices from "./NewContractPrices.vue";
 import NewContractProducts from "./NewContractProducts.vue";
+import PdfPick from "./PdfPick.vue";
 
 const emit = defineEmits<{
   next: [chosen: { client_id: string; lines: DraftLine[]; billed_to_id: string | null; start_date: string; end_date: string }];
@@ -37,6 +39,9 @@ const owner = ref("");
 const followUp = ref("");
 const asking = ref(false); // "Save as a deal" was pressed: who follows it, and when
 const busy = ref(false);
+const file = ref<File | null>(null); // the signed contract, sent after the contract is saved
+const fileChecked = ref(false);
+const sending = ref(false);
 let visit = 0; // which time step 2 is shown: a late answer of an earlier one hands nothing on
 // A save that got no answer may be stored: with nothing changed it is sent again exactly as it was.
 let unanswered: { chosen: string; body: components["schemas"]["NewDeal"] } | null = null;
@@ -64,7 +69,8 @@ async function open(): Promise<void> {
   draft.value = newDraft();
   page.value = null;
   missing.value = owner.value = followUp.value = "";
-  asking.value = busy.value = false;
+  asking.value = busy.value = sending.value = fileChecked.value = false;
+  file.value = null;
   unanswered = null;
   await dialog.value?.open();
 }
@@ -75,6 +81,8 @@ function choose(client: Draft["client"]): void {
     draft.value = { ...draft.value, ticked: [], seen: {}, bought: "direct", distributor: null, amounts: {},
       billedTo: null };
     page.value = null;
+    file.value = null; // another client's contract must not get this one's file
+    fileChecked.value = false;
   }
   draft.value.client = client;
   missing.value = "";
@@ -96,7 +104,8 @@ async function next(): Promise<void> {
     return;
   }
   if (step.value === 4) {
-    step.value = 5;
+    if (file.value && !fileChecked.value) missing.value = t("signedFile.needsCheckOrRemove");
+    else step.value = 5;
     return;
   }
   if (!page.value || page.value.archived_at) return;
@@ -156,6 +165,7 @@ async function save(agreed: boolean): Promise<void> {
   const billed_to_id = billedTo.value;
   const chosen = JSON.stringify([sent, billed_to_id, agreed, owner.value, followUp.value]);
   let body = unanswered?.chosen === chosen ? unanswered.body : null;
+  const attach = fileChecked.value ? file.value : null;
   busy.value = true;
   let said = t("newContract.save.failed");
   /** Step 2 reads again, unticks what changed and says so. */
@@ -191,6 +201,11 @@ async function save(agreed: boolean): Promise<void> {
       if (mine !== visit) return;
       if (response.status < 500) unanswered = null;
       if (data) {
+        if (attach) {
+          sending.value = true;
+          await addToNew(data.id, attach);
+          if (mine !== visit) return; // closed meanwhile: the contract's page still says if the file is missing
+        }
         dialog.value?.close();
         await router.push({ name: "contracts-contract", params: { id: data.id } });
         return;
@@ -279,6 +294,29 @@ async function save(agreed: boolean): Promise<void> {
           v-model:fit="datesFit"
           :page="page!"
         />
+        <div
+          v-if="step === 4"
+          class="mt-6"
+        >
+          <h3 class="mb-2 font-semibold text-ink-strong">
+            {{ t("signedFile.title") }}
+          </h3>
+          <PdfPick
+            v-model:file="file"
+            v-model:checked="fileChecked"
+            :limit="t('signedFile.optional')"
+            :check-note="t('signedFile.neededWithFile')"
+            @problem="missing = $event"
+          />
+          <button
+            v-if="file"
+            type="button"
+            class="link mt-3 font-semibold"
+            @click="file = null; fileChecked = false; missing = ''"
+          >
+            {{ t("signedFile.remove") }}
+          </button>
+        </div>
         <NewContractCheck
           v-if="step === 5"
           v-model:owner="owner"
@@ -288,6 +326,19 @@ async function save(agreed: boolean): Promise<void> {
           :billed-name="payers.find((one) => one.value === billedTo)?.label ?? null"
           :asking="asking"
         />
+        <p
+          v-if="step === 5 && file"
+          class="mt-4 text-sm wrap-anywhere"
+        >
+          {{ t("signedFile.title") }}: <bdi class="font-semibold">{{ file.name }}</bdi>
+        </p>
+        <p
+          v-if="sending"
+          role="status"
+          class="mt-2 text-sm text-ink-muted"
+        >
+          {{ t("signedFile.sending") }}
+        </p>
       </div>
 
       <p
