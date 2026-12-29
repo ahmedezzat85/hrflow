@@ -7,6 +7,20 @@ This page splits the 6 M8 stories into 10 small ones, one pull request each. The
 
 **What M8 does not have yet:** tickets arrive in M9. So in M8 the site pane has no Support tab, no "Open tickets" number, no "New ticket" button, and "Mark follow-up done" has no "open a ticket" box. Nothing shows a zero in their place (as D-080 did for money).
 
+## What a "system" is, and which products have one
+
+A **system** is one installed copy of our software at a client's site: which product, which version, on which server, and how we reach it. M8 answers three questions a support engineer has during a call: what runs there, what changed before, and how do I connect. It also lists the sites that still run an old version.
+
+The owner's products (December 29, 2026):
+
+| Product | How support is sold | Where it appears | Has systems and versions (M8) |
+|---|---|---|---|
+| The Windows application, lifetime license | One year included, then yearly or per session | Contracts and cover (M5), tickets (M9), paid sessions (M10) | **Yes** |
+| The cloud service | Always free | Tickets only; on the client's product line as free cover (CON-13). No contract | **No.** Nothing is installed at the client |
+
+- **The rule:** a product marked "support is included in the subscription" (CLI-4) has no releases, cannot be added as a system and is refused by the import. No new setting is needed.
+- **The pictures show several made-up installed products.** With one Windows application the product choice and filter have one entry.
+
 ## 1. Decisions for the owner
 
 None of these is decided. Each has a proposal that the plan is written with; answer "yes" or say what instead.
@@ -116,7 +130,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything except
 
 ### SYS-1 Product versions (S)
 
-- **Delivers:** versions inside Supported products, on the product's side panel: add, change, mark. In both apps' Settings.
+- **Delivers:** versions inside Supported products, on the product's side panel: add, change, mark. In both apps' Settings. Not for a subscription product.
 - **Rules:** one product cannot have the same number twice (8.1 and 8.1.0 are the same). "Current" by decision 1. "Known fault" needs a sentence on what is wrong; "fixed in" is optional. A release that any history names cannot be removed. An archived or no longer supported product keeps its releases.
 - **Screen:** "7 sites would then show as behind" and the site counts are worked out, and appear once SYS-3 records versions.
 - **Changes to the shell:** Settings opens for a person with `desk.release.manage` also in Contracts.
@@ -127,7 +141,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything except
 - **Delivers:** the site's side pane with the "Systems" tab, "Add a system", "Edit" and "No longer in use". It opens from the site's name on the client's page, in both apps, also when the client has one site.
 - **Each card:** product, live or testing, current version with current, behind or not recorded, cover with its end date and contract, last change, last check (decision 8).
 - **Add:** product, live or testing, version or "I do not know yet", installed on, name. Version and date make the first history record: with a date "First installation", without one "Found on inspection" today.
-- **A product new to the client** is added to the client's products in the same transaction, through the function of CLI-6. It gets no cover. A subscription product waits "to confirm", as CON-13 already does for any product a person adds; the box says so, where the accepted screen says only "no cover".
+- **A product new to the client** is added to the client's products in the same transaction, through the function of CLI-6. It gets no cover. A subscription product cannot be chosen here.
 - **Differs from the accepted screens:** live or testing is chosen and shown (SYS-2 asks for it, the screens miss it). The Support tab waits for M9.
 - **Tests:** two systems of one product; a testing and a live one; an unsupported product cannot be chosen; a second press adds once; adding a product fails for a person without `contracts.client.write` and saves nothing; decision 7 with an empty and a filled date; no `desk.ticket.read`; a client with 12 lines makes a fixed number of queries; keyboard, light and dark, phone.
 
@@ -171,7 +185,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything except
 - **Delivers:** a template to download and the preview that lists every problem (mock-up 7). Nothing is saved. It sits on the Import page, beside contracts.
 - **One row per system.** Columns: client, site, product, live or testing, name, version (may be empty), installed on, note.
 - **Same rules as CON-9a,** and the same safe reader: read-only, values only, no formulas, at most 2,000 rows and 5 MB, limits on the unpacked size. `contracts` offers the reader; it is not written twice.
-- **Errors include:** unknown or unsupported product, a version that is not in the product's list, a future date, the same system twice in one file. Similar client names are shown with a choice. Missing clients, sites and products are shown as "new".
+- **Errors include:** unknown, unsupported or subscription product, a version that is not in the product's list, a future date, the same system twice in one file. Similar client names are shown with a choice. Missing clients, sites and products are shown as "new".
 - **No connection details** are imported: a spreadsheet of server addresses is the kind of file that travels.
 - **Tests:** every error in the list; Arabic names; a huge unpacked file; a formula; the sample with made-up data.
 
