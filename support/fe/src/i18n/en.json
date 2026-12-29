@@ -578,6 +578,39 @@
     "neverReleased": "never released, ended on {date}",
     "cancelled": "Cancelled"
   },
+  "billing": {
+    "text": "Contracts asks. Finance can accept or refuse, then issues the invoice and records payment.",
+    "client": "Client",
+    "billedTo": "Billed to",
+    "askedFor": "Asked for",
+    "invoice": "Invoice",
+    "actions": "Actions",
+    "theClient": "The client",
+    "none": "None",
+    "waitingSince": "Waiting for Finance since {since}",
+    "today": "today",
+    "open": "Open",
+    "openFor": "Open {number}, {client}",
+    "askFor": "Ask for invoice, {number}, {client}",
+    "done": "Invoice asked",
+    "doneText": "{number} · {client}. Finance makes the draft.",
+    "empty": "Nothing to bill",
+    "emptyText": "Agreed and active contracts that need an invoice are listed here.",
+    "more": "Showing {shown} of {total}.",
+    "unread": "Billing could not be read.",
+    "retry": "Read billing again",
+    "ask": {
+      "button": "Ask for invoice",
+      "title": "Ask Finance for an invoice",
+      "to": "Billed to",
+      "reading": "Reading the contract…",
+      "unread": "The contract could not be read. Close this and try again.",
+      "nothing": "Nothing on this contract waits for an invoice. Close this and check the page.",
+      "payerArchived": "Who pays is archived. Restore that client first.",
+      "draft": "Finance makes a draft invoice, before tax.",
+      "stays": "While the request is out, the contract cannot go back to proposed."
+    }
+  },
   "contractList": {
     "all": "All",
     "status": {
@@ -878,6 +911,7 @@
       "history": "The history keeps this step with your name.",
       "started": "Cover has started, so it cannot go back to proposed.",
       "billed": "It is already invoiced or paid, so it cannot go back to proposed.",
+      "asked": "An invoice is asked for. Finance refuses the request first.",
       "done": "Back to proposed",
       "doneText": "It is a deal again."
     },
@@ -934,6 +968,7 @@
       "release_kept_waiting": "Kept waiting",
       "grace_given": "Grace given",
       "lines_added": "Sites or products added",
+      "billing_asked": "Invoice asked",
       "not_renewing": "Marked as not renewing",
       "imported": "Imported",
       "contract_cancelled": "Cancelled",

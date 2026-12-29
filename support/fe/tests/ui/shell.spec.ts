@@ -49,7 +49,7 @@ const EXPECTED: Record<RoleName, { strip: string[]; contracts: string[]; desk: s
   },
   viewer: {
     strip: ["contracts", "desk"],
-    contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-clients",
+    contracts: ["contracts-home", "contracts-list", "contracts-renewals", "contracts-billing", "contracts-clients",
       "contracts-distributors", "contracts-settings"],
     desk: ["desk-home", "desk-faults"],
   },
@@ -159,16 +159,16 @@ test.describe("common states", () => {
   });
 
   test("no access to a page of the app", async ({ page }) => {
-    await open(page, "/contracts/billing", sessionFor("viewer"));
+    await open(page, "/contracts/billing", sessionFor("viewer", { permissions: ["contracts.client.read"] }));
     await expect(page.locator("[data-state='no-access']")).toContainText("You do not have access to this page");
     await expect(page.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/contracts/");
   });
 
   test("a page not planned yet shows the empty state", async ({ page }) => {
-    await open(page, "/contracts/billing", sessionFor("agent"));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Billing requests");
+    await open(page, "/desk/faults", sessionFor("agent"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shared faults");
     await expect(page.locator("[data-state='empty']")).toBeVisible();
-    await expect(page.locator("[data-menu='contracts-billing']")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("[data-menu='desk-faults']")).toHaveAttribute("aria-current", "page");
   });
 
   test("unknown address: not found", async ({ page }) => {

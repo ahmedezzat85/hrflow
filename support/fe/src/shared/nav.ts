@@ -91,7 +91,7 @@ export const MENUS: Record<AppId, MenuItem[]> = {
     { name: "contracts-decisions", path: "decisions", labelKey: "menu.managerDecisions", icon: "decisions",
       rule: allOf("contracts.cover.release", "contracts.agreement.read") },
     { name: "contracts-billing", path: "billing", labelKey: "menu.billing", icon: "billing",
-      rule: has("contracts.billing.request") },
+      rule: has("contracts.agreement.read") },
     { name: "contracts-clients", path: "clients", labelKey: "menu.clients", icon: "clients",
       rule: has("contracts.client.read"), group: "directory" },
     { name: "contracts-distributors", path: "distributors", labelKey: "menu.distributors", icon: "distributors",

@@ -12,6 +12,8 @@ import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
 import AddLines from "./AddLines.vue";
+import AskInvoice from "./billing/AskInvoice.vue";
+import { useDue } from "./billing/due";
 import { contractFacts, dateText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
@@ -139,6 +141,24 @@ async function graceTried(saved: boolean): Promise<void> {
   const mine = asked + 1;
   if (!(await refresh()) && mine === asked) state.value = "error";
 }
+// "Ask for invoice" (BIL-1b): there while an agreed or active contract has a line that was not asked for.
+const askForm = ref<InstanceType<typeof AskInvoice> | null>(null);
+const mayAsk = computed(() => session.person?.permissions.has("contracts.billing.request") ?? false);
+const billing = useDue(() => (mayAsk.value && contract.value && ["agreed", "active", "ended"].includes(contract.value.status)
+  ? { id: contract.value.id, stamp: `${contract.value.id}:${contract.value.version}` } : null));
+const invoiceAsked = ref(false);
+watch(() => route.params.id, () => (invoiceAsked.value = false));
+function askInvoice(): void {
+  invoiceAsked.value = false;
+  if (contract.value) void askForm.value?.open({ id: contract.value.id, number: contract.value.number,
+    client: contract.value.client_name });
+}
+async function askTried(): Promise<void> {
+  const mine = asked + 1;
+  if (!(await refresh()) && mine === asked) state.value = "error";
+  void billing.read();
+}
+
 const inGrace = computed(() => contract.value?.lines.some((line) => line.grace_until) ?? false);
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
@@ -258,6 +278,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             {{ release.headerAction.label }}
           </button>
           <button
+            v-if="billing.due.value?.lines.length"
+            type="button"
+            class="btn btn-fill"
+            @click="askInvoice"
+          >
+            {{ t("billing.ask.button") }}
+          </button>
+          <button
             v-if="graceDue"
             type="button"
             class="btn btn-outline"
@@ -301,6 +329,32 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t("states.retry") }}
         </button>
       </div>
+      <div
+        v-if="billing.failed.value"
+        class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted"
+      >
+        <p>{{ t("billing.unread") }}</p>
+        <button
+          type="button"
+          class="btn btn-link"
+          @click="billing.read()"
+        >
+          {{ t("billing.retry") }}
+        </button>
+      </div>
+      <div
+        v-if="invoiceAsked"
+        role="status"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 font-semibold text-fv-area-green-ink"
+      >
+        {{ t("billing.done") }}
+      </div>
+      <AskInvoice
+        v-if="mayAsk"
+        ref="askForm"
+        @tried="askTried"
+        @asked="invoiceAsked = true"
+      />
       <GraceDialog
         ref="graceForm"
         :client-name="contract.client_name"

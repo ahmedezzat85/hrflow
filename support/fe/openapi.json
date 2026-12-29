@@ -203,6 +203,27 @@
         "title": "AnswerRefused",
         "type": "object"
       },
+      "AskInvoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id"
+        ],
+        "title": "AskInvoice",
+        "type": "object"
+      },
       "AskRelease": {
         "properties": {
           "reason": {
@@ -222,6 +243,60 @@
           "reason"
         ],
         "title": "AskRelease",
+        "type": "object"
+      },
+      "AskableLine": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          }
+        },
+        "required": [
+          "line_id",
+          "site_name",
+          "product_name",
+          "start_date",
+          "end_date",
+          "amount"
+        ],
+        "title": "AskableLine",
         "type": "object"
       },
       "AttentionItem": {
@@ -348,6 +423,143 @@
           "rows"
         ],
         "title": "Behind",
+        "type": "object"
+      },
+      "BillingDue": {
+        "properties": {
+          "billed_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed To Name"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AskableLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "billed_to_name",
+          "currency",
+          "total",
+          "lines"
+        ],
+        "title": "BillingDue",
+        "type": "object"
+      },
+      "BillingList": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BillingRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "rows"
+        ],
+        "title": "BillingList",
+        "type": "object"
+      },
+      "BillingRow": {
+        "properties": {
+          "agreement_id": {
+            "title": "Agreement Id",
+            "type": "string"
+          },
+          "asked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked On"
+          },
+          "billed_to_id": {
+            "title": "Billed To Id",
+            "type": "string"
+          },
+          "billed_to_name": {
+            "title": "Billed To Name",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agreement_id",
+          "number",
+          "client_id",
+          "client_name",
+          "billed_to_id",
+          "billed_to_name",
+          "currency",
+          "total",
+          "request_id",
+          "asked_on"
+        ],
+        "title": "BillingRow",
         "type": "object"
       },
       "Booked": {
@@ -9413,6 +9625,122 @@
           }
         },
         "summary": "Choose Contract Policy"
+      }
+    },
+    "/api/billing": {
+      "get": {
+        "operationId": "list_requests_api_billing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Requests"
+      }
+    },
+    "/api/billing/contracts/{agreement_id}": {
+      "get": {
+        "description": "What can be asked for on this contract now.",
+        "operationId": "read_due_api_billing_contracts__agreement_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingDue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Due"
+      },
+      "post": {
+        "description": "The same id again answers as the first time did. Answers with what is left to ask for.",
+        "operationId": "ask_for_invoice_api_billing_contracts__agreement_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingDue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Ask For Invoice"
       }
     },
     "/api/clients": {

@@ -1,0 +1,144 @@
+// "Ask for invoice" and the Billing requests page (BIL-1b). The API is answered here with made-up contracts.
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+import { THEMES, unreadable, useTheme } from "./readable";
+import { sessionFor, type RoleName } from "./roles";
+
+const ID = "00000000-0000-4000-8000-000000000301";
+const DUE = {
+  version: 4, billed_to_name: "Example Medical Supplies", currency: "EGP", total: "54000.00",
+  lines: [{ line_id: "line-1", site_name: "Main branch", product_name: "Example PACS", start_date: "2027-01-01",
+    end_date: "2027-12-31", amount: "54000.00" }],
+};
+const row = (n: number, more: object = {}) => ({
+  agreement_id: `00000000-0000-4000-8000-00000000030${n}`, number: `AGR-2026-030${n}`, client_id: `client-${n}`,
+  client_name: `Example Hospital ${n}`, billed_to_id: `client-${n}`, billed_to_name: `Example Hospital ${n}`,
+  currency: "EGP", total: "54000.00", request_id: null as string | null, asked_on: null as string | null, ...more,
+});
+const ROWS = [row(1, { billed_to_id: "client-9", billed_to_name: "Example Medical Supplies" }),
+  row(2, { request_id: "request-2", asked_on: "2026-01-05", currency: "USD", total: "900.50" })];
+const PAGE = {
+  id: ID, number: "AGR-2026-0301", version: 4, status: "agreed", client_id: "client-1",
+  client_name: "Example Hospital 1", billed_to_id: "client-9", billed_to_name: "Example Medical Supplies",
+  owner_id: null, owner_name: null, follow_up_on: null, currency: "EGP", pricing: "total", total: "54000.00",
+  start_date: "2027-01-01", end_date: "2027-12-31", cover: { state: "none", note: "proposed", on: null, days: null },
+  sla_policy_name: null, closed_reason: null, closed_by_name: null, closed_on: null, lines: [], history: [],
+};
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+async function api(page: Page, role: RoleName = "officer") {
+  const state = { due: DUE as object, rows: ROWS, reply: { status: 200, body: {} as unknown }, sent: [] as object[] };
+  await page.route("**/api/session", (r) => json(r, sessionFor(role)));
+  await page.route("**/api/billing", (r) => json(r, { total: state.rows.length, rows: state.rows }));
+  await page.route("**/api/billing/contracts/*", (r) => {
+    if (r.request().method() === "GET") return json(r, state.due);
+    state.sent.push(r.request().postDataJSON());
+    if (state.reply.status === 200) {
+      state.due = { ...DUE, version: 5, total: "0.00", lines: [] };
+      state.rows = state.rows.map((one, at) => (at ? one : { ...one, request_id: "request-1", asked_on: "2026-01-06" }));
+    }
+    return json(r, state.reply.status === 200 ? state.due : state.reply.body, state.reply.status);
+  });
+  await page.route("**/api/agreements/*/files", (r) => json(r, { files: [] }));
+  await page.route("**/api/agreements/*/page", (r) => json(r, PAGE));
+  return state;
+}
+
+const dialog = (page: Page) => page.locator("dialog[open]");
+const rows = (page: Page) => page.getByRole("table", { name: "Billing requests" }).locator("tbody tr");
+const ask = (page: Page) => page.getByRole("button", { name: /^Ask for invoice/ });
+
+test("the page: what to ask, what waits, and no payment columns yet", async ({ page }) => {
+  await api(page);
+  await page.goto("/contracts/billing");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByRole("columnheader")).toHaveText(["Client", "Billed to", "Asked for", "Invoice", "Actions"]);
+  await expect(rows(page).nth(0)).toContainText("Example Medical Supplies");
+  await expect(rows(page).nth(0)).toContainText("EGP 54,000");
+  await expect(rows(page).nth(0)).toContainText("None");
+  await expect(rows(page).nth(0)).not.toContainText("Waiting for Finance");
+  await expect(rows(page).nth(1)).toContainText("The client");
+  await expect(rows(page).nth(1)).toContainText("USD 900.50");
+  await expect(rows(page).nth(1)).toContainText("Waiting for Finance since 5 Jan 2026");
+  await expect(rows(page).nth(1).getByRole("link", { name: /^Open/ })).toHaveAttribute("href", /contracts\/0+-0000-4000-8000-000000000302$/);
+  await expect(page.getByText("Payment", { exact: true })).toHaveCount(0);
+});
+
+test("ask from the list: the lines, the total, one request", async ({ page }) => {
+  const state = await api(page);
+  await page.goto("/contracts/billing");
+  await ask(page).click();
+  await expect(dialog(page)).toContainText("Example PACS");
+  await expect(dialog(page)).toContainText("Billed to Example Medical Supplies");
+  await expect(dialog(page).getByTestId("ask-total")).toHaveText("EGP 54,000");
+  await dialog(page).getByRole("button", { name: "Ask for invoice", exact: true }).dblclick();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Invoice asked" })).toContainText("AGR-2026-0301");
+  await expect(rows(page).nth(0)).toContainText("Waiting for Finance since");
+  expect(state.sent).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), version: 4 }]);
+});
+
+test("someone else saved first, and a refusal, are said in words", async ({ page }) => {
+  const state = await api(page);
+  await page.goto("/contracts/billing");
+  state.reply = { status: 422, body: { detail: "nothing to invoice" } };
+  await ask(page).click();
+  await dialog(page).getByRole("button", { name: "Ask for invoice", exact: true }).click();
+  await expect(dialog(page)).toContainText("Nothing on this contract waits for an invoice.");
+  state.reply = { status: 409, body: { detail: "changed by someone else" } };
+  await dialog(page).getByRole("button", { name: "Ask for invoice", exact: true }).click();
+  await expect(dialog(page)).toContainText("Close it, check the page, then do this again.");
+  await expect(dialog(page).getByRole("button", { name: "Ask for invoice", exact: true })).toBeDisabled();
+});
+
+test("the contract page asks, then the button is gone", async ({ page }) => {
+  const state = await api(page);
+  await page.goto(`/contracts/contracts/${ID}`);
+  await ask(page).click();
+  await dialog(page).getByRole("button", { name: "Ask for invoice", exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Invoice asked" })).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+  expect(state.sent).toHaveLength(1);
+});
+
+test("without the right to ask, the list only opens", async ({ page }) => {
+  await api(page, "viewer");
+  await page.goto("/contracts/billing");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(ask(page)).toHaveCount(0);
+  await expect(rows(page).getByRole("link", { name: /^Open/ })).toHaveCount(2);
+  await page.goto(`/contracts/contracts/${ID}`);
+  await expect(page.getByTestId("contract-page")).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+});
+
+for (const theme of THEMES) {
+  for (const width of [1440, 390]) {
+    test(`readable, ${theme}, ${width}`, async ({ page }) => {
+      await useTheme(page, theme);
+      await page.setViewportSize({ width, height: 900 });
+      await api(page);
+      await page.goto("/contracts/billing");
+      await expect(rows(page)).toHaveCount(2);
+      expect(await unreadable(page)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await ask(page).click();
+      await expect(dialog(page).getByTestId("ask-total")).toBeVisible();
+      expect(await unreadable(page)).toEqual([]);
+    });
+  }
+}
+
+test("billing that cannot be read is said on the contract page, and can be read again", async ({ page }) => {
+  await api(page);
+  await page.route("**/api/billing/contracts/*", (r) => json(r, {}, 500));
+  await page.goto(`/contracts/contracts/${ID}`);
+  await expect(page.getByTestId("contract-page")).toContainText("Billing could not be read.");
+  await page.unroute("**/api/billing/contracts/*");
+  await page.route("**/api/billing/contracts/*", (r) => json(r, DUE));
+  await page.getByRole("button", { name: "Read billing again" }).click();
+  await expect(ask(page)).toBeVisible();
+});

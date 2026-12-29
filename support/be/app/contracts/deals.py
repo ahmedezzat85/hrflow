@@ -5,7 +5,7 @@
 | new | proposed | a client is enough; owner and follow-up date are asked for |
 | proposed | agreed | lines, price, dates and "billed to"; one waiting cover per line |
 | proposed | lost | with a reason; final |
-| agreed | proposed | for corrections, while no cover has started; the waiting cover is cancelled |
+| agreed | proposed | for corrections, while no cover has started and no invoice is asked; the waiting cover is cancelled |
 
 Active and cancelled are reached elsewhere (CON-5a, CON-5b, billing). Lines and prices change only while proposed.
 
@@ -23,8 +23,8 @@ from platform_kit import context
 
 from app.clients import api as clients
 from app.contracts import changes, events, numbering, prices
-from app.contracts.models import (STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event, ImportRow,
-                                  ManagerRequest)
+from app.contracts.models import (STANDING_KINDS, Agreement, AgreementLine, BillingRequest, Entitlement, Event,
+                                  ImportRow, ManagerRequest)
 from app.contracts.money import CURRENCIES
 from app.service.people import is_active_staff
 
@@ -470,6 +470,9 @@ def back_to_proposed(db: Session, agreement_id: str, version: int, owner_id: str
     cover = _cover_of(db, agreement_id)
     if _billed(db, agreement):
         raise Refused("already invoiced or paid")
+    if db.scalar(select(BillingRequest.id).where(
+            BillingRequest.agreement_id == agreement_id, BillingRequest.state == "open").limit(1)):
+        raise Refused("invoice asked")  # Finance refuses the request first
     if any(row.status != "waiting" or row.covered_from or row.released_early for row in cover):
         raise Refused("cover has started")
     if owner_id is not None:
