@@ -377,7 +377,7 @@ Installed systems and history belong to Support, because the engineer doing the 
 
 | Record | Holds |
 |---|---|
-| Site system | One per installation: product, environment (production, test), server details, how to connect, last checked date. A site can have several |
+| Site system | One per installation: product, last checked date (no environment, all are in live use; no connection details, D-092). A site can have several |
 | Version record | Install, upgrade, rollback, version found on inspection, imported starting point, or correction; from and to version; when it happened, when it was recorded, who; result and notes |
 | Configuration change | What changed and why |
 | Remote session | Engineer, client contact, tool, start and end time, summary |
@@ -399,7 +399,7 @@ Rules:
 - Records are kept for former clients. Closed records are corrected by an added note. A client is never deleted, only archived with its history.
 - A site sold to another client keeps its history; the change of owner is dated, and the new owner's reports start from that date.
 
-**Connection details are sensitive.** Server addresses and access notes are a map into client hospitals. They need their own permission, are hidden until clicked, and each view is logged. No passwords or access codes are stored; the system records where the credential is kept.
+**No connection details are recorded** (D-092): remote sessions use TeamViewer, and its details arrive by email.
 
 ### Attachments
 

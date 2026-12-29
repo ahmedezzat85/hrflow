@@ -380,6 +380,8 @@ Split into small stories, with details and the owner's decisions (D-091), in [m6
 
 ### M8 Installed systems
 
+Split into small stories in [m8-story-plans.md](m8-story-plans.md) (D-092). SYS-4 is removed; SYS-6 and the import of SYS-5 are later. M8 may be built beside M6.
+
 **SYS-1 Product versions (S).** As a support manager, I want a list of released versions for each product.
 - Versions sort correctly (2.10 after 2.9).
 - A release can be marked "known fault" or "no longer supported". Releases are managed inside Supported products.
@@ -392,7 +394,9 @@ Split into small stories, with details and the owner's decisions (D-091), in [m6
 - The current version is calculated, never typed. Past records can be added with their real date.
 - The history sits in the site's details pane; there is no separate installed-versions tab.
 
-**SYS-4 Connection details (S).** As a support manager, I want access details protected.
+**SYS-4 Connection details: removed** (owner, December 29, 2026, D-092). The original story, kept for reference:
+
+**SYS-4 (S).** As a support manager, I want access details protected.
 - Hidden until opened, need a permission, and each view is logged. The form warns against entering passwords.
 
 **SYS-5 Import and version report (M).** As a support manager, I want to load current systems and see which sites run an old version.

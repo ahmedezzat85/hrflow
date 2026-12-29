@@ -6,6 +6,10 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - Product releases are kept inside Supported products. "Sites, Behind" is the version report.
 - **Not drawn:** recording "version found on inspection" (SYS-3), and the spreadsheet import of current systems (SYS-5).
 
+## Mock-ups for M8, approved December 29, 2026
+
+Drawn December 29, 2026 for the owner: [source](m8-new-screens.html), pictures in `screens-m8/`. The list, and what each is needed for, is in [m8-story-plans.md](../../m8-story-plans.md), section 5.
+
 ## Sites · Site details pane
 
 | Screen | Id | Stories |
