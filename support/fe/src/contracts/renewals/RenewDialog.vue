@@ -159,9 +159,11 @@ function fill(found: Prepared): void {
   const total = found.total === null ? null : cents(found.total);
   // Lines that did not cost the same keep their own shares.
   const own = total !== null && splitTotal(total, keys.length).some((share, n) => share !== old[n]);
-  draft.value = { ...draft.value, ticked: keys, currency: found.currency, pricing: "total",
+  // Only some lines have no suggestion: a price for each line, so that the others are filled in and those are typed.
+  const some = total === null && found.last_total !== null && old.some((one) => one !== null);
+  draft.value = { ...draft.value, ticked: keys, currency: found.currency, pricing: some ? "per_line" : "total",
     total: total === null ? "" : amountText(total),
-    amounts: own ? Object.fromEntries(keys.map((key, n) => [key, found.lines[n]!.price!])) : {},
+    amounts: own || some ? Object.fromEntries(keys.map((key, n) => [key, found.lines[n]!.price ?? ""])) : {},
     billedTo: found.billed_to_id, endsOn: found.end_date };
 }
 

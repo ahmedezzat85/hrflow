@@ -180,6 +180,30 @@ test("without a suggestion the price is left empty for a person to type", async 
   await expect(dialog(page).getByLabel(/^Total/)).toHaveValue("");
 });
 
+test("one line without a suggestion leaves only its own price empty", async ({ page }) => {
+  const state = await setUp(page);
+  const found = prepared(["e1", "e2"]);
+  Object.assign(found.lines[1]!, { amount: "3.00", price: null, priced_days: 31 });
+  Object.assign(found, { last_total: "40003.00", total: null });
+  await page.route("**/api/renewals/prepare?*", (r) => r.fulfill({ json: found }));
+  await page.getByRole("button", { name: /^Renew/ }).click();
+  await press(page, "Next: prices");
+  await expect(dialog(page).getByLabel(/^Main site/)).toHaveValue("40000.00");
+  await expect(dialog(page).getByLabel(/^East/)).toHaveValue("");
+  await press(page, "Next: dates");
+  await press(page, "Next: check");
+  await expect(dialog(page).getByRole("button", { name: "Save as agreed" })).toBeDisabled(); // a price is missing
+  await press(page, "Back");
+  await press(page, "Back");
+  await dialog(page).getByLabel(/^East/).fill("100");
+  await press(page, "Next: dates");
+  await press(page, "Next: check");
+  await press(page, "Save as agreed");
+  await expect(dialog(page)).toBeHidden();
+  expect(state.sent[0]).toMatchObject({ pricing: "per_line", total: null,
+    lines: [{ amount: "40000.00" }, { amount: "100.00" }] });
+});
+
 test("the contract after a free year starts the day after it", async ({ page }) => {
   const state = await setUp(page);
   await page.getByRole("button", { name: /^Free first year/ }).click();
