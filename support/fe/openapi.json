@@ -108,6 +108,130 @@
         "title": "AskRelease",
         "type": "object"
       },
+      "AttentionItem": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "kind": {
+            "enum": [
+              "release_asked",
+              "follow_up",
+              "ending",
+              "released_unpaid"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "client_id",
+          "client_name",
+          "agreement_id",
+          "number",
+          "on",
+          "days",
+          "by",
+          "sites",
+          "lines"
+        ],
+        "title": "AttentionItem",
+        "type": "object"
+      },
+      "Behind": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ListRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "rows"
+        ],
+        "title": "Behind",
+        "type": "object"
+      },
       "BoughtLine": {
         "properties": {
           "city": {
@@ -981,6 +1105,43 @@
           "covered"
         ],
         "title": "CoveredProducts",
+        "type": "object"
+      },
+      "Dashboard": {
+        "properties": {
+          "attention": {
+            "items": {
+              "$ref": "#/components/schemas/AttentionItem"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "ending": {
+            "title": "Ending",
+            "type": "integer"
+          },
+          "not_covered": {
+            "title": "Not Covered",
+            "type": "integer"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "covered",
+          "not_covered",
+          "ending",
+          "attention"
+        ],
+        "title": "Dashboard",
         "type": "object"
       },
       "Deal": {
@@ -6369,6 +6530,68 @@
           }
         },
         "summary": "Template"
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "operationId": "read_dashboard_api_dashboard_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Dashboard"
+      }
+    },
+    "/api/dashboard/contracts": {
+      "get": {
+        "operationId": "read_behind_api_dashboard_contracts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "required": true,
+            "schema": {
+              "enum": [
+                "covered",
+                "not_covered",
+                "ending"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Behind"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Behind"
       }
     },
     "/api/distributors": {

@@ -713,6 +713,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Dashboard */
+        get: operations["read_dashboard_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Behind */
+        get: operations["read_behind_api_dashboard_contracts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -1125,6 +1159,39 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** AttentionItem */
+        AttentionItem: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** By */
+            by: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Days */
+            days: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "release_asked" | "follow_up" | "ending" | "released_unpaid";
+            /** Lines */
+            lines: number;
+            /** Number */
+            number: string | null;
+            /** On */
+            on: string | null;
+            /** Sites */
+            sites: string[];
+        };
+        /** Behind */
+        Behind: {
+            /** Rows */
+            rows: components["schemas"]["ListRow"][];
+            /** Total */
+            total: number;
+        };
         /** BoughtLine */
         BoughtLine: {
             /** City */
@@ -1425,6 +1492,22 @@ export interface components {
         CoveredProducts: {
             /** Covered */
             covered: components["schemas"]["Clash"][];
+        };
+        /** Dashboard */
+        Dashboard: {
+            /** Attention */
+            attention: components["schemas"]["AttentionItem"][];
+            /** Covered */
+            covered: number;
+            /** Ending */
+            ending: number;
+            /** Not Covered */
+            not_covered: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** Deal */
         Deal: {
@@ -4207,6 +4290,57 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+        };
+    };
+    read_dashboard_api_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    read_behind_api_dashboard_contracts_get: {
+        parameters: {
+            query: {
+                show: "covered" | "not_covered" | "ending";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Behind"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

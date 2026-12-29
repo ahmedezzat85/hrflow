@@ -20,6 +20,7 @@ from app.contracts.numbering import CAIRO
 TABS = ("proposed", "agreed", "active", "ended", "lost", "cancelled")  # also the order of the whole list
 ENDING_DAYS = 30
 MOST_SHOWN = 200
+SHOWS = ("covered", "not_covered", "ending")  # the dashboard's three numbers, and the lists they open (CON-8)
 
 
 @dataclass(frozen=True)
@@ -122,9 +123,18 @@ def _matches(number: str, client_id: str, typed: str, found: set[str]) -> bool:
     return client_id in found or re.sub(r"\s", "", typed).casefold() in number.casefold()
 
 
-def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
-    """The counts need only the active contracts judged (active or ended?); everything else is read and judged only for
-    the rows that are shown. The number of queries does not grow with the number of contracts."""
+@dataclass(frozen=True)
+class _Judged:
+    """Every contract with its tab. Only the active ones have been judged yet (active or ended?)."""
+
+    agreements: list[Agreement]
+    lines: dict[str, list[AgreementLine]]
+    answers: dict[str, list[tuple[cover.CoverAnswer, dt.date]]]
+    standings: dict[str, Standing]
+    status: dict[str, str]
+
+
+def _judged(db: Session) -> _Judged:
     agreements = db.scalars(select(Agreement)).all()
     active = [agreement for agreement in agreements if agreement.status == "active"]
     lines = _lines(db, active)
@@ -132,16 +142,12 @@ def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
     standings = {a.id: _standing(a, bool(lines[a.id]), answers[a.id]) for a in active}
     status = {a.id: a.status for a in agreements}
     status.update({key: "ended" for key, one in standings.items() if one.note in ("ended", "never_started")})
+    return _Judged(agreements, lines, answers, standings, status)
 
-    counts = {name: sum(1 for found in status.values() if found == name) for name in TABS}
-    matching = [a for a in agreements if tab is None or status[a.id] == tab]
-    if typed.strip():
-        ids = clients.ids_matching(db, typed)
-        matching = [a for a in matching if _matches(a.number, a.client_id, typed, ids)]
-    matching.sort(key=lambda a: a.number, reverse=True)
-    matching.sort(key=lambda a: TABS.index(status[a.id]))
-    shown = matching[:MOST_SHOWN]
 
+def _rows(db: Session, judged: _Judged, shown: list[Agreement]) -> list[Row]:
+    """Reads and judges only what these rows still need."""
+    lines, answers, standings = judged.lines, judged.answers, judged.standings
     lines.update(_lines(db, [a for a in shown if a.id not in lines]))
     agreed = [a for a in shown if a.status == "agreed"]
     answers.update(_answers(db, lines, agreed))
@@ -155,7 +161,46 @@ def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
         standing = standings.get(agreement.id) or _standing(
             agreement, bool(lines[agreement.id]), answers.get(agreement.id, []))
         rows.append(Row(
-            agreement.id, agreement.number, status[agreement.id], agreement.client_id, names[agreement.client_id],
-            tuple(sorted({place.site_name for place in own})), tuple(sorted({place.product_name for place in own})),
-            standing, max(filter(None, ends), default=None), agreement.total, agreement.currency))
-    return Listed(counts, len(matching), rows)
+            agreement.id, agreement.number, judged.status[agreement.id], agreement.client_id,
+            names[agreement.client_id], tuple(sorted({place.site_name for place in own})),
+            tuple(sorted({place.product_name for place in own})), standing, max(filter(None, ends), default=None),
+            agreement.total, agreement.currency))
+    return rows
+
+
+def listed(db: Session, tab: str | None = None, typed: str = "") -> Listed:
+    """The counts need only the active contracts judged; everything else is read and judged only for the rows that are
+    shown. The number of queries does not grow with the number of contracts."""
+    judged = _judged(db)
+    status = judged.status
+    counts = {name: sum(1 for found in status.values() if found == name) for name in TABS}
+    matching = [a for a in judged.agreements if tab is None or status[a.id] == tab]
+    if typed.strip():
+        ids = clients.ids_matching(db, typed)
+        matching = [a for a in matching if _matches(a.number, a.client_id, typed, ids)]
+    matching.sort(key=lambda a: a.number, reverse=True)
+    matching.sort(key=lambda a: TABS.index(status[a.id]))
+    return Listed(counts, len(matching), _rows(db, judged, matching[:MOST_SHOWN]))
+
+
+def _picked(judged: _Judged, show: str) -> list[Agreement]:
+    """The one rule behind a dashboard number and its list."""
+    if show == "not_covered":  # agreed, waiting for release
+        return [a for a in judged.agreements if judged.status[a.id] == "agreed"]
+    states = ("ending",) if show == "ending" else ("covered", "ending")
+    return [a for a in judged.agreements
+            if judged.status[a.id] == "active" and judged.standings[a.id].state in states]
+
+
+def numbers(db: Session) -> dict[str, int]:
+    judged = _judged(db)
+    return {show: len(_picked(judged, show)) for show in SHOWS}
+
+
+def behind(db: Session, show: str) -> tuple[int, list[Row]]:
+    """The contracts a number counts: how many, and the first of them as the list shows them."""
+    judged = _judged(db)
+    found = sorted(_picked(judged, show), key=lambda a: a.number, reverse=True)
+    if show == "ending":  # soonest first
+        found.sort(key=lambda a: judged.standings[a.id].on)
+    return len(found), _rows(db, judged, found[:MOST_SHOWN])
