@@ -30,10 +30,10 @@ def add_product(db: Session, client_id: str, site_id: str, product_id: str, *, l
     whether anything was added or filled in."""
     if line_id is None:
         line_id = str(uuid.uuid4())
-        # CON-13: pass sold=True once add_line has it, so no "to confirm" cloud cover is made for imported lines.
+        # sold: the file says what covers the line, so no "to confirm" cover of its own is asked for.
         product_lines.add_line(db, client_id, line_id, site_id=site_id, product_id=product_id,
                                bought=THROUGH_DISTRIBUTOR if distributor_id else DIRECT,
-                               distributor_id=distributor_id or "", installed_on=installed_on)
+                               distributor_id=distributor_id or "", installed_on=installed_on, sold=True)
         return line_id, True
     line = db.get(ClientProduct, line_id)
     changed = False

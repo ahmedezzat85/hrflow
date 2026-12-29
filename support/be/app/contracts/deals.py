@@ -343,7 +343,7 @@ def follow_up(db: Session, agreement_id: str, version: int, owner_id: str, follo
     return agreement
 
 
-def _standing(db: Session, line_ids, start: dt.date, end: dt.date) -> list:
+def _standing(db: Session, line_ids, start: dt.date, end: dt.date, but: str | None = None) -> list:
     """Standing cover of these product lines on any of these days, the earliest first."""
     return db.execute(
         select(Entitlement.client_product_id, Entitlement.site_id, Entitlement.kind, Entitlement.start_date,
@@ -351,7 +351,7 @@ def _standing(db: Session, line_ids, start: dt.date, end: dt.date) -> list:
         .outerjoin(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .outerjoin(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.client_product_id.in_(line_ids), Entitlement.kind.in_(STANDING_KINDS),
-               Entitlement.status != "cancelled", Entitlement.start_date <= end,
+               Entitlement.status != "cancelled", Entitlement.start_date <= end, Entitlement.id != (but or ""),
                or_(Entitlement.end_date.is_(None), Entitlement.end_date >= start))
         .order_by(Entitlement.start_date, Entitlement.id)).all()
 
@@ -360,10 +360,11 @@ def _clash(line: clients.CoverLine, row) -> Clash:
     return Clash(row.site_id, line.product_id, row.kind, row.id, row.number, row.start_date, row.end_date)
 
 
-def clashes_of(db: Session, line: clients.CoverLine, start: dt.date, end: dt.date) -> list[Clash]:
+def clashes_of(db: Session, line: clients.CoverLine, start: dt.date, end: dt.date,
+               but: str | None = None) -> list[Clash]:
     """Standing cover of this product at this place on any of these days: every line of the family, also at sites joined
     into it and also before the day of the join, where the database does not compare the two sites (CON-12)."""
-    return [_clash(line, row) for row in _standing(db, line.family, start, end)]
+    return [_clash(line, row) for row in _standing(db, line.family, start, end, but)]
 
 
 def covered_for(db: Session, client_id: str, start: dt.date, end: dt.date) -> list[Clash]:

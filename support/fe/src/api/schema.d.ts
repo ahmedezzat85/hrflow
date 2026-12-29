@@ -681,6 +681,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/direct-cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Cover
+         * @description Cloud or free cover on a product line. The same id again answers with the cover already set.
+         */
+        post: operations["set_cover_api_contracts_direct_cover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/direct-cover/{cover_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Cover */
+        put: operations["change_cover_api_contracts_direct_cover__cover_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/direct-cover/{cover_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Cover */
+        post: operations["confirm_cover_api_contracts_direct_cover__cover_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/direct-cover/{cover_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End Cover */
+        post: operations["end_cover_api_contracts_direct_cover__cover_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/direct-cover/{cover_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Cover */
+        post: operations["refuse_cover_api_contracts_direct_cover__cover_id__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contracts/free-year": {
         parameters: {
             query?: never;
@@ -784,6 +872,26 @@ export interface paths {
          * @description What moving would do. Saves nothing.
          */
         post: operations["preview_move_api_contracts_move_client_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Waiting
+         * @description Cloud subscriptions that wait for confirmation, oldest first.
+         */
+        get: operations["read_waiting_api_contracts_waiting_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1680,6 +1788,23 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Confirm */
+        Confirm: {
+            /**
+             * Check Note
+             * @default
+             */
+            check_note: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Version */
+            version: number;
+        };
         /** Confirmed */
         Confirmed: {
             /**
@@ -1768,6 +1893,30 @@ export interface components {
             policy_id: string;
             /** Version */
             version: number;
+        };
+        /** CoverChange */
+        CoverChange: {
+            /** End Date */
+            end_date?: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Version */
+            version: number;
+        };
+        /** CoverRefused */
+        CoverRefused: {
+            /**
+             * Clashes
+             * @default []
+             */
+            clashes: components["schemas"]["Clash"][];
+            /** Detail */
+            detail: string;
         };
         /** CoveredProducts */
         CoveredProducts: {
@@ -1899,6 +2048,66 @@ export interface components {
             /** This Month */
             this_month: string;
         };
+        /** DirectCover */
+        DirectCover: {
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Line Id */
+            line_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+        };
+        /** DirectWaiting */
+        DirectWaiting: {
+            /** Added By */
+            added_by: string | null;
+            /**
+             * Added On
+             * Format: date
+             */
+            added_on: string;
+            /**
+             * Answer By
+             * Format: date
+             */
+            answer_by: string;
+            /** Bought */
+            bought: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Id */
+            id: string;
+            /** Late Working Days */
+            late_working_days: number;
+            /** Line Id */
+            line_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+            /** Version */
+            version: number;
+        };
+        /** DirectWaitingList */
+        DirectWaitingList: {
+            /** Rows */
+            rows: components["schemas"]["DirectWaiting"][];
+        };
         /** Distributor */
         Distributor: {
             /** Archived */
@@ -1931,6 +2140,18 @@ export interface components {
             name: string;
             /** Name Ar */
             name_ar: string | null;
+        };
+        /** EndCover */
+        EndCover: {
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
         };
         /** EndEarly */
         EndEarly: {
@@ -2492,6 +2713,32 @@ export interface components {
              */
             site_id: string;
         };
+        /** NewCover */
+        NewCover: {
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cloud" | "free";
+            /** Line Id */
+            line_id: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Version */
+            version: number;
+        };
         /** NewDeal */
         NewDeal: {
             /**
@@ -2892,6 +3139,13 @@ export interface components {
             invoice_as_product_id?: string | null;
             /** Is Supported */
             is_supported: boolean;
+            /** Version */
+            version: number;
+        };
+        /** Refuse */
+        Refuse: {
+            /** Reason */
+            reason: string;
             /** Version */
             version: number;
         };
@@ -4993,6 +5247,224 @@ export interface operations {
             };
         };
     };
+    set_cover_api_contracts_direct_cover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCover"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectCover"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverRefused"];
+                };
+            };
+        };
+    };
+    change_cover_api_contracts_direct_cover__cover_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectCover"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverRefused"];
+                };
+            };
+        };
+    };
+    confirm_cover_api_contracts_direct_cover__cover_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectCover"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverRefused"];
+                };
+            };
+        };
+    };
+    end_cover_api_contracts_direct_cover__cover_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndCover"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectCover"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverRefused"];
+                };
+            };
+        };
+    };
+    refuse_cover_api_contracts_direct_cover__cover_id__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refuse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectCover"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverRefused"];
+                };
+            };
+        };
+    };
     start_free_year_api_contracts_free_year_post: {
         parameters: {
             query?: never;
@@ -5192,6 +5664,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveRefused"];
+                };
+            };
+        };
+    };
+    read_waiting_api_contracts_waiting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectWaitingList"];
                 };
             };
         };
