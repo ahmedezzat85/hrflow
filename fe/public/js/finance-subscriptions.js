@@ -564,7 +564,7 @@ async function openSubscriptionHistoryModal(subId) {
       }
 
       const state = c.status || "settled";
-      const statusCell = state === "expected" ? FinanceUI.statusPill("waiting", "Expected")
+      const statePill = state === "expected" ? FinanceUI.statusPill("waiting", "Expected")
         : state === "skipped" ? `${FinanceUI.statusPill("closed", "Skipped")}${c.skipped_reason ? `<span class="fv-sub">${escapeHtml(c.skipped_reason)}</span>` : ""}`
           : FinanceUI.statusPill("settled", "Settled");
       const recorded = [
@@ -584,7 +584,7 @@ async function openSubscriptionHistoryModal(subId) {
       <tr>
         <td data-label="Date"><strong>${FinanceUI.formatDate(c.billing_date)}</strong></td>
         <td data-label="Amount"><strong>${amountStr}</strong>${varianceBadge}</td>
-        <td data-label="Status">${statusCell}</td>
+        <td data-label="Status">${statePill}</td>
         <td data-label="Recorded as">${recordedCell}</td>
         <td data-label="Proof">${attachmentLinks}</td>
       </tr>
