@@ -1,6 +1,6 @@
 # M8 story plans: installed systems
 
-**Status:** Written December 29, 2026. The owner accepted the seven decisions in section 1 the same day (D-092). **The new mock-ups in section 5 are not approved yet.** No M8 code is written. Coding starts after the owner accepts the M5 demo, approves what this page needs for the story (section 5) and gives the go-ahead.
+**Status:** Written December 29, 2026. The owner accepted the seven decisions in section 1 the same day (D-092). The new mock-ups in section 5 were approved that day too. No M8 code is written. Coding starts after the owner accepts the M5 demo, and gives the go-ahead.
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Service records for every site" and section 6), [implementation-plan.md](implementation-plan.md) (M8), [round 3 screens](mocks/round-3/README.md) (approved December 27, 2026).
 
 M8 is now **6 small stories**, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones".
@@ -159,7 +159,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything and ch
 
 **Approved** (December 27, 2026): the [round 3 screens](mocks/round-3/README.md), in both apps and on a phone. Their connection block and follow-ups are not built in M8.
 
-**Not drawn, now mocked up for the owner's approval** ([source](mocks/round-3/m8-new-screens.html), made-up data). The numbers 5 to 7 are not used now:
+**Not drawn in round 3, mocked up and approved by the owner on December 29, 2026** ([source](mocks/round-3/m8-new-screens.html), made-up data). The numbers 5 to 7 are not used now:
 
 | # | Mock-up | For | Needed before |
 |---|---|---|---|
