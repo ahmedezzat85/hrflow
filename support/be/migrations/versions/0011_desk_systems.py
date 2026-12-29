@@ -4,8 +4,8 @@ It adds the first tables of the `desk` module: the released versions of a produc
 site, and each system's version history. The runtime login cannot delete a system, and cannot change or delete the
 history. A release can be deleted while no history names it (the foreign key keeps the others).
 
-Revision ID: 0010
-Revises: 0009
+Revision ID: 0011
+Revises: 0010
 """
 import os
 
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import ARRAY
 
-revision = "0010"
-down_revision = "0009"
+revision = "0011"
+down_revision = "0010"
 branch_labels = None
 depends_on = None
 

@@ -94,7 +94,7 @@ def test_down_and_up_again(migrated):
     engine = create_engine(migrated.owner_url)
     there = text("SELECT count(*) FROM pg_tables WHERE schemaname = 'desk'")
     try:
-        command.downgrade(alembic_config(migrated.owner_url), "0009")
+        command.downgrade(alembic_config(migrated.owner_url), "0010")
         with engine.connect() as c:
             assert c.execute(there).scalar_one() == 0
     finally:
