@@ -277,7 +277,11 @@ if (typeof window !== "undefined") window._withBook = _withBook;
         row.max_days_overdue = Math.max(row.max_days_overdue, i.days_overdue || 0);
       }
     });
-    return { ...c, receivables: Object.values(byCurrency) };
+    // BIL-8: latest issue date over issued invoices (drafts and voids do not count)
+    const last = (FinanceMockState.invoices || [])
+      .filter((i) => i.customer_id === c.id && !["draft", "void"].includes(i.status))
+      .reduce((max, i) => (!max || i.issue_date > max ? i.issue_date : max), null);
+    return { ...c, receivables: Object.values(byCurrency), last_invoiced_on: last };
   };
 
   const FinanceInvoicesApi = {

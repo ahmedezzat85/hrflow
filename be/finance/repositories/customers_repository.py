@@ -4,10 +4,11 @@ SQLAlchemy-backed repository for finance customers.
 """
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
-from finance.models import CustomerDB
+from finance.models import CustomerDB, SalesInvoiceDB
 from finance import company_defaults as cd
+from finance import invoice_status as inv_status
 
 
 class CustomersRepository:
@@ -175,6 +176,21 @@ class CustomersRepository:
 
         return candidates
 
+    def get_last_invoiced_dates(self, customer_ids: List[int]) -> dict:
+        """customer_id -> issue date of the latest issued invoice; drafts and voids are not invoicing."""
+        if not customer_ids:
+            return {}
+        rows = (
+            self.db.query(SalesInvoiceDB.customer_id, func.max(SalesInvoiceDB.issue_date))
+            .filter(
+                SalesInvoiceDB.customer_id.in_(customer_ids),
+                SalesInvoiceDB.status.notin_((inv_status.DRAFT, inv_status.VOID)),
+            )
+            .group_by(SalesInvoiceDB.customer_id)
+            .all()
+        )
+        return {customer_id: issued for customer_id, issued in rows}
+
     def get_open_receivables_for_customers(self, customer_ids: List[int]) -> dict:
         """
         Batch-fetches open receivables for a list of customer IDs in a single grouped query.
@@ -185,8 +201,6 @@ class CustomersRepository:
 
         from datetime import date
         from sqlalchemy.orm import joinedload
-        from finance.models import SalesInvoiceDB
-        from finance import invoice_status as inv_status
 
         today = date.today()
 

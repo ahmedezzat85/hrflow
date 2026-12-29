@@ -454,7 +454,7 @@ async function openAddInvoiceModal() {
 async function openEditInvoiceModal(invoiceId) {
   await _loadInvoiceProducts();
   FinanceForm.clearErrors("invoiceModal");
-  _populateInvoiceCustomerDropdown();
+  await _populateInvoiceCustomerDropdown();
   await _populateInvoiceBankDropdown();
   _ensureInvoiceDraftAutoSave();
 
@@ -476,7 +476,7 @@ async function openEditInvoiceModal(invoiceId) {
     const lockNote = document.getElementById("invoiceNumberImmutableNote");
     if (lockNote) lockNote.style.display = isIssued ? "block" : "none";
 
-    document.getElementById("invoiceCustomerId").value = inv.customer_id;
+    _showSavedCustomer(inv);
     document.getElementById("invoiceIssueDate").value = inv.issue_date || "";
     document.getElementById("invoiceDueDate").value = inv.due_date || "";
     document.getElementById("invoiceStatus").value = inv.status === "draft" ? "draft" : "sent";
@@ -684,12 +684,33 @@ function _toastVatObligationNotice(resp) {
   if (resp && resp.vat_obligation_notice) showToast(resp.vat_obligation_notice, "warning");
 }
 
+// A saved invoice keeps showing its customer after that customer is deactivated; the list does not offer it
+function _showSavedCustomer(inv) {
+  const sel = document.getElementById("invoiceCustomerId");
+  if (![...sel.options].some((o) => o.value === String(inv.customer_id))) {
+    const opt = new Option(inv.customer_name || `Customer #${inv.customer_id}`, String(inv.customer_id));
+    opt.dataset.unlisted = "1";
+    sel.add(opt);
+  }
+  sel.value = inv.customer_id;
+}
+
+// The option's data attributes are what the searchable field (search-select.js) shows and searches (BIL-8)
+function _invoiceCustomerOptionHtml(c) {
+  const sub = [c.legal_name, c.tax_id ? `Tax no. ${c.tax_id}` : ""].filter(Boolean).join(" · ");
+  const last = c.last_invoiced_on || "";
+  const meta = last ? `Invoiced ${FinanceUI.formatDate(last)}` : "";
+  return `<option value="${c.id}" data-search="${escapeHtml(c.legal_name || "")}" data-code="${escapeHtml(c.tax_id || "")}" data-sub="${escapeHtml(sub)}" data-meta="${escapeHtml(meta)}" data-recent="${escapeHtml(last)}">${escapeHtml(c.name)}</option>`;
+}
+
 async function _populateInvoiceCustomerDropdown() {
   const sel = document.getElementById("invoiceCustomerId");
   if (!sel) return;
   try {
     const customers = await FinanceApi.getCustomers({ is_active: true });
-    sel.innerHTML = `<option value="">— Select customer —</option>` + customers.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+    const chosen = sel.value; // a reload of the list must not drop a customer already chosen
+    sel.innerHTML = `<option value="">— Select customer —</option>` + customers.map(_invoiceCustomerOptionHtml).join("");
+    sel.value = chosen;
   } catch (_) {}
 }
 

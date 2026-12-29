@@ -25,7 +25,7 @@
         <div class="form-grid">
           <div class="form-field full">
             <label for="invoiceCustomerId">Customer <span class="req">*</span></label>
-            <select id="invoiceCustomerId" onchange="_onInvoiceCustomerChanged(this.value)" required>
+            <select id="invoiceCustomerId" data-hv-search="Type a name, legal name or tax number" data-hv-next="invoiceNumber" data-hv-recent-label="Recently invoiced" data-hv-other-label="Other customers" data-hv-empty="No customer matches. Check the spelling, or add the customer under Customers." onchange="_onInvoiceCustomerChanged(this.value)" required>
               <option value="">— Select customer —</option>
             </select>
           </div>

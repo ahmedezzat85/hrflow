@@ -1991,6 +1991,16 @@ tbody tr[hidden] {
 .hv-dd__item[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .hv-dd__check { flex: none; }
 
+/* Searchable select (search-select.js): a text field over the same hidden select, list styled as .hv-dd__list */
+.hv-ss__input { width: 100%; }
+.hv-ss__input:disabled { opacity: .55; cursor: not-allowed; }
+.hv-ss__item { white-space: normal; }
+.hv-ss__text { min-width: 0; text-align: start; }
+.hv-ss__name { font-weight: 600; overflow-wrap: anywhere; }
+.hv-ss__sub, .hv-ss__meta, .hv-ss__group, .hv-ss__empty { font-size: 12px; color: var(--ink-muted, var(--text3)); }
+.hv-ss__meta { flex: none; }
+.hv-ss__group, .hv-ss__empty { padding: 6px 10px; }
+
 /* Phone layouts: every tap target is at least 44px (matches the other controls in hr-v3.css) */
 @media (max-width: 768px) {
   .hv-dd__btn, .hv-dd--sm .hv-dd__btn, .modal-v2 .form-field .hv-dd__btn { min-height: 44px; }
