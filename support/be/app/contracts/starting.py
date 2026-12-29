@@ -182,8 +182,18 @@ def grace_last_days(db: Session, graces: list[Entitlement],
     """The last day each grace would count if it were given now, together with the waiting cover `starting`, from its
     own first day. A day before the grace's start: it would give nothing."""
     lines = clients.cover_lines(db, {grace.client_product_id for grace in graces})
-    renewals = [(r, r.covered_from)
-                for r in _standing_active(db, {member for line in lines.values() for member in line.family})]
+    return last_days_among(lines, standing_active(db, lines), graces, starting)
+
+
+def standing_active(db: Session, lines: dict[str, clients.CoverLine]) -> list[Entitlement]:
+    """The standing cover that is active at these lines' products and sites, for `last_days_among`."""
+    return _standing_active(db, {member for line in lines.values() for member in line.family})
+
+
+def last_days_among(lines: dict[str, clients.CoverLine], active: list[Entitlement], graces: list[Entitlement],
+                    starting: list[Entitlement] = ()) -> dict[str, dt.date]:
+    """`grace_last_days` from what is already read, for a list of many requests. Reads nothing."""
+    renewals = [(r, r.covered_from) for r in active]
     renewals += [(r, r.start_date) for r in starting if r.kind in STANDING_KINDS]
     last = {}
     for grace in graces:

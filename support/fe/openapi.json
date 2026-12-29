@@ -230,6 +230,11 @@
             "title": "Reason",
             "type": "string"
           },
+          "seen": {
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          },
           "version": {
             "exclusiveMaximum": 2147483648.0,
             "minimum": 1.0,
@@ -239,6 +244,7 @@
         },
         "required": [
           "version",
+          "seen",
           "reason"
         ],
         "title": "Answer",
@@ -5420,6 +5426,10 @@
             "title": "Reason",
             "type": "string"
           },
+          "seen": {
+            "title": "Seen",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -5437,6 +5447,7 @@
           "by",
           "at",
           "out_of_date",
+          "seen",
           "lines"
         ],
         "title": "Waiting",

@@ -11,6 +11,7 @@ Each function takes the client's lock, then the contract's, then the request's, 
 caller commits; a refusal leaves nothing behind.
 """
 import datetime as dt
+import hashlib
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -23,7 +24,7 @@ from app.clients import api as clients
 from app.contracts import deals, events
 from app.contracts.cover import DayChanged, today_in
 from app.contracts.models import Agreement, Entitlement, ManagerRequest, ManagerRequestTarget
-from app.contracts.starting import cap_graces, grace_last_days
+from app.contracts.starting import cap_graces, grace_last_days, last_days_among, standing_active
 from app.service.people import names_of
 
 KINDS = ("grace", "free")
@@ -32,6 +33,10 @@ GIVEN = {"grace": "grace_given", "free": "free_given"}  # the decision an accept
 
 class UnknownRequest(Exception):
     pass
+
+
+class SeenChanged(Exception):
+    """Refusing would no longer do what the list said it would: a term has ended at its site, or changed."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +73,7 @@ class Request:
     by: str | None
     at: dt.datetime
     out_of_date: bool  # what was asked about has changed: it can only be refused
+    seen: str  # sent back with the answer: what refusing does with each term, as listed
     lines: list[Line]
 
 
@@ -102,6 +108,10 @@ def _if_refused(target: ManagerRequestTarget, term: Entitlement, archived: set[s
     return "kept" if _unchanged(target, term, archived) and term.end_date < today else "cancelled"
 
 
+def _seen(outcomes: dict[str, str]) -> str:
+    return hashlib.sha256(",".join(f"{term}:{outcomes[term]}" for term in sorted(outcomes)).encode()).hexdigest()
+
+
 def waiting(db: Session) -> list[Request]:
     """The open requests, oldest first."""
     requests = db.scalars(select(ManagerRequest).where(ManagerRequest.status == "open", ManagerRequest.kind.in_(KINDS))
@@ -116,6 +126,9 @@ def waiting(db: Session) -> list[Request]:
     names = names_of(db, [request.asked_by for request in requests])
 
     cover_lines = clients.cover_lines(db, line_ids)
+    graced = any(cover.kind == "grace" for named in targets.values() for _, cover in named)
+    active = standing_active(db, cover_lines) if graced else []
+    at = dt.datetime.now(dt.timezone.utc)  # one instant for the whole list
 
     listed = []
     for request in requests:
@@ -123,26 +136,30 @@ def waiting(db: Session) -> list[Request]:
         client_id = owners[named[0][1].client_product_id]
         terms = {cover.id: (target, cover) for target, cover in named if cover.kind != "grace"}
         asked = [cover for _, cover in named if request.kind != "grace" or cover.kind == "grace"]
-        last_days = grace_last_days(db, [c for c in asked if c.kind == "grace"],
+        last_days = last_days_among(cover_lines, active, [c for c in asked if c.kind == "grace"],
                                     [cover for _, cover in terms.values()])
+        outcomes = {}  # of each term, if refused
+        if request.kind == "grace":
+            for term_id, (target, source) in terms.items():
+                today = today_in(cover_lines[source.client_product_id].time_zone, at)
+                outcomes[term_id] = _if_refused(target, source, archived, today)
         lines = []
         for cover in asked:
             end, term = last_days.get(cover.id, cover.end_date), None
             if cover.grace_for_id in terms:
-                target, source = terms[cover.grace_for_id]
-                today = today_in(cover_lines[source.client_product_id].time_zone)
-                term = Term(source.start_date, source.end_date, _if_refused(target, source, archived, today))
+                _, source = terms[cover.grace_for_id]
+                term = Term(source.start_date, source.end_date, outcomes[source.id])
             no_days = end is not None and end < cover.start_date
             lines.append(Line(places[cover.client_product_id].site_name, places[cover.client_product_id].product_name,
                               cover.start_date, None if no_days else end, no_days, term))
         listed.append(Request(
             request.id, request.version, request.kind, client_id, client_names[client_id], request.agreement_id,
             numbers.get(request.agreement_id), request.reason, names.get(request.asked_by), request.asked_at,
-            not _holds(named, archived), lines))
+            not _holds(named, archived), _seen(outcomes), lines))
     return listed
 
 
-def answer(db: Session, request_id: str, version: int, reason: str, *, accept: bool) -> None:
+def answer(db: Session, request_id: str, version: int, seen: str, reason: str, *, accept: bool) -> None:
     why = reason.strip()
     if not why:
         raise deals.Refused("reason is needed")
@@ -191,6 +208,8 @@ def answer(db: Session, request_id: str, version: int, reason: str, *, accept: b
                     zone = lines[cover.client_product_id].time_zone
                     days.setdefault(zone, today_in(zone))
                     outcomes[cover.id] = _if_refused(target, cover, archived, days[zone])
+        if seen != _seen(outcomes):
+            raise SeenChanged
         started = [cover for _, cover in named if outcomes.get(cover.id) == "kept"]
         asked = [cover for cover in pending if cover not in started]
 

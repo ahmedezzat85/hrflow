@@ -50,6 +50,7 @@ class Waiting(BaseModel):
     by: str | None
     at: dt.datetime
     out_of_date: bool
+    seen: str
     lines: list[Line]
 
 
@@ -58,6 +59,7 @@ class WaitingRequests(BaseModel):
 
 
 class Answer(SeenVersion):
+    seen: str = Field(max_length=64)  # of the request, as listed
     reason: str = Field(max_length=2000)
 
 
@@ -68,8 +70,11 @@ class AnswerRefused(BaseModel):
 ANSWERS = {409: {"model": ChangedByOther}, 422: {"model": AnswerRefused}}
 
 
-def _list(db) -> dict:
-    return {"requests": [asdict(one) for one in answering.waiting(db)]}
+def _list(request: Request) -> dict:
+    """In a session of its own: nothing loaded earlier, and one snapshot for all it says."""
+    with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        return {"requests": [asdict(one) for one in answering.waiting(db)]}
 
 
 def _answer(request: Request, request_id: str, new: Answer, accept: bool):
@@ -77,12 +82,14 @@ def _answer(request: Request, request_id: str, new: Answer, accept: bool):
         raise HTTPException(status_code=404, detail="not found")
     with request.app.state.sessions() as db:
         try:
-            answering.answer(db, request_id, new.version, new.reason, accept=accept)
+            answering.answer(db, request_id, new.version, new.seen, new.reason, accept=accept)
             db.commit()
         except (answering.UnknownRequest, clients.UnknownClient):
             raise HTTPException(status_code=404, detail="not found")
         except deals.Refused as refused:
             return JSONResponse(status_code=422, content={"detail": refused.why})
+        except answering.SeenChanged:
+            raise HTTPException(status_code=409, detail="what refusing does has changed")
         except DayChanged:
             raise HTTPException(status_code=409, detail="the day changed")
         except clients.RecordChanged as changed:
@@ -91,13 +98,12 @@ def _answer(request: Request, request_id: str, new: Answer, accept: bool):
         except StaleDataError:
             db.rollback()
             return changed_by_other(db, ManagerRequest, request_id)
-        return _list(db)
+    return _list(request)
 
 
 @router.get("", response_model=WaitingRequests)
 def read_requests(request: Request):
-    with request.app.state.sessions() as db:
-        return _list(db)
+    return _list(request)
 
 
 @router.post("/{request_id}/accept", response_model=WaitingRequests, responses=ANSWERS)

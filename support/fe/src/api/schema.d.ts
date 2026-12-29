@@ -1373,6 +1373,8 @@ export interface components {
         Answer: {
             /** Reason */
             reason: string;
+            /** Seen */
+            seen: string;
             /** Version */
             version: number;
         };
@@ -3169,6 +3171,8 @@ export interface components {
             out_of_date: boolean;
             /** Reason */
             reason: string;
+            /** Seen */
+            seen: string;
             /** Version */
             version: number;
         };

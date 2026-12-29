@@ -2,6 +2,8 @@
 import datetime as dt
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 from app.clients.models import Client
 from app.contracts import answering, cover, decisions
@@ -20,7 +22,7 @@ ANSWERER = dict(MANAGER, permissions=sorted(set(MANAGER["permissions"] + RIGHTS)
 
 @pytest.fixture(autouse=True)
 def answered_on(monkeypatch):
-    monkeypatch.setattr(answering, "today_in", lambda _zone: DAY)
+    monkeypatch.setattr(answering, "today_in", lambda _zone, _at=None: DAY)
 
 
 @pytest.fixture()
@@ -45,7 +47,8 @@ def _waiting(browser) -> list[dict]:
 
 def _send(browser, request, how, reason=WHY):
     return browser.post(f"/api/requests/{request['id']}/{how}",
-                        json={"version": request["version"], "reason": reason})
+                        json={"version": request["version"], "seen": request["seen"],
+                              "reason": reason})
 
 
 @pytest.fixture()
@@ -322,3 +325,63 @@ def test_the_preview_counts_the_other_terms_of_the_same_request(db, officer, man
     assert grace.capped_on == until
     [event] = [e for e in _all(db, Event) if e.entitlement_id == grace.id and e.kind == "grace_given"]
     assert (event.detail["until"], event.detail.get("no_days", False)) == (last, last is None)
+
+
+def _accept_during(monkeypatch, app, request) -> None:  # noqa: F811
+    """Another acceptance commits in the middle of the next listing, after it has read what the requests name."""
+    read, waited = answering.names_of, [request]
+
+    def names_of(db, ids):
+        if waited and db.connection().get_isolation_level() == "REPEATABLE READ":  # the listing, not the answer
+            one = waited.pop()
+            with app.state.sessions() as other:
+                answering.answer(other, one["id"], one["version"], one["seen"], WHY,
+                                 accept=True)
+                other.commit()
+        return read(db, ids)
+
+    monkeypatch.setattr(answering, "names_of", names_of)
+
+
+@pytest.mark.parametrize("after", ("reading", "answering"))
+def test_the_list_is_one_snapshot_when_another_answer_commits_meanwhile(db, app, officer, manager, pacs,  # noqa: F811
+                                                                        monkeypatch, after):
+    a, b = _two_requests(db, officer, manager)  # accepting B starts a term that replaces A's grace
+    _accept_during(monkeypatch, app, b)
+    if after == "reading":
+        answer, then = manager.get("/api/requests"), {a["id"], b["id"]}
+    else:
+        answer, then = _send(manager, a, "refuse"), {b["id"]}
+    assert answer.status_code == 200, answer.text
+    assert {one["id"] for one in answer.json()["requests"]} == then  # as it was when the listing began
+    assert [one["number"] for one in _waiting(manager)] == ([a["number"]] if after == "reading" else [])
+
+
+def test_refusing_after_midnight_is_told_when_it_would_keep_the_term(db, officer, manager, pacs,  # noqa: F811
+                                                                     monkeypatch):
+    _import(officer, _grace(end_date="2026-12-28", grace_end_date="2027-01-10"))
+    [shown] = _waiting(manager)
+    assert shown["lines"][0]["term"]["if_refused"] == "cancelled"  # it still runs on its last day
+    monkeypatch.setattr(answering, "today_in", lambda _zone, _at=None: DAY + dt.timedelta(days=1))
+    assert _send(manager, shown, "refuse").status_code == 409
+    [again] = _waiting(manager)
+    assert again["lines"][0]["term"]["if_refused"] == "kept"
+    assert _send(manager, again, "refuse").status_code == 200
+
+
+def test_the_list_reads_the_database_as_often_for_three_graces_as_for_one(officer, manager, pacs):  # noqa: F811
+    def reads() -> int:
+        statements = []
+        listener = lambda *args: statements.append(args[2])  # noqa: E731
+        event.listen(Engine, "before_cursor_execute", listener)
+        try:
+            _waiting(manager)
+        finally:
+            event.remove(Engine, "before_cursor_execute", listener)
+        return len(statements)
+
+    _import(officer, _grace())
+    one = reads()
+    _import(officer, _grace(client="Second Hospital", contract_reference="C-2"), _free())
+    _import(officer, _grace(client="Third Hospital", contract_reference="C-3"))
+    assert len(_waiting(manager)) == 4 and reads() == one
