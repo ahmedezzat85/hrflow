@@ -70,6 +70,7 @@ test("a manager releases from the product's row, and what was done stays said", 
   await go();
   await row(page).getByRole("button", { name: "Release cover early" }).click();
   await expect(form(page)).toContainText("The whole contract");
+  await expect(form(page)).toContainText(`Main site · ${PRODUCT}: from 5 January 2027`);
   await form(page).getByRole("textbox").fill("Payment promised");
   await page.getByRole("button", { name: "Release cover", exact: true }).click();
   await expect(form(page)).toBeHidden();
@@ -89,6 +90,20 @@ test("an officer asks from the row; then the request is said and nobody asks aga
   await expect(page.getByTestId("release-asked")).toContainText("AGR-2027-0001");
   await expect(row(page).getByRole("button", { name: /release/i })).toHaveCount(0);
   expect(server.sent).toEqual([["release/ask", { version: 2, reason: "They go live." }]]);
+});
+
+test("a request is answered from its contract's band only, which names the lines asked for", async ({ page }) => {
+  const { server, go } = await open(page, true);
+  // The officer asked for one line; another was added at the same site since.
+  server.state = { ...STATE, request: { id: "request-1", reason: "They go live.", by: "Omar Example",
+    at: "2027-01-05T08:00:00Z", out_of_date: false },
+    waiting: [{ ...STATE.waiting[0]!, asked: true }, { ...STATE.waiting[0]!, product_name: "Added later", asked: false }] };
+  await go();
+  await expect(page.getByTestId("release-asked")).toBeVisible();
+  await expect(row(page).getByRole("button", { name: /answer|release/i })).toHaveCount(0);
+  await page.getByTestId("release-asked").getByRole("button", { name: "Answer" }).click();
+  await expect(form(page).getByRole("listitem")).toHaveText([`Main site · ${PRODUCT}: from 5 January 2027`]);
+  await expect(form(page)).not.toContainText("Added later");
 });
 
 test("a contract that cannot be read offers nothing and can be tried again", async ({ page }) => {

@@ -94,11 +94,11 @@ const lines = computed(() => {
   const waiting = seen.value?.waiting ?? [];
   return mode.value === "answer" && !outOfDate.value ? waiting.filter((line) => line.asked) : waiting;
 });
-/** Lines that start on different days are named one by one, each with its own day: no one date is true of them all. */
-const ownDays = computed(() => (new Set(lines.value.map((line) => line.starts_on)).size > 1
-  ? lines.value.map((line) => t("release.lineFrom",
-    { site: line.site_name, product: line.product_name, date: dateText(line.starts_on, "long") }))
-  : []));
+/** Every line the window's answer touches is named, each with its own day. */
+const named = computed(() => lines.value.map((line) => t("release.lineFrom",
+  { site: line.site_name, product: line.product_name, date: dateText(line.starts_on, "long") })));
+/** Then no one date is true of them all. */
+const ownDays = computed(() => new Set(lines.value.map((line) => line.starts_on)).size > 1);
 const summary = computed(() => {
   const count = String(lines.value.length);
   const sites = siteSummary([...new Set(lines.value.map((line) => line.site_name))]);
@@ -107,7 +107,7 @@ const summary = computed(() => {
     { label: t("release.releases"), value: whole ? t("release.whole")
       : lines.value.length === 1 ? t("release.oneLine") : t("release.someLines", { count }) },
     { label: t("release.where"), value: `${count} · ${sites}` },
-    { label: t("release.starts"), value: ownDays.value.length ? t("release.ownDays")
+    { label: t("release.starts"), value: ownDays.value ? t("release.ownDays")
       : lines.value[0] ? dateText(lines.value[0].starts_on, "long") : "" },
   ];
 });
@@ -139,6 +139,7 @@ async function submit(keep = false): Promise<void> {
   const request_id = which === "answer" ? shown.request?.id : undefined;
   const starts = summary.value[2]!.value;
   const each = ownDays.value;
+  const released = named.value;
   busy.value = true;
   const answer = await sent(which === "ask"
     ? api.POST("/api/agreements/{agreement_id}/release/ask", { params, body })
@@ -156,8 +157,8 @@ async function submit(keep = false): Promise<void> {
   if ("ok" in answer) {
     dialog.value?.close();
     if (which !== "ask" && !keep) {
-      done.value = { title: t("release.done"), lines: each,
-        text: each.length ? t("release.doneEach") : t("release.doneText", { date: starts }) };
+      done.value = { title: t("release.done"), lines: released,
+        text: each ? t("release.doneEach") : t("release.doneText", { date: starts }) };
     }
     if (!now) emit("unread");
   } else if ("other" in answer) changedByOther.value = true;
@@ -195,8 +196,8 @@ defineExpose({ action, headerAction, open });
         class="text-sm wrap-anywhere"
       >
         <li
-          v-for="each in done.lines"
-          :key="each"
+          v-for="(each, at) in done.lines"
+          :key="at"
         >
           <bdi>{{ each }}</bdi>
         </li>
@@ -338,13 +339,12 @@ defineExpose({ action, headerAction, open });
           </div>
         </dl>
         <ul
-          v-if="ownDays.length"
           class="grid gap-1 text-sm wrap-anywhere"
           :aria-label="t('release.where')"
         >
           <li
-            v-for="each in ownDays"
-            :key="each"
+            v-for="(each, at) in named"
+            :key="at"
           >
             <bdi>{{ each }}</bdi>
           </li>

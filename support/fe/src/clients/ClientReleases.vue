@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Early release from the client page (CON-5a). Each contract with a line that waits is shown with the same bands and
-// window as on its own page; the button on a product's row opens that window.
+// window as on its own page; the button on a product's row opens that window, except to answer a request.
 import { reactive, ref, shallowReactive, watch, watchEffect } from "vue";
 
 import { api } from "@/api/client";
@@ -53,7 +53,8 @@ watchEffect(() => {
   const buttons = new Map<string, ReleaseButton>();
   for (const [id, form] of shown) {
     const page = pages.get(id);
-    if (page && form.action && !failed.value.has(id)) {
+    // Never "Answer" from a row: a request names its own lines, which need not be the row's. Its band offers it.
+    if (page && form.action && form.action.mode !== "answer" && !failed.value.has(id)) {
       buttons.set(page.number, { label: form.action.label, run: () => void form.open() });
     }
   }
