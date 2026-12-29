@@ -46,6 +46,8 @@ const details = computed(() => {
   const c = client.value;
   return c
     ? [
+        // On a phone the line under the name does not have it (PhoneCover).
+        { label: t("client.phone"), value: c.phone, class: "md:hidden" },
         { label: t("client.legalName"), value: c.legal_name },
         { label: t("client.taxNumber"), value: c.tax_number },
         { label: t("client.address"), value: c.address },
@@ -69,7 +71,7 @@ const addedText = computed(() => {
 });
 
 const filter = ref<CoverFilter>("all");
-const { cover, lines: coverLines, state: coverState, read: readCover } = useCover(client, () => {
+const { cover, lines: coverLines, state: coverState, read: readCover } = useCover(client, readAgain, () => {
   filter.value = "all"; // a changed line is never left hidden behind a tab
 });
 const mainContact = computed(() => client.value?.contacts.find((c) => c.is_main)?.name);
@@ -277,7 +279,7 @@ const headLine = computed(() => [
         <div
           v-for="item in details"
           :key="item.label"
-          class="min-w-0"
+          :class="['min-w-0', item.class]"
         >
           <dt class="text-sm text-ink-muted">
             {{ item.label }}

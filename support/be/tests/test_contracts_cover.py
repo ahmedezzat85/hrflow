@@ -173,7 +173,7 @@ def test_today_is_the_sites_today(db, client, line, products, monkeypatch):  # n
     day = dt.date(2027, 3, 1)
     for each in (line, there):
         _cover(db, each, "cloud", day, day, status="active", covered_from=day)
-    monkeypatch.setattr(rules, "today_in", lambda zone: day if zone == "Africa/Cairo" else day + DAY)
+    monkeypatch.setattr(rules, "today_in", lambda zone, at=None: day if zone == "Africa/Cairo" else day + DAY)
     answers = contracts.check_cover_many(db, [line.id, there.id])
     assert [answers[p.id].result for p in (line, there)] == ["covered", "not_covered"]
 

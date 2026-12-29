@@ -1685,6 +1685,7 @@ export interface components {
             day: string | null;
             /** Lines */
             lines: components["schemas"]["LineCover"][];
+            of: components["schemas"]["PageStamp"];
         };
         /**
          * ClientDetails
@@ -2542,6 +2543,17 @@ export interface components {
             /** Starts On */
             starts_on: string | null;
         };
+        /** LineStamp */
+        LineStamp: {
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Site Id */
+            site_id: string;
+            /** Version */
+            version: number;
+        };
         /** LineSuggestion */
         LineSuggestion: {
             /** Amount */
@@ -3028,6 +3040,15 @@ export interface components {
             me: string;
             /** People */
             people: components["schemas"]["OwnerChoice"][];
+        };
+        /** PageStamp */
+        PageStamp: {
+            /** Client Version */
+            client_version: number;
+            /** Lines */
+            lines: components["schemas"]["LineStamp"][];
+            /** Sites */
+            sites: components["schemas"]["SiteStamp"][];
         };
         /** Party */
         Party: {
@@ -3519,6 +3540,13 @@ export interface components {
             note: string;
             /** Time Zone */
             time_zone: string;
+            /** Version */
+            version: number;
+        };
+        /** SiteStamp */
+        SiteStamp: {
+            /** Id */
+            id: string;
             /** Version */
             version: number;
         };

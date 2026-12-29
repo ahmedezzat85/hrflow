@@ -1,7 +1,7 @@
 // Cover on the client page (CON-3b) in a real browser. The API is answered here with made-up data.
 import { expect, test, type Page } from "@playwright/test";
 
-import { answerCover } from "./cover-mock";
+import { answerCover, coverOf } from "./cover-mock";
 import { unlike } from "./look";
 import { THEMES, unreadable, useTheme } from "./readable";
 import { sessionFor } from "./roles";
@@ -216,6 +216,60 @@ test("cover that cannot be read is said, and can be tried again", async ({ page 
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(row(page, "Annual")).toContainText("Covered");
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a product changed between the two reads: both are read again, and no answer is put on the wrong product", async ({ page }) => {
+  const state = await answer(page, [CASES[5]!]);
+  const before = coverOf(state.client); // the answer was made of the line as it was
+  const wrong = { ...state.cover, of: { ...before, lines: before.lines.map((one) => ({ ...one, version: 2, product_id: "other" })) },
+    lines: [answerFor("l0", CASES[1]!)] };
+  let covers = 0;
+  let pages = 0;
+  page.on("request", (r) => {
+    if (r.method() === "GET" && new URL(r.url()).pathname === `/api/clients/${ID}`) pages++;
+  });
+  await page.route("**/api/contracts/clients/*/cover", (r) => (++covers === 1 ? r.fulfill({ json: wrong }) : r.fallback()));
+  await open(page);
+  await expect(row(page, "Waiting")).toContainText("cloud subscription; work can start");
+  expect([pages, covers]).toEqual([2, 2]);
+});
+
+test("cover that never matches the page is said, after a few tries", async ({ page }) => {
+  const state = await answer(page, [CASES[0]!]);
+  Object.assign(state.cover, { of: { ...coverOf(state.client), client_version: 9 } });
+  let covers = 0;
+  page.on("request", (r) => (covers += r.url().endsWith("/cover") ? 1 : 0));
+  await open(page);
+  await expect(page.getByRole("alert")).toContainText("Cover could not be read.");
+  await expect(row(page, "Annual")).not.toContainText("Covered");
+  expect(covers).toBe(3);
+  delete (state.cover as { of?: unknown }).of;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(row(page, "Annual")).toContainText("Covered");
+});
+
+test("on a phone, who is billed and the first installation are one under the other", async ({ page }) => {
+  await answer(page, [CASES[0]!, CASES[1]!], { billed: ["Atlas"] });
+  for (const width of [390, 420]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const boxes = page.getByTestId("client-facts").locator(":scope > div");
+    await expect(boxes).toHaveCount(2);
+    const [billed, installed] = [(await boxes.nth(0).boundingBox())!, (await boxes.nth(1).boundingBox())!];
+    expect(installed.y, `${width}`).toBeGreaterThanOrEqual(billed.y + billed.height);
+  }
+});
+
+test("on a phone, someone who only reads finds the client's phone number", async ({ page }) => {
+  await answer(page);
+  await page.route("**/api/session", (r) => r.fulfill({ json: sessionFor("agent") }));
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const app of ["contracts", "desk"]) {
+    await open(page, app);
+    await expect(page.getByTestId("client-page").getByText("+20 100 000 0001").filter({ visible: true })).toHaveCount(1);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByTestId("client-page").getByText("+20 100 000 0001").filter({ visible: true })).toHaveCount(1);
 });
 
 test.describe("readable", () => {

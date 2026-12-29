@@ -14,6 +14,7 @@ def read_client_cover(client_id: str, request: Request, who: SignedIn = Depends(
     """Is each product of the client covered today. The contracts, their numbers and who is billed only for a person
     who may read contracts, in either app."""
     with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # one snapshot for all it says
         found = None if "\0" in client_id else client_cover.client_cover(
             db, client_id, with_contracts="contracts.agreement.read" in who.permissions)
     if found is None:

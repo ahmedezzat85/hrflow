@@ -48,7 +48,7 @@ export function useClientPage(id: () => string) {
 
   let unsure = false; // the client on the page came together with other answers and may lack one of their changes
   const outdated = ref(false); // and it could not be read again
-  const reading = new Set<string>();
+  const reading = new Map<string, Promise<void>>();
 
   /** A change was saved or read again. Of answers that were on their way together only the first is shown; when all are here,
    * the client is read once more. */
@@ -61,9 +61,14 @@ export function useClientPage(id: () => string) {
     else void readAgain(now.id);
   }
 
-  async function readAgain(id: string): Promise<void> {
-    if (reading.has(id)) return;
-    reading.add(id);
+  /** Also when it is being read already: the answer is then that of the read on its way. */
+  function readAgain(id: string): Promise<void> {
+    const going = reading.get(id) ?? read(id).finally(() => reading.delete(id));
+    reading.set(id, going);
+    return going;
+  }
+
+  async function read(id: string): Promise<void> {
     outdated.value = false;
     let now: ClientPage | null = null;
     do {
@@ -72,7 +77,6 @@ export function useClientPage(id: () => string) {
       const again = await outcome(api.GET("/api/clients/{client_id}", { params: { path: { client_id: id } } }));
       now = "client" in again ? again.client : null;
     } while (now && !isNewest(now));
-    reading.delete(id);
     if (client.value?.id !== id) return;
     if (now) show(now);
     else outdated.value = unsure;

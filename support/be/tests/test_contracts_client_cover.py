@@ -2,6 +2,7 @@
 from sqlalchemy import event, func
 
 from app.clients.models import ClientSite
+from app.contracts import client_cover
 from app.contracts import cover as rules
 from tests.test_clients_products import client, products, seller  # noqa: F401
 from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
@@ -56,7 +57,7 @@ def test_cover_of_each_line_and_the_contracts(db, client, line, products, seller
         (running.number, "active", [main]), (later.number, "agreed", ["East wing"]), (over.number, "ended", [main])]
     assert found["billed_to"] == sorted([seller.name, client.name], key=str.casefold)
     # Nothing else is sent: no amounts.
-    assert set(found) == {"day", "lines", "contracts", "billed_to"}
+    assert set(found) == {"day", "lines", "contracts", "billed_to", "of"}
     assert {key for row in found["lines"] for key in row} == LINE_KEYS
     assert {key for row in found["contracts"] for key in row} == CONTRACT_KEYS
     assert found["day"] == TODAY.isoformat()
@@ -121,7 +122,7 @@ def test_ended_cover_and_a_cancelled_contract(db, client, line, app, hrflow):  #
 
 def test_history_follows_the_cover_at_each_sites_day(db, client, line, products, monkeypatch, app, hrflow):  # noqa: F811
     # The office is already a day ahead of the far site, where the contract's last day is still running.
-    monkeypatch.setattr(rules, "today_in", lambda zone: TODAY if zone == "America/New_York" else TODAY + DAY)
+    monkeypatch.setattr(rules, "today_in", lambda zone, at=None: TODAY if zone == "America/New_York" else TODAY + DAY)
     far = _new(db, ClientSite(client_id=client.id, name="Far site", time_zone="America/New_York"))
     there = _product_line(db, client, products("Far Example"), far.id)
     last = _contract(db, there, start=START, end=TODAY, status="active")
@@ -136,7 +137,7 @@ def test_history_follows_the_cover_at_each_sites_day(db, client, line, products,
     assert found["billed_to"] == [client.name]
     assert found["day"] is None  # the two sites are on different days
 
-    monkeypatch.setattr(rules, "today_in", lambda zone: TODAY + DAY)
+    monkeypatch.setattr(rules, "today_in", lambda zone, at=None: TODAY + DAY)
     found = _get(reader, client.id).json()
     assert [c["status"] for c in found["contracts"]] == ["ended"]
     assert (found["billed_to"], found["day"]) == ([], (TODAY + DAY).isoformat())
@@ -161,3 +162,43 @@ def test_an_early_end_and_an_agreed_contract_never_released(db, client, line, pr
                     waited.number: ("agreed", (START - 40 * DAY).isoformat(), (START - 40 * DAY).isoformat()),
                     header.number: ("active", None, (TODAY - 10 * DAY).isoformat())}
     assert found["billed_to"] == [client.name]
+
+
+def test_the_answer_says_which_versions_it_is_of(db, client, line, app, hrflow):  # noqa: F811
+    db.commit()
+    of = _get(_signed_in(app, hrflow, READER), client.id).json()["of"]
+    page = _signed_in(app, hrflow, READER).get(f"/api/clients/{client.id}").json()
+    assert of["client_version"] == page["version"]
+    assert {(s["id"], s["version"]) for s in of["sites"]} == {(s["id"], s["version"]) for s in page["sites"]}
+    keys = ("id", "version", "site_id", "product_id")
+    assert [[row[k] for k in keys] for row in of["lines"]] == [[row[k] for k in keys] for row in page["products"]]
+
+
+def test_one_answer_is_of_one_moment(db, client, line, app, app_engine, hrflow, monkeypatch):  # noqa: F811
+    """A contract saved while the answer is put together is not half in it."""
+    db.commit()
+    reader, stamp = _signed_in(app, hrflow, READER), client_cover.clients.page_stamp
+
+    def saved_meanwhile(session, client_id):
+        found = stamp(session, client_id)
+        _annual(db, line, _contract(db, line, status="active"), status="active")
+        db.commit()
+        return found
+
+    monkeypatch.setattr(client_cover.clients, "page_stamp", saved_meanwhile)
+    found = _get(reader, client.id).json()
+    assert (found["contracts"], found["lines"][0]["result"]) == ([], "not_covered")
+
+
+def test_one_instant_gives_every_site_its_day(db, client, line, app, hrflow, monkeypatch):  # noqa: F811
+    _annual(db, line, _contract(db, line, status="active"), status="active")
+    db.commit()
+    asked, today_in = [], rules.today_in
+
+    def noted(time_zone, at=None):
+        asked.append(at)
+        return today_in(time_zone, at)
+
+    monkeypatch.setattr(rules, "today_in", noted)
+    assert _get(_signed_in(app, hrflow, READER), client.id).status_code == 200
+    assert asked and None not in asked and len(set(asked)) == 1

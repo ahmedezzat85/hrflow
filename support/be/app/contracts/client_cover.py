@@ -47,23 +47,26 @@ class ClientCover:
     lines: list[LineCover]
     contracts: list[ContractRow]
     billed_to: list[str]  # who the current contracts are billed to
+    of: clients.PageStamp  # the client, sites and product lines this answers for, by version
 
 
 def client_cover(db: Session, client_id: str, *, with_contracts: bool) -> ClientCover | None:
-    """None: no such client. Without `with_contracts` (the person may not read contracts) there is no contract, number
+    """The caller gives one snapshot; every site's "today" is taken from one instant. None: no such client. Without `with_contracts` (the person may not read contracts) there is no contract, number
     or payer in the answer. The number of queries does not grow with the number of lines or contracts."""
-    line_ids = clients.client_line_ids(db, client_id)
-    if line_ids is None:
+    of = clients.page_stamp(db, client_id)
+    if of is None:
         return None
-    answers = rules.check_cover_many(db, line_ids)
-    days = {rules.today_in(line.time_zone) for line in clients.cover_lines(db, line_ids).values()}
+    at = dt.datetime.now(dt.timezone.utc)
+    line_ids = [line.id for line in of.lines]
+    answers = rules.check_cover_many(db, line_ids, at=at)
+    days = {rules.today_in(line.time_zone, at) for line in clients.cover_lines(db, line_ids).values()}
     lines = [LineCover(line_id, a.result, a.reason_code, a.kind, a.agreement_number if with_contracts else None,
                        a.covered_until, a.starts_on, a.ended_on, a.refused_on) for line_id, a in answers.items()]
-    rows, billed_to = _contracts(db, client_id) if with_contracts else ([], [])
-    return ClientCover(days.pop() if len(days) == 1 else None, lines, rows, billed_to)
+    rows, billed_to = _contracts(db, client_id, at) if with_contracts else ([], [])
+    return ClientCover(days.pop() if len(days) == 1 else None, lines, rows, billed_to, of)
 
 
-def _contracts(db: Session, client_id: str) -> tuple[list[ContractRow], list[str]]:
+def _contracts(db: Session, client_id: str, at: dt.datetime) -> tuple[list[ContractRow], list[str]]:
     """The client's contracts and who the current ones are billed to. A contract is over when none of its own cover
     counts any more at its site's today; its header's dates alone do not say that."""
     agreements = db.execute(select(
@@ -96,12 +99,12 @@ def _contracts(db: Session, client_id: str) -> tuple[list[ContractRow], list[str
                     continue
                 ends = min(row.end_date, row.capped_on or dt.date.max, cut or dt.date.max)
                 if row.start_date <= ends:
-                    over = rules.today_in(places[row.client_product_id].time_zone) > ends
+                    over = rules.today_in(places[row.client_product_id].time_zone, at) > ends
                     cover.append((over, row.status == "active", ends))
             if cover:
                 over = all(one[0] for one in cover)
             else:  # an active contract whose cover was all taken away, or one without cover rows
-                over = status == "active" or (last is not None and last < rules.today_in(OFFICE_ZONE))
+                over = status == "active" or (last is not None and last < rules.today_in(OFFICE_ZONE, at))
             if over and (status == "active" or any(one[1] for one in cover)):
                 status = "ended"
             elif over:

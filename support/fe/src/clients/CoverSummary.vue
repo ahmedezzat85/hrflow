@@ -28,7 +28,7 @@ const tabs = computed(() => {
 <template>
   <dl
     v-if="facts.length > 0"
-    class="mt-4 flex flex-wrap gap-x-10 gap-y-3 card px-4 py-3"
+    class="mt-4 flex flex-col gap-x-10 gap-y-3 card px-4 py-3 md:flex-row md:flex-wrap"
     data-testid="client-facts"
   >
     <div

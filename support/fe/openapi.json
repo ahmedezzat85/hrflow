@@ -758,13 +758,17 @@
             },
             "title": "Lines",
             "type": "array"
+          },
+          "of": {
+            "$ref": "#/components/schemas/PageStamp"
           }
         },
         "required": [
           "day",
           "lines",
           "contracts",
-          "billed_to"
+          "billed_to",
+          "of"
         ],
         "title": "ClientCover",
         "type": "object"
@@ -3193,6 +3197,34 @@
         "title": "LineCover",
         "type": "object"
       },
+      "LineStamp": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "site_id",
+          "product_id"
+        ],
+        "title": "LineStamp",
+        "type": "object"
+      },
       "LineSuggestion": {
         "properties": {
           "amount": {
@@ -4468,6 +4500,35 @@
           "people"
         ],
         "title": "OwnerChoices",
+        "type": "object"
+      },
+      "PageStamp": {
+        "properties": {
+          "client_version": {
+            "title": "Client Version",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineStamp"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteStamp"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_version",
+          "sites",
+          "lines"
+        ],
+        "title": "PageStamp",
         "type": "object"
       },
       "Party": {
@@ -6022,6 +6083,24 @@
           "time_zone"
         ],
         "title": "SiteChange",
+        "type": "object"
+      },
+      "SiteStamp": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "SiteStamp",
         "type": "object"
       },
       "Sla": {

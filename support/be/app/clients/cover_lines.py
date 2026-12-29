@@ -10,6 +10,27 @@ from app.clients.models import Client, ClientProduct, ClientSite, ProductSetting
 
 
 @dataclass(frozen=True)
+class SiteStamp:
+    id: str
+    version: int
+
+
+@dataclass(frozen=True)
+class LineStamp:
+    id: str
+    version: int
+    site_id: str
+    product_id: str
+
+
+@dataclass(frozen=True)
+class PageStamp:
+    client_version: int
+    sites: list[SiteStamp]  # not archived, as the page shows them
+    lines: list[LineStamp]  # not archived
+
+
+@dataclass(frozen=True)
 class CoverLine:
     id: str
     client_id: str
@@ -90,9 +111,14 @@ def bought_through(db: Session, line_ids) -> dict[str, tuple[str, str | None]]:
     return {line_id: (bought, name) for line_id, bought, name in found}
 
 
-def client_line_ids(db: Session, client_id: str) -> list[str] | None:
-    """The product lines the client page shows (not archived); None when there is no such client."""
-    if db.scalar(select(Client.id).where(Client.id == client_id)) is None:
+def page_stamp(db: Session, client_id: str) -> PageStamp | None:
+    """What the client page shows of the client, its sites and product lines, by version (CON-3b): an answer about that
+    page says what it was made of, so that the page can tell when the two are not of one moment. None: no such client."""
+    version = db.scalar(select(Client.version).where(Client.id == client_id))
+    if version is None:
         return None
-    return list(db.scalars(select(ClientProduct.id)
-                           .where(ClientProduct.client_id == client_id, ClientProduct.archived_at.is_(None))))
+    sites = db.execute(select(ClientSite.id, ClientSite.version)
+                       .where(ClientSite.client_id == client_id, ClientSite.archived_at.is_(None))).all()
+    lines = db.execute(select(ClientProduct.id, ClientProduct.version, ClientProduct.site_id, ClientProduct.product_id)
+                       .where(ClientProduct.client_id == client_id, ClientProduct.archived_at.is_(None))).all()
+    return PageStamp(version, [SiteStamp(*row) for row in sites], [LineStamp(*row) for row in lines])
