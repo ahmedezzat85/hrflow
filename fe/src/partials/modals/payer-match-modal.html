@@ -1,0 +1,75 @@
+  <div class="modal-overlay fv fv-dialog fv-area-teal" id="payerMatchModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="payerMatchTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 id="payerMatchTitle">Match the payer</h3>
+          <p id="payerMatchSubtitle"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('payerMatchModal')" aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-callout fv-callout--danger" id="payerMatchError" role="alert" style="display:none;"></div>
+        <h4 class="fv-pick-head">Sent by Contracts</h4>
+        <dl class="fv-sent" id="payerMatchSent"></dl>
+        <h4 class="fv-pick-head" id="payerMatchQuestion">Which customer is this?</h4>
+        <div class="fv-picks" id="payerMatchChoices" role="radiogroup" aria-labelledby="payerMatchQuestion"></div>
+        <div id="payerNewFields" style="display:none;">
+          <div class="fv-callout fv-callout--warn" id="payerNewDuplicate" role="status" style="display:none;"></div>
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="payerNewName">Company / Display Name <span class="req">*</span></label>
+              <input id="payerNewName" dir="auto" maxlength="255" oninput="FinancePayers.checkDuplicate()">
+            </div>
+            <div class="form-field full">
+              <label for="payerNewLegalName">Registered Legal Name</label>
+              <input id="payerNewLegalName" dir="auto" maxlength="255" oninput="FinancePayers.checkDuplicate()">
+            </div>
+            <div class="form-field">
+              <label for="payerNewTaxId">Tax number</label>
+              <input id="payerNewTaxId" maxlength="100" oninput="FinancePayers.checkDuplicate()">
+            </div>
+            <div class="form-field">
+              <label for="payerNewAddress">Billing Address</label>
+              <input id="payerNewAddress" dir="auto">
+            </div>
+          </div>
+        </div>
+        <div class="form-field full" id="payerMatchSearchField" style="display:none;">
+          <label for="payerMatchSearch">Search all customers</label>
+          <select id="payerMatchSearch" data-hv-search="Type a name, legal name or tax number" data-hv-recent-label="Recently invoiced" data-hv-other-label="Other customers" data-hv-empty="No customer matches. Check the spelling, or create a new one." onchange="FinancePayers.pickSearched(this.value)">
+            <option value=""></option>
+          </select>
+        </div>
+        <div class="fv-callout" id="payerMatchRemember">HRFlow remembers the choice. Later requests for this payer become drafts at once. Invoices already made do not change.</div>
+        <div class="fv-callout fv-callout--warn" id="payerMatchReadOnly" style="display:none;">Read only. Matching a payer needs permission to change customers.</div>
+      </div>
+      <div class="modal-foot fv-foot-split">
+        <button type="button" class="btn btn-outline" id="payerMatchSearchBtn" onclick="FinancePayers.search()">Search all customers</button>
+        <div class="fv-foot-right">
+          <button type="button" class="btn" onclick="closeModal('payerMatchModal')">Cancel</button>
+          <button type="button" class="btn btn-fill" id="payerMatchSaveBtn" onclick="FinancePayers.save()">Use this customer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-teal" id="payerMatchesModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="payerMatchesTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 id="payerMatchesTitle">Matched payers</h3>
+          <p>A change applies to later requests. Invoices already made do not change.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('payerMatchesModal')" aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <table class="fv-table responsive-card-table">
+          <thead><tr><th>Payer in Contracts</th><th>Customer</th><th class="col-actions"><span class="fv-sr-only">Actions</span></th></tr></thead>
+          <tbody id="payerMatchesTableBody"></tbody>
+        </table>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('payerMatchesModal')">Close</button>
+      </div>
+    </div>
+  </div>

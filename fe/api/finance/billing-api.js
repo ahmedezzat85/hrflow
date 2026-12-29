@@ -1,0 +1,182 @@
+/**
+ * fe/api/finance/billing-api.js
+ * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer), with its mock.
+ * In mock mode Contracts is off, as with the platform link off; `&contracts=1` turns it on with made-up requests.
+ */
+(function (root) {
+  const _isMock = () => (typeof root._isMock === "function" ? root._isMock() : typeof window !== "undefined" && window.location && window.location.search.includes("mock="));
+  const FinanceMockState = root.FinanceMockState || (root.FinanceMockState = {});
+
+  // The same spelling rules as be/finance/name_match.py
+  const _fold = (text) => String(text || "").toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f\u0640\u064b-\u065f\u0670]/g, "")
+    .replace(/\u0671/g, "\u0627").replace(/[\u0649\u06cc]/g, "\u064a").replace(/\u0629/g, "\u0647").replace(/\u06a9/g, "\u0643")
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 15));
+  const _letters = (text) => text.replace(/[^\p{L}\p{N}]/gu, "");
+  const _nameKey = (name) => _letters(_fold(name).replace(/\b(inc|llc|corp|corporation|ltd|limited|co|partners)\b/g, ""));
+  const _similar = (a, b) => Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a));
+  root.FinanceNameKey = _nameKey; // the duplicate check's mock uses it too
+
+  const _seed = () => {
+    if (FinanceMockState.billingRequests) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const request = (id, number, payer, amount) => ({
+      id, agreement_number: number, state: "waiting_payer", currency: "EGP", amount, client_name: "Example Hospital",
+      asked_by: "Dina Sami", asked_at: `${today}T09:30:00Z`,
+      payer: { name: "", name_ar: null, legal_name: null, tax_number: null, address: null, city: null, ...payer },
+    });
+    FinanceMockState.billingRequests = [
+      request(1, "AGR-2026-0323", { id: "payer-atlas", name: "Atlas Health Trade", tax_number: "300-112-455" }, "41000.00"),
+      request(2, "AGR-2026-0326", { id: "payer-nour", name: "مركز النور للأشعة", address: "14 Example Street, Giza" }, "18000.00"),
+      request(3, "AGR-2026-0329", { id: "payer-nour", name: "مركز النور للأشعة", address: "14 Example Street, Giza" }, "2500.00"),
+    ];
+    FinanceMockState.payerMatches = {};
+    const customer = (id, fields) => ({
+      id, legal_name: null, contact_email: null, contact_phone: null, tax_id: null, billing_address: null,
+      country: "Egypt", default_currency: "EGP", payment_terms_days: 30, is_active: true, ...fields,
+    });
+    FinanceMockState.customers.push(
+      customer(101, { name: "مركز النور للاشعه", tax_id: "300-778-120" }),
+      customer(102, { name: "Al Nour Imaging", legal_name: "مركز النور" }),
+    );
+  };
+
+  const _can = (key) => typeof SessionInfo === "undefined" || SessionInfo.hasPermission(key);
+  const _require = (key) => {
+    if (!_can(key)) {
+      const e = new Error(`Permission denied: '${key}' required`);
+      e.status = 403;
+      throw e;
+    }
+  };
+  const _request = (id) => {
+    const found = (FinanceMockState.billingRequests || []).find((r) => r.id === Number(id));
+    if (!found) throw new Error("Billing request not found");
+    return found;
+  };
+  const _customer = (id) => FinanceMockState.customers.find((c) => c.id === Number(id));
+  const _summary = (r) => ({
+    request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, payer_name: r.payer.name,
+    tax_number: r.payer.tax_number, asked_by: r.asked_by, asked_at: r.asked_at, amount_before_tax: r.amount,
+    currency: r.currency,
+  });
+  const _matched = (payerId) => {
+    const match = FinanceMockState.payerMatches[payerId];
+    return match ? { id: match.customer_id, name: _customer(match.customer_id).name } : null;
+  };
+
+  const _candidates = (payer, include) => {
+    const order = ["tax_number", "arabic_name", "name", "similar_name", null];
+    const tax = _letters(_fold(payer.tax_number));
+    const names = [payer.name, payer.name_ar, payer.legal_name].filter(Boolean)
+      .map((v) => ({ key: _nameKey(v), arabic: /[\u0600-\u06ff]/.test(v) })).filter((n) => n.key);
+    const found = [];
+    FinanceMockState.customers.forEach((c) => {
+      const theirs = [_nameKey(c.name), _nameKey(c.legal_name)].filter(Boolean);
+      const same = names.filter((n) => theirs.includes(n.key));
+      let reason;
+      if (tax && tax === _letters(_fold(c.tax_id))) reason = "tax_number";
+      else if (same.length) reason = same.some((n) => n.arabic) ? "arabic_name" : "name";
+      else if (names.some((n) => theirs.some((t) => _similar(n.key, t)))) reason = "similar_name";
+      else if (c.id === include) reason = null;
+      else return;
+      const issued = (FinanceMockState.invoices || []).filter((i) => i.customer_id === c.id && !["draft", "void"].includes(i.status));
+      found.push({ id: c.id, name: c.name, legal_name: c.legal_name, tax_id: c.tax_id, is_active: c.is_active !== false, invoice_count: issued.length, reason });
+    });
+    return found.sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason));
+  };
+
+  const _draft = (r, customer) => {
+    const id = Math.max(0, ...FinanceMockState.invoices.map((i) => i.id)) + 1;
+    const issued = new Date().toISOString().slice(0, 10);
+    const amount = Number(r.amount);
+    const tax = r.currency === "EGP" ? Math.round(amount * 14) / 100 : 0;
+    const invoice = {
+      id, customer_id: customer.id, customer_name: customer.name, invoice_number: `DRAFT-${r.id}`,
+      issue_date: issued, due_date: issued, status: "draft", currency: r.currency, subtotal: amount, vat_rate: tax ? 14 : 0,
+      tax_amount: tax, total: amount + tax, amount_paid: 0, balance: amount + tax, withholding_tax_rate: 0,
+      lines: [{ id, invoice_id: id, description: `Support, ${r.client_name}`, quantity: 1, unit_price: amount, line_total: amount }],
+    };
+    FinanceMockState.invoices.push(invoice);
+    r.state = "drafted";
+    return invoice.invoice_number;
+  };
+
+  const FinanceBillingApi = {
+    async getWaitingPayers() {
+      if (_isMock()) {
+        _seed();
+        return FinanceMockState.billingRequests.filter((r) => r.state === "waiting_payer")
+          .map((r) => ({ ..._summary(r), matched_customer: _matched(r.payer.id) }));
+      }
+      return apiRequest("GET", "/api/finance/billing/waiting");
+    },
+    async getPayerMatches() {
+      if (_isMock()) {
+        _seed();
+        return Object.entries(FinanceMockState.payerMatches).map(([payerId, match]) => {
+          const r = [...FinanceMockState.billingRequests].reverse().find((x) => x.payer.id === payerId);
+          return { request_id: r.id, payer_name: r.payer.name, tax_number: r.payer.tax_number, customer_id: match.customer_id,
+            customer_name: _customer(match.customer_id).name, matched_by: match.matched_by, matched_at: match.matched_at };
+        });
+      }
+      return apiRequest("GET", "/api/finance/billing/matches");
+    },
+    async getRequestPayer(requestId) {
+      if (_isMock()) {
+        _seed();
+        const r = _request(requestId);
+        const match = FinanceMockState.payerMatches[r.payer.id];
+        return {
+          ..._summary(r), payer: { ...r.payer },
+          match: match ? { customer_id: match.customer_id, customer_name: _customer(match.customer_id).name } : null,
+          candidates: _candidates(r.payer, match ? match.customer_id : null),
+        };
+      }
+      return apiRequest("GET", `/api/finance/billing/requests/${requestId}/payer`);
+    },
+    async matchPayer(requestId, body) {
+      if (_isMock()) {
+        _seed();
+        _require("finance.customer.write");
+        const r = _request(requestId);
+        const match = FinanceMockState.payerMatches[r.payer.id];
+        const current = match ? match.customer_id : null;
+        const repeat = current !== null && current === body.customer_id;
+        if (!repeat && current !== (body.expected_customer_id ?? null)) {
+          const e = new Error(match ? `This payer is already matched to '${_customer(current).name}'.` : "The match of this payer changed. Open it again.");
+          e.status = 409;
+          e.detail = { code: "payer_already_matched", message: e.message };
+          throw e;
+        }
+        let customer;
+        if (body.new_customer) {
+          const name = String(body.new_customer.name || "").trim();
+          if (!name) throw new Error("Enter the customer's name.");
+          if (FinanceMockState.customers.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+            throw new Error(`A customer with name '${name}' already exists`);
+          }
+          customer = { ...body.new_customer, name, id: Math.max(...FinanceMockState.customers.map((c) => c.id)) + 1, is_active: true };
+          FinanceMockState.customers.push(customer);
+        } else {
+          customer = _customer(body.customer_id);
+          if (!customer) throw new Error("Customer not found");
+          if (customer.is_active === false && !repeat) throw new Error(`Customer '${customer.name}' is inactive. Activate it first.`);
+        }
+        FinanceMockState.payerMatches[r.payer.id] = { customer_id: customer.id, matched_by: "Sami Fathy", matched_at: new Date().toISOString() };
+        const drafted = FinanceMockState.billingRequests
+          .filter((x) => x.payer.id === r.payer.id && x.state === "waiting_payer").map((x) => _draft(x, customer));
+        return { customer_id: customer.id, customer_name: customer.name, drafted, failed: 0 };
+      }
+      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/match`, body);
+    },
+  };
+
+  root.FinanceBillingApi = FinanceBillingApi;
+  if (!root.FinanceApi) root.FinanceApi = {};
+  Object.assign(root.FinanceApi, FinanceBillingApi);
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = FinanceBillingApi;
+  }
+})(typeof window !== "undefined" ? window : globalThis);

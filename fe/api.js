@@ -42,6 +42,8 @@ const SessionInfo = {
   },
   isKnown() { return this._portal !== null; },
   canSignOutEverywhere() { return this._signOutEverywhere; },
+  // The server offers that only while the platform link is on: screens of Contracts show on the same sign (BIL-7).
+  isPlatformLinked() { return this._signOutEverywhere; },
 };
 
 let _sessionExpiredHandled = false;

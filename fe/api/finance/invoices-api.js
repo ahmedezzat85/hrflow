@@ -471,14 +471,9 @@
   },
   async checkDuplicateCustomers(payload) {
     if (_isMock()) {
-      const cleanStr = (v) => {
-        if (!v) return "";
-        let s = String(v).toLowerCase().trim();
-        const sfxs = [/\binc\b/g, /\bllc\b/g, /\bcorp\b/g, /\bcorporation\b/g, /\bltd\b/g, /\blimited\b/g, /\bco\b/g, /\bpartners\b/g];
-        sfxs.forEach((rx) => { s = s.replace(rx, ""); });
-        return s.replace(/[^a-z0-9]/g, "");
-      };
-      const cleanTax = (v) => (!v ? "" : String(v).toLowerCase().replace(/[^a-z0-9]/g, ""));
+      // Arabic names and spelling variants count as the same, as on the server (billing-api.js)
+      const cleanStr = (v) => root.FinanceNameKey(v);
+      const cleanTax = (v) => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
       const normName = cleanStr(payload.name);
       const normLegal = cleanStr(payload.legal_name);
       const normTax = cleanTax(payload.tax_id);
