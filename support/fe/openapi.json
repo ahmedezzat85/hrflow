@@ -725,6 +725,32 @@
         "title": "ClientSearchAnswer",
         "type": "object"
       },
+      "Confirmed": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          }
+        },
+        "required": [
+          "by",
+          "at"
+        ],
+        "title": "Confirmed",
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "email": {
@@ -903,6 +929,42 @@
           "rows"
         ],
         "title": "ContractList",
+        "type": "object"
+      },
+      "ContractPolicy": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Policy"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "policy_id": {
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "policy_id",
+          "name",
+          "archived",
+          "choices"
+        ],
+        "title": "ContractPolicy",
         "type": "object"
       },
       "CoveredProducts": {
@@ -1827,6 +1889,97 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Hours": {
+        "properties": {
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "day_end": {
+            "format": "time",
+            "title": "Day End",
+            "type": "string"
+          },
+          "day_start": {
+            "format": "time",
+            "title": "Day Start",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "working_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Working Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "working_days",
+          "day_start",
+          "day_end",
+          "time_zone",
+          "confirmed"
+        ],
+        "title": "Hours",
+        "type": "object"
+      },
+      "HoursChange": {
+        "properties": {
+          "day_end": {
+            "format": "time",
+            "title": "Day End",
+            "type": "string"
+          },
+          "day_start": {
+            "format": "time",
+            "title": "Day Start",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "working_days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "title": "Working Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "working_days",
+          "day_start",
+          "day_end"
+        ],
+        "title": "HoursChange",
+        "type": "object"
+      },
       "ImportAnswer": {
         "properties": {
           "already_here": {
@@ -2641,6 +2794,36 @@
         "title": "NewLine",
         "type": "object"
       },
+      "NewPolicy": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/Targets"
+          }
+        },
+        "required": [
+          "reason",
+          "name",
+          "targets",
+          "id"
+        ],
+        "title": "NewPolicy",
+        "type": "object"
+      },
       "NewSite": {
         "properties": {
           "address": {
@@ -2752,6 +2935,112 @@
           "people"
         ],
         "title": "OwnerChoices",
+        "type": "object"
+      },
+      "Policy": {
+        "properties": {
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/Targets"
+          },
+          "used_by": {
+            "title": "Used By",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "is_default",
+          "confirmed",
+          "used_by",
+          "targets"
+        ],
+        "title": "Policy",
+        "type": "object"
+      },
+      "PolicyChange": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/Targets"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "name",
+          "targets"
+        ],
+        "title": "PolicyChange",
+        "type": "object"
+      },
+      "PolicyChoice": {
+        "properties": {
+          "policy_id": {
+            "pattern": "^[0-9A-Za-z-]{1,36}$",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "policy_id"
+        ],
+        "title": "PolicyChoice",
         "type": "object"
       },
       "PreviewAnswer": {
@@ -3344,6 +3633,27 @@
         "title": "Row",
         "type": "object"
       },
+      "Seen": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "Seen",
+        "type": "object"
+      },
       "SeenCover": {
         "properties": {
           "entitlement_id": {
@@ -3599,6 +3909,58 @@
         "title": "SiteChange",
         "type": "object"
       },
+      "Sla": {
+        "properties": {
+          "archived_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Archived Names",
+            "type": "array"
+          },
+          "hours": {
+            "$ref": "#/components/schemas/Hours"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/Policy"
+            },
+            "title": "Policies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "policies",
+          "archived_names",
+          "hours"
+        ],
+        "title": "Sla",
+        "type": "object"
+      },
+      "SlaRefused": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "SlaRefused",
+        "type": "object"
+      },
       "Standing": {
         "properties": {
           "days": {
@@ -3646,6 +4008,48 @@
           "days"
         ],
         "title": "Standing",
+        "type": "object"
+      },
+      "Target": {
+        "properties": {
+          "first_reply_minutes": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "First Reply Minutes",
+            "type": "integer"
+          },
+          "solution_minutes": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Solution Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_reply_minutes",
+          "solution_minutes"
+        ],
+        "title": "Target",
+        "type": "object"
+      },
+      "Targets": {
+        "properties": {
+          "critical": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "high": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "normal": {
+            "$ref": "#/components/schemas/Target"
+          }
+        },
+        "required": [
+          "critical",
+          "high",
+          "normal"
+        ],
+        "title": "Targets",
         "type": "object"
       },
       "TimeZone": {
@@ -4618,6 +5022,102 @@
           }
         },
         "summary": "Keep Waiting"
+      }
+    },
+    "/api/agreements/{agreement_id}/sla": {
+      "get": {
+        "operationId": "read_contract_policy_api_agreements__agreement_id__sla_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Contract Policy"
+      },
+      "put": {
+        "operationId": "choose_contract_policy_api_agreements__agreement_id__sla_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Choose Contract Policy"
       }
     },
     "/api/clients": {
@@ -6270,6 +6770,346 @@
           }
         },
         "summary": "Sign Out Everywhere"
+      }
+    },
+    "/api/sla": {
+      "get": {
+        "operationId": "read_sla_api_sla_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Sla"
+      }
+    },
+    "/api/sla/hours": {
+      "put": {
+        "operationId": "change_hours_api_sla_hours_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoursChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Change Hours"
+      }
+    },
+    "/api/sla/hours/confirm": {
+      "post": {
+        "operationId": "confirm_hours_api_sla_hours_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Seen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Confirm Hours"
+      }
+    },
+    "/api/sla/policies": {
+      "post": {
+        "description": "The same id again, with the same contents, saves nothing more.",
+        "operationId": "add_policy_api_sla_policies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Add Policy"
+      }
+    },
+    "/api/sla/policies/{policy_id}": {
+      "put": {
+        "operationId": "change_policy_api_sla_policies__policy_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Change Policy"
+      }
+    },
+    "/api/sla/policies/{policy_id}/archive": {
+      "post": {
+        "operationId": "archive_policy_api_sla_policies__policy_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Seen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Archive Policy"
+      }
+    },
+    "/api/sla/policies/{policy_id}/confirm": {
+      "post": {
+        "operationId": "confirm_policy_api_sla_policies__policy_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Seen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sla"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlaRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Confirm Policy"
       }
     },
     "/api/time-zones": {
