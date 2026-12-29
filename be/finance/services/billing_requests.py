@@ -21,7 +21,7 @@ from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import SalesInvoiceCreate, SalesInvoiceLineCreate
 from finance.services.invoices_service import InvoicesService
 from models_db import UserDB
-from platform_link import save_notes
+from platform_link import billing_changes, save_notes
 from platform_link.models import PlatformRecordVersion
 
 ACTOR = "Contracts"  # who the draft was entered by
@@ -164,11 +164,17 @@ def send_state(session: Session, row: BillingRequestDB, *, changed: bool) -> Non
     from platform_link.link import send
 
     if changed:
-        row.version = (row.version or 0) + 1
+        session.flush()
+        # Read under the row's lock: two saves at once must never send two states under one version.
+        held = (session.query(BillingRequestDB.version).filter(BillingRequestDB.id == row.id)
+                .with_for_update().scalar())
+        row.version = (held or 0) + 1
         session.flush()
     try:
+        payload = state_payload(session, row)
         send(session, type="billing.state", schema_version=1, record_id=row.request_id, record_version=row.version,
-             payload=state_payload(session, row))
+             payload=payload)
+        save_notes.note(session, billing_changes.SENT_KIND, row.id, payload)  # not sent again at the commit
     except (ValueError, TypeError) as error:  # a ContractError is a ValueError
         log.error("billing state of request #%s not sent: %s %s", row.id, type(error).__name__,
                   getattr(error, "field", ""))

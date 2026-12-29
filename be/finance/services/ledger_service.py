@@ -378,6 +378,7 @@ class LedgerService:
                     payment_type_id=data.get("payment_type_id"),
                     reference=data.get("reference", ""),
                 )
+                payment.created_by = user_email
                 data["source"] = "invoice_payment"
             except InvalidInvoiceTransition as e:
                 self.repo.db.rollback()

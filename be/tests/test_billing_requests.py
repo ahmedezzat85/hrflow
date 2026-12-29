@@ -194,9 +194,10 @@ def test_the_same_message_twice_and_a_repeat_after_a_void_change_nothing(make, a
     _receive(make, _again(message) | {"record_version": 3})
     assert _invoices_of(make, customer) == 1
     after, voided = _stored(make, message)
-    assert (after.state, after.version, voided.id, voided.status) == ("drafted", 1, invoice.id, "void")
+    # The void itself is sent (BIL-3a), under the next version; the repeat answers that same state.
+    assert (after.state, after.version, voided.id, voided.status) == ("drafted", 2, invoice.id, "void")
     version, state = _states(make, message)[-1]
-    assert version == 1 and state["invoice"]["status"] == "void" and state["invoice"]["open"] == "0.00"
+    assert version == 2 and state["invoice"]["status"] == "void" and state["invoice"]["open"] == "0.00"
 
 
 def test_an_unknown_or_archived_product_keeps_its_description(make):

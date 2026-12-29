@@ -465,6 +465,12 @@ class InvoicesRepository:
         """
         from finance.repositories.ledger_repository import LedgerRepository
 
+        # The invoice first (the same lock as a receipt, see SettlementService.settle_invoice), then its receipts are
+        # read again: the status below is derived from what is saved now, not from what was loaded before the wait.
+        self.db.flush()
+        (self.db.query(SalesInvoiceDB).filter(SalesInvoiceDB.id == invoice_id)
+         .with_for_update().populate_existing().first())
+        self.db.query(PaymentDB).filter(PaymentDB.related_invoice_id == invoice_id).populate_existing().all()
         # Locked and re-read until commit: a second reversal of the same receipt waits, then sees is_reversed
         payment = (
             self.db.query(PaymentDB)
