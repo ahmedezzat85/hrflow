@@ -39,11 +39,11 @@ function done(step: Step): void {
   policyNow.value = "";
   notice.value = step === "lost" ? null : step;
 }
-function chose(now: { name: string; version: number }): void {
-  notice.value = null;
+// The whole page is read again, with nothing to press until it is here: the new version must never sit on old terms,
+// which someone else may have changed (a price, then agreed without being seen).
+function chose(now: { name: string }): void {
+  void load();
   policyNow.value = now.name;
-  if (contract.value) contract.value = { ...contract.value, sla_policy_name: now.name, version: now.version };
-  void refresh(); // the history too
 }
 
 async function load(): Promise<void> {

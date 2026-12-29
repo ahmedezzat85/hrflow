@@ -96,3 +96,27 @@ test("without the right to manage SLA there is no change button", async ({ page 
   await open(page, [], [now], "officer");
   await expect(change(page)).toHaveCount(0);
 });
+
+test("a price changed by someone else is never agreed from the old page after choosing a policy", async ({ page }) => {
+  await open(page);
+  const priced = { ...contract, status: "proposed", total: "90000.00" };
+  let answer: "old" | "fails" | "new" = "old";
+  await page.route("**/api/agreements/*/page", (route) => answer === "fails" ? route.fulfill({ status: 500, json: {} })
+    : route.fulfill({ json: answer === "old" ? priced
+      : { ...priced, total: "120000.00", version: 4, sla_policy_name: "Priority" } }));
+  await page.reload();
+  const agree = page.getByRole("button", { name: "Mark as agreed" });
+  await expect(agree).toBeVisible();
+  await change(page).click();
+  await window_(page).getByRole("radio", { name: /Priority/ }).check();
+  await window_(page).getByLabel("Reason").fill("The client asked");
+  answer = "fails";
+  await save(page).click();
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  await expect(agree).toHaveCount(0);
+  answer = "new";
+  await again.click();
+  await expect(page.getByTestId("contract-page")).toContainText("120,000");
+  await expect(agree).toBeVisible();
+});
