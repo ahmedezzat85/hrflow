@@ -28,21 +28,39 @@ const PRODUCTS = [
   { id: "p2", name: "New Example", at_site: false, releases: [] },
 ];
 
+const entry = (id: string, kind: string, on: string, number: string | null, extra: Record<string, unknown> = {}) => ({
+  id, kind, on, number, from_number: null as string | null, note: null as string | null, by: "Omar Example",
+  corrected: false, of_settings: false, ...extra,
+});
+const HISTORY = {
+  today: "2026-12-29", id: "y1", product_name: LONG, name: null, number: "8.0", behind: true, current_number: "8.1",
+  release_state: "known_fault", fault: "Made-up fault after a restart", fixed_in: "8.1", no_longer_in_use_since: null,
+  entries: [
+    entry("e3", "upgrade", "2026-08-14", "8.0", { from_number: "7.5", note: "Planned upgrade" }),
+    entry("e2", "correction", "2026-05-10", "7.5", { from_number: "8.1", note: "The entry was wrong" }),
+    entry("e1", "first_installation", "2026-05-10", "8.1", { corrected: true }),
+  ],
+  releases: [{ id: "r2", number: "8.1", current: true, state: "normal" },
+    { id: "r1", number: "8.0", current: false, state: "known_fault" },
+    { id: "r0", number: "7.5", current: false, state: "unsupported" }],
+};
+
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 async function open(page: Page, role: RoleName = "agent", systems = [system("y1")], app = "desk") {
-  const state = { systems, products: PRODUCTS, status: 200, detail: "x", onSave: () => {}, saves: [] as { path: string; body: unknown }[] };
+  const state = { systems, products: PRODUCTS, history: structuredClone(HISTORY), status: 200, detail: "x", onSave: () => {}, saves: [] as { path: string; body: unknown }[] };
   const answer = () => ({ today: "2026-12-29", systems: state.systems, products: state.products });
   await answerCover(page);
   await page.route("**/api/session", (r) => json(r, sessionFor(role)));
   await page.route(`**/api/clients/${ID}**`, (r) => (r.request().method() === "GET" ? json(r, CLIENT) : r.fulfill({ status: 204 })));
   await page.route(/\/api\/desk\/(sites|systems)\//, (route) => {
     const request = route.request();
-    if (request.method() === "GET") return json(route, answer());
+    const history = /\/(history|records)$/.test(new URL(request.url()).pathname);
+    if (request.method() === "GET") return json(route, history ? state.history : answer());
     state.saves.push({ path: `${request.method()} ${new URL(request.url()).pathname}`, body: request.postDataJSON() });
     state.onSave();
-    return state.status === 200 ? json(route, answer())
+    return state.status === 200 ? json(route, history ? state.history : answer())
       : json(route, { detail: state.detail, saved_by: "Other Example", minutes_ago: 2 }, state.status);
   });
   await page.goto(`/${app}/clients/${ID}`);
@@ -73,7 +91,7 @@ for (const theme of THEMES) {
     await expect(card("Night shift")).toContainText("Made-up fault");
     await expect(card("Old box")).toContainText("Not recorded");
     await expect(card("Gone")).toContainText("No longer in use since 1 November 2026");
-    await expect(card("Gone").getByRole("button")).toHaveCount(0);
+    await expect(card("Gone").getByRole("button")).toHaveText(["History"]); // no "Edit"
     await expect(panel(page).getByTestId("versions-tile")).toContainText("1 behind");
     expect(await unreadable(page)).toEqual([]);
     await button(page, "Add a system").click();
@@ -213,4 +231,94 @@ test("on a phone nothing is wider than the screen", async ({ page }) => {
   expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await button(page, "Add a system").click();
   expect(await form(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+const history = (page: Page) => page.getByTestId("system-history");
+const record = (page: Page) => page.getByTestId("record-form");
+const openHistory = async (page: Page) => {
+  await openSite(page);
+  await button(page, `History of ${LONG}`).click();
+  await expect(history(page)).toContainText("Version history");
+};
+
+for (const theme of THEMES) {
+  test(`the history says what runs now, the fault and every record (${theme})`, async ({ page }) => {
+    await useTheme(page, theme);
+    await open(page);
+    await openHistory(page);
+    await expect(history(page).getByTestId("runs-now")).toContainText("8.0");
+    await expect(history(page).getByTestId("runs-now")).toContainText("8.1 is current");
+    await expect(history(page)).toContainText("8.0 has a known fault: Made-up fault after a restart 8.1 fixes it.");
+    await expect(history(page).locator("[data-entry='upgrade']")).toContainText("Upgrade 7.5 → 8.0");
+    await expect(history(page).locator("[data-entry='correction']")).toContainText("Correction 8.1 → 7.5");
+    await expect(history(page).locator("[data-entry='first_installation'] s")).toHaveText("8.1");
+    expect(await unreadable(page)).toEqual([]);
+    await button(page, "Record a change").click();
+    await expect(record(page)).toBeVisible();
+    expect(await unreadable(page)).toEqual([]);
+  });
+}
+
+test("recording an upgrade says what will run, and sends it once", async ({ page }) => {
+  const state = await open(page);
+  await openHistory(page);
+  await button(page, "Record a change").click();
+  await button(page, "Save record").click();
+  await expect(page.getByTestId("not-saved")).toContainText("Fill in the fields marked");
+  await record(page).locator('select[name="version"]').selectOption("r2");
+  await expect(record(page).getByTestId("after-saving")).toContainText("Runs now: 8.0. After saving: 8.1.");
+  await record(page).getByLabel("Date").fill("2026-01-01"); // before a later record: what runs now stays
+  await expect(record(page).getByTestId("after-saving")).toHaveCount(0);
+  await record(page).getByLabel("Date").fill("2026-12-27");
+  state.onSave = () => { state.history.number = "8.1"; state.history.behind = false; };
+  await button(page, "Save record").click();
+  await expect(record(page)).toBeHidden();
+  await expect(history(page).getByTestId("runs-now")).toContainText("Current");
+  expect(state.saves).toEqual([{ path: "POST /api/desk/systems/y1/records", body: {
+    id: expect.stringMatching(/^[0-9a-f-]{36}$/), kind: "upgrade", release_id: "r2", happened_on: "2026-12-27",
+    note: "", corrects_id: "" } }]);
+});
+
+test("a correction names the wrong record, needs a note and sends no date", async ({ page }) => {
+  const state = await open(page);
+  await openHistory(page);
+  await button(page, "Record a change").click();
+  await record(page).getByLabel("Correction").check();
+  await expect(record(page).getByLabel("Date")).toHaveCount(0);
+  await expect(record(page).locator('select[name="corrects"] option')).toHaveCount(3); // not the corrected one
+  await record(page).locator('select[name="corrects"]').selectOption("e3");
+  await record(page).locator('select[name="version"]').selectOption("r0");
+  await button(page, "Save record").click();
+  await expect(page.getByTestId("not-saved")).toContainText("A note is needed");
+  await record(page).getByLabel("Note").fill("Made-up reason");
+  state.status = 422;
+  state.detail = "not an entry to correct";
+  await button(page, "Save record").click();
+  await expect(page.getByTestId("not-saved")).toContainText("corrected meanwhile");
+  await expect(record(page).getByLabel("Note")).toHaveValue("Made-up reason");
+  expect(state.saves[0]).toMatchObject({ body: { kind: "correction", release_id: "r0", happened_on: null, corrects_id: "e3" } });
+});
+
+test("a settings change asks for no version; a viewer records nothing", async ({ page }) => {
+  await open(page);
+  await openHistory(page);
+  await button(page, "Record a change").click();
+  await record(page).getByLabel("Settings change").check();
+  await expect(record(page).locator('select[name="version"]')).toHaveCount(0);
+  await page.route("**/api/session", (r) => json(r, sessionFor("viewer")));
+  await page.reload();
+  await openHistory(page);
+  await expect(button(page, "Record a change")).toHaveCount(0);
+});
+
+test("back returns to the list and its History button; on a phone nothing is wider than the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page);
+  await openHistory(page);
+  expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await button(page, "Record a change").click();
+  expect(await record(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await button(page, "‹ Systems").click();
+  await expect(button(page, `History of ${LONG}`)).toBeFocused();
 });

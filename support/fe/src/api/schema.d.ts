@@ -1118,6 +1118,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/systems/{system_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read History */
+        get: operations["read_history_api_desk_systems__system_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/systems/{system_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Record
+         * @description The same id again answers with the record already added. There is no way to change or remove one.
+         */
+        post: operations["add_record_api_desk_systems__system_id__records_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/systems/{system_id}/retire": {
         parameters: {
             query?: never;
@@ -2591,6 +2628,30 @@ export interface components {
             /** Starts On */
             starts_on: string | null;
         };
+        /** Entry */
+        Entry: {
+            /** By */
+            by: string | null;
+            /** Corrected */
+            corrected: boolean;
+            /** From Number */
+            from_number: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: string | null;
+            /** Of Settings */
+            of_settings: boolean;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
         /**
          * FirstContact
          * @description The whole of both fields, not only what changed.
@@ -3321,6 +3382,36 @@ export interface components {
             reason: string;
             targets: components["schemas"]["Targets"];
         };
+        /** NewRecord */
+        NewRecord: {
+            /**
+             * Corrects Id
+             * @default
+             */
+            corrects_id: string;
+            /** Happened On */
+            happened_on?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first_installation" | "upgrade" | "downgrade" | "found_on_inspection" | "settings_change" | "correction";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Release Id
+             * @default
+             */
+            release_id: string;
+        };
         /** NewRelease */
         NewRelease: {
             /**
@@ -3698,16 +3789,22 @@ export interface components {
         };
         /** ProductVersions */
         ProductVersions: {
+            /** Behind Sites */
+            behind_sites: number;
             /** Can Add */
             can_add: boolean;
             /** Code */
             code: string;
             /** Id */
             id: string;
+            /** Installed Sites */
+            installed_sites: number;
             /** Name */
             name: string;
             /** Releases */
             releases: components["schemas"]["ReleasedVersion"][];
+            /** Unrecorded Sites */
+            unrecorded_sites: number;
         };
         /** Refuse */
         Refuse: {
@@ -3818,6 +3915,8 @@ export interface components {
              * Format: date
              */
             released_on: string;
+            /** Sites */
+            sites: number;
             /**
              * State
              * @enum {string}
@@ -4190,6 +4289,41 @@ export interface components {
             /** Starts On */
             starts_on: string | null;
         };
+        /**
+         * SystemHistory
+         * @description One system: what it runs now and every record, newest first.
+         */
+        SystemHistory: {
+            /** Behind */
+            behind: boolean | null;
+            /** Current Number */
+            current_number: string | null;
+            /** Entries */
+            entries: components["schemas"]["Entry"][];
+            /** Fault */
+            fault: string | null;
+            /** Fixed In */
+            fixed_in: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** No Longer In Use Since */
+            no_longer_in_use_since: string | null;
+            /** Number */
+            number: string | null;
+            /** Product Name */
+            product_name: string;
+            /** Release State */
+            release_state: ("normal" | "known_fault" | "unsupported") | null;
+            /** Releases */
+            releases: components["schemas"]["VersionChoice"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
         /** SystemName */
         SystemName: {
             /**
@@ -4277,6 +4411,11 @@ export interface components {
             id: string;
             /** Number */
             number: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "normal" | "known_fault" | "unsupported";
         };
         /** VersionProduct */
         VersionProduct: {
@@ -6920,6 +7059,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_history_api_desk_systems__system_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_record_api_desk_systems__system_id__records_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecord"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHistory"];
                 };
             };
             /** @description Validation Error */

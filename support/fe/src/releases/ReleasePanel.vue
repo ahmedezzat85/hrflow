@@ -29,6 +29,16 @@ let asked = 0;
 
 const mayKeep = computed(() => session.person?.permissions.has("desk.release.manage") ?? false);
 
+const sites = (count: number) => (count === 1 ? t("versions.oneSite") : t("versions.manySites", { count: String(count) }));
+const installed = computed(() => {
+  const now = versions.value;
+  if (!now?.installed_sites) return "";
+  return [
+    t("versions.installedAt", { sites: sites(now.installed_sites) }),
+    now.behind_sites ? t("versions.behindSites", { count: String(now.behind_sites) }) : "",
+    now.unrecorded_sites ? t("versions.unrecorded", { sites: sites(now.unrecorded_sites) }) : "",
+  ].filter(Boolean).join(" · ");
+});
 const fixOf = (release: Release) => versions.value?.releases.find((one) => one.id === release.fixed_in_id)?.number;
 function detail(release: Release): string {
   const fix = fixOf(release);
@@ -94,12 +104,21 @@ defineExpose({ open });
         >
           <AppIcon name="box" />
         </span>
-        <h2
-          :id="`${id}-title`"
-          class="dialog-title min-w-0 grow wrap-anywhere"
-        >
-          <bdi>{{ name }}</bdi>
-        </h2>
+        <div class="min-w-0 grow wrap-anywhere">
+          <h2
+            :id="`${id}-title`"
+            class="dialog-title"
+          >
+            <bdi>{{ name }}</bdi>
+          </h2>
+          <p
+            v-if="installed"
+            class="text-sm text-ink-muted"
+            data-testid="installed"
+          >
+            {{ installed }}
+          </p>
+        </div>
         <button
           type="button"
           class="btn-icon"
@@ -177,6 +196,10 @@ defineExpose({ open });
                     <bdi>{{ release.note }}</bdi>
                   </p>
                 </div>
+                <span
+                  v-if="release.sites"
+                  class="text-sm whitespace-nowrap text-ink-muted"
+                >{{ sites(release.sites) }}</span>
                 <SaveButton
                   v-if="mayKeep"
                   row

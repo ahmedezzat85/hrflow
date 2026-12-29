@@ -1,8 +1,7 @@
 """The systems installed at a site (SYS-2a): adding, naming and taking one out of use, and what each one is at.
 
 - A system belongs to the client's product line; its site and client are read from that line.
-- **The version is never typed or stored.** It is the release of the newest history record by the day it happened, then
-  by when it was recorded. A change of settings says nothing about the version.
+- **The version is never typed or stored.** It is worked out from the history (app/desk/history.py).
 - Every writer locks the client first (as writers of its product lines do) and reads after that.
 """
 import datetime as dt
@@ -13,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import releases
+from app.desk import history, releases
 from app.desk.models import ProductRelease, SiteSystem, VersionRecord
 
 FIRST_INSTALLATION = "first_installation"
@@ -81,12 +80,7 @@ def records_of(db: Session, system_ids: Collection[str]) -> dict[str, list[Versi
     return history
 
 
-def version_of(records: list[VersionRecord]) -> str | None:
-    """The release the system is on; `records` oldest first."""
-    return next((r.release_id for r in reversed(records) if r.release_id is not None), None)
-
-
-def _lock_client(db: Session, client_id: str) -> None:
+def lock_client(db: Session, client_id: str) -> None:
     try:
         clients.lock_client(db, client_id)
     except clients.RecordChanged:
@@ -98,7 +92,7 @@ def add(db: Session, site_id: str, system_id: str, person_id: str, *, product_id
     """The same id and values again change nothing. A product new to the client is added to its products, in the same
     transaction and without cover. An empty installation date of the product line takes the one typed here."""
     at = site(db, site_id)
-    _lock_client(db, at.client_id)
+    lock_client(db, at.client_id)
     at = site(db, site_id)  # read again: joined or archived while this waited
     name = name.strip() or None
     already = db.get(SiteSystem, system_id)
@@ -136,7 +130,7 @@ def _same(db: Session, system: SiteSystem, at: clients.SiteAt, product_id: str, 
     if system.client_product_id not in clients.line_ids_counting_at(db, [at.id]):
         raise Unknown
     records = records_of(db, [system.id]).get(system.id, [])
-    first = records[0] if records else None
+    first = min(records, key=lambda r: r.recorded_at, default=None)  # what adding it wrote
     if (line.product_id, system.name, first.release_id if first else "") != (product_id, name, release_id) or (
             first is not None and installed_on != (first.happened_on if first.kind == FIRST_INSTALLATION else None)):
         raise Refused(ALREADY_ADDED)
@@ -148,7 +142,7 @@ def _seen(db: Session, system_id: str, version: int) -> tuple[SiteSystem, client
     if line_id is None:
         raise Unknown
     line = clients.cover_lines(db, [line_id])[line_id]
-    _lock_client(db, line.client_id)
+    lock_client(db, line.client_id)
     system = db.scalar(select(SiteSystem).where(SiteSystem.id == system_id).with_for_update()
                        .execution_options(populate_existing=True))
     line = clients.cover_lines(db, [system.client_product_id])[system.client_product_id]

@@ -3012,6 +3012,88 @@
         "title": "EndableLine",
         "type": "object"
       },
+      "Entry": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "corrected": {
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "from_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "of_settings": {
+            "title": "Of Settings",
+            "type": "boolean"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "on",
+          "number",
+          "from_number",
+          "note",
+          "by",
+          "corrected",
+          "of_settings"
+        ],
+        "title": "Entry",
+        "type": "object"
+      },
       "FirstContact": {
         "description": "The whole of both fields, not only what changed.",
         "properties": {
@@ -4919,6 +5001,63 @@
         "title": "NewPolicy",
         "type": "object"
       },
+      "NewRecord": {
+        "properties": {
+          "corrects_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Corrects Id",
+            "type": "string"
+          },
+          "happened_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "first_installation",
+              "upgrade",
+              "downgrade",
+              "found_on_inspection",
+              "settings_change",
+              "correction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "release_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Release Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "NewRecord",
+        "type": "object"
+      },
       "NewRelease": {
         "properties": {
           "id": {
@@ -5997,6 +6136,10 @@
       },
       "ProductVersions": {
         "properties": {
+          "behind_sites": {
+            "title": "Behind Sites",
+            "type": "integer"
+          },
           "can_add": {
             "title": "Can Add",
             "type": "boolean"
@@ -6009,6 +6152,10 @@
             "title": "Id",
             "type": "string"
           },
+          "installed_sites": {
+            "title": "Installed Sites",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6019,6 +6166,10 @@
             },
             "title": "Releases",
             "type": "array"
+          },
+          "unrecorded_sites": {
+            "title": "Unrecorded Sites",
+            "type": "integer"
           }
         },
         "required": [
@@ -6026,7 +6177,10 @@
           "name",
           "code",
           "can_add",
-          "releases"
+          "releases",
+          "installed_sites",
+          "behind_sites",
+          "unrecorded_sites"
         ],
         "title": "ProductVersions",
         "type": "object"
@@ -6313,6 +6467,10 @@
             "title": "Released On",
             "type": "string"
           },
+          "sites": {
+            "title": "Sites",
+            "type": "integer"
+          },
           "state": {
             "enum": [
               "normal",
@@ -6336,6 +6494,7 @@
           "fault",
           "fixed_in_id",
           "current",
+          "sites",
           "version"
         ],
         "title": "ReleasedVersion",
@@ -7600,6 +7759,149 @@
         "title": "SystemCover",
         "type": "object"
       },
+      "SystemHistory": {
+        "description": "One system: what it runs now and every record, newest first.",
+        "properties": {
+          "behind": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behind"
+          },
+          "current_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Number"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "fault": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault"
+          },
+          "fixed_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed In"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "no_longer_in_use_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Longer In Use Since"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "release_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "known_fault",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release State"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/VersionChoice"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "id",
+          "product_name",
+          "name",
+          "number",
+          "behind",
+          "current_number",
+          "release_state",
+          "fault",
+          "fixed_in",
+          "no_longer_in_use_since",
+          "entries",
+          "releases"
+        ],
+        "title": "SystemHistory",
+        "type": "object"
+      },
       "SystemName": {
         "properties": {
           "name": {
@@ -7813,12 +8115,22 @@
           "number": {
             "title": "Number",
             "type": "string"
+          },
+          "state": {
+            "enum": [
+              "normal",
+              "known_fault",
+              "unsupported"
+            ],
+            "title": "State",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "number",
-          "current"
+          "current",
+          "state"
         ],
         "title": "VersionChoice",
         "type": "object"
@@ -11497,6 +11809,95 @@
           }
         },
         "summary": "Rename System"
+      }
+    },
+    "/api/desk/systems/{system_id}/history": {
+      "get": {
+        "operationId": "read_history_api_desk_systems__system_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read History"
+      }
+    },
+    "/api/desk/systems/{system_id}/records": {
+      "post": {
+        "description": "The same id again answers with the record already added. There is no way to change or remove one.",
+        "operationId": "add_record_api_desk_systems__system_id__records_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecord"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Record"
       }
     },
     "/api/desk/systems/{system_id}/retire": {

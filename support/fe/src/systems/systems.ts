@@ -12,3 +12,7 @@ export interface SiteOf {
   city: string | null | undefined;
   archived: boolean; // the client
 }
+
+export type SystemHistory = components["schemas"]["SystemHistory"];
+export type Entry = components["schemas"]["Entry"];
+export type Kind = components["schemas"]["NewRecord"]["kind"];

@@ -16,6 +16,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import AddSystemForm from "./AddSystemForm.vue";
 import EditSystemForm from "./EditSystemForm.vue";
+import HistoryView from "./HistoryView.vue";
 import type { SiteOf, SiteSystems, System } from "./systems";
 
 // `changed`: a system was saved; the client may have a new product.
@@ -27,6 +28,7 @@ const router = useRouter();
 const dialog = ref<HTMLDialogElement | null>(null);
 const site = ref<SiteOf | null>(null);
 const data = ref<SiteSystems | null>(null);
+const historyOf = ref(""); // the system whose history is shown in place of the list
 const failed = ref(false);
 const adding = ref<InstanceType<typeof AddSystemForm> | null>(null);
 const editing = ref<InstanceType<typeof EditSystemForm> | null>(null);
@@ -69,6 +71,7 @@ async function read(blank: boolean): Promise<void> {
 
 function open(of: SiteOf): void {
   site.value = of;
+  historyOf.value = "";
   dialog.value?.showModal();
   void read(true);
 }
@@ -80,9 +83,22 @@ async function retired(siteId: string, now: SiteSystems): Promise<void> {
   document.getElementById(`${id}-add`)?.focus();
 }
 
-function changed(siteId: string, now: SiteSystems): void {
+/** Back to the list, where the focus returns to the system's "History". */
+async function back(): Promise<void> {
+  const from = historyOf.value;
+  historyOf.value = "";
+  await nextTick();
+  document.getElementById(`${id}-${from}-history`)?.focus();
+}
+
+/** `now`: the site as stored; without it the list is read again. */
+function changed(siteId: string, now?: SiteSystems): void {
   emit("changed");
   if (siteId !== site.value?.id) return;
+  if (!now) {
+    void read(false);
+    return;
+  }
   asked++;
   data.value = now;
 }
@@ -134,8 +150,16 @@ defineExpose({ open });
       </div>
 
       <div class="dialog-body min-h-0 grow overflow-y-auto">
+        <HistoryView
+          v-if="historyOf"
+          :system-id="historyOf"
+          :site="site"
+          :may-write="mayWrite"
+          @back="back"
+          @changed="changed(site!.id)"
+        />
         <ErrorState
-          v-if="failed"
+          v-else-if="failed"
           @retry="read(true)"
         />
         <LoadingState v-else-if="!data" />
@@ -248,10 +272,18 @@ defineExpose({ open });
               </div>
               <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
                 <span>{{ lastLine(system) }}</span>
+                <button
+                  :id="`${id}-${system.id}-history`"
+                  type="button"
+                  class="link ml-auto"
+                  :aria-label="t('history.openLabel', { name: system.name ?? system.product_name })"
+                  @click="historyOf = system.id"
+                >
+                  {{ t("history.open") }}
+                </button>
                 <SaveButton
                   v-if="mayWrite && !system.no_longer_in_use_since"
                   link
-                  class="ml-auto"
                   :aria-label="t('systems.editLabel', { name: system.name ?? system.product_name })"
                   :aria-describedby="`${id}-${system.id}-version`"
                   @click="site && editing?.open(site, system)"

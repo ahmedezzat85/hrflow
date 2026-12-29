@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import releases
+from app.desk import installed, releases
 from app.desk.models import ProductRelease
 from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_other
 from app.service.sign_in import SignedIn, require_any, require_permission
@@ -40,6 +40,7 @@ class ReleasedVersion(BaseModel):
     fault: str | None
     fixed_in_id: str | None
     current: bool
+    sites: int  # with a system in use on this version
     version: int
 
 
@@ -49,6 +50,9 @@ class ProductVersions(BaseModel):
     code: str
     can_add: bool  # supported and not archived
     releases: list[ReleasedVersion]  # highest number first
+    installed_sites: int  # with a system of the product in use
+    behind_sites: int
+    unrecorded_sites: int  # with a system whose version is not recorded
 
 
 class ReleaseFields(Storable):
@@ -72,10 +76,19 @@ class ReleaseChange(ReleaseFields, SeenVersion):
 def _versions(db: Session, product_id: str) -> ProductVersions:
     found = releases.product(db, product_id)
     rows = releases.releases_of(db, product_id)
+    here = [one for one in installed.in_use(db) if one.line.product_id == product_id]
+
+    def sites(match) -> int:
+        return len({one.line.counts_at for one in here if match(one.release_id)})
+
     return ProductVersions(id=found.id, name=found.name, code=found.code, can_add=releases.can_add(found),
+                           installed_sites=sites(lambda _: True),
+                           behind_sites=sites(lambda release: release is not None and release != rows[0].id),
+                           unrecorded_sites=sites(lambda release: release is None),
                            releases=[ReleasedVersion(id=r.id, number=r.number, released_on=r.released_on, note=r.note,
                                              state=r.state, fault=r.fault, fixed_in_id=r.fixed_in_id,
-                                             current=place == 0, version=r.version)
+                                             current=place == 0, sites=sites(lambda release, r=r: release == r.id),
+                                             version=r.version)
                                      for place, r in enumerate(rows)])
 
 
