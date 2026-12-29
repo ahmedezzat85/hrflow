@@ -8443,6 +8443,18 @@ async getEntityActivity(entityType, entityId) {
           adjustments: [],
         };
 
+        // Pending bonuses of the period come back on every new preview until a run adopts them.
+        prevObj.base_total_net = totalNet;
+        const hasRun = (FinanceMockState.payrollRuns || []).some(r => r.period_label === periodLabel && r.status !== "cancelled");
+        const onPeriod = new Set(recipients.map(r => r.employee_id));
+        const pending = hasRun ? [] : (FinanceMockState.payrollPendingAdjustments || [])
+          .filter(a => a.effective_period === periodLabel && onPeriod.has(a.employee_id));
+        if (pending.length) {
+          prevObj.adjustments = pending.map(a => ({ ...a, preview_id: previewId }));
+          prevObj.preview_version = 2;
+          this._recalculateMockPreview(prevObj);
+        }
+
         FinanceMockState.previews = FinanceMockState.previews || {};
         FinanceMockState.previews[previewId] = prevObj;
         return prevObj;
@@ -8500,6 +8512,7 @@ async getEntityActivity(entityType, entityId) {
         };
         p.adjustments = p.adjustments || [];
         p.adjustments.push(adj);
+        (FinanceMockState.payrollPendingAdjustments || (FinanceMockState.payrollPendingAdjustments = [])).push({ ...adj });
         p.preview_version = (p.preview_version || 1) + 1;
         this._recalculateMockPreview(p);
         return adj;
@@ -8556,6 +8569,8 @@ async getEntityActivity(entityType, entityId) {
         if (payload.description !== undefined) adj.description = payload.description;
         if (payload.external_reference !== undefined) adj.external_reference = payload.external_reference;
         adj.updated_at = new Date().toISOString();
+        const stored = (FinanceMockState.payrollPendingAdjustments || []).find(a => a.id === adjustmentId);
+        if (stored) Object.assign(stored, adj);
         p.preview_version = (p.preview_version || 1) + 1;
         this._recalculateMockPreview(p);
         return adj;
@@ -8568,6 +8583,7 @@ async getEntityActivity(entityType, entityId) {
         const p = (FinanceMockState.previews || {})[previewId];
         if (!p) throw new Error(`Preview '${previewId}' not found`);
         p.adjustments = (p.adjustments || []).filter(a => a.id !== adjustmentId);
+        FinanceMockState.payrollPendingAdjustments = (FinanceMockState.payrollPendingAdjustments || []).filter(a => a.id !== adjustmentId);
         p.preview_version = (p.preview_version || 1) + 1;
         this._recalculateMockPreview(p);
         return { success: true, deleted_id: adjustmentId };
@@ -8582,7 +8598,7 @@ async getEntityActivity(entityType, entityId) {
         r.adjustments = empAdjs;
         r.int_adjustments_total = round(empAdjs.filter(a => a.payment_source === "INT").reduce((sum, a) => sum + a.amount, 0));
         r.ext_adjustments_total = round(empAdjs.filter(a => a.payment_source === "EXT").reduce((sum, a) => sum + a.amount, 0));
-        r.final_int_amount = round(r.base_int_amount + r.int_adjustments_total);
+        r.final_int_amount = round(r.base_int_amount - (r.int_deductions_total || 0) + r.int_adjustments_total);
         r.final_ext_amount = round(r.base_ext_amount + r.ext_adjustments_total);
         r.final_payment_amount = round(r.final_int_amount + r.final_ext_amount);
       });
@@ -8591,12 +8607,18 @@ async getEntityActivity(entityType, entityId) {
       p.total_additions = round(p.total_commissions + p.total_bonuses);
       p.final_int_total = round((p.recipients || []).reduce((sum, r) => sum + r.final_int_amount, 0));
       p.final_ext_total = round((p.recipients || []).reduce((sum, r) => sum + r.final_ext_amount, 0));
-      p.total_net = round(p.final_int_total + p.final_ext_total);
+      p.total_net = p.base_total_net !== undefined ? round(p.base_total_net + p.total_additions) : round(p.final_int_total + p.final_ext_total);
       p.total_payment_amount = p.total_net;
       p.change_amount = round(p.total_net - (p.prior_period_total || 27000.0));
       if (p.variance_summary) {
         p.variance_summary.net_delta = p.change_amount;
       }
+    },
+
+    // As on the server: the new run takes the preview's pending bonuses and the period keeps none.
+    _adoptMockAdjustments(run, preview) {
+      run.adjustments = (preview.adjustments || []).map(a => ({ ...a, payroll_run_id: run.id, status: run.status === "submitted" ? "SUBMITTED" : "DRAFT" }));
+      FinanceMockState.payrollPendingAdjustments = (FinanceMockState.payrollPendingAdjustments || []).filter(a => a.effective_period !== run.period_label);
     },
 
     async generatePayrollRun(payload) {
@@ -8632,6 +8654,7 @@ async getEntityActivity(entityType, entityId) {
           variance_summary: prev.variance_summary,
           lines: prev.lines.map((l, idx) => ({ ...l, id: idx + 1, payroll_run_id: (FinanceMockState.payrollRuns || []).length + 1 })),
         };
+        this._adoptMockAdjustments(newRun, prev);
         (FinanceMockState.payrollRuns || (FinanceMockState.payrollRuns = [])).unshift(newRun);
         return newRun;
       }
@@ -8689,6 +8712,7 @@ async getEntityActivity(entityType, entityId) {
           variance_summary: prev.variance_summary,
           lines: prev.lines.map((l, idx) => ({ ...l, id: idx + 10, payroll_run_id: runId })),
         };
+        this._adoptMockAdjustments(newRun, prev);
         (FinanceMockState.payrollRuns || (FinanceMockState.payrollRuns = [])).unshift(newRun);
         return newRun;
       }
