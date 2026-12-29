@@ -627,6 +627,8 @@ def test_the_dashboard_lists_what_waits_to_who_may_answer_it(db, app, hrflow, ma
 
     assert items(manager) == [("cloud_to_confirm", client.name, True), ("import_asked", "Free Hospital", True),
                               ("import_asked", "Grace Hospital", False)]
+    [cloud] = [i for i in manager.get("/api/dashboard").json()["attention"] if i["kind"] == "cloud_to_confirm"]
+    assert cloud["days"] == 0 and cloud["on"] > str(dt.date.today())  # added now: the next working day
     without = [right for right in ANSWERER["permissions"] if right != "contracts.client.read"]
     other = ANSWERER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c13c", "permissions": without}
     assert items(_signed_in(app, hrflow, other)) == []

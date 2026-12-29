@@ -5,11 +5,11 @@ import { ref, useId } from "vue";
 
 import { t } from "@/i18n";
 import AppDialog from "@/shared/AppDialog.vue";
-import AppIcon from "@/shared/AppIcon.vue";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
-import { MOST_BYTES, sendFile, type Doc } from "./documents";
+import { sendFile, type Doc } from "./documents";
+import PdfPick from "./PdfPick.vue";
 
 const props = defineProps<{ agreementId: string; where: string; replacing: boolean }>();
 const emit = defineEmits<{ saved: [files: Doc[]]; refused: []; stale: [] }>();
@@ -31,20 +31,6 @@ function open(): void {
   void dialog.value?.open();
 }
 defineExpose({ open });
-
-function choose(chosen: File | undefined): void {
-  if (!chosen || busy.value) return;
-  checked.value = false; // the tick is a statement about one file
-  problem.value = chosen.size > MOST_BYTES ? t("signedFile.tooLarge")
-    : chosen.name.toLowerCase().endsWith(".pdf") ? "" : t("signedFile.notPdf");
-  file.value = problem.value ? null : chosen;
-}
-
-function picked(event: Event): void {
-  const field = event.target as HTMLInputElement;
-  choose(field.files?.[0]);
-  field.value = ""; // the same file, corrected, can be chosen again
-}
 
 async function save(): Promise<void> {
   if (busy.value) return;
@@ -102,39 +88,15 @@ async function save(): Promise<void> {
       />
       <fieldset
         :disabled="busy"
-        class="flex min-w-0 flex-col gap-4"
+        class="min-w-0"
       >
-        <label
-          class="block cursor-pointer rounded-lg border border-dashed border-fv-line p-6 text-center focus-within:border-accent"
-          data-testid="drop-file"
-          @dragover.prevent
-          @drop.prevent="choose($event.dataTransfer?.files[0])"
-        >
-          <AppIcon
-            name="import"
-            class="mx-auto text-accent-text"
-          />
-          <span class="block font-semibold text-accent-text wrap-anywhere">{{ file ? file.name : t("signedFile.drop") }}</span>
-          <span class="block text-sm text-ink-muted">{{ t("signedFile.limit") }}</span>
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            class="sr-only"
-            @change="picked"
-          >
-        </label>
-        <label class="flex items-start gap-3">
-          <input
-            v-model="checked"
-            type="checkbox"
-            :disabled="!file"
-            class="mt-1 size-4 shrink-0"
-          >
-          <span>
-            <span class="block font-semibold text-ink-strong">{{ t("signedFile.noPatients") }}</span>
-            <span class="block text-sm text-ink-muted">{{ t("signedFile.noPatientsNote") }}</span>
-          </span>
-        </label>
+        <PdfPick
+          v-model:file="file"
+          v-model:checked="checked"
+          :limit="t('signedFile.limit')"
+          :check-note="t('signedFile.noPatientsNote')"
+          @problem="problem = $event"
+        />
       </fieldset>
       <p v-if="replacing">
         {{ t("signedFile.kept") }}

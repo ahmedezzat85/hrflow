@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M6 billing screens</title><style>
+:root{--accent:#2056e8;--accent-soft:#e8eeff;--success:#06703f;--success-soft:rgba(14,169,102,.12);--warning:#8f4a00;
+--warning-soft:rgba(224,125,16,.12);--danger:#b92424;--danger-soft:rgba(214,59,59,.12);--surface:#fff;--on-accent:#fff;
+--canvas:#f4f6fd;--line:rgba(32,86,232,.12);--input:rgba(32,86,232,.18);--strong:#16245e;--body:#2b3a5c;--label:#4b5c92;
+--muted:#5d6b8f;--rail:#e9eefc;--dim:rgba(22,36,94,.38);--soft:#f7f9ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--soft);color:var(--body);font:13.5px/1.45 Inter,system-ui,sans-serif;padding:24px 16px}
+h1{font-size:22px;color:var(--strong)}h2{font-size:16px;color:var(--strong);margin:32px auto 4px;max-width:1280px}
+.note{max-width:1280px;margin:0 auto 10px;color:var(--muted)}
+.intro{max-width:1280px;margin:0 auto}
+.wrap{overflow-x:auto;max-width:1280px;margin:0 auto}
+.screen{width:1280px;height:760px;display:flex;background:var(--canvas);border:1px solid var(--line);position:relative;overflow:hidden}
+.rail{width:80px;background:var(--rail);padding:16px 10px;text-align:center;font-size:11px;font-weight:600;color:var(--label)}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--accent);color:var(--on-accent);margin:0 auto 18px;display:grid;place-items:center}
+.rail .on{background:var(--surface);color:var(--accent);border-radius:10px;padding:14px 0}
+.menu{width:230px;background:var(--surface);border-right:1px solid var(--line);padding:22px 16px}
+.menu b{font-size:17px;color:var(--strong)}.menu small{display:block;color:var(--muted);margin-bottom:18px}
+.menu div{padding:10px 12px;border-radius:10px;font-weight:500}.menu div.on{background:var(--accent-soft);color:var(--accent)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding:16px 22px;font-size:17px;font-weight:700;color:var(--strong);display:flex;justify-content:space-between}
+.top span{font-size:12px;font-weight:600}
+.page{padding:18px 26px}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);margin-bottom:14px;font-weight:600;color:var(--label)}
+.tabs>span{padding-bottom:10px}.tabs>.on{color:var(--accent);border-bottom:3px solid var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}th{font-size:12px;color:var(--label);text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
+.sub{display:block;color:var(--muted);font-size:12px}
+.btn{display:inline-block;border-radius:10px;padding:8px 15px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--accent);white-space:nowrap}
+.btn.fill{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:var(--success-soft);color:var(--success)}.pill.warn{background:var(--warning-soft);color:var(--warning)}
+.pill.bad{background:var(--danger-soft);color:var(--danger)}
+.call{border-radius:14px;padding:13px 16px;margin-bottom:14px;background:var(--warning-soft);color:var(--warning)}
+.call.info{background:var(--accent-soft);color:var(--accent)}
+.dim{position:absolute;inset:0;background:var(--dim);display:flex;align-items:flex-start;justify-content:center;padding-top:44px}
+.dialog{width:680px;background:var(--surface);border-radius:18px;overflow:hidden}
+.dialog header{padding:18px 22px;border-bottom:1px solid var(--line)}.dialog header b{font-size:17px;color:var(--strong)}
+.dialog .b{padding:18px 22px}.dialog footer{padding:14px 22px;border-top:1px solid var(--line);background:var(--soft);display:flex;justify-content:flex-end;gap:10px}
+.dialog footer .left{margin-right:auto}
+.pick{display:flex;gap:12px;align-items:center;border:1px solid var(--input);border-radius:10px;padding:11px 14px;margin-bottom:8px}
+.pick.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--input);background:var(--surface);flex:none}.on .dot{border:5px solid var(--accent)}
+.pick .r{margin-left:auto}
+h3{font-size:13px;color:var(--strong);margin:0 0 8px}
+label{display:block;font-size:12px;font-weight:600;color:var(--label);margin-bottom:5px}
+.field{border:1px solid var(--input);border-radius:10px;padding:9px 12px;background:var(--surface);margin-bottom:12px}
+.field.focus{border:2px solid var(--accent)}
+.facts{display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 14px;margin-bottom:12px}.facts i{font-style:normal;color:var(--muted)}
+.ar{font-family:Tahoma,sans-serif}
+</style></head><body>
+<div class="intro"><h1>M6 billing screens</h1><p class="note" style="margin:4px 0">Simple mock-ups, approved December 29, 2026. Light theme. All names and numbers are made up. Not product code.</p></div>
+<h2>Match the payer: requests waiting (BIL-7)</h2><p class="note">On Sales invoices, only while something waits.</p><div class="wrap" id="PayWaiting"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="on">Invoices</span><span class="">Customers</span><span class="">Differences</span></div><div class="call"><b>2 requests from Contracts wait for a customer.</b> No invoice exists until the payer is matched.</div>
+<div class="card"><table><tr><th>Payer</th><th>Contract</th><th>Asked</th><th>Amount before tax</th><th></th></tr><tr><td><b>Atlas Health Trade</b><span class="sub">Tax number 300-112-455</span></td><td>AGR-2026-0323</td><td>Dina Sami, today</td><td>EGP 41,000</td><td><span class="btn fill">Match</span></td></tr><tr><td><b><span class="ar">مركز النور للأشعة</span></b><span class="sub">No tax number</span></td><td>AGR-2026-0326</td><td>Dina Sami, today</td><td>EGP 18,000</td><td><span class="btn fill">Match</span></td></tr></table></div>
+<div class="card"><table><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Status</th><th>Balance</th><th></th></tr><tr><td><b>Sahara Medical Supplies</b><span class="sub">INV-2026-017 · AGR-2026-0287</span></td><td>3 May 2026</td><td>2 Jun 2026</td><td><span class="pill">Sent</span></td><td>EGP 34,200</td><td><span class="btn">Record receipt</span></td></tr></table></div></div></div></div></div>
+<h2>Match the payer: choose or create (BIL-7)</h2><p class="note">Likely customers by tax number and name, Arabic included.</p><div class="wrap" id="PayMatch"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="on">Invoices</span><span class="">Customers</span><span class="">Differences</span></div><div class="call"><b>2 requests from Contracts wait for a customer.</b> No invoice exists until the payer is matched.</div>
+<div class="card"><table><tr><th>Payer</th><th>Contract</th><th>Asked</th><th>Amount before tax</th><th></th></tr><tr><td><b>Atlas Health Trade</b><span class="sub">Tax number 300-112-455</span></td><td>AGR-2026-0323</td><td>Dina Sami, today</td><td>EGP 41,000</td><td><span class="btn fill">Match</span></td></tr><tr><td><b><span class="ar">مركز النور للأشعة</span></b><span class="sub">No tax number</span></td><td>AGR-2026-0326</td><td>Dina Sami, today</td><td>EGP 18,000</td><td><span class="btn fill">Match</span></td></tr></table></div>
+<div class="card"><table><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Status</th><th>Balance</th><th></th></tr><tr><td><b>Sahara Medical Supplies</b><span class="sub">INV-2026-017 · AGR-2026-0287</span></td><td>3 May 2026</td><td>2 Jun 2026</td><td><span class="pill">Sent</span></td><td>EGP 34,200</td><td><span class="btn">Record receipt</span></td></tr></table></div></div></div><div class="dim"><div class="dialog"><header><b>Match the payer</b><span class="sub">AGR-2026-0326 · EGP 18,000 before tax</span></header><div class="b"><h3>Sent by Contracts</h3><div class="facts"><i>Name</i><b class="ar">مركز النور للأشعة</b><span></span>
+<i>Address</i><span>14 Example Street, Giza</span><span></span></div>
+<h3>Which customer is this?</h3>
+<div class="pick on"><span class="dot"></span><span><b class="ar">مركز النور للاشعه</b><span class="sub">Tax number 300-778-120 · 3 invoices</span></span><span class="r pill">Same Arabic name</span></div>
+<div class="pick"><span class="dot"></span><span><b>Al Nour Imaging</b><span class="sub">Legal name <span class="ar">مركز النور</span> · no invoices yet</span></span><span class="r pill warn">Similar name</span></div>
+<div class="pick"><span class="dot"></span><span><b>Create a new customer</b><span class="sub">Filled from the details above; you can correct them before saving</span></span></div>
+<div class="call info" style="margin:12px 0 0">HRFlow remembers the choice. Later requests for this payer become drafts at once.</div></div><footer><span class="btn left">Search all customers</span><span class="btn">Cancel</span><span class="btn fill">Use this customer</span></footer></div></div></div></div>
+<h2>Link an imported invoice (BIL-3d)</h2><p class="note">The accountant confirms each link.</p><div class="wrap" id="LinkInvoice"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="on">Invoices</span><span class="">Customers</span><span class="">Differences</span></div><div class="call"><b>Contracts asks to link 1 imported contract to an invoice.</b></div><div class="card"><table><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Status</th><th>Balance</th><th></th></tr><tr><td><b>Sahara Medical Supplies</b><span class="sub">INV-2026-017 · AGR-2026-0287</span></td><td>3 May 2026</td><td>2 Jun 2026</td><td><span class="pill">Sent</span></td><td>EGP 34,200</td><td><span class="btn">Record receipt</span></td></tr></table></div></div></div><div class="dim"><div class="dialog"><header><b>Link this invoice to the contract?</b><span class="sub">AGR-2026-0311 · Lotus Scan Center · asked by Dina Sami</span></header><div class="b"><div class="facts"><i></i><b>Contracts says</b><b>Finance has</b>
+<i>Invoice number</i><span>INV-2026-039</span><span>INV-2026-039</span>
+<i>Payer</i><span>Blue Crescent Imaging</span><span>Blue Crescent Imaging</span>
+<i>Currency</i><span>EGP</span><span>EGP</span>
+<i>Amount</i><span>Not in the import</span><span>136,800 with tax</span>
+<i>Payment</i><span></span><span><span class="pill warn">Partially paid</span></span></div>
+<div class="call info" style="margin:0">Linking changes nothing on the invoice. Contracts will see its amounts and payments, and cover starts when it is paid in full.</div></div><footer><span class="btn left">Refuse...</span><span class="btn">Cancel</span><span class="btn fill">Link</span></footer></div></div></div></div>
+<h2>Reissue a voided invoice (BIL-5)</h2><p class="note">Only on voided invoices that came from Contracts.</p><div class="wrap" id="Reissue"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="on">Invoices</span><span class="">Customers</span><span class="">Differences</span></div><div class="card"><table><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Status</th><th>Balance</th><th></th></tr><tr><td><b>Atlas Health Trade</b><span class="sub">INV-2026-042 · AGR-2026-0323 · From Contracts</span></td><td>27 Dec 2026</td><td>26 Jan 2027</td><td><span class="pill bad">Void</span><span class="sub">Wrong tax number</span></td><td>EGP 0</td><td><span class="btn fill">Reissue</span></td></tr><tr><td><b>Sahara Medical Supplies</b><span class="sub">INV-2026-017 · AGR-2026-0287</span></td><td>3 May 2026</td><td>2 Jun 2026</td><td><span class="pill">Sent</span></td><td>EGP 34,200</td><td><span class="btn">Record receipt</span></td></tr></table></div></div></div><div class="dim"><div class="dialog"><header><b>Reissue this invoice</b><span class="sub">INV-2026-042 · Atlas Health Trade · AGR-2026-0323</span></header><div class="b"><p style="margin-bottom:12px">A new draft is made with the same customer and lines. It stays linked to the same request, and Contracts shows the new invoice.</p><div class="card"><table><tr><th>Line</th><th>Amount before tax</th></tr><tr><td>RadView Worklist support, Sunfield Scan Center, 1 Jan to 31 Dec 2027</td><td>EGP 41,000</td></tr></table></div><span class="sub">Old invoice: INV-2026-042, voided by Sami Fathy. It is kept.</span></div><footer><span class="btn">Cancel</span><span class="btn fill">Make the new draft</span></footer></div></div></div></div>
+<h2>Daily check (BIL-6)</h2><p class="note">A new tab, shown to people who may see invoices.</p><div class="wrap" id="Differences"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="">Invoices</span><span class="">Customers</span><span class="on">Differences <span class="pill bad">3</span></span></div>
+<div class="call info" style="display:flex;justify-content:space-between;align-items:center"><span>Last full check: today 06:00. Compares Contracts with Finance.</span><span class="btn">Check now</span></div>
+<div class="card"><table><tr><th>What is different</th><th>Contracts</th><th>Finance</th><th>Since</th><th></th></tr><tr><td><b>A request did not arrive</b><span class="sub">AGR-2026-0324 · Harbor Line Hospital</span></td><td>Asked for EGP 54,000</td><td>Nothing</td><td>Yesterday</td><td><span class="btn">Send again</span></td></tr><tr><td><b>Payment is not shown</b><span class="sub">AGR-2026-0323 · Sunfield Scan Center</span></td><td>Unpaid</td><td>Paid</td><td>Today</td><td><span class="btn">Send again</span></td></tr><tr><td><b>A message is stopped</b><span class="sub">AGR-2026-0287 · Cedar Gate Hospital</span></td><td>Sent</td><td>Void</td><td>2 days</td><td><span class="btn">Send again</span></td></tr></table></div>
+<span class="sub">A line leaves this list when the two agree. It cannot be dismissed.</span></div></div></div></div>
+<h2>Daily check: nothing to do (BIL-6)</h2><p class="note">The empty state.</p><div class="wrap" id="DifferencesNone"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="">Invoices</span><span class="">Customers</span><span class="on">Differences</span></div><div class="card" style="padding:44px;text-align:center"><b>Contracts and Finance agree</b><span class="sub">Last full check: today 06:00</span></div><span class="btn">Check now</span></div></div></div></div>
+<h2>Choose a customer (BIL-8)</h2><p class="note">Built only if you decide BIL-8 is worth it now.</p><div class="wrap" id="ChooseCustomer"><div class="screen"><div class="rail"><div class="logo">HF</div><div class="on">Finance</div></div>
+<div class="menu"><b>Finance</b><small>Invoices, bills and accounts</small><div>Overview</div><div class="on">Sales</div><div>Spend</div>
+<div>Banking</div><div>Reports &amp; Export</div><div>Finance Settings</div></div>
+<div class="main"><div class="top">Sales invoices<span>Sami Fathy · Accountant</span></div><div class="page"><div class="tabs"><span class="on">Invoices</span><span class="">Customers</span><span class="">Differences</span></div><div class="card"><table><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Status</th><th>Balance</th><th></th></tr><tr><td><b>Sahara Medical Supplies</b><span class="sub">INV-2026-017 · AGR-2026-0287</span></td><td>3 May 2026</td><td>2 Jun 2026</td><td><span class="pill">Sent</span></td><td>EGP 34,200</td><td><span class="btn">Record receipt</span></td></tr></table></div></div></div><div class="dim"><div class="dialog"><header><b>New sales invoice</b><span class="sub">Only the Customer field changes</span></header><div class="b"><label>Customer *</label><div class="field focus" style="margin-bottom:6px">cres|</div>
+<div class="card" style="margin:0 0 12px"><table>
+<tr><td style="background:var(--accent-soft)"><b>Blue <u>Cres</u>cent Imaging</b><span class="sub">Tax number 300-445-901 · invoiced 1 Dec 2026</span></td></tr>
+<tr><td><b><u>Cres</u>t Road Clinic</b><span class="sub">Tax number 300-210-330 · invoiced 14 Sep 2026</span></td></tr>
+<tr><td><b>Harbor Line Hospital</b><span class="sub">Legal name Harbor <u>Cres</u>t Medical · never invoiced</span></td></tr></table></div>
+<span class="sub">Name, legal name or tax number. Recently invoiced first. Up and Down to move, Enter to choose.</span></div><footer><span class="btn">Cancel</span><span class="btn fill">Save draft</span></footer></div></div></div></div>
+</body></html>

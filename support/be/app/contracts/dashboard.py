@@ -24,7 +24,7 @@ CLIENTS = "contracts.client.read"
 @dataclass(frozen=True)
 class Item:
     """One line of "Needs attention". `on`: the day asked, the follow-up date, the last day of cover, or the day of the
-    release, or the day a subscription was added. Without a contract (a free year, cloud or free cover) there is no
+    release, or the day a subscription is to be answered by. Without a contract (a free year, cloud or free cover) there is no
     number: open the client."""
 
     kind: str  # release_asked, import_asked, cloud_to_confirm, follow_up, ending, released_unpaid
@@ -32,7 +32,7 @@ class Item:
     agreement_id: str | None = None
     number: str | None = None
     on: dt.date | None = None
-    days: int | None = None  # ending: days left, 0 is today
+    days: int | None = None  # ending: days left, 0 is today; cloud_to_confirm: working days late
     by: str | None = None  # who asked; cloud_to_confirm: who added the product
     sites: tuple[str, ...] = ()
     lines: int = 0
@@ -76,8 +76,8 @@ def _import_asked(db: Session) -> list[Item]:
 
 
 def _cloud_to_confirm(db: Session) -> list[Item]:
-    return [Item("cloud_to_confirm", row["client_id"], on=row["added_on"], by=row["added_by"],
-                 sites=(row["site_name"],), lines=1) for row in direct_cover.waiting(db)]
+    return [Item("cloud_to_confirm", row["client_id"], on=row["answer_by"], days=row["late_working_days"],
+                 by=row["added_by"], sites=(row["site_name"],), lines=1) for row in direct_cover.waiting(db)]
 
 
 def _follow_ups(db: Session, at: dt.datetime) -> list[Item]:

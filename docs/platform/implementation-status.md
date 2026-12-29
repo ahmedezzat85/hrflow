@@ -10,7 +10,7 @@ One row per story of the [implementation plan](implementation-plan.md). From M3,
 |---|---|---|
 | 0 Foundations | Approved, with the [account menu and sign-in screens](mocks/round-0/README.md) | December 27, 2026 |
 | 1 Clients and Contracts | Approved, with the [M5 screens](mocks/round-1/m5-screens.md) (D-087) | December 27 and 28, 2026 |
-| 2 Finance side | Approved in part; [reissue and daily check not drawn](mocks/round-2/README.md) | December 27, 2026 |
+| 2 Finance side | Approved, with the [M6 screens](mocks/round-2/m6-screens.md) | December 27 and 29, 2026 |
 | 3 Installed systems | Approved; [some screens not drawn](mocks/round-3/README.md) | December 27, 2026 |
 | 4 Support Desk | Approved; [file purge not drawn](mocks/round-4/README.md) | December 27, 2026 |
 
@@ -98,11 +98,11 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M6 | BIL-1 Request an invoice | L | 1, 2 | Planned | | |
 | M6 | BIL-2 Finance completes the draft | M | 2 | Planned | | |
 | M6 | BIL-3 Payment status | M | 1 | Planned | | |
-| M6 | BIL-4 Instalments | M | 1 | Planned | | |
+| M6 | BIL-4 Instalments | - | - | Removed (D-091) | | |
 | M6 | BIL-5 Reissue | S | 2 | Planned | | |
 | M6 | BIL-6 Daily check | M | 2 | Planned | | |
-| M6 | BIL-7 Match the payer | M | 2 (not drawn) | Planned | | |
-| M6 | BIL-8 Choose a customer quickly | S | 2 (not drawn) | Planned | | |
+| M6 | BIL-7 Match the payer | M | 2 | Planned | | |
+| M6 | BIL-8 Choose a customer quickly | S | 2 | Planned | | |
 | M7 | CLD-1 Cloud base | L | - | Planned | | |
 | M7 | CLD-2 Release pipeline | M | - | Planned | | |
 | M7 | CLD-3 Sign-in fixes 2 to 5 | L | - | Planned | | |

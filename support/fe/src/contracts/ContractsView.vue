@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // The contract list (CON-1c): tabs by status (a dropdown on a phone), search by number or client, one row each.
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 
 import { api } from "@/api/client";
-import ClientInitials from "@/clients/ClientInitials.vue";
 import NewClient from "@/clients/NewClient.vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
@@ -14,8 +13,8 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { dateText, moneyText, siteSummary, STATUS_CHIP, TABS, type ContractList, type ListRow, type Status } from "./contract";
-import CoverState from "./CoverState.vue";
+import { TABS, type ContractList, type ListRow, type Status } from "./contract";
+import ContractTable from "./ContractTable.vue";
 import NewContract from "./NewContract.vue";
 import QuickView from "./QuickView.vue";
 
@@ -182,107 +181,10 @@ onUnmounted(() => clearTimeout(waiting));
         </button>
       </EmptyState>
       <template v-else>
-        <div class="card overflow-hidden">
-          <table class="w-full text-left text-text xl:table-fixed">
-            <thead class="max-xl:sr-only">
-              <tr class="border-b border-fv-line">
-                <th class="table-head w-[30%] pl-4">
-                  {{ t("contractList.contract") }}
-                </th>
-                <th class="table-head w-[19%]">
-                  {{ t("contractList.products") }}
-                </th>
-                <th class="table-head w-[21%]">
-                  {{ t("contractList.cover") }}
-                </th>
-                <th class="table-head">
-                  {{ t("contractList.ends") }}
-                </th>
-                <th class="table-head w-[18%]">
-                  {{ t("contractList.total") }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in listed.rows"
-                :key="row.id"
-                class="border-b border-fv-line align-top last:border-b-0 max-xl:block max-xl:px-4 max-xl:py-3"
-              >
-                <td class="px-3 py-3 pl-4 max-xl:block max-xl:p-0">
-                  <span class="flex items-start gap-3">
-                    <ClientInitials
-                      :id="row.client_id"
-                      :name="row.client_name"
-                      class="max-md:hidden"
-                    />
-                    <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-break-word xl:block">
-                      <RouterLink
-                        v-slot="{ href, navigate }"
-                        :to="{ name: 'contracts-contract', params: { id: row.id } }"
-                        custom
-                      >
-                        <a
-                          :href="href"
-                          class="link font-semibold xl:block"
-                          :aria-describedby="`number-${row.id}`"
-                          @click="peek($event, row, navigate)"
-                        >
-                          <bdi>{{ row.client_name }}</bdi>
-                        </a>
-                      </RouterLink>
-                      <span class="order-last block w-full text-sm text-ink-muted">
-                        <span
-                          :id="`number-${row.id}`"
-                          class="font-semibold"
-                        >{{ row.number }}</span> · <bdi>{{ siteSummary(row.sites) }}</bdi>
-                      </span>
-                      <span :class="['pill inline-block xl:mt-1', STATUS_CHIP[row.status as Status]]">
-                        {{ t(`contractList.status.${row.status as Status}`) }}
-                      </span>
-                    </span>
-                  </span>
-                </td>
-                <td class="px-3 py-3 wrap-break-word max-xl:hidden">
-                  <template v-if="row.products.length">
-                    <bdi class="line-clamp-2">{{ row.products[0] }}</bdi>
-                    <span
-                      v-if="row.products.length > 1"
-                      class="block text-sm text-ink-muted"
-                    >{{ t("contractList.more", { count: String(row.products.length - 1) }) }}</span>
-                  </template>
-                  <span
-                    v-else
-                    class="text-ink-muted"
-                  >{{ t("contractList.noProducts") }}</span>
-                </td>
-                <td class="px-3 py-3 max-xl:block max-xl:px-0 max-xl:py-1">
-                  <CoverState :cover="row.cover" />
-                </td>
-                <td class="px-3 py-3 max-xl:inline max-xl:p-0 max-xl:text-sm max-xl:text-ink-muted">
-                  <template v-if="row.end_date">
-                    <span class="xl:hidden">{{ t("contractList.endsOn", { date: dateText(row.end_date) }) }}</span>
-                    <span class="max-xl:hidden">{{ dateText(row.end_date) }}</span>
-                  </template>
-                  <template v-else>
-                    {{ t("contractList.noDate") }}
-                  </template>
-                </td>
-                <td class="px-3 py-3 max-xl:inline max-xl:p-0 max-xl:text-sm max-xl:text-ink-muted">
-                  <span class="xl:hidden"> · </span>
-                  <template v-if="row.total !== null">
-                    <span class="wrap-anywhere">{{ moneyText(row.total, row.currency) }}</span>{{ " " }}
-                    <span class="text-ink-muted xl:block md:text-sm">{{ t("contractList.beforeTax") }}</span>
-                  </template>
-                  <span
-                    v-else
-                    class="text-ink-muted"
-                  >{{ t("contractList.notPriced") }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ContractTable
+          :rows="listed.rows"
+          :peek="peek"
+        />
         <p
           class="mt-2 text-sm text-ink-muted"
           role="status"
