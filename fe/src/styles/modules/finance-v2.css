@@ -994,6 +994,11 @@
   flex: 1 1 auto;
 }
 
+/* Pills inside a table card line up with its first column */
+.fv .fv-table-card > .fv-pills-row {
+  padding: 0 16px;
+}
+
 .fv .fv-name-btn {
   background: none;
   border: 0;
@@ -1453,7 +1458,8 @@
 /* Rate and Actions each need a real width: the Log Charge button plus two icons is ~215px and must not
    spill over the Rate amount. The wrapper (.fv-table-scroll) scrolls sideways on narrow screens. */
 .fv .fv-table--subs { table-layout: fixed; }
-@media (min-width: 769px) { .fv .fv-table--subs { min-width: 1100px; } }
+/* Fits its card at 1440 px (1082 px wide), so the row icons keep their space from the edge */
+@media (min-width: 769px) { .fv .fv-table--subs { min-width: 1080px; } }
 .fv .fv-table--subs th:nth-child(1) { width: 20%; }
 .fv .fv-table--subs th:nth-child(2) { width: 11%; }
 .fv .fv-table--subs th:nth-child(3) { width: 12%; }
