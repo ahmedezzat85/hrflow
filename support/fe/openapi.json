@@ -4862,6 +4862,38 @@
         "title": "NewPolicy",
         "type": "object"
       },
+      "NewRelease": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 30,
+            "title": "Number",
+            "type": "string"
+          },
+          "released_on": {
+            "format": "date",
+            "title": "Released On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "released_on",
+          "id"
+        ],
+        "title": "NewRelease",
+        "type": "object"
+      },
       "NewRenewal": {
         "additionalProperties": false,
         "properties": {
@@ -5826,6 +5858,42 @@
         "title": "ProductSettings",
         "type": "object"
       },
+      "ProductVersions": {
+        "properties": {
+          "can_add": {
+            "title": "Can Add",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ReleasedVersion"
+            },
+            "title": "Releases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "can_add",
+          "releases"
+        ],
+        "title": "ProductVersions",
+        "type": "object"
+      },
       "Refuse": {
         "properties": {
           "reason": {
@@ -5878,6 +5946,62 @@
           "reason"
         ],
         "title": "Release",
+        "type": "object"
+      },
+      "ReleaseChange": {
+        "description": "Every field, not only the changed ones.",
+        "properties": {
+          "fault": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Fault",
+            "type": "string"
+          },
+          "fixed_in_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Fixed In Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 30,
+            "title": "Number",
+            "type": "string"
+          },
+          "released_on": {
+            "format": "date",
+            "title": "Released On",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "normal",
+              "known_fault",
+              "unsupported"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "number",
+          "released_on",
+          "state"
+        ],
+        "title": "ReleaseChange",
         "type": "object"
       },
       "ReleaseKept": {
@@ -5998,6 +6122,86 @@
           "kept"
         ],
         "title": "ReleaseState",
+        "type": "object"
+      },
+      "ReleasedVersion": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "fault": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault"
+          },
+          "fixed_in_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed In Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "released_on": {
+            "format": "date",
+            "title": "Released On",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "normal",
+              "known_fault",
+              "unsupported"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "released_on",
+          "note",
+          "state",
+          "fault",
+          "fixed_in_id",
+          "current",
+          "version"
+        ],
+        "title": "ReleasedVersion",
         "type": "object"
       },
       "RenewalLine": {
@@ -7155,6 +7359,57 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionProduct": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "current"
+        ],
+        "title": "VersionProduct",
+        "type": "object"
+      },
+      "VersionProductList": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/VersionProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "products"
+        ],
+        "title": "VersionProductList",
         "type": "object"
       },
       "Waiting": {
@@ -10410,6 +10665,230 @@
           }
         },
         "summary": "Read Behind"
+      }
+    },
+    "/api/desk/products": {
+      "get": {
+        "description": "The products that have versions, or may get them: not those whose support is in the subscription.",
+        "operationId": "list_version_products_api_desk_products_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionProductList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Version Products"
+      }
+    },
+    "/api/desk/products/{product_id}/releases": {
+      "get": {
+        "operationId": "read_releases_api_desk_products__product_id__releases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVersions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Releases"
+      },
+      "post": {
+        "description": "The same id again answers with the version already added.",
+        "operationId": "add_release_api_desk_products__product_id__releases_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRelease"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVersions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Release"
+      }
+    },
+    "/api/desk/releases/{release_id}": {
+      "put": {
+        "operationId": "save_release_api_desk_releases__release_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVersions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Release"
+      }
+    },
+    "/api/desk/releases/{release_id}/remove": {
+      "post": {
+        "operationId": "remove_release_api_desk_releases__release_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVersions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Release"
       }
     },
     "/api/distributors": {

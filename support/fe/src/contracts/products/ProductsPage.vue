@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from "vue";
 
 import { api } from "@/api/client";
 import { t } from "@/i18n";
+import ReleasePanel from "@/releases/ReleasePanel.vue";
 import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
@@ -19,6 +20,10 @@ import ProductSettingsDialog from "./ProductSettingsDialog.vue";
 const session = useSession();
 const mayChange = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 
+// The name opens the product's versions (SYS-1); a product in the subscription has none.
+const seesVersions = computed(() => ["desk.ticket.read", "desk.release.manage"]
+  .some((permission) => session.person?.permissions.has(permission)));
+const panel = ref<InstanceType<typeof ReleasePanel> | null>(null);
 const products = ref<Product[]>([]);
 const view = ref<"loading" | "ready" | "error" | "no-access">("loading");
 const dialog = ref<InstanceType<typeof ProductSettingsDialog> | null>(null);
@@ -158,7 +163,18 @@ onMounted(load);
             scope="row"
             :class="[CELL, 'text-left font-semibold text-ink-strong wrap-anywhere']"
           >
-            {{ nameOf(product) }}
+            <button
+              v-if="seesVersions && !product.included_in_subscription"
+              type="button"
+              class="link text-left wrap-anywhere"
+              :aria-label="t('versions.openLabel', { name: nameOf(product) })"
+              @click="panel?.open({ id: product.id, name: nameOf(product) })"
+            >
+              {{ nameOf(product) }}
+            </button>
+            <template v-else>
+              {{ nameOf(product) }}
+            </template>
             <span
               v-if="product.name.trim() && product.code.trim()"
               class="block text-xs font-normal text-ink-muted"
@@ -233,6 +249,11 @@ onMounted(load);
       </tbody>
     </table>
   </div>
+
+  <ReleasePanel
+    v-if="seesVersions"
+    ref="panel"
+  />
 
   <ProductSettingsDialog
     v-if="mayChange"

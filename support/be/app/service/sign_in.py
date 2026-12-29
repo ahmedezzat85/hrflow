@@ -544,6 +544,12 @@ def require_permission(permission: str):
     return _guard(lambda perms: permission in perms, permission)
 
 
+def require_any(*permissions: str):
+    """A route dependency: 403 without at least one of these permissions."""
+    wanted = frozenset(permissions)
+    return _guard(lambda perms: bool(wanted & perms), " | ".join(permissions))
+
+
 def require_app(app: str):
     """A router dependency for a whole module's API: at least one permission of the app ("contracts" or "desk")."""
     prefix = f"{app}."

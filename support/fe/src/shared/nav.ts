@@ -100,7 +100,7 @@ export const MENUS: Record<AppId, MenuItem[]> = {
       rule: has("contracts.agreement.write"), group: "setup" },
     { name: "contracts-settings", path: "settings", labelKey: "menu.settings", icon: "settings",
       rule: anyOf("contracts.agreement.read", "contracts.client.write", "contracts.sla.manage",
-        "contracts.trusted_client.manage"),
+        "contracts.trusted_client.manage", "desk.release.manage"),
       group: "setup" },
   ],
   desk: [
