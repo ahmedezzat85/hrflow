@@ -193,6 +193,18 @@ def test_someone_else_changed_the_client_first(db, editor, second):  # noqa: F81
     assert _more(editor, now, contact_id, phone=PHONE, contact_name="Dr. Example").json()["phone"] == PHONE
 
 
+def test_the_conflict_names_who_added_the_contact_not_who_saved_before(db, editor, second):  # noqa: F811
+    page = _add(editor).json()
+    assert _put(second, page["id"], name=NAME).status_code == 200
+    now = editor.get(f"/api/clients/{page['id']}").json()
+    assert _more(editor, now, str(uuid.uuid4()), phone=now["phone"], contact_name="Dr. Example").status_code == 200
+    r = second.put(f"/api/clients/{page['id']}", json={"name": NAME, "city": "Cairo", "version": now["version"]})
+    assert r.status_code == 409 and r.json()["saved_by"] != "Other Example", r.json()
+    first, last = _audit(db, "clients.client")[0], _audit(db, "clients.client")[-1]
+    assert last.actor_person_id == first.actor_person_id, "the one who added the client, then its contact"
+    assert (last.action, last.changes) == ("update", {})
+
+
 def test_a_number_someone_gave_the_contact_stays(db, editor, second):  # noqa: F811
     contact_id = str(uuid.uuid4())
     page = _more(editor, _add(editor).json(), contact_id, phone=PHONE, contact_name="Dr. Example").json()

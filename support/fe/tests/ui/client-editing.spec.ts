@@ -20,7 +20,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 /** An API that checks the version, as the real one does. */
 async function answer(page: Page, options: { client?: Partial<Client>; permissions?: string[] } = {}) {
-  const state = { client: { ...STORED, ...options.client } as Client, calls: [] as Call[], fail: 0, urls: [] as string[],
+  const state = { client: { ...STORED, ...options.client } as Client, calls: [] as Call[], fail: 0, why: "x", urls: [] as string[],
     wait: null as Promise<void> | null,
     /** What another person does before the next change arrives. */
     first(change: Partial<Client>) { this.client = { ...this.client, ...change, version: this.client.version + 1 }; } };
@@ -35,7 +35,7 @@ async function answer(page: Page, options: { client?: Partial<Client>; permissio
     const body = request.postDataJSON() as Record<string, unknown>;
     state.calls.push({ what: what || "save", body });
     if (state.wait) await state.wait;
-    if (state.fail) return json(route, { detail: "x" }, state.fail);
+    if (state.fail) return json(route, { detail: state.why }, state.fail);
     if (body.version !== state.client.version) {
       return json(route, { detail: "changed by someone else", saved_by: "Omar Example", minutes_ago: 20 }, 409);
     }
@@ -92,6 +92,7 @@ test.describe("editing", () => {
     await expect(dialog(page)).toBeVisible();
     expect(state.calls).toEqual([]);
     state.fail = 422;
+    state.why = "name is needed";
     await field(page, "name").fill("   ");
     await button(page, "Save").click();
     await expect(dialog(page)).toContainText("Type the name of the client.");
@@ -267,6 +268,24 @@ test.describe("archive and restore", () => {
     await button(page, "Restore client").click();
     await expect(page.getByTestId("client-archived")).toHaveCount(0);
     await expect(page.getByText("Not saved")).toHaveCount(0);
+  });
+
+  test("moved while the page was open: Restore says so", async ({ page }) => {
+    const state = await answer(page, { client: { archived_at: "2027-01-05T09:40:00Z" } });
+    await open(page);
+    state.fail = 422;
+    state.why = "client was moved";
+    await button(page, "Restore client").click();
+    await expect(page.getByText("This client was moved to another one, so it cannot be restored.")).toBeVisible();
+  });
+
+  test("a refusal the screen does not know does not ask for a name", async ({ page }) => {
+    const state = await answer(page, { client: { archived_at: "2027-01-05T09:40:00Z" } });
+    await open(page);
+    state.fail = 422;
+    await button(page, "Restore client").click();
+    await expect(page.getByText("This was not accepted. Check what you typed, or reload the page.")).toBeVisible();
+    await expect(page.getByText("Type the name of the client.")).toHaveCount(0);
   });
 
   test("a restore that failed says so on the page", async ({ page }) => {

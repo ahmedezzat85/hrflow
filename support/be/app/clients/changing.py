@@ -25,9 +25,10 @@ class ChangedMeanwhile(Exception):
 
 
 def _read(db: Session, client_id: str, version: int, lock: bool = False) -> Client:
-    """`lock`: the row is held until the commit, as for a change of its sites and product lines (records.lock)."""
+    """`lock`: the row is held until the commit, as for a change of its sites and product lines (records.lock), and also
+    against a line elsewhere naming it as distributor (product_lines._check), which records.lock lets through."""
     if lock:  # read again, also when this session already holds an older copy (db.get would fail on its version)
-        client = db.scalar(select(Client).where(Client.id == client_id).with_for_update(key_share=True)
+        client = db.scalar(select(Client).where(Client.id == client_id).with_for_update()
                            .execution_options(populate_existing=True))
     else:
         client = db.get(Client, client_id)

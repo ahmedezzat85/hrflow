@@ -1,12 +1,16 @@
 """CLI-6: the products a client uses. Made-up clients and products only."""
+import contextvars
 import datetime as dt
+import threading
 import uuid
 
 import pytest
 from sqlalchemy import select, text
 
+from app.clients import changing
 from app.clients.models import Client, ClientProduct, ClientSite, ProductRef, ProductSetting
 from app.service.models import AuditLog
+from app.service.session import make_session_factory
 from tests.test_clients_editing import EDITOR, editor, second  # noqa: F401  (fixtures)
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_search import (READER, _browser, _client, _signed_in, app, db, hrflow, owner,  # noqa: F401
@@ -168,6 +172,32 @@ def test_an_archived_distributor_stays_on_old_lines_and_cannot_be_chosen(db, edi
     assert _save(editor, client, line, installed_on="2026-01-02").status_code == 200
     assert _refused(_add(editor, client, products("Two"), bought="distributor",
                          distributor_id=seller.id)) == "distributor cannot be chosen"
+
+
+def test_an_old_line_of_an_archived_product_cannot_move_to_another_site(db, editor, client, products):  # noqa: F811
+    product = products()
+    east = _id()
+    db.add(ClientSite(id=east, client_id=client.id, name="East wing"))
+    db.commit()
+    line = _add(editor, client, product).json()["products"][0]
+    db.get(ProductRef, product).is_active = False
+    db.commit()
+    assert _refused(_save(editor, client, line, site_id=east)) == "product cannot be chosen"
+    assert _save(editor, client, line, bought="direct").status_code == 200, "the rest of the old line can still change"
+
+
+def test_a_distributor_being_archived_is_waited_for_and_then_refused(db, editor, client, seller, products, app_engine):  # noqa: F811
+    product, answers = products(), []
+    add = threading.Thread(target=contextvars.copy_context().run, args=(
+        lambda: answers.append(_add(editor, client, product, bought="distributor", distributor_id=seller.id)),))
+    with make_session_factory(app_engine)() as archiving:
+        changing.set_archived(archiving, seller.id, seller.version, True)  # not committed yet
+        add.start()
+        add.join(2)
+        assert add.is_alive(), "the line must wait for the archive"
+        archiving.commit()
+    add.join(20)
+    assert _refused(answers[0]) == "distributor cannot be chosen"
 
 
 def test_the_second_of_two_saves_is_refused_and_says_who_was_first(db, editor, second, client, products):  # noqa: F811
