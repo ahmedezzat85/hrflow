@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One system's version history, inside the site's panel (SYS-3): what it runs now and every record, newest first. A
 // corrected record stays, struck through. Records are only added.
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import { api } from "@/api/client";
 import { longDate } from "@/clients/client";
@@ -21,6 +21,9 @@ const emit = defineEmits<{ back: []; changed: [] }>();
 const data = ref<SystemHistory | null>(null);
 const failed = ref(false);
 const form = ref<InstanceType<typeof RecordForm> | null>(null);
+const backButton = ref<HTMLButtonElement | null>(null);
+// The button that opened this view is gone with the list: the focus moves here.
+onMounted(() => backButton.value?.focus());
 let asked = 0;
 
 async function read(blank: boolean): Promise<void> {
@@ -59,6 +62,7 @@ function versions(entry: Entry): string {
 <template>
   <div data-testid="system-history">
     <button
+      ref="backButton"
       type="button"
       class="link"
       @click="$emit('back')"

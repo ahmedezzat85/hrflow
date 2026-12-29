@@ -363,8 +363,8 @@ defineExpose({ open });
           class="rounded-lg bg-brand-wash p-3 text-sm text-brand-ink"
         >
           {{ t("versions.becomesCurrent") }}
-          <template v-if="product && product.installed_sites > product.unrecorded_sites">
-            {{ t("versions.wouldBeBehind", { count: String(product.installed_sites - product.unrecorded_sites) }) }}
+          <template v-if="product?.recorded_sites">
+            {{ t("versions.wouldBeBehind", { count: String(product.recorded_sites) }) }}
           </template>
         </p>
       </fieldset>

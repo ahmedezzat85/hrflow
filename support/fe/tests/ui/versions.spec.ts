@@ -30,7 +30,7 @@ async function open(page: Page, person: SessionReply, path = "/contracts/setting
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   const versions = () => ({ id: "1", name: LONG, code: "EX-1", can_add: state.canAdd, releases: state.releases,
-    installed_sites: state.installed, behind_sites: state.installed && 4, unrecorded_sites: state.installed && 1 });
+    installed_sites: state.installed, recorded_sites: state.installed && 6, behind_sites: state.installed && 4, unrecorded_sites: state.installed && 1 });
   await page.route("**/api/session", (route) => json(route, 200, person));
   await page.route("**/api/products", (route) => json(route, 200, { products: [
     { id: "1", name: LONG, code: "EX-1", is_supported: true, included_in_subscription: false, invoice_as: null,

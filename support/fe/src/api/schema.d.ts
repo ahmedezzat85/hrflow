@@ -3801,6 +3801,8 @@ export interface components {
             installed_sites: number;
             /** Name */
             name: string;
+            /** Recorded Sites */
+            recorded_sites: number;
             /** Releases */
             releases: components["schemas"]["ReleasedVersion"][];
             /** Unrecorded Sites */

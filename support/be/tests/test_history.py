@@ -3,10 +3,11 @@ import datetime as dt
 import threading
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 
+from app.clients.models import Client, ClientProduct, ClientSite
 from app.desk import systems
-from app.desk.models import VersionRecord
+from app.desk.models import ProductRelease, SiteSystem, VersionRecord
 from tests.test_clients_products import client, products  # noqa: F401
 from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_systems import (BOTH, ENGINEER, LOOKER, _add, _at, _clean, _refused, _release,  # noqa: F401
@@ -162,3 +163,71 @@ def test_the_release_screen_counts_sites(db, keeper, client, products):  # noqa:
     reader = keeper.get(f"/api/desk/products/{product}/releases").json()
     assert (reader["installed_sites"], reader["behind_sites"], reader["unrecorded_sites"]) == (1, 1, 1)
     assert {r["number"]: r["sites"] for r in reader["releases"]} == {"8.1": 1, "8.0": 1}
+
+
+def test_a_known_fault_says_its_sentence(db, keeper, client, products):  # noqa: F811
+    system, r = _made(db, keeper, client, products, "8.0", "8.1")
+    release = db.get(ProductRelease, r["8.0"])
+    release.state, release.fault, release.fixed_in_id = "known_fault", "Made-up fault", r["8.1"]
+    db.commit()
+    found = _history(keeper, system)
+    assert (found["release_state"], found["fault"], found["fixed_in"]) == ("known_fault", "Made-up fault", "8.1")
+    assert _at(keeper, client)["systems"][0]["fault"] == "Made-up fault"
+
+
+def test_counts_over_several_sites(db, engineer, app_engine, client, products):  # noqa: F811
+    """A joined site counts as the one it was joined into; a system out of use and an archived client count nowhere."""
+    product = products()
+    old, new = _release(db, product, "8.0"), _release(db, product, "8.1")
+    now = dt.datetime.now(dt.timezone.utc)
+
+    def put(site_id, release, client_id=client.id, **kw):
+        line = db.scalar(select(ClientProduct).where(ClientProduct.site_id == site_id))
+        if line is None:
+            line = ClientProduct(client_id=client_id, site_id=site_id, product_id=product)
+            db.add(line)
+            db.flush()
+        system = SiteSystem(client_product_id=line.id, created_by="u-1001", **kw)
+        db.add(system)
+        db.flush()
+        if release:
+            db.add(VersionRecord(system_id=system.id, release_id=release, kind="found_on_inspection",
+                                 happened_on=dt.date(2026, 1, 1), recorded_by="u-1001"))
+        db.commit()
+
+    def site(client_id=client.id, **kw) -> str:
+        row = ClientSite(id=str(uuid.uuid4()), client_id=client_id, name=f"Site {uuid.uuid4().hex[:6]}", **kw)
+        db.add(row)
+        db.commit()
+        return row.id
+
+    def counted() -> tuple:
+        seen = []
+
+        def count(*args):
+            seen.append(1)
+
+        event.listen(app_engine, "before_cursor_execute", count)
+        try:
+            found = engineer.get(f"/api/desk/products/{product}/releases").json()
+        finally:
+            event.remove(app_engine, "before_cursor_execute", count)
+        return (found["installed_sites"], found["recorded_sites"], found["behind_sites"],
+                found["unrecorded_sites"], {r["number"]: r["sites"] for r in found["releases"]}), len(seen)
+
+    put(client.main_site, old)
+    put(client.main_site, new)
+    put(client.main_site, "")
+    first, queries = counted()
+    assert first == (1, 1, 1, 1, {"8.1": 1, "8.0": 1})
+
+    put(site(), new)
+    put(site(), old, no_longer_in_use_since=dt.date(2026, 2, 1))
+    put(site(merged_into_id=client.main_site, merged_from=dt.date(2026, 1, 1), archived_at=now), old)
+    gone = Client(name="Gone Example", archived_at=now)
+    db.add(gone)
+    db.commit()
+    put(site(gone.id), old, client_id=gone.id)
+    later, more = counted()
+    assert later == (2, 2, 1, 1, {"8.1": 2, "8.0": 1})
+    assert more == queries

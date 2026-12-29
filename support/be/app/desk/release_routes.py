@@ -51,6 +51,7 @@ class ProductVersions(BaseModel):
     can_add: bool  # supported and not archived
     releases: list[ReleasedVersion]  # highest number first
     installed_sites: int  # with a system of the product in use
+    recorded_sites: int  # with a system whose version is recorded: a higher release puts each behind
     behind_sites: int
     unrecorded_sites: int  # with a system whose version is not recorded
 
@@ -83,6 +84,7 @@ def _versions(db: Session, product_id: str) -> ProductVersions:
 
     return ProductVersions(id=found.id, name=found.name, code=found.code, can_add=releases.can_add(found),
                            installed_sites=sites(lambda _: True),
+                           recorded_sites=sites(lambda release: release is not None),
                            behind_sites=sites(lambda release: release is not None and release != rows[0].id),
                            unrecorded_sites=sites(lambda release: release is None),
                            releases=[ReleasedVersion(id=r.id, number=r.number, released_on=r.released_on, note=r.note,

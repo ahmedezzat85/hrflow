@@ -6160,6 +6160,10 @@
             "title": "Name",
             "type": "string"
           },
+          "recorded_sites": {
+            "title": "Recorded Sites",
+            "type": "integer"
+          },
           "releases": {
             "items": {
               "$ref": "#/components/schemas/ReleasedVersion"
@@ -6179,6 +6183,7 @@
           "can_add",
           "releases",
           "installed_sites",
+          "recorded_sites",
           "behind_sites",
           "unrecorded_sites"
         ],

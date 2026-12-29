@@ -315,6 +315,7 @@ test("back returns to the list and its History button; on a phone nothing is wid
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page);
   await openHistory(page);
+  await expect(button(page, "‹ Systems")).toBeFocused();
   expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await button(page, "Record a change").click();
   expect(await record(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
