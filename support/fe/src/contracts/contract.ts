@@ -4,6 +4,8 @@ import { t } from "@/i18n";
 
 export type ContractList = components["schemas"]["ContractList"];
 export type ListRow = components["schemas"]["ListRow"];
+export type ContractPage = components["schemas"]["ContractPage"];
+export type ContractLine = components["schemas"]["ContractLine"];
 export const TABS = ["proposed", "agreed", "active", "ended", "lost", "cancelled"] as const;
 export type Status = (typeof TABS)[number];
 
@@ -32,4 +34,11 @@ export function moneyText(amount: string, currency: string): string {
 export function siteSummary(sites: readonly string[]): string {
   if (sites.length === 0) return t("contractList.noSite");
   return sites.length === 1 ? sites[0]! : t("contractList.sites", { count: String(sites.length) });
+}
+
+/** A period as far as it is set: a deal may have only one of its dates, or none. */
+export function periodText(start: string | null, end: string | null): string {
+  if (start && end) return t("contractPage.dates", { start: dateText(start), end: dateText(end) });
+  if (start) return t("contractPage.from", { start: dateText(start) });
+  return end ? t("contractPage.until", { end: dateText(end) }) : "";
 }

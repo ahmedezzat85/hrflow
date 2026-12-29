@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import adding, deals, ending_early, listing, releasing
+from app.contracts import adding, deals, ending_early, listing, page, releasing
 from app.contracts.cover import DayChanged
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
@@ -362,6 +362,62 @@ def covered_products(request: Request, client_id: str = Query(pattern=ID), start
         except deals.Refused as refused:
             return JSONResponse(status_code=422, content=DealRefused(detail=refused.why).model_dump())
         return {"covered": [vars(clash) for clash in found]}
+
+
+class ContractLine(BaseModel):
+    id: str
+    site_id: str
+    site_name: str
+    product_id: str
+    product_name: str
+    start_date: dt.date | None
+    end_date: dt.date | None
+    amount: Decimal | None
+    cover: Standing
+
+
+class HistoryEntry(BaseModel):
+    on: dt.date
+    kind: str
+    by: str | None
+
+
+class ContractPage(BaseModel):
+    id: str
+    number: str
+    version: int
+    status: str
+    client_id: str
+    client_name: str
+    billed_to_id: str | None
+    billed_to_name: str | None
+    owner_id: str | None
+    owner_name: str | None
+    follow_up_on: dt.date | None
+    currency: str
+    pricing: str
+    total: Decimal | None
+    start_date: dt.date | None
+    end_date: dt.date | None
+    cover: Standing
+    sla_policy_name: str | None
+    closed_reason: str | None
+    closed_by_name: str | None
+    closed_on: dt.date | None
+    lines: list[ContractLine]
+    history: list[HistoryEntry]
+
+
+@router.get("/{agreement_id}/page", response_model=ContractPage)
+def read_page(agreement_id: str, request: Request, _who: SignedIn = Depends(READ)):
+    with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # one snapshot for all it says
+        try:
+            if "\0" in agreement_id:
+                raise deals.UnknownAgreement
+            return asdict(page.contract_page(db, agreement_id))
+        except deals.UnknownAgreement:
+            raise HTTPException(status_code=404, detail="not found")
 
 
 @router.get("/{agreement_id}", response_model=Deal)

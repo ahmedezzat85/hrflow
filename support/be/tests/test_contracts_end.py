@@ -1,5 +1,6 @@
 """CON-5b: ending cover before its date, and cancelling a contract that never started. Made-up data only."""
 import datetime as dt
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import event, select
@@ -7,12 +8,14 @@ from sqlalchemy import event, select
 from platform_kit import context
 
 from app.contracts import ending_early, grace, releasing, starting
+from app.clients.models import ClientProduct
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, ManagerRequest
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import client, products, seller  # noqa: F401
 from tests.test_clients_search import OTHER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
-from tests.test_contracts_deals import READ, WRITE, _count, _new, _why, officer  # noqa: F401
+from tests.test_contracts_deals import (OWNER, READ, WRITE, _count, _new, _put, _step, _why,  # noqa: F401
+                                        officer)
 from tests.test_contracts_release import (RELEASE, TODAY, _covers, _do, _ok, _state,  # noqa: F401
                                           contract, manager)
 
@@ -268,3 +271,45 @@ def test_only_a_manager_who_can_read_may_end_or_cancel(manager, app, hrflow, db,
     assert other.post(f"/api/agreements/{deal['id']}/end", json=body | {"last_day": str(TODAY)}).status_code == 403
     assert other.post(f"/api/agreements/{deal['id']}/cancel", json=body).status_code == 403
     assert [c.status for c in _covers(db, deal)] == ["waiting"]
+
+
+def test_the_page_keeps_a_cancelled_line_and_its_share_in_sight(manager, db, running):  # noqa: F811
+    deal = running("A", "B", start=TODAY + dt.timedelta(days=10))
+    chosen = _ending(manager, deal)["lines"][0]["line_id"]
+    after = _ok(_end(manager, deal, TODAY + dt.timedelta(days=5), line_ids=[chosen]))
+    assert (after["status"], after["total"]) == ("active", deal["total"])
+
+    page = _ok(manager.get(f"/api/agreements/{deal['id']}/page"))
+    shares = {line["id"]: line for line in page["lines"]}
+    assert len(shares) == 2 and sum(Decimal(line["amount"]) for line in shares.values()) == Decimal(page["total"])
+    assert shares[chosen]["cover"] == {"state": "none", "note": "line_cancelled", "on": None, "days": None}
+    assert [line["cover"]["note"] for key, line in shares.items() if key != chosen] != ["line_cancelled"]
+
+
+def test_a_repriced_deal_drops_the_line_cancelled_under_the_old_terms(manager, officer, db, client,  # noqa: F811
+                                                                      products, contract):  # noqa: F811
+    deal = contract("A", "B", start=TODAY + dt.timedelta(days=10), end=END)
+    chosen = _ending(manager, deal)["lines"][0]["line_id"]
+    _ok(_end(manager, deal, TODAY + dt.timedelta(days=5), line_ids=[chosen]))
+    kept = db.get(AgreementLine, chosen).client_product_id
+    both = [products("A"), products("B")]
+    remaining = next(p for p in both if p != db.get(ClientProduct, kept).product_id)
+
+    now = _ok(officer.get(f"/api/agreements/{deal['id']}"))
+    back = _ok(_step(officer, now, "back-to-proposed", owner_id=OWNER, follow_up_on="2027-04-01"))
+    # Back to proposed alone changes no terms: the cancelled share is still part of the total.
+    assert len(_ok(officer.get(f"/api/agreements/{deal['id']}/page"))["lines"]) == 2
+    saved = _ok(_put(officer, back, client, remaining, currency="USD", total="100.00", start_date=deal["start_date"],
+                     end_date=deal["end_date"]))
+
+    page = _ok(officer.get(f"/api/agreements/{deal['id']}/page"))
+    assert [(line["product_id"], line["amount"]) for line in page["lines"]] == [(remaining, "100.00")]
+    db.rollback()
+    assert db.get(AgreementLine, chosen).state == "removed"
+    assert "cover_ended" in [past["kind"] for past in page["history"]]
+
+    # The product added again shows once.
+    _ok(_put(officer, saved, client, *both, currency="USD", total="200.00", start_date=deal["start_date"],
+             end_date=deal["end_date"]))
+    page = _ok(officer.get(f"/api/agreements/{deal['id']}/page"))
+    assert sorted(line["product_id"] for line in page["lines"]) == sorted(both)

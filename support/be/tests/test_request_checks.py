@@ -246,6 +246,7 @@ SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}": 200,
     "/api/agreements/{agreement_id}/end": 403,  # needs the release right
     "/api/agreements/{agreement_id}/lines/suggestion": 422,  # the agreement here is not active
+    "/api/agreements/{agreement_id}/page": 200,
     "/api/agreements/{agreement_id}/release": 200,
     "/api/agreements/{agreement_id}/sla": 200,
     "/api/dashboard": 200,

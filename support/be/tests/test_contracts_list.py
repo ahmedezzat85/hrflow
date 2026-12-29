@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
+from app.clients import api as clients
 from app.contracts import cover, listing
 from app.contracts.models import Agreement, AgreementLine, Entitlement
 from app.service import audit
@@ -128,7 +129,7 @@ def test_the_list_needs_the_permission_to_read_contracts(app, hrflow, db, staff)
 
 def _in_every_order(status, answers):
     agreement = SimpleNamespace(status=status)
-    told = {listing._standing(agreement, True, list(order)) for order in itertools.permutations(answers)}
+    told = {listing.standing(agreement, True, list(order)) for order in itertools.permutations(answers)}
     assert len(told) == 1
     return told.pop()
 
@@ -150,6 +151,31 @@ def test_an_agreement_never_released_says_so(db, officer, client, products):  # 
     _contract(officer, client, products("A"), end=-1, agreed=True)
     row, = _search(officer)["rows"]
     assert (row["status"], row["cover"]["note"], row["cover"]["on"]) == ("agreed", "never_started", str(TODAY - DAY))
+
+
+def test_judging_goes_through_each_booking_once(monkeypatch):
+    """Guard: going through every booking for every contract took seconds with thousands of contracts."""
+    read = []
+
+    class Booking:
+        def __init__(self, n):
+            self.n, self.client_product_id = n, str(n)
+
+        @property
+        def agreement_id(self):
+            read.append(self.n)
+            return str(self.n)
+
+    class Db:
+        def execute(self, _query):
+            return SimpleNamespace(all=lambda: [Booking(n) for n in range(200)])
+
+    at = SimpleNamespace(counts_at="site", product_id="product", time_zone="Africa/Cairo", family=())
+    monkeypatch.setattr(clients, "cover_lines", lambda _db, ids: {one: at for one in ids})
+    monkeypatch.setattr(cover, "covers", lambda _db, _ids: [])
+    agreements = [SimpleNamespace(id=str(n)) for n in range(200)]
+    listing.judged(Db(), {one.id: [] for one in agreements}, agreements)
+    assert len(read) == 200
 
 
 def test_only_active_contracts_are_judged_for_rows_not_shown(db, officer, client, products, monkeypatch):  # noqa: F811

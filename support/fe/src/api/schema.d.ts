@@ -248,6 +248,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agreements/{agreement_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Page */
+        get: operations["read_page_api_agreements__agreement_id__page_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agreements/{agreement_id}/release": {
         parameters: {
             query?: never;
@@ -1870,6 +1887,26 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ContractLine */
+        ContractLine: {
+            /** Amount */
+            amount: string | null;
+            cover: components["schemas"]["Standing"];
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Id */
+            site_id: string;
+            /** Site Name */
+            site_name: string;
+            /** Start Date */
+            start_date: string | null;
+        };
         /** ContractList */
         ContractList: {
             /** Counts */
@@ -1880,6 +1917,54 @@ export interface components {
             rows: components["schemas"]["ListRow"][];
             /** Total */
             total: number;
+        };
+        /** ContractPage */
+        ContractPage: {
+            /** Billed To Id */
+            billed_to_id: string | null;
+            /** Billed To Name */
+            billed_to_name: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Closed By Name */
+            closed_by_name: string | null;
+            /** Closed On */
+            closed_on: string | null;
+            /** Closed Reason */
+            closed_reason: string | null;
+            cover: components["schemas"]["Standing"];
+            /** Currency */
+            currency: string;
+            /** End Date */
+            end_date: string | null;
+            /** Follow Up On */
+            follow_up_on: string | null;
+            /** History */
+            history: components["schemas"]["HistoryEntry"][];
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["ContractLine"][];
+            /** Number */
+            number: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Pricing */
+            pricing: string;
+            /** Sla Policy Name */
+            sla_policy_name: string | null;
+            /** Start Date */
+            start_date: string | null;
+            /** Status */
+            status: string;
+            /** Total */
+            total: string | null;
+            /** Version */
+            version: number;
         };
         /** ContractPolicy */
         ContractPolicy: {
@@ -2327,6 +2412,18 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryEntry */
+        HistoryEntry: {
+            /** By */
+            by: string | null;
+            /** Kind */
+            kind: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
         };
         /** Hours */
         Hours: {
@@ -4205,6 +4302,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_page_api_agreements__agreement_id__page_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
