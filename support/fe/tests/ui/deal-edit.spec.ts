@@ -66,7 +66,7 @@ const boxes = (page: Page, nth: number) => page.getByTestId("contract-site").nth
 
 async function toCheck(page: Page) {
   await press(page, "Next: prices");
-  await press(page, "Next: dates and payer");
+  await press(page, "Next: dates");
   await press(page, "Next: check");
 }
 
@@ -77,7 +77,7 @@ test("products and a price for a deal that has only a client", async ({ page }) 
   await boxes(page, 0).first().check();
   await press(page, "Next: prices");
   await dialog(page).getByRole("textbox").first().fill("90,000");
-  await press(page, "Next: dates and payer");
+  await press(page, "Next: dates");
   await press(page, "Next: check");
   await expect(dialog(page)).toContainText("The deal stays proposed.");
   api.made = deal([["main", "pacs", "90000.00"]], { total: "90000.00", version: 3 });
@@ -97,9 +97,11 @@ test("what the deal has is kept: a line at a joined site and one covered meanwhi
   await page.getByRole("button", { name: "Change products and price" }).click();
   await expect(dialog(page).getByRole("checkbox", { checked: true })).toHaveCount(2);
   await expect(dialog(page).getByRole("checkbox", { checked: true }).first()).toBeEnabled();
-  await expect(dialog(page)).not.toContainText("no longer");
+  await expect(dialog(page)).toContainText("Already on this deal");
+  // Nothing new can be added at the site that was joined away.
+  await expect(page.getByTestId("contract-site").nth(2).getByRole("button")).toHaveCount(0);
   await press(page, "Next: prices");
-  await press(page, "Next: dates and payer");
+  await press(page, "Next: dates");
   await expect(dialog(page)).toContainText("Cover already stands on these dates.");
   await press(page, "Next: check");
   await press(page, "Save changes");
@@ -167,7 +169,8 @@ for (const theme of THEMES) {
       const shot = async (name: string) => {
         expect(await unreadable(page)).toEqual([]);
         expect(await page.evaluate(() => [...document.querySelectorAll("dialog[open] *, html")]
-          .filter((e) => getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+          .filter((e) => getComputedStyle(e).overflowX !== "visible" && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
+          .map((e) => `${e.tagName} ${e.className} ${e.scrollWidth}>${e.clientWidth}`))).toEqual([]);
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/edit-${name}-${theme}-${width}.png` });
       };
       await shot("page");
@@ -177,7 +180,7 @@ for (const theme of THEMES) {
       await expect(boxes(page, 0).first()).toBeVisible();
       await shot("products");
       await press(page, "Next: prices");
-      await press(page, "Next: dates and payer");
+      await press(page, "Next: dates");
       await shot("dates");
       await press(page, "Next: check");
       await shot("check");

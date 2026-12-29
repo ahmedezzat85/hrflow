@@ -108,7 +108,7 @@ function rows(siteId: string): Row[] {
   const found: Row[] = used.map((line) => {
     const key = lineKey(siteId, line.product_id);
     return { key, name: line.product_name, added: false,
-      note: line.distributor ? t("newContract.through", { name: line.distributor.name }) : boughtText(line.bought),
+      note: !line.id ? t("editDeal.onDeal") : line.distributor ? t("newContract.through", { name: line.distributor.name }) : boughtText(line.bought),
       covered: coverOf(key) };
   });
   for (const product of mayChange.value ? products.value : []) {
@@ -123,7 +123,7 @@ function rows(siteId: string): Row[] {
 }
 const sites = computed(() => (shown.value?.sites ?? []).map((site) => ({
   ...site, rows: rows(site.id), used: shown.value!.products.some((line) => line.site_id === site.id),
-  others: mayChange.value && !empty.value && !more.value.includes(site.id)
+  others: site.version !== undefined && mayChange.value && !empty.value && !more.value.includes(site.id)
     && products.value.some((product) => !rows(site.id).some((row) => row.key === lineKey(site.id, product.id))),
 })));
 

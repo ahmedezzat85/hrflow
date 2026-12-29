@@ -1271,7 +1271,8 @@
     "renewalStarts": "A renewed line starts the day after what it renews. Choose dates that hold those days.",
     "next": "The deal stays proposed. Nothing is held or covered until it is agreed.",
     "standing": "Cover already stands on these dates. Check it before agreeing.",
-    "ownStarts": "These lines start on their own day:"
+    "ownStarts": "These lines start on their own day:",
+    "onDeal": "Already on this deal"
   },
   "release": {
     "lineFrom": "{site} · {product}: from {date}"

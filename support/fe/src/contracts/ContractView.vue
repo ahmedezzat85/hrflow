@@ -34,8 +34,9 @@ let asked = 0;
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
 const done = (step: Step) => (notice.value = step === "lost" ? null : step);
 // A proposed deal's products and price; the form reads the client, so it needs that right too.
-const mayEditTerms = computed(() => mayWrite.value && contract.value?.status === "proposed"
-  && (session.person?.permissions.has("contracts.client.read") ?? false));
+// The window stays when someone else moved the deal on meanwhile, so that its answer is seen.
+const mayFillDeals = computed(() => mayWrite.value && (session.person?.permissions.has("contracts.client.read") ?? false));
+const mayEditTerms = computed(() => mayFillDeals.value && contract.value?.status === "proposed");
 function editTerms(): void {
   dealSaved.value = false;
   notice.value = null;
@@ -263,7 +264,7 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           @unread="state = 'error'"
         />
         <NewContract
-          v-if="mayEditTerms"
+          v-if="mayFillDeals"
           :key="`terms-${contract.id}`"
           ref="dealForm"
           @tried="dealTried"
