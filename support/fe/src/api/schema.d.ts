@@ -2951,6 +2951,8 @@ export interface components {
         };
         /** HistoryEntry */
         HistoryEntry: {
+            /** Billed To */
+            billed_to: string | null;
             /** By */
             by: string | null;
             /** Kind */

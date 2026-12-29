@@ -41,6 +41,7 @@ class Past:
     kind: str
     by: str | None = None  # None: not a person, or not in the staff copy
     note: str | None = None  # why Finance refused, or what was said to Finance on sending again
+    billed_to: str | None = None  # sent again to another payer than the contract's
 
 
 @dataclass(frozen=True)
@@ -82,8 +83,9 @@ def _past(event: Event, names: dict[str, str]) -> Past:
     on, kind = event.at.astimezone(CAIRO).date(), _kind(event)
     if event.kind == "billing_refused":  # a person of HRFlow, as its message names them
         return Past(on, kind, event.detail.get("by"), event.detail.get("reason"))
-    return Past(on, kind, names.get(event.actor_id or ""), event.detail.get("note") if kind == "billing_asked_again"
-                else None)
+    again = kind == "billing_asked_again"
+    return Past(on, kind, names.get(event.actor_id or ""), event.detail.get("note") if again else None,
+                event.detail.get("billed_to_name") if again and event.detail.get("other_payer") else None)
 
 
 def _history(db: Session, agreement: Agreement, stands: listing.Standing, ran: list[listing.Days]) -> list[Past]:

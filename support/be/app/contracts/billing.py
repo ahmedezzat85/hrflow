@@ -98,7 +98,7 @@ class Refused:
     client_name: str
     version: int  # of the contract: sent back with the request
     currency: str
-    billed_to_id: str | None  # chosen at first: who the contract bills now, if still a choice
+    billed_to_id: str | None  # chosen at first, if still a choice: see `refused`
     payers: list[Payable]
     total: Decimal
     lines: list[Askable]  # empty: nothing waits to be sent (sent already, or the lines are gone)
@@ -250,7 +250,9 @@ def refused(db: Session, request_id: str) -> Refused:
     lines = every[:MOST_ASKED]
     payers = _payers(db, agreement, request, found)
     names = clients.client_names(db, [agreement.client_id])
-    chosen = agreement.billed_to_id if any(one.id == agreement.billed_to_id for one in payers) else None
+    # A request that was itself sent again keeps the payer chosen then; the first one follows the contract.
+    usual = request.billed_to_id if request.replaces_id else agreement.billed_to_id
+    chosen = usual if any(one.id == usual for one in payers) else None
     return Refused(_refusal(request), agreement.id, agreement.number, agreement.client_id, names[agreement.client_id],
                    agreement.version, agreement.currency, chosen, payers,
                    _total([line.amount for line in lines]), lines, len(every) - len(lines))
@@ -317,8 +319,9 @@ def ask(db: Session, request_id: str, agreement_id: str, version: int, asked_by_
 
 def send_again(db: Session, request_id: str, replaced_id: str, version: int, billed_to_id: str, note: str | None,
                asked_by_name: str) -> BillingRequest:
-    """A new request in place of a refused one, with what `refused` shows. Who is billed may be changed: the contract
-    bills them from then on. The browser makes the id, so a second press finds the first one."""
+    """A new request in place of a refused one, with what `refused` shows. Who is billed may be changed for this
+    request only: the contract's terms are not touched. The browser makes the id, so a second press finds the first
+    one."""
     agreement_id = db.scalar(select(BillingRequest.agreement_id).where(BillingRequest.id == replaced_id,
                                                                        BillingRequest.state == "refused"))
     if agreement_id is None:
@@ -345,7 +348,6 @@ def send_again(db: Session, request_id: str, replaced_id: str, version: int, bil
         raise deals.Refused(NOTHING)
     if billed_to_id not in {one.id for one in _payers(db, agreement, before, found)}:
         raise deals.Refused("payer cannot be chosen")
-    agreement.billed_to_id = billed_to_id
     request = BillingRequest(
         id=request_id, agreement_id=agreement.id, kind=before.kind, billed_to_id=billed_to_id,
         currency=agreement.currency, note=note, replaces_id=replaced_id, asked_by=person_id,
@@ -382,7 +384,7 @@ def _save(db: Session, request: BillingRequest, agreement: Agreement, lines: lis
     person_id = request.asked_by
     db.add(request)
     db.flush()
-    names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
+    names = clients.client_names(db, [agreement.client_id, request.billed_to_id])
     client_name = names[agreement.client_id]
     rows = [(line, _description(line, client_name)) for line in lines]
     db.add_all(BillingRequestLine(
@@ -393,8 +395,9 @@ def _save(db: Session, request: BillingRequest, agreement: Agreement, lines: lis
     events.record(db, "billing_asked", client_id=agreement.client_id, agreement_id=agreement.id, detail={
         "number": agreement.number, "request_id": request.id, "kind": request.kind, "currency": request.currency,
         "total": _total([line.amount for line in lines]), "billed_to_id": request.billed_to_id,
-        "billed_to_name": names[agreement.billed_to_id], "client_name": client_name,
-        **({"replaces": request.replaces_id, "note": request.note} if request.replaces_id else {}),
+        "billed_to_name": names[request.billed_to_id], "client_name": client_name,
+        **({"replaces": request.replaces_id, "note": request.note,
+            "other_payer": request.billed_to_id != agreement.billed_to_id} if request.replaces_id else {}),
         "lines": [{"line_id": line.line_id, "site_name": line.site_name, "product_name": line.product_name,
                    "amount": line.amount} for line in lines]})
     messages.send(db, type="billing.requested", schema_version=1, record_id=request.id,

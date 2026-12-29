@@ -3662,6 +3662,17 @@
       },
       "HistoryEntry": {
         "properties": {
+          "billed_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed To"
+          },
           "by": {
             "anyOf": [
               {
@@ -3698,7 +3709,8 @@
           "on",
           "kind",
           "by",
-          "note"
+          "note",
+          "billed_to"
         ],
         "title": "HistoryEntry",
         "type": "object"

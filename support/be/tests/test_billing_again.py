@@ -106,6 +106,7 @@ def test_send_again_links_the_new_request_with_the_amounts_of_now(db, biller, ag
     kinds = [h["kind"] for h in history]
     assert {"billing_asked", "billing_refused", "billing_asked_again"} <= set(kinds)
     assert history[kinds.index("billing_asked_again")]["note"] == "Made-up: confirmed with the manager"
+    assert history[kinds.index("billing_asked_again")]["billed_to"] is None  # the contract's payer
 
 
 def test_refused_twice_is_sent_a_third_time(db, biller, agreed, deliver):  # noqa: F811
@@ -133,8 +134,13 @@ def test_billed_to_another_client(db, biller, agreed, client, seller, deliver): 
     assert _why(_again(biller, request, seen, billed_to_id=_id())) == "payer cannot be chosen"
     _ok(_again(biller, request, seen, billed_to_id=client.id))
     new = _requests(db, deal)[-1]
-    assert new.billed_to_id == client.id and _now(biller, deal)["billed_to_id"] == client.id
+    assert new.billed_to_id == client.id
+    assert _now(biller, deal)["billed_to_id"] == seller.id  # a term of the contract: not changed from here
     assert _mine(db, deal, "billing.requested")[-1]["payload"]["payer"]["id"] == client.id  # a new payer to match
+    history = _ok(biller.get(f"/api/agreements/{deal['id']}/page"))["history"]
+    assert [h["billed_to"] for h in history if h["kind"] == "billing_asked_again"] == ["Example Hospital"]
+    _refused(deliver, new.id)
+    assert _ok(_see(biller, new))["billed_to_id"] == client.id  # the choice made last time
 
 
 def test_a_second_press_makes_one_request(db, biller, agreed, deliver):  # noqa: F811
@@ -245,6 +251,21 @@ def test_ending_one_line_sends_nothing(db, biller, manager, contract, deliver): 
     _ok(_end(manager, deal, TODAY, line_ids=[line.id]))
     assert _mine(db, deal, "billing.cancelled") == []
     assert _requests(db, deal)[0].cancel_asked_at is None
+
+
+def test_ending_every_line_one_at_a_time_tells_finance(db, biller, manager, contract, deliver):  # noqa: F811
+    deal = contract("Product A", "Product B")
+    _ok(_do(manager, deal))
+    deal = _now(biller, deal)
+    _ok(_ask(biller, deal))
+    request, = _requests(db, deal)
+    deliver(_state(request.id, 1))
+    first, second = db.scalars(select(AgreementLine.id).where(AgreementLine.agreement_id == deal["id"])).all()
+    _ok(_end(manager, deal, TODAY + dt.timedelta(days=30), line_ids=[first]))
+    assert _mine(db, deal, "billing.cancelled") == []
+    _ok(_end(manager, deal, TODAY + dt.timedelta(days=60), line_ids=[second]))
+    message, = _mine(db, deal, "billing.cancelled")
+    assert message["record_id"] == request.id
 
 
 def test_nothing_is_said_for_a_refused_request(db, biller, manager, agreed, deliver):  # noqa: F811

@@ -159,6 +159,13 @@ def _close_requests(db: Session, cover_ids: Collection[str], why: str) -> None:
         request.answered_at = dt.datetime.now(dt.timezone.utc)
 
 
+def _ended_early(found: _Line) -> bool:
+    """A manager ended its cover, or, after the cover's own end, its grace."""
+    if found.cover.ended_early_at is not None:
+        return True
+    return found.cover.end_date < found.today and found.grace is not None and found.grace.ended_early_at is not None
+
+
 def _record(found: _Line, place: clients.Place, ends_before: dt.date, grace_before: dt.date | None) -> dict:
     """What happened to one line, for the history. `old_end_date` and `end_date`: the last day that counted and counts,
     grace included. A cancelled line keeps its cover's own end."""
@@ -210,7 +217,9 @@ def _apply(db: Session, agreement: Agreement, chosen: list[_Line], every: list[_
         detail.update({
             "number": agreement.number, "client_name": client_name, "whole": whole, "last_day": last_day,
             "lines": [_record(f, places[f.cover.client_product_id], *before[f.cover.id]) for f in changed]})
-    if whole or not left:  # ending some lines says nothing to Finance
+    # Ending some lines says nothing to Finance, until no line that still counts is left as it was agreed.
+    if whole or not left or all(_ended_early(found) for found in every
+                                if found.cover.status != "cancelled" and found.counts()):
         billing.tell_cancelled(db, agreement, why)
     # The last thing before the caller saves, the event written too: the day all was decided by must still be that day.
     # Raising here makes the caller roll the whole transaction back.

@@ -17,7 +17,7 @@ const entries = computed(() => {
     const kind = one.kind === "deal_saved" && !first ? "deal_changed"
       : one.kind === "agreed" && first ? "saved_agreed" : one.kind;
     const what = t(`contractPage.past.${kind in en.contractPage.past ? kind : "other"}` as TextKey);
-    return { on: one.on, note: one.note, text: one.by ? t("contractPage.historyBy", { what, name: one.by }) : what };
+    return { on: one.on, billedTo: one.billed_to, note: one.note, text: one.by ? t("contractPage.historyBy", { what, name: one.by }) : what };
   });
 });
 </script>
@@ -43,6 +43,10 @@ const entries = computed(() => {
         >{{ dateText(entry.on) }}</time>
         <span class="min-w-0 wrap-anywhere">
           {{ entry.text }}
+          <span
+            v-if="entry.billedTo"
+            class="block text-sm text-ink-muted"
+          >{{ t("contractPage.billedTo", { name: entry.billedTo }) }}</span>
           <span
             v-if="entry.note"
             dir="auto"
