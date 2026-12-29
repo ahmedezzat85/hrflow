@@ -5,6 +5,7 @@ import { t, type TextKey } from "@/i18n";
 export type Preview = components["schemas"]["PreviewAnswer"];
 export type Row = components["schemas"]["Row"];
 export type Choice = components["schemas"]["Choice"];
+export type Saved = components["schemas"]["ImportAnswer"];
 
 export const NEW_CLIENT = "new";
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -73,7 +74,12 @@ export function optionNote(o: Choice["options"][number]): string {
 
 /** "2", "2 and 3", "2, 3 and 7". */
 export function rowList(rows: number[]): string {
-  const all = rows.map(String);
+  return listed(rows.map(String));
+}
+
+/** "A", "A and B", "A, B and C". */
+export function listed(items: string[]): string {
+  const all = [...items];
   const last = all.pop() ?? "";
   return all.length ? t("import.and", { first: all.join(", "), last }) : last;
 }
