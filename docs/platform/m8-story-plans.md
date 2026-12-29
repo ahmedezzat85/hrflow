@@ -35,9 +35,9 @@ All accepted December 29, 2026 (D-092).
 |---|---|---|---|
 | 1 | Which release is "current"? Sites with a lower one are "behind" | The highest version number, also when it is marked "known fault" or was released before a lower one | SYS-1, 3, 5a |
 | 2 | What may a version number look like? "Sorts correctly" needs a rule | Numbers and dots only, up to four parts (8, 8.1, 12.4.0.3). "SP1" or a build name goes into the note | SYS-1 |
-| 3 | Do testing installations count as "behind"? | No. They are shown, and only installations in live use count in lists and totals | SYS-2b, 5a |
+| 3 | Do testing installations count as "behind"? | **No longer a question:** there are no testing installations. Every system is in live use and is not labelled | - |
 | 4 | A product line, site or client is removed while a system is recorded there | Refused: mark the system "no longer in use" first. Its history stays | SYS-1a |
-| 5 | "Installed on" in "Add a system": does it also set the installation date of the client's product, from which the free first year starts? | Yes, if that date is empty and the system is in live use. A date already there is never changed | SYS-2a |
+| 5 | "Installed on" in "Add a system": does it also set the installation date of the client's product, from which the free first year starts? | Yes, if that date is empty. A date already there is never changed | SYS-2a |
 | 6 | Before tickets exist, how does a person in Support Desk reach the list of sites? Its menu has no Clients item | A menu item "Sites" in Support Desk. M9 decides whether it stays | SYS-2b |
 | 7 | M6 and M8 at the same time: how many builders? | One for M6 and one for M8, so two in all, as today's rule says. One owner check at a time still holds | Section 2 |
 
@@ -109,7 +109,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything and ch
 | Table | Holds |
 |---|---|
 | `product_release` | Product, version number as typed and as parts for sorting, release date, note, state (normal, known fault, no longer supported), what is wrong, fixed in |
-| `site_system` | The client's product line, live or testing, name to tell two apart, no longer in use since |
+| `site_system` | The client's product line, name to tell two apart, no longer in use since |
 | `version_record` | System, kind (first installation, upgrade, downgrade, found on inspection, imported, settings change, correction), release (empty only for a settings change), the date it happened, when and by whom it was recorded, note, the record it corrects |
 
 - **A system stores no client id.** It names the client's product line, and the client is read from there. The architecture plan puts a client id on every client row, but moving a duplicate client (CON-12) lives in `contracts`, which may not write `desk` tables.
@@ -128,11 +128,11 @@ With the suggested roles: a Contracts officer and a Viewer see everything and ch
 ### SYS-2a Systems at a site (M)
 
 - **Delivers:** the site's side pane with the "Systems" tab, "Add a system", "Edit" and "No longer in use". It opens from the site's name on the client's page, in both apps, also when the client has one site.
-- **Each card:** product, live or testing, current version with current, behind or not recorded, cover with its end date and contract, last change, last check. **Last check** is worked out, never typed: the date of the newest "found on inspection" record.
-- **Add:** product, live or testing, version or "I do not know yet", installed on, name. Version and date make the first history record: with a date "First installation", without one "Found on inspection" today.
+- **Each card:** product, current version with current, behind or not recorded, cover with its end date and contract, last change, last check. **Last check** is worked out, never typed: the date of the newest "found on inspection" record.
+- **Add:** product, version or "I do not know yet", installed on, name. Version and date make the first history record: with a date "First installation", without one "Found on inspection" today.
 - **A product new to the client** is added to the client's products in the same transaction, through the function of CLI-6. It gets no cover. A subscription product cannot be chosen here.
-- **Differs from the accepted screens:** live or testing is chosen and shown (SYS-2 asks for it, the screens miss it).
-- **Tests:** two systems of one product; a testing and a live one; an unsupported or subscription product cannot be chosen; a second press adds once; adding a product fails for a person without `contracts.client.write` and saves nothing; decision 5 with an empty and a filled date; no `desk.ticket.read`; a client with 12 lines makes a fixed number of queries; keyboard, light and dark, phone.
+- **No environment:** SYS-2 asks for one, but every system is in live use (owner, December 29, 2026), so it is not stored or shown.
+- **Tests:** two systems of one product; an unsupported or subscription product cannot be chosen; a second press adds once; adding a product fails for a person without `contracts.client.write` and saves nothing; decision 5 with an empty and a filled date; no `desk.ticket.read`; a client with 12 lines makes a fixed number of queries; keyboard, light and dark, phone.
 
 ### SYS-3 Version history (M)
 
@@ -152,7 +152,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything and ch
 ### SYS-5a Version report (S)
 
 - **Delivers:** the filters "Behind", product, version and cover, which answer "which sites run Worklist 8.0?".
-- **Rules:** by decisions 1 and 3. With a product and version chosen, the columns show that system, with the known fault and its fix.
+- **Rules:** by decision 1. With a product and version chosen, the columns show that system, with the known fault and its fix.
 - **Tests:** the numbers on the tabs equal the lists; a system with no recorded version is neither current nor behind; a new release moves sites to "behind" at once.
 
 ## 5. Screens
@@ -163,7 +163,7 @@ With the suggested roles: a Contracts officer and a Viewer see everything and ch
 
 | # | Mock-up | For | Needed before |
 |---|---|---|---|
-| 1 | [Add a system, with live or testing](mocks/round-3/screens-m8/add-system.webp) | SYS-2 | SYS-2a |
+| 1 | [Add a system](mocks/round-3/screens-m8/add-system.webp) | SYS-2 | SYS-2a |
 | 2 | [System card and "Edit system"](mocks/round-3/screens-m8/system-card.webp) | SYS-2 | SYS-2a |
 | 3 | [Found on inspection, and correction](mocks/round-3/screens-m8/record-inspection.webp) | SYS-3 | SYS-3 |
 | 4 | [Change or mark a release](mocks/round-3/screens-m8/release-state.webp) | SYS-1 | SYS-1 |
@@ -178,7 +178,7 @@ Mock-ups [6, follow-up](mocks/round-3/screens-m8/followup-edit.webp), and [7, im
 | Approved line | Story |
 |---|---|
 | SYS-1: releases per product, sorting, known fault, no longer supported, inside Supported products | SYS-1 |
-| SYS-2: product, environment, version, cover, last check; several per site; a new product is added to the client | SYS-2a |
+| SYS-2: product, version, cover, last check (environment removed); several per site; a new product is added to the client | SYS-2a |
 | SYS-3: each kind recorded, current version calculated, past records, history in the pane | SYS-3 |
 | SYS-4: connection details | **Dropped** by the owner |
 | SYS-5: report by product and version | SYS-2b, 5a |
@@ -190,7 +190,7 @@ Mock-ups [6, follow-up](mocks/round-3/screens-m8/followup-edit.webp), and [7, im
 
 **The later stories,** so that they are not planned twice. Each adds its own tables, in its own migration.
 
-- **Import (M):** one row per system (client, site, product, live or testing, name, version, installed on, note), with the preview and the safe reader of CON-9a, all or nothing, and the same file twice creates nothing. Who may import is decided then. It must be done before LIVE-2.
+- **Import (M):** one row per system (client, site, product, name, version, installed on, note), with the preview and the safe reader of CON-9a, all or nothing, and the same file twice creates nothing. Who may import is decided then. It must be done before LIVE-2.
 - **Follow-ups (M):** a planned check on a site or product, assigned, once or every 1, 3, 6 or 12 months; "done" records the result and plans the next; overdue ones stand out. "Open a ticket" from it comes with M9.
 
 ## 7. Demo at the end of M8

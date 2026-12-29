@@ -377,7 +377,7 @@ Installed systems and history belong to Support, because the engineer doing the 
 
 | Record | Holds |
 |---|---|
-| Site system | One per installation: product, environment (production, test), last checked date (no connection details, D-092). A site can have several |
+| Site system | One per installation: product, last checked date (no environment, all are in live use; no connection details, D-092). A site can have several |
 | Version record | Install, upgrade, rollback, version found on inspection, imported starting point, or correction; from and to version; when it happened, when it was recorded, who; result and notes |
 | Configuration change | What changed and why |
 | Remote session | Engineer, client contact, tool, start and end time, summary |

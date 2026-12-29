@@ -42,12 +42,11 @@
 <body>
 
 <section id="m1">
-  <p class="label">1. SYS-2 · Add a system, with the environment</p>
+  <p class="label">1. SYS-2 · Add a system</p>
   <div class="box">
     <div class="head"><h2>Add a system</h2><p class="sub">Cedar Gate Hospital · East wing</p></div>
     <div class="body">
       <div><label>Product *</label><div class="in">RadView Worklist and Scanner Connector</div></div>
-      <div><label>Used for *</label><div class="seg"><span class="on">Live use</span><span>Testing</span></div></div>
       <div class="two">
         <div><label>Version *</label><div class="in">8.1 (current)</div></div>
         <div><label>Installed on (optional)</label><div class="in">12 December 2026</div></div>
@@ -61,10 +60,10 @@
 </section>
 
 <section id="m2">
-  <p class="label">2. SYS-2 · The system card with environment and last check, and "Edit"</p>
+  <p class="label">2. SYS-2 · The system card with last check, and "Edit"</p>
   <div class="box"><div class="body">
     <div class="card">
-      <div class="row"><b>RadView Worklist and Scanner Connector</b><span class="pill">Live use</span></div>
+      <div class="row"><b>RadView Worklist and Scanner Connector</b></div>
       <p>8.1 · Current · Covered until 30 June 2027</p>
       <div class="row"><span class="sub">Last change 12 Dec 2026 · Omar · Last checked 20 Dec 2026</span>
         <span><span class="link">Edit</span> &nbsp; <span class="link">History</span></span></div>
@@ -74,7 +73,6 @@
   <div class="box">
     <div class="head"><h2>Edit system</h2><p class="sub">Outpatient clinic · Worklist Connector</p></div>
     <div class="body">
-      <div><label>Used for *</label><div class="seg"><span class="on">Live use</span><span>Testing</span></div></div>
       <div><label>Name to tell two systems apart (optional)</label><div class="in">Second server</div></div>
       <p class="hint">The product and the version are not edited here. The version changes only by a record in the history.</p>
     </div>
@@ -146,12 +144,12 @@
       <div class="row"><span>systems-sample.xlsx · 5 rows</span><span class="link">Download the template</span></div>
       <div class="note bad">1 row has an error. Nothing is saved until the file has no errors and you confirm.</div>
       <table>
-        <tr><th>Row</th><th>Client · site</th><th>Product</th><th>Used for · version</th><th>Result</th></tr>
-        <tr><td>2</td><td>Cedar Gate Hospital · East wing</td><td>Worklist Connector</td><td>Live · 8.1</td><td>New system</td></tr>
-        <tr><td>3</td><td>Nile Reed Clinic · Main site</td><td>Worklist Connector</td><td>Live · 8.0</td><td>Already here</td></tr>
-        <tr><td>4</td><td>Sample Scan Center · Main site<br><span class="hint">Similar: Sunfield Scan Center</span></td><td>Dictation</td><td>Live · not known</td><td>Choose: same client, or new</td></tr>
-        <tr><td>5</td><td>Harbor Line Hospital · Annex</td><td>Dictation</td><td>Testing · 4.8</td><td>New site and product</td></tr>
-        <tr><td>6</td><td>Palm Bay Imaging · Main site</td><td>Enterprise PACS</td><td>Live · 13.0</td><td style="color: var(--danger)">Version 13.0 is not in the product's list</td></tr>
+        <tr><th>Row</th><th>Client · site</th><th>Product</th><th>Version</th><th>Result</th></tr>
+        <tr><td>2</td><td>Cedar Gate Hospital · East wing</td><td>Worklist Connector</td><td>8.1</td><td>New system</td></tr>
+        <tr><td>3</td><td>Nile Reed Clinic · Main site</td><td>Worklist Connector</td><td>8.0</td><td>Already here</td></tr>
+        <tr><td>4</td><td>Sample Scan Center · Main site<br><span class="hint">Similar: Sunfield Scan Center</span></td><td>Dictation</td><td>not known</td><td>Choose: same client, or new</td></tr>
+        <tr><td>5</td><td>Harbor Line Hospital · Annex</td><td>Dictation</td><td>4.8</td><td>New site and product</td></tr>
+        <tr><td>6</td><td>Palm Bay Imaging · Main site</td><td>Enterprise PACS</td><td>13.0</td><td style="color: var(--danger)">Version 13.0 is not in the product's list</td></tr>
       </table>
       <p class="hint">Connection details are never imported. They are typed in on the site.</p>
     </div>
