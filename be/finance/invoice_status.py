@@ -69,6 +69,14 @@ def settled_amount(payments) -> float:
     return round(total, 2)
 
 
+# The number of a draft made from a billing request (BIL-1c). It stands for "no number yet": it is never issued.
+DRAFT_NUMBER_PREFIX = "DRAFT-"
+
+
+def is_draft_number(number: Optional[str]) -> bool:
+    return (number or "").strip().upper().startswith(DRAFT_NUMBER_PREFIX)
+
+
 def allowed_actions(status: str) -> List[str]:
     actions = [a for a, m in INVOICE_TRANSITIONS.items() if status in m]
     if status in (DRAFT, SENT, PARTIALLY_PAID):

@@ -6,10 +6,11 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from platform_kit import context
-from platform_kit.messages import ContractError, Envelope, enqueue, receive
+from platform_kit.messages import APPLIED, ContractError, Envelope, enqueue, receive
 from platform_kit.service_auth import CallerIdentity, ServiceAuthError, ServiceSigner, ServiceVerifier, load_trusted_keys
 
 from config import Config
+from finance.services import billing_requests
 from platform_link.models import PlatformInbox, PlatformOutbox, PlatformRecordVersion
 
 log = logging.getLogger("hrflow.platform_link")
@@ -38,7 +39,11 @@ def _ping(session, envelope: Envelope) -> None:
 
 HANDLERS = {
     ("platform.ping", 1): _ping,
+    ("billing.requested", 1): billing_requests.handle_requested,
 }
+
+# A repeat (or an older version) changes nothing. These messages are still answered, in case the answer never arrived.
+ON_REPEAT = {("billing.requested", 1): billing_requests.answer_again}
 
 
 def make_verifier() -> ServiceVerifier:
@@ -172,9 +177,25 @@ def build_router(verifier: ServiceVerifier, session_context, person_keys: dict |
         if handler is None:
             raise HTTPException(status_code=422, detail="message type not handled here")
         def store() -> str:  # database work runs off the event loop, so other requests are not held up
+            try:
+                return apply()
+            except billing_requests.UnusableRequest as bad:  # for good: the sender parks it
+                log.warning("message refused: type %s, rule %s", envelope.type, bad.rule,
+                            extra={"event": "message_refused"})
+                raise HTTPException(status_code=422, detail="message cannot be applied")
+            except HTTPException:
+                raise
+            except Exception as error:  # a database error's text holds the values: only its type is logged
+                log.error("message not stored: type %s, error %s", envelope.type, type(error).__name__)
+                raise HTTPException(status_code=503, detail="message could not be stored") from None
+
+        def apply() -> str:
             with context.continuing(envelope.correlation_id):
                 with session_context() as session:
                     outcome = receive(session, PlatformInbox, PlatformRecordVersion, envelope, handler)
+                    repeat = ON_REPEAT.get((envelope.type, envelope.schema_version))
+                    if outcome != APPLIED and repeat is not None:
+                        repeat(session, envelope)
                     session.commit()
                 log.info("message %s %s", envelope.type, outcome)
                 return outcome
