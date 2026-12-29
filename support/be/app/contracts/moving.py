@@ -1,7 +1,8 @@
 """CON-12: a manager moves everything of a duplicate client to the right one. **All the rules for it are here**; the
 records of the clients module are changed by app/clients/moving.py.
 
-- A preview first. It lists what each record looked like; if anything differs when the move is saved, nothing moves.
+- A preview first. It lists what each record looked like, and names the choices made (which client goes to which, and
+  which sites are one); if a record or a choice differs when the move is saved, nothing moves.
 - At joined sites, cover counts at the right client's site from that day there (`guard_site_id`, `guard_from`). Earlier
   days stay with the old identities, and no cover, line or import receipt is pointed elsewhere.
 - Standing cover of one product that would overlap from that day stops the move.
@@ -9,6 +10,8 @@ records of the clients module are changed by app/clients/moving.py.
 It cannot be undone. One transaction; the caller commits, and a refusal leaves nothing behind.
 """
 import datetime as dt
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -18,13 +21,16 @@ from sqlalchemy.orm import Session
 from app.clients import api as clients
 from app.contracts import events
 from app.contracts.cover import DayChanged, today_in
-from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement
+from app.contracts.models import STANDING_KINDS, Agreement, AgreementLine, Entitlement, Event
 
 SITE_UNKNOWN = "unknown site"  # fixed texts the screens know
 SAME_CLIENT = "same client"
 OVERLAP = "cover overlaps"
 NO_REASON = "reason is needed"
 NOT_ACTIVE = "client is archived"
+NOT_PREVIEWED = "differs from the preview"
+ALREADY_MOVED = "already moved differently"
+SITE_TWICE = "site chosen twice"
 
 
 class Refused(Exception):
@@ -69,7 +75,8 @@ class Preview:
     billed_to: int  # contracts that bill the duplicate
     overlaps: list[Overlap]
     seen: list[clients.Seen]
-    done: bool = False  # already moved
+    choice: str  # the two clients in their roles and the sites joined; the save names it again
+    done: bool = False  # this very move was made already
 
 
 def _named(db: Session, client_id: str) -> list[Agreement]:
@@ -78,16 +85,25 @@ def _named(db: Session, client_id: str) -> list[Agreement]:
                            .order_by(Agreement.number).execution_options(populate_existing=True)))
 
 
-def _checked(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]):
-    if duplicate_id == right_id:
-        raise Refused(SAME_CLIENT)
-    duplicate, right = clients.move_client(db, duplicate_id), clients.move_client(db, right_id)
-    if duplicate.moved_to_id != right_id and (duplicate.archived or right.archived):
+def choice_of(duplicate_id: str, right_id: str, joins: Mapping[str, str]) -> str:
+    return hashlib.sha256(json.dumps([duplicate_id, right_id, sorted(joins.items())]).encode()).hexdigest()
+
+
+def _recorded(db: Session, duplicate_id: str, choice: str) -> dict | None:
+    """What was recorded when this very move was made, also when the right client has moved on since. A client that
+    was moved in any other way is refused."""
+    facts = db.scalar(select(Event.detail).where(Event.kind == "client_moved",
+                                                 Event.detail["from_id"].astext == duplicate_id))
+    if facts is not None and facts["choice"] != choice:
+        raise Refused(ALREADY_MOVED)
+    return facts
+
+
+def _check(duplicate: clients.MoveClient, right: clients.MoveClient, joins: Mapping[str, str]) -> None:
+    if duplicate.archived or right.archived:
         raise Refused(NOT_ACTIVE)
-    own, theirs = {s.id for s in duplicate.sites}, {s.id for s in right.sites}
-    if not duplicate.archived and not (set(joins) <= own and set(joins.values()) <= theirs):
+    if not (set(joins) <= {s.id for s in duplicate.sites} and set(joins.values()) <= {s.id for s in right.sites}):
         raise Refused(SITE_UNKNOWN)
-    return duplicate, right
 
 
 def _days(right: clients.MoveClient, joins: Mapping[str, str]) -> dict[str, tuple[str, dt.date]]:
@@ -99,8 +115,8 @@ def _days(right: clients.MoveClient, joins: Mapping[str, str]) -> dict[str, tupl
 def _cover_of(db: Session, line_ids: set[str]):
     return db.execute(
         select(Entitlement.id, Entitlement.version, Entitlement.client_product_id, Entitlement.kind,
-               Entitlement.status, Entitlement.start_date, Entitlement.end_date, Agreement.id.label("agreement_id"),
-               Agreement.number)
+               Entitlement.status, Entitlement.start_date, Entitlement.end_date, Entitlement.guard_site_id,
+               Entitlement.guard_from, Agreement.id.label("agreement_id"), Agreement.number)
         .outerjoin(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .outerjoin(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.client_product_id.in_(line_ids))
@@ -115,29 +131,32 @@ def _lines(db: Session, *both: clients.MoveClient) -> dict[str, clients.CoverLin
 
 def _overlaps(db: Session, duplicate: clients.MoveClient, right: clients.MoveClient,
               joins: dict[str, tuple[str, dt.date]]) -> list[Overlap]:
-    """Standing cover that would be two at one place from the day of the join."""
+    """Standing cover that would be two at one place, compared as the database will after the move: by the site each
+    counts at and from which day there. That includes two that both come with the duplicate."""
     if not joins:
         return []
     lines = _lines(db, duplicate, right)
-    # By (site it counts at after the move, product): the lines of each place that becomes one.
-    places: dict[tuple[str, str], dict[str, list]] = {}
-    for line in lines.values():
-        target = joins[line.counts_at][0] if line.counts_at in joins else line.counts_at
-        if any(target == new for new, _ in joins.values()):
-            places.setdefault((target, line.product_id), {}).setdefault(line.counts_at, []).append(line.id)
-    cover = _cover_of(db, {line_id for groups in places.values() if len(groups) > 1
-                           for members in groups.values() for line_id in members})
-    days = dict(joins.values())
+    targets = {new for new, _ in joins.values()}
+    places: dict[tuple[str, str], list] = {}  # (joined site, product): (first day, last day, moves, cover)
+    for row in _cover_of(db, set(lines)):
+        if row.kind not in STANDING_KINDS or row.status == "cancelled":
+            continue
+        line, last = lines[row.client_product_id], row.end_date or dt.date.max
+        site_id, since = row.guard_site_id, row.guard_from
+        moves = line.counts_at in joins and last >= joins[line.counts_at][1]
+        if moves:
+            site_id, since = joins[line.counts_at]
+        first = max(row.start_date, since or dt.date.min)
+        if site_id in targets and first <= last:
+            places.setdefault((site_id, line.product_id), []).append((first, last, moves, row))
     names = {s.id: s.name for s in right.sites}
     mine = set(duplicate.line_ids)
     found = []
-    for (site_id, product_id), groups in sorted(places.items()):
-        rows = [(at, row) for at, members in groups.items() for row in cover
-                if row.client_product_id in members and row.kind in STANDING_KINDS and row.status != "cancelled"
-                and (row.end_date or dt.date.max) >= days[site_id]]
-        clashing = {row.id: row for at, row in rows for other_at, other in rows if at != other_at
-                    and max(row.start_date, other.start_date, days[site_id])
-                    <= min(row.end_date or dt.date.max, other.end_date or dt.date.max)}
+    for (site_id, _), covers in sorted(places.items()):
+        clashing = {row.id: row for first, last, moves, row in covers
+                    for other_first, other_last, other_moves, other in covers
+                    if (moves or other_moves) and other.id != row.id
+                    and max(first, other_first) <= min(last, other_last)}
         if clashing:
             product = clients.places(db, [next(iter(clashing.values())).client_product_id])
             found.append(Overlap(names[site_id], next(iter(product.values())).product_name, [
@@ -157,14 +176,19 @@ def _seen(db: Session, duplicate: clients.MoveClient, right: clients.MoveClient)
 
 
 def preview(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]) -> Preview:
-    """What a move would do. Changes nothing."""
-    duplicate, right = _checked(db, duplicate_id, right_id, joins)
+    """What a move would do. Changes nothing. The caller reads all of it from one snapshot."""
+    if duplicate_id == right_id:
+        raise Refused(SAME_CLIENT)
+    duplicate, right = clients.move_client(db, duplicate_id), clients.move_client(db, right_id)
+    choice = choice_of(duplicate_id, right_id, joins)
+    if facts := _recorded(db, duplicate_id, choice):
+        return Preview(duplicate, right, facts["contracts"], 0, 0, 0, [], [], choice, done=True)
+    _check(duplicate, right, joins)
     named = _named(db, duplicate_id)
     return Preview(duplicate, right, [a.number for a in named], len(_named(db, right_id)),
                    len(clients.lines_bought_through(db, duplicate_id)),
                    sum(a.billed_to_id == duplicate_id for a in named),
-                   _overlaps(db, duplicate, right, _days(right, joins)), _seen(db, duplicate, right),
-                   done=duplicate.moved_to_id == right_id)
+                   _overlaps(db, duplicate, right, _days(right, joins)), _seen(db, duplicate, right), choice)
 
 
 def _lock(db: Session, duplicate_id: str, right_id: str) -> None:
@@ -178,26 +202,30 @@ def _lock(db: Session, duplicate_id: str, right_id: str) -> None:
 
 
 def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str], seen: list[clients.Seen],
-         reason: str) -> None:
-    """Moves and archives the duplicate. Moved there already (a second press): nothing happens."""
+         choice: str, reason: str) -> None:
+    """Moves and archives the duplicate. The same move made already (a second press): nothing happens."""
     if not reason.strip():
         raise Refused(NO_REASON)
     if duplicate_id == right_id:
         raise Refused(SAME_CLIENT)
+    if choice != choice_of(duplicate_id, right_id, joins):
+        raise Refused(NOT_PREVIEWED)
     _lock(db, duplicate_id, right_id)
-    duplicate, right = _checked(db, duplicate_id, right_id, joins)
-    if duplicate.moved_to_id == right_id:
+    if _recorded(db, duplicate_id, choice):
         return
+    duplicate, right = clients.move_client(db, duplicate_id), clients.move_client(db, right_id)
+    # What changed since the preview comes first: a site may be gone because someone archived it.
     then, now = {(s.kind, s.id): s.version for s in seen}, {(s.kind, s.id): s.version for s in _seen(db, duplicate, right)}
     if differs := sorted(k for k in then.keys() | now.keys() if then.get(k) != now.get(k)):
         raise Changed(*differs[0])
+    _check(duplicate, right, joins)
     days = _days(right, joins)
     if overlaps := _overlaps(db, duplicate, right, days):
         raise Refused(OVERLAP, tuple(overlaps))
 
     lines = _lines(db, duplicate, right)
     named = _named(db, duplicate_id)
-    facts = {"from_id": duplicate_id, "from_name": duplicate.name, "client_name": right.name,
+    facts = {"choice": choice, "from_id": duplicate_id, "from_name": duplicate.name, "client_name": right.name,
              "sites": len(duplicate.sites), "joined_sites": len(joins), "contacts": duplicate.contacts,
              "product_lines": duplicate.lines_in_use, "contracts": [a.number for a in named]}
     with events.decision(db, "client_moved", reason, detail=facts, client_id=right_id):

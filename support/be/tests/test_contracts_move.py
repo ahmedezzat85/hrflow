@@ -64,11 +64,13 @@ def _preview(browser, duplicate, right, joins=()):
     return browser.post("/api/contracts/move-client/preview", json=_body(duplicate, right, joins))
 
 
-def _move(browser, duplicate, right, joins=(), seen=None, reason=WHY):
+def _move(browser, duplicate, right, joins=(), seen=None, reason=WHY, choice=None):
     if seen is None:
-        seen = _ok(_preview(browser, duplicate, right, joins))["seen"]
+        shown = _ok(_preview(browser, duplicate, right, joins))
+        seen, choice = shown["seen"], shown["choice"]
+    choice = choice or moving.choice_of(duplicate.id, right.id, dict(joins))
     return browser.post("/api/contracts/move-client",
-                        json=_body(duplicate, right, joins) | {"seen": seen, "reason": reason})
+                        json=_body(duplicate, right, joins) | {"seen": seen, "choice": choice, "reason": reason})
 
 
 def _state(db):  # noqa: F811
@@ -218,9 +220,12 @@ def test_midnight_at_a_site_while_moving_saves_nothing(db, manager, client, dupl
 
 
 def test_who_may_move_and_what_is_refused(db, app, hrflow, manager, client, duplicate):  # noqa: F811
-    officer = _signed_in(app, hrflow, OFFICER)
-    assert _preview(officer, duplicate, client).status_code == 403
-    assert _move(officer, duplicate, client, seen=[]).status_code == 403
+    officer = _signed_in(app, hrflow, OFFICER)  # reads contracts, may not release
+    blind = _signed_in(app, hrflow, MANAGER | {"public_id": "5f0c1d2e-0000-4000-8000-00000000c123", "permissions": [
+        "contracts.client.read", "contracts.client.write", "contracts.cover.release"]})
+    for browser in (officer, blind):
+        assert _preview(browser, duplicate, client).status_code == 403
+        assert _move(browser, duplicate, client, seen=[]).status_code == 403
     assert _why(_preview(manager, client, client)) == "same client"
     assert _why(_preview(manager, duplicate, client, [(client.main_site, client.main_site)])) == "unknown site"
     assert _why(_move(manager, duplicate, client, seen=[], reason="  ")) == "reason is needed"
@@ -276,3 +281,93 @@ def test_after_a_join_the_clock_of_the_right_site_decides(db, manager, client, d
     refused = manager.post(f"/api/clients/{client.id}/archive", json={"version": page["version"]})
     assert refused.status_code == 422, refused.text
     assert db.get(Client, client.id, populate_existing=True).archived_at is None
+
+
+def test_two_covers_that_both_come_with_the_duplicate_are_compared(db, manager, client, duplicate,  # noqa: F811
+                                                                    products, monkeypatch):
+    product = products()
+    last = _new_client(db, "Example Hospital Group")
+    ending = _covered(db, _line(manager, db, duplicate, product), end=TODAY)  # ends on D
+    longer = _covered(db, _line(manager, db, client, product))  # goes on
+    monkeypatch.setattr(moving, "today_in", lambda zone: TODAY + DAY)
+    _ok(_move(manager, duplicate, client, [(duplicate.main_site, client.main_site)]))
+    monkeypatch.setattr(moving, "today_in", lambda zone: TODAY)  # the next site's clock is a day behind
+    joins = [(client.main_site, last.main_site)]
+    before = _state(db)
+    [overlap] = _ok(_preview(manager, client, last, joins))["overlaps"]
+    db.expire_all()
+    lines = {db.get(Entitlement, i).client_product_id for i in (ending, longer)}
+    assert {c["line_id"] for c in overlap["covers"]} == lines
+    refused = _move(manager, client, last, joins)
+    assert _why(refused) == "cover overlaps" and refused.json()["overlaps"] == [overlap]
+    assert _state(db) == before
+
+
+def test_the_preview_is_one_picture(db, app, manager, client, duplicate, products, monkeypatch):  # noqa: F811
+    line = _line(manager, db, duplicate, products())
+    real = moving._named
+
+    def and_meanwhile(session, client_id):
+        monkeypatch.setattr(moving, "_named", real)
+        found = real(session, client_id)
+        _agreement(db, line)  # someone else commits a contract and a contact while the preview reads
+        _contact(db, duplicate, "Made-up newcomer")
+        return found
+
+    monkeypatch.setattr(moving, "_named", and_meanwhile)
+    shown = _ok(_preview(manager, duplicate, client, [(duplicate.main_site, client.main_site)]))
+    assert shown["contracts"] == [] and shown["duplicate"]["contacts"] == 0
+    assert not [s for s in shown["seen"] if s["kind"] in ("agreement", "contact")]
+    response = _move(manager, duplicate, client, [(duplicate.main_site, client.main_site)], shown["seen"],
+                     choice=shown["choice"])
+    assert response.status_code == 409
+
+
+def test_the_save_is_the_move_that_was_previewed(db, manager, client, duplicate):  # noqa: F811
+    wing = _second_site(db, client)
+    joins, other = [(duplicate.main_site, client.main_site)], [(duplicate.main_site, wing)]
+    shown = _ok(_preview(manager, duplicate, client, joins))
+    seen, choice = shown["seen"], shown["choice"]
+    before = _state(db)
+    for response in (_move(manager, client, duplicate, seen=seen, choice=choice),  # the other way round
+                     _move(manager, duplicate, client, other, seen, choice=choice)):
+        assert _why(response) == "differs from the preview"
+    assert _why(_preview(manager, duplicate, client, joins + other)) == "site chosen twice"
+    assert _why(_move(manager, duplicate, client, joins + other, seen, choice=choice)) == "site chosen twice"
+    assert _state(db) == before
+
+    _ok(_move(manager, duplicate, client, joins, seen, choice=choice))
+    after = _state(db)
+    assert _why(_move(manager, duplicate, client, other, seen)) == "already moved differently"
+    assert _why(_preview(manager, duplicate, client, other)) == "already moved differently"
+    last = _new_client(db, "Example Hospital Group")
+    assert _why(_move(manager, duplicate, last, [(duplicate.main_site, last.main_site)], seen)) == (
+        "already moved differently")
+    db.expire_all()
+    assert _state(db)["events"] == after["events"]
+
+
+def test_a_finished_move_is_answered_whatever_happened_since(db, manager, client, duplicate):  # noqa: F811
+    joins = [(duplicate.main_site, client.main_site)]
+    shown = _ok(_preview(manager, duplicate, client, joins))
+    _ok(_move(manager, duplicate, client, joins, shown["seen"], choice=shown["choice"]))
+    last = _new_client(db, "Example Hospital Group")
+    _ok(_move(manager, client, last, [(client.main_site, last.main_site)]))
+    site = db.get(ClientSite, client.main_site, populate_existing=True)
+    site.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    assert _ok(_preview(manager, duplicate, client, joins))["done"]
+    assert _ok(_move(manager, duplicate, client, joins, shown["seen"], choice=shown["choice"]))
+
+
+def test_a_site_archived_after_the_preview_is_a_change(db, manager, client, duplicate):  # noqa: F811
+    wing = _second_site(db, client)
+    joins = [(duplicate.main_site, wing)]
+    shown = _ok(_preview(manager, duplicate, client, joins))
+    site = db.get(ClientSite, wing, populate_existing=True)
+    site.archived_at, site.version = dt.datetime.now(dt.timezone.utc), site.version + 1
+    db.commit()
+    before = _state(db)
+    response = _move(manager, duplicate, client, joins, shown["seen"], choice=shown["choice"])
+    assert response.status_code == 409
+    assert _state(db) == before

@@ -1,6 +1,6 @@
 """The browser API for moving a duplicate client (CON-12). A manager's action: `contracts.cover.release`, with a written
-reason. A rule that is broken answers 422 with a fixed text the screens know; anything changed since the preview answers
-409 and names who changed it."""
+reason; it needs the read right too, as it names contracts and cover. A rule that is broken answers 422 with a fixed text
+the screens know; anything changed since the preview answers 409 and names who changed it."""
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -13,11 +13,12 @@ from app.contracts import moving
 from app.contracts.cover import DayChanged
 from app.contracts.models import Agreement, Entitlement
 from app.service.api import ChangedByOther, Storable, changed_by_other
-from app.service.sign_in import SignedIn, require_permission
+from app.service.sign_in import require_permission
 
+READ = require_permission("contracts.agreement.read")
 MANAGE = require_permission("contracts.cover.release")
 
-router = APIRouter(prefix="/api/contracts")
+router = APIRouter(prefix="/api/contracts", dependencies=[Depends(READ), Depends(MANAGE)])
 
 ID = r"^[0-9A-Za-z-]{1,36}$"
 MODELS = clients.MOVE_MODELS | {"agreement": Agreement, "cover": Entitlement}
@@ -36,7 +37,10 @@ class Move(BaseModel):
     joins: list[Join] = Field(default=[], max_length=2000)  # sites not named are kept as separate sites
 
     def sites(self) -> dict[str, str]:
-        return {join.site_id: join.same_as for join in self.joins}
+        sites = {join.site_id: join.same_as for join in self.joins}
+        if len(sites) != len(self.joins):
+            raise moving.Refused(moving.SITE_TWICE)
+        return sites
 
 
 class Seen(BaseModel):
@@ -47,6 +51,7 @@ class Seen(BaseModel):
 
 class Save(Move, Storable):
     seen: list[Seen] = Field(max_length=100_000)  # from the preview, as it was
+    choice: str = Field(pattern="^[0-9a-f]{64}$")  # from the preview of these clients and joins
     reason: str = Field(max_length=2000)
 
 
@@ -98,6 +103,7 @@ class MovePreview(BaseModel):
     billed_to: int
     overlaps: list[Overlap]
     seen: list[Seen]
+    choice: str
     done: bool
 
 
@@ -121,9 +127,10 @@ def _refused(refused) -> JSONResponse:
 
 
 @router.post("/move-client/preview", response_model=MovePreview, responses={422: {"model": MoveRefused}})
-def preview_move(move: Move, request: Request, _who: SignedIn = Depends(MANAGE)):
+def preview_move(move: Move, request: Request):
     """What moving would do. Saves nothing."""
     with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # one snapshot for all it says
         try:
             found = moving.preview(db, move.duplicate_id, move.right_id, move.sites())
         except clients.UnknownClient:
@@ -144,16 +151,16 @@ def preview_move(move: Move, request: Request, _who: SignedIn = Depends(MANAGE))
             right_sites=[TargetSite(id=s.id, name=s.name) for s in right.sites],
             contracts=found.contracts, right_contracts=found.right_contracts, bought_through=found.bought_through,
             billed_to=found.billed_to, overlaps=_overlaps(found.overlaps),
-            seen=[Seen(**vars(s)) for s in found.seen], done=found.done)
+            seen=[Seen(**vars(s)) for s in found.seen], choice=found.choice, done=found.done)
 
 
 @router.post("/move-client", response_model=Moved,
              responses={409: {"model": ChangedByOther}, 422: {"model": MoveRefused}})
-def move_client(move: Save, request: Request, _who: SignedIn = Depends(MANAGE)):
+def move_client(move: Save, request: Request):
     with request.app.state.sessions() as db:
         try:
             moving.move(db, move.duplicate_id, move.right_id, move.sites(),
-                        [clients.Seen(**s.model_dump()) for s in move.seen], move.reason)
+                        [clients.Seen(**s.model_dump()) for s in move.seen], move.choice, move.reason)
             db.commit()
         except clients.UnknownClient:
             raise HTTPException(status_code=404, detail="not found")
