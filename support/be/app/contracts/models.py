@@ -1,4 +1,5 @@
-"""Tables of the contracts module (CON-1a). All M5 stories use these; only migration 0009 changes them in M5.
+"""Tables of the contracts module (CON-1a). All M5 stories use these; only migration 0009 changes them in M5. The
+billing tables of M6 (BIL-1a) are at the end; only migration 0010 changes them in M6.
 
 - **Two editors:** editable tables carry `version` (version_id_col). Whoever changes a line, a cover or a request of a
   contract calls `changes.touch_agreement` first; nothing does it by itself.
@@ -11,8 +12,8 @@ import datetime as dt
 import decimal
 import uuid
 
-from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer,
-                        Numeric, String, Text, Time, UniqueConstraint, false, func, text)
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer,
+                        Numeric, String, Text, Time, UniqueConstraint, false, func, text, true)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
@@ -40,8 +41,18 @@ MANAGER_KINDS = ("released", "release_kept_waiting", "grace_given", "free_given"
                  "cloud_changed", "cloud_confirmed", "cloud_refused", "cover_ended", "contract_cancelled", "sla_changed",
                  "sla_confirmed", "sla_archived", "hours_changed", "hours_confirmed", "contract_policy_changed",
                  "client_moved", "import_refused")
+# M6. A manager notes a reversed payment; staff ask; the rest come from HRFlow's messages, with no person here.
+MANAGER_KINDS += ("payment_reversal_noted",)
 OTHER_KINDS = ("deal_saved", "agreed", "back_to_proposed", "lost", "release_asked", "lines_added", "free_year_started",
-               "not_renewing", "imported")
+               "not_renewing", "imported", "billing_asked", "billing_cancel_asked", "billing_link_asked")
+MESSAGE_KINDS = ("billing_drafted", "billing_refused", "billing_withdrawn", "billing_linked", "invoice_sent",
+                 "invoice_voided", "invoice_replaced", "invoice_part_paid", "invoice_paid", "payment_reversed",
+                 "cover_started", "cover_not_started")
+BILLING_KINDS = ("contract", "added_lines", "existing_invoice")
+BILLING_STATES = ("open", "refused", "withdrawn")
+# What HRFlow last said about a request (billing.state)
+INVOICE_REF_STATES = ("waiting_payer", "waiting_link", "drafted", "refused", "withdrawn")
+INVOICE_STATUSES = ("draft", "sent", "partially_paid", "paid", "void")
 
 
 def one_of(column: str, values: tuple[str, ...]) -> str:
@@ -381,7 +392,7 @@ class Event(Base):
 
     __tablename__ = "event"
     __table_args__ = _table(
-        CheckConstraint(one_of("kind", MANAGER_KINDS + OTHER_KINDS), name="kind"),
+        CheckConstraint(one_of("kind", MANAGER_KINDS + OTHER_KINDS + MESSAGE_KINDS), name="kind"),
         CheckConstraint(f"CASE WHEN {one_of('kind', MANAGER_KINDS)} THEN actor_id IS NOT NULL AND "
                         f"{written('manager_reason')} ELSE manager_reason IS NULL END", name="reason"),
         Index("ix_event_agreement_id_at", "agreement_id", "at"),
@@ -455,3 +466,122 @@ class AgreementNumber(Base):
 
     year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     last: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class BillingRequest(_Versioned, Base):
+    """One "ask for invoice" (or "ask to link") sent to HRFlow. `version` is the message's record version."""
+
+    __tablename__ = "billing_request"
+    __table_args__ = _table(
+        CheckConstraint(one_of("kind", BILLING_KINDS), name="kind"),
+        CheckConstraint(one_of("state", BILLING_STATES), name="state"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency"),
+        CheckConstraint(f"(kind = 'existing_invoice') = (existing_invoice_number IS NOT NULL) AND "
+                        f"(existing_invoice_number IS NULL OR {written('existing_invoice_number')})", name="existing"),
+        # Who at HRFlow refused or withdrew, or whose cancel Finance confirmed
+        CheckConstraint("CASE WHEN state = 'open' THEN num_nonnulls(closed_by_name, closed_at, closed_reason) = 0 "
+                        "ELSE closed_at IS NOT NULL END", name="closed"),
+        CheckConstraint("num_nonnulls(cancel_asked_by, cancel_asked_at, cancel_reason) = 0 OR "
+                        "(num_nonnulls(cancel_asked_by, cancel_asked_at) = 2 AND "
+                        f"{written('cancel_reason')})", name="cancel"),
+        Index("uq_billing_request_replaces", "replaces_id", unique=True),
+        Index("ix_billing_request_agreement_id", "agreement_id"),
+        Index("ix_billing_request_state", "state"),
+    )
+
+    id: Mapped[str] = _id()
+    agreement_id: Mapped[str] = _ref("contracts.agreement.id", nullable=False)
+    kind: Mapped[str] = _col(String(20), nullable=False)
+    billed_to_id: Mapped[str] = _ref("clients.client.id", nullable=False)
+    currency: Mapped[str] = _col(String(3), nullable=False)
+    existing_invoice_number: Mapped[str | None] = _col(String(50))  # as sent: may correct what was imported
+    note: Mapped[str | None] = _col(Text, rule=Rule.TEXT)
+    replaces_id: Mapped[str | None] = _ref("contracts.billing_request.id")  # the refused request this one follows
+    state: Mapped[str] = _col(String(10), nullable=False, default="open", server_default="open")
+    closed_by_name: Mapped[str | None] = _col(String(255))  # a person of HRFlow, as its message names them
+    closed_at: Mapped[dt.datetime | None] = _moment()
+    closed_reason: Mapped[str | None] = _col(Text, rule=Rule.TEXT)
+    cancel_asked_by: Mapped[str | None] = _person()
+    cancel_asked_at: Mapped[dt.datetime | None] = _moment()
+    cancel_reason: Mapped[str | None] = _col(Text, rule=Rule.TEXT)
+    asked_by: Mapped[str] = _person(nullable=False)
+    asked_at: Mapped[dt.datetime] = _created()
+
+
+class BillingRequestLine(Base):
+    """One contract line as it was asked for. `live` is true until its request is refused or withdrawn: a line is in
+    one live request at most."""
+
+    __tablename__ = "billing_request_line"
+    __table_args__ = _table(
+        CheckConstraint("amount >= 0", name="amount"),
+        CheckConstraint("period_end >= period_start", name="period"),
+        Index("uq_billing_request_line_live", "agreement_line_id", unique=True, postgresql_where=text("live")),
+        Index("ix_billing_request_line_request_id", "request_id"),
+    )
+
+    id: Mapped[str] = _id()
+    request_id: Mapped[str] = _ref("contracts.billing_request.id", nullable=False)
+    agreement_line_id: Mapped[str] = _ref("contracts.agreement_line.id", nullable=False)
+    product_id: Mapped[str] = _ref("clients.product_ref.id", nullable=False)
+    site_id: Mapped[str] = _ref("clients.client_site.id", nullable=False)
+    description: Mapped[str] = _col(String(255), nullable=False)
+    period_start: Mapped[dt.date | None] = _col(Date)
+    period_end: Mapped[dt.date | None] = _col(Date)
+    amount: Mapped[decimal.Decimal | None] = _money()  # empty only when an existing invoice is linked
+    live: Mapped[bool] = _col(Boolean, nullable=False, default=True, server_default=true())
+
+
+class InvoiceRef(Base):
+    """The copy of Finance's state of one request, replaced whole by each newer `billing.state`. Changed only by that
+    message. `source_version` is HRFlow's version of what is held here."""
+
+    __tablename__ = "invoice_ref"
+    __table_args__ = _table(
+        CheckConstraint(one_of("state", INVOICE_REF_STATES), name="state"),
+        CheckConstraint(one_of("status", INVOICE_STATUSES), name="status"),
+        CheckConstraint("num_nonnulls(invoice_number, status, currency, total, paid, withheld, open_amount) IN (0, 7)",
+                        name="invoice"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency"),
+    )
+
+    request_id: Mapped[str] = _col(String(36), ForeignKey("contracts.billing_request.id"), rule=Rule.KEY,
+                                   primary_key=True)
+    state: Mapped[str] = _col(String(16), nullable=False)
+    invoice_number: Mapped[str | None] = _col(String(50))
+    status: Mapped[str | None] = _col(String(16))
+    issue_date: Mapped[dt.date | None] = _col(Date)
+    due_date: Mapped[dt.date | None] = _col(Date)
+    currency: Mapped[str | None] = _col(String(3))
+    total: Mapped[decimal.Decimal | None] = _money()
+    paid: Mapped[decimal.Decimal | None] = _money()
+    withheld: Mapped[decimal.Decimal | None] = _money()
+    open_amount: Mapped[decimal.Decimal | None] = _money()
+    payments: Mapped[list] = _col(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    previous_numbers: Mapped[list] = _col(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    source_version: Mapped[int] = _col(BigInteger, rule=Rule.KEY, nullable=False)
+    received_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), rule=Rule.KEY, nullable=False,
+                                            server_default=func.now())
+
+
+class PaymentAlert(_Versioned, Base):
+    """A reversed payment, open until a manager notes it with a reason. Cover does not stop."""
+
+    __tablename__ = "payment_alert"
+    __table_args__ = _table(
+        UniqueConstraint("request_id", "payment_id", name="uq_payment_alert_payment"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency"),
+        CheckConstraint("num_nonnulls(noted_by, noted_at, noted_reason) = 0 OR "
+                        f"(num_nonnulls(noted_by, noted_at) = 2 AND {written('noted_reason')})", name="noted"),
+    )
+
+    id: Mapped[str] = _id()
+    request_id: Mapped[str] = _ref("contracts.billing_request.id", nullable=False)
+    payment_id: Mapped[str] = _col(String(64), nullable=False)  # HRFlow's id of the receipt, as the message has it
+    amount: Mapped[decimal.Decimal] = _money(nullable=False)
+    currency: Mapped[str] = _col(String(3), nullable=False)
+    reversed_on: Mapped[dt.date | None] = _col(Date)
+    raised_at: Mapped[dt.datetime] = _created()
+    noted_by: Mapped[str | None] = _person()
+    noted_at: Mapped[dt.datetime | None] = _moment()
+    noted_reason: Mapped[str | None] = _col(Text, rule=Rule.DECISION)

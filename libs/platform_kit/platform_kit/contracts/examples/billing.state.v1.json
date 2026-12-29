@@ -1,0 +1,40 @@
+{
+  "id": "00000000-0000-4000-8000-000000000063",
+  "type": "billing.state",
+  "schema_version": 1,
+  "producer": "hrflow",
+  "occurred_at": "2027-02-01T09:30:00Z",
+  "record_id": "22222222-2222-4222-8222-222222222222",
+  "record_version": 4,
+  "correlation_id": "example-0006",
+  "payload": {
+    "state": "drafted",
+    "refusal": null,
+    "invoice": {
+      "number": "INV-EXAMPLE-1",
+      "status": "partially_paid",
+      "issue_date": "2027-02-02",
+      "due_date": "2027-03-04",
+      "currency": "USD",
+      "total": "1140.00",
+      "paid": "500.00",
+      "withheld": "0.00",
+      "open": "640.00"
+    },
+    "payments": [
+      {
+        "id": "501",
+        "date": "2027-02-10",
+        "amount": "500.00",
+        "withheld": "0.00",
+        "currency": "USD",
+        "paid_by": "stripe_link",
+        "recorded_by": "Example Accountant",
+        "reversed": false,
+        "reversed_on": null,
+        "reversed_by": null
+      }
+    ],
+    "previous_numbers": []
+  }
+}

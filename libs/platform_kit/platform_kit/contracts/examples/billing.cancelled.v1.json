@@ -1,0 +1,17 @@
+{
+  "id": "00000000-0000-4000-8000-000000000062",
+  "type": "billing.cancelled",
+  "schema_version": 1,
+  "producer": "support",
+  "occurred_at": "2027-02-01T09:30:00Z",
+  "record_id": "22222222-2222-4222-8222-222222222222",
+  "record_version": 2,
+  "correlation_id": "example-0006",
+  "payload": {
+    "reason": "Made-up reason",
+    "cancelled_by": {
+      "id": "u-1002",
+      "name": "Example Manager"
+    }
+  }
+}
