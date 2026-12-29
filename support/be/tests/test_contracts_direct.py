@@ -1,5 +1,6 @@
 """CON-13: cloud and free cover without a contract. Made-up clients, people and products only."""
 import datetime as dt
+import uuid
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -413,3 +414,16 @@ def test_ending_open_cover_keeps_the_new_end_in_the_history(db, manager, client,
         assert (said["end_date"], said["old_end_date"]) == (end, None)
         assert [(row["end_date"], row["old_end_date"], row["cancelled"]) for row in said["lines"]] == [
             (end, None, cancelled)]
+
+
+@pytest.mark.parametrize("missing", ["contracts.client.read", "contracts.agreement.read"])
+def test_the_release_right_alone_reads_and_changes_nothing(db, app, hrflow, staff, missing):  # noqa: F811
+    """The answers name clients, distributors and contracts, so both read rights are needed too."""
+    who = _signed_in(app, hrflow, dict(MANAGER, permissions=[p for p in MANAGER["permissions"] if p != missing]))
+    body = {"version": 1, "reason": "Made-up reason"}
+    assert who.get("/api/contracts/waiting").status_code == 403
+    assert who.post("/api/contracts/direct-cover", json=body | {
+        "id": str(uuid.uuid4()), "line_id": "x", "kind": "free", "start_date": "2026-12-01"}).status_code == 403
+    assert who.put("/api/contracts/direct-cover/x", json=body | {"start_date": "2026-12-01"}).status_code == 403
+    for step, more in (("end", {"last_day": "2027-01-01"}), ("confirm", {"start_date": "2026-12-01"}), ("refuse", {})):
+        assert who.post(f"/api/contracts/direct-cover/x/{step}", json=body | more).status_code == 403

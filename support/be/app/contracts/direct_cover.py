@@ -20,7 +20,7 @@ from app.contracts import events
 from app.contracts.cover import today_in
 from app.contracts.deals import Clash, clashes_of, guard_of
 from app.contracts.models import BusinessCalendar, Entitlement, Event
-from app.contracts.starting import cap_grace
+from app.contracts.starting import cap_graces
 from app.service.api import holidays_between
 from app.service.people import names_of
 
@@ -124,12 +124,10 @@ def _detail(db: Session, line: clients.CoverLine, cover: Entitlement, **more) ->
 
 def _activate(db: Session, line: clients.CoverLine, cover: Entitlement) -> None:
     """Cloud and free cover count from their start date, also an earlier one: the manager says why. Like a renewal, it
-    replaces grace of the same product from the day it covers."""
+    replaces grace of the same product from the day it covers; grace that waits for a manager is asked about again."""
     cover.status, cover.covered_from, cover.start_kind = "active", cover.start_date, "direct"
-    graces = db.scalars(select(Entitlement).where(
-        Entitlement.client_product_id.in_(line.family), Entitlement.kind == "grace", Entitlement.status != "cancelled")
-        .order_by(Entitlement.id).with_for_update().execution_options(populate_existing=True)).all()
-    cap_grace(graces, line, cover)
+    db.flush()  # the rule below reads the saved cover
+    cap_graces(db, [line.id])
 
 
 def _check_same_grant(db: Session, cover: Entitlement, line_id: str, kind: str, start: dt.date,
@@ -271,20 +269,29 @@ def waiting(db: Session) -> list[dict]:
                        .order_by(Entitlement.created_at, Entitlement.id)).all()
     if not found:
         return []
-    ids = [row.client_product_id for row in found]
-    lines, places, bought = clients.cover_lines(db, ids), clients.places(db, ids), clients.bought_through(db, ids)
+    lines = clients.cover_lines(db, [row.client_product_id for row in found])
+    # A line of a site that was joined into another stays behind, archived: the list names the site that counts today
+    # and the line in use there.
+    ids = {member for line in lines.values() for member in (line.id, *line.family)}
+    places, bought = clients.places(db, ids), clients.bought_through(db, ids)
+    gone = clients.archived_among(db, ids)
+    counting = clients.site_names(db, [line.counts_at for line in lines.values()])
     client_names = clients.client_names(db, [line.client_id for line in lines.values()])
     people = names_of(db, [row.created_by for row in found])
     zone, works = _working_days(db, found[0].created_at.date() - dt.timedelta(days=1))
     today = dt.datetime.now(zone).date()
     rows = []
     for row in found:
-        line, place = lines[row.client_product_id], places[row.client_product_id]
+        line = lines[row.client_product_id]
+        place, joined = places[line.id], line.counts_at != line.site_id
+        shown = next((member for member in line.family
+                      if joined and member not in gone and places[member].site_id == line.counts_at), line.id)
         added = row.created_at.astimezone(zone).date()
         due, late = answer_by(added, today, works)
-        how, distributor = bought[line.id]
-        rows.append({"id": row.id, "version": row.version, "line_id": line.id, "client_id": line.client_id,
-                     "client_name": client_names[line.client_id], "site_name": place.site_name,
+        how, distributor = bought[shown]
+        rows.append({"id": row.id, "version": row.version, "line_id": shown, "client_id": line.client_id,
+                     "client_name": client_names[line.client_id], "site_name": counting[line.counts_at],
+                     "joined_from_site_name": place.site_name if joined else None,
                      "product_name": place.product_name, "bought": how, "distributor_name": distributor,
                      "added_on": added, "added_by": people.get(row.created_by), "answer_by": due,
                      "late_working_days": late})

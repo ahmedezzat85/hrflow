@@ -2092,6 +2092,8 @@ export interface components {
             distributor_name: string | null;
             /** Id */
             id: string;
+            /** Joined From Site Name */
+            joined_from_site_name: string | null;
             /** Late Working Days */
             late_working_days: number;
             /** Line Id */

@@ -1,5 +1,5 @@
 """The browser API for cover without a contract (CON-13). Every action is a manager's: `contracts.cover.release`, with a
-written reason. A rule that is broken answers 422 with a fixed text the screens know; "already covered" also names the
+written reason, and the rights to read clients and contracts, as the answers name both. A rule that is broken answers 422 with a fixed text the screens know; "already covered" also names the
 cover in the way. A save over someone else's answers 409."""
 import datetime as dt
 import uuid
@@ -18,8 +18,9 @@ from app.service.api import ChangedByOther, SeenVersion, Storable, changed_by_ot
 from app.service.sign_in import SignedIn, require_permission
 
 MANAGE = require_permission("contracts.cover.release")
+READS = [Depends(require_permission(name)) for name in ("contracts.client.read", "contracts.agreement.read")]
 
-router = APIRouter(prefix="/api/contracts")
+router = APIRouter(prefix="/api/contracts", dependencies=READS)
 
 ID = r"^[0-9A-Za-z-]{1,36}$"
 
@@ -81,7 +82,8 @@ class DirectWaiting(BaseModel):
     line_id: str
     client_id: str
     client_name: str
-    site_name: str
+    site_name: str  # the site that counts today
+    joined_from_site_name: str | None  # the site the product was added at, when it has since been joined into that one
     product_name: str
     bought: str
     distributor_name: str | None
@@ -126,6 +128,7 @@ def _save(request: Request, step, cover_id: str):
 def read_waiting(request: Request, _who: SignedIn = Depends(MANAGE)):
     """Cloud subscriptions that wait for confirmation, oldest first."""
     with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # a row is never half of a move
         return {"rows": direct_cover.waiting(db)}
 
 

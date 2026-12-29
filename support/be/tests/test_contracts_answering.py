@@ -1,11 +1,12 @@
 """CON-9b: answering what an import left waiting, through the API. Made-up clients and products only."""
 import datetime as dt
+import uuid
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.engine import Engine
 
-from app.clients.models import Client
+from app.clients.models import Client, ClientProduct
 from app.contracts import answering, cover, decisions
 from app.contracts.models import Agreement, Entitlement, Event, ManagerRequest
 from tests.test_clients_products import products  # noqa: F401  (fixture)
@@ -401,3 +402,21 @@ def test_an_answer_is_given_on_what_the_list_showed(officer, manager, pacs, monk
     [again] = [one for one in _waiting(manager) if one["id"] == grace["id"]]
     assert _send(manager, again, how).status_code == 200
     assert _send(manager, again, how).status_code == 200  # the second press
+
+
+def test_cover_without_a_contract_asks_about_a_waiting_grace_again(db, manager, asked):  # noqa: F811
+    """CON-13: free or cloud cover shortens a grace that waits. The request is asked again and can be answered."""
+    old = asked["grace"]
+    grace = db.scalars(select(Entitlement).where(Entitlement.kind == "grace")).one()
+    line = db.get(ClientProduct, grace.client_product_id)
+    given = manager.post("/api/contracts/direct-cover", json={
+        "id": str(uuid.uuid4()), "line_id": line.id, "version": line.version, "kind": "free",
+        "start_date": "2026-12-15", "end_date": "2027-06-30", "reason": WHY})
+    assert given.status_code == 200, given.text
+    assert _send(manager, old, "accept").status_code == 409
+    new = {one["kind"]: one for one in _waiting(manager)}["grace"]
+    assert new["id"] != old["id"] and not new["out_of_date"]
+    assert _send(manager, new, "accept").status_code == 200
+    db.expire_all()
+    grace = db.get(Entitlement, grace.id)
+    assert (grace.status, grace.capped_on) == ("active", dt.date(2026, 12, 14))

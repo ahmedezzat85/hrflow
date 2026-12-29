@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from platform_kit import context
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.clients import api as clients
 from app.contracts import events
@@ -253,6 +254,13 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
             target, day = days[moved[cover.client_product_id].counts_at]
             if cover.end_date is None or cover.end_date >= day:
                 cover.guard_site_id, cover.guard_from = target, day
+        # Cover without a contract (CON-13) now belongs to another client, so a screen read before the move must not
+        # change it: it moves to its next version also where nothing else in it changes.
+        theirs = {line.id for line in lines.values() if line.client_id == duplicate_id}
+        for cover in db.scalars(select(Entitlement).where(
+                Entitlement.client_product_id.in_(theirs), Entitlement.kind.in_(("cloud", "free"))).order_by(Entitlement.id)
+                .with_for_update()):
+            flag_modified(cover, "status")
         for agreement in named:
             if agreement.client_id == duplicate_id:
                 agreement.client_id = right_id

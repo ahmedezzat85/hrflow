@@ -1982,6 +1982,17 @@
             "title": "Id",
             "type": "string"
           },
+          "joined_from_site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined From Site Name"
+          },
           "late_working_days": {
             "title": "Late Working Days",
             "type": "integer"
@@ -2010,6 +2021,7 @@
           "client_id",
           "client_name",
           "site_name",
+          "joined_from_site_name",
           "product_name",
           "bought",
           "distributor_name",
