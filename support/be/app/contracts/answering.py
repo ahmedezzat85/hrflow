@@ -36,7 +36,7 @@ class UnknownRequest(Exception):
 
 
 class SeenChanged(Exception):
-    """Refusing would no longer do what the list said it would: a term has ended at its site, or changed."""
+    """What the answer was given on is not what the list would say now: a term has ended at its site, or changed."""
 
 
 @dataclass(frozen=True)
@@ -108,8 +108,9 @@ def _if_refused(target: ManagerRequestTarget, term: Entitlement, archived: set[s
     return "kept" if _unchanged(target, term, archived) and term.end_date < today else "cancelled"
 
 
-def _seen(outcomes: dict[str, str]) -> str:
-    return hashlib.sha256(",".join(f"{term}:{outcomes[term]}" for term in sorted(outcomes)).encode()).hexdigest()
+def _seen(request_id: str, outcomes: dict[str, str]) -> str:
+    said = [request_id, *(f"{term}:{outcomes[term]}" for term in sorted(outcomes))]
+    return hashlib.sha256(",".join(said).encode()).hexdigest()
 
 
 def waiting(db: Session) -> list[Request]:
@@ -155,7 +156,7 @@ def waiting(db: Session) -> list[Request]:
         listed.append(Request(
             request.id, request.version, request.kind, client_id, client_names[client_id], request.agreement_id,
             numbers.get(request.agreement_id), request.reason, names.get(request.asked_by), request.asked_at,
-            not _holds(named, archived), _seen(outcomes), lines))
+            not _holds(named, archived), _seen(request.id, outcomes), lines))
     return listed
 
 
@@ -194,22 +195,22 @@ def answer(db: Session, request_id: str, version: int, seen: str, reason: str, *
     if accept and not _holds(named, archived):
         raise deals.Refused("request is out of date")
     pending = [cover for _, cover in named if cover.status == "pending_approval"]
-    days: dict[str, dt.date] = {}  # today at each site that decided what is history
-    outcomes: dict[str, str] = {}  # of each term a grace follows
+    days: dict[str, dt.date] = {}  # today at each site that decided what refusing does
+    outcomes: dict[str, str] = {}  # of each term a grace follows, if refused
+    if request.kind == "grace":
+        lines = clients.cover_lines(db, line_ids)
+        for target, cover in named:
+            if cover.kind != "grace":
+                zone = lines[cover.client_product_id].time_zone
+                days.setdefault(zone, today_in(zone))
+                outcomes[cover.id] = _if_refused(target, cover, archived, days[zone])
+    if seen != _seen(request.id, outcomes):  # either answer is given on what the list showed
+        raise SeenChanged
     if accept:
         started = pending
         asked = [cover for cover in pending if request.kind != "grace" or cover.kind == "grace"]
         outcomes = {cover.id: "started" for cover in pending if cover.kind != "grace"}
     else:
-        if request.kind == "grace":
-            lines = clients.cover_lines(db, line_ids)
-            for target, cover in named:
-                if cover.kind != "grace":
-                    zone = lines[cover.client_product_id].time_zone
-                    days.setdefault(zone, today_in(zone))
-                    outcomes[cover.id] = _if_refused(target, cover, archived, days[zone])
-        if seen != _seen(outcomes):
-            raise SeenChanged
         started = [cover for _, cover in named if outcomes.get(cover.id) == "kept"]
         asked = [cover for cover in pending if cover not in started]
 

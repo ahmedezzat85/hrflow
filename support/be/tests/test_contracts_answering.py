@@ -385,3 +385,19 @@ def test_the_list_reads_the_database_as_often_for_three_graces_as_for_one(office
     _import(officer, _grace(client="Second Hospital", contract_reference="C-2"), _free())
     _import(officer, _grace(client="Third Hospital", contract_reference="C-3"))
     assert len(_waiting(manager)) == 4 and reads() == one
+
+
+@pytest.mark.parametrize("how", ("accept", "refuse"))
+def test_an_answer_is_given_on_what_the_list_showed(officer, manager, pacs, monkeypatch, how):  # noqa: F811
+    _import(officer, _grace(end_date="2026-12-28", grace_end_date="2027-01-10"), _free())
+    shown = {one["kind"]: one for one in _waiting(manager)}
+    grace, free = shown["grace"], shown["free"]
+    for bad in ("", "x" * 64, grace["seen"].upper()):
+        assert _send(manager, dict(grace, seen=bad), how).status_code == 422
+    for request, other in ((grace, free), (free, grace)):
+        assert _send(manager, dict(request, seen=other["seen"]), how).status_code == 409
+    monkeypatch.setattr(answering, "today_in", lambda _zone, _at=None: DAY + dt.timedelta(days=1))
+    assert _send(manager, grace, how).status_code == 409  # listed on the last day of the term
+    [again] = [one for one in _waiting(manager) if one["id"] == grace["id"]]
+    assert _send(manager, again, how).status_code == 200
+    assert _send(manager, again, how).status_code == 200  # the second press

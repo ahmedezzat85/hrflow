@@ -59,7 +59,7 @@ class WaitingRequests(BaseModel):
 
 
 class Answer(SeenVersion):
-    seen: str = Field(max_length=64)  # of the request, as listed
+    seen: str = Field(pattern="^[0-9a-f]{64}$")  # of the request, as listed
     reason: str = Field(max_length=2000)
 
 
@@ -89,7 +89,7 @@ def _answer(request: Request, request_id: str, new: Answer, accept: bool):
         except deals.Refused as refused:
             return JSONResponse(status_code=422, content={"detail": refused.why})
         except answering.SeenChanged:
-            raise HTTPException(status_code=409, detail="what refusing does has changed")
+            raise HTTPException(status_code=409, detail="the request has changed since it was listed")
         except DayChanged:
             raise HTTPException(status_code=409, detail="the day changed")
         except clients.RecordChanged as changed:
