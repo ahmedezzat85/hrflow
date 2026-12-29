@@ -31,6 +31,9 @@ COVER_ONLY_FOR_MANAGERS = ("grace", "cloud", "free")
 WAITS_FOR_PAYMENT = ("hrflow_invoice", "part_paid", "not_invoiced")
 
 
+# A note that only tells what a client's page says: who may not see clients does not get it.
+BOUGHT_OTHERWISE = "The client's page says this product was bought another way. It is not changed"
+
 class UnknownChoice(ValueError):
     """A choice that the preview did not offer."""
 
@@ -95,6 +98,10 @@ def seen_token(found: Preview, file_sha: str, choices: dict[str, str]) -> str:
     shown = [sorted(found.named.items()), sorted(found.hints.items())]
     data = [file_sha, sorted(choices.items()), rows, asked, found.records, shown]
     return hashlib.sha256(json.dumps(data, default=str).encode()).hexdigest()
+
+
+def _plain(what: str) -> str:
+    return f"{what} cannot be imported here. Ask someone who can see clients"
 
 
 def typed_names(rows: Sequence[PreviewRow]) -> dict[str, str]:
@@ -200,7 +207,7 @@ def _match_clients(db: Session, rows: Sequence[ImportRow], choices: dict[str, st
             if chosen is None:
                 row.wrong(column, f"More than one client fits the name {name}. Choose one on this page")
             elif not options and any(c.archived for c in meant[key]):
-                row.wrong(column, "A client with this name is archived. Restore it first")
+                row.wrong(column, "A client with this name is archived. Restore it first", _plain("This client"))
     return ids, asked
 
 
@@ -237,7 +244,7 @@ def _match_records(db: Session, matched: list[PreviewRow], ids: dict[str, str | 
         found.today = _today(found.time_zone)
         if site:
             if site.archived:
-                row.wrong("site", "This site is archived. Restore it first")
+                row.wrong("site", "This site is archived. Restore it first", _plain("This site"))
             found.site_id, found.site_family = site.id, site.family
     lines = clients.lines_at(db, {f.site_id for f in matched if f.site_id})
     for found in matched:
@@ -257,7 +264,7 @@ def _match_records(db: Session, matched: list[PreviewRow], ids: dict[str, str | 
             row.wrong("product", "This product is not marked as one we support")
         elif line and line.bought != "not_set" and (
                 line.bought != mode or (row.bought_through and line.distributor_id != found.distributor_id)):
-            found.notes.append("The client's page says this product was bought another way. It is not changed")
+            found.notes.append(BOUGHT_OTHERWISE)
 
 
 def _today(time_zone: ZoneInfo) -> dt.date:
@@ -313,7 +320,7 @@ def _check_free(db: Session, matched: list[PreviewRow]) -> None:
             row.wrong("start_date", f"This free year ended on {end:%d/%m/%Y}")
         if found.installed_on not in (None, row.start_date):
             row.wrong("start_date", f"The client's page says installed on {found.installed_on:%d/%m/%Y}. "
-                                    "A free year starts on the installation date")
+                                    "A free year starts on the installation date", _plain("A free year on this date"))
 
 
 def counts_as_cover(cover: Entitlement, time_zone: ZoneInfo) -> bool | None:
@@ -357,18 +364,18 @@ def _check_saved_cover(db: Session, matched: list[PreviewRow]) -> None:
                    for site in found.site_family for c in saved.get((site, found.product_id), {}).values()]
         had = [c for c, counts in earlier if counts]
         if row.situation == "free_first_year" and had:
-            row.wrong("situation", "This product has had cover here, so it gets no free year")
+            row.wrong("situation", "This product has had cover here, so it gets no free year", _plain("A free year"))
             continue
         if row.situation == "free_first_year" and any(counts is None for _, counts in earlier):
             row.wrong("situation", "Cancelled cover here has no recorded end, so a free year cannot be checked. "
-                                   "Ask for the record to be corrected")
+                                   "Ask for the record to be corrected", _plain("A free year"))
             continue
         start, end = period(row, found.today)
         for cover in had:
             if (cover.kind in STANDING_KINDS and cover.status != "cancelled"
                     and start <= (cover.end_date or dt.date.max) and cover.start_date <= end):
                 until = f"until {cover.end_date:%d/%m/%Y}" if cover.end_date else "with no end date"
-                row.wrong("start_date", f"Already covered at this site {until}")
+                row.wrong("start_date", f"Already covered at this site {until}", _plain("This row"))
                 break
 
 

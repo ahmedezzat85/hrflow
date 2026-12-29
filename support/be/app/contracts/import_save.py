@@ -84,7 +84,7 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
                                                      Event.detail["batch"].astext == batch_id))
         if saved.imported_by != person or not first or first["request"] != asked:
             raise OutOfDate
-        return first["result"]
+        return first["result"] if can_read_clients else _without_saved_names(db, batch_id, read(), first["result"])
     found = preview(db, read(), choices, can_release=can_release)
     named = {i for f in found.rows for i in (f.client_id, f.payer_id, f.distributor_id) if i}
     for client_id in sorted(named):
@@ -107,6 +107,25 @@ def run(db: Session, batch_id: str, sha: str, read: Callable[[], list[ImportRow]
     if any(today_in(str(f.time_zone)) != f.today for f in found.rows):
         raise OutOfDate  # the caller commits nothing
     return result
+
+
+def _without_saved_names(db: Session, batch_id: str, rows: list[ImportRow], result: dict) -> dict:
+    """A first answer given again to who may not see clients (any more): each client goes by the name in the file, also
+    where the answer was kept with the saved one."""
+    names = set(result["not_covered_clients"])
+    in_file = {row.number: row.client for row in rows}
+    if names <= set(in_file.values()):
+        return result
+    saved = db.execute(select(Receipt.row_number, Receipt.client_product_id)
+                       .where(Receipt.batch_id == batch_id, Receipt.result == "created")).all()
+    owners = clients.line_clients(db, {line for _, line in saved})
+    current = clients.client_names(db, set(owners.values()))
+    shown = names & set(in_file.values())
+    for name in names - shown:
+        theirs = {in_file[number] for number, line in saved if current[owners[line]] == name}
+        # None: renamed since. Then every client the import saved for is named, rather than any saved name.
+        shown |= theirs or {in_file[number] for number, _ in saved}
+    return result | {"not_covered_clients": sorted(shown)}
 
 
 def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients: bool,

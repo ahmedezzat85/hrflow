@@ -32,6 +32,7 @@ _DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d %b %Y", "%d %B %Y")  # 
 class Problem:
     column: str | None  # the column's title
     message: str
+    plain: str | None = None  # said instead to who may not see clients, where `message` tells what is saved about one
 
 
 @dataclass
@@ -61,8 +62,8 @@ class ImportRow:
     def payer(self) -> str | None:
         return self.billed_to or self.bought_through or self.client
 
-    def wrong(self, key: str | None, message: str) -> None:
-        self.problems.append(Problem(TITLES.get(key), message))
+    def wrong(self, key: str | None, message: str, plain: str | None = None) -> None:
+        self.problems.append(Problem(TITLES.get(key), message, plain))
 
 
 def check_rows(sheet_rows: Sequence[SheetRow], currencies: Sequence[str], *, together: bool = True) -> list[ImportRow]:

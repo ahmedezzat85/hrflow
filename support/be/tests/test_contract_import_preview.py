@@ -414,6 +414,27 @@ def test_a_free_year_follows_the_product_and_the_installation_date(db, officer, 
     assert _messages(_preview(officer, _first_year(start_date="2028-02-01"))) == []
 
 
+def test_without_the_right_to_see_clients_nothing_saved_about_one_is_said(db, app, hrflow, officer, pacs):  # noqa: F811
+    agreements_only = _signed_in(app, hrflow, dict(
+        OFFICER, public_id="5f0c1d2e-0000-4000-8000-00000000c908", permissions=["contracts.agreement.write"]))
+    _client(db, "Gone Clinic", archived_at=dt.datetime.now(dt.timezone.utc))
+    client, _, line = _line(db, pacs)
+    _site(db, client, "Closed", archived_at=dt.datetime.now(dt.timezone.utc))
+    seller = _client(db, "Seller Example")
+    line.installed_on, line.bought, line.distributor_id = dt.date(2028, 2, 1), "distributor", seller.id
+    db.commit()
+    rows = (_row(client="Gone Clinic"), _row(site="Closed"),
+            _row(situation="Free first year", contract_reference=None, currency=None, amount=None, end_date=None,
+                 start_date="2028-01-01"))
+    full, plain = _preview(officer, *rows), _preview(agreements_only, *rows)
+    assert _statuses(plain) == _statuses(full) == ["error"] * 3  # the same checks
+    assert "01/02/2028" in _messages(full, 2)[0] and any("bought another way" in n for n in full["rows"][2]["notes"])
+    assert [_messages(plain, n) for n in range(3)] == [
+        [f"{what} cannot be imported here. Ask someone who can see clients"]
+        for what in ("This client", "This site", "A free year on this date")]
+    assert plain["rows"][2]["notes"] == []
+
+
 def test_saved_cover_of_a_joined_site_counts_before_the_day_of_joining(db, officer, pacs):  # noqa: F811
     client, main, _ = _line(db, pacs)
     now = dt.datetime.now(dt.timezone.utc)
