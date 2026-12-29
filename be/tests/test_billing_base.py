@@ -3,11 +3,12 @@ billing messages. Made-up data only."""
 import copy
 
 import pytest
+from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from platform_kit import messages
-from platform_kit.messages import ContractError, Envelope
-
+import models_db  # noqa: F401 - the tables the finance ones point to
+from db import Base
 from finance.models import (BillingDifferenceDB, BillingRequestDB, CustomerDB, PayerMatchDB, PaymentDB, SalesInvoiceDB)
 
 
@@ -25,8 +26,12 @@ def _refused(db, row):
 
 
 @pytest.fixture()
-def db(seeded_db_session):
-    return seeded_db_session
+def db():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+    engine.dispose()
 
 
 def test_a_request_is_stored_once_per_source(db):
@@ -67,8 +72,9 @@ def test_the_new_columns_may_be_empty():
 
 @pytest.mark.parametrize("kind", ["billing.requested", "billing.cancelled", "billing.state"])
 def test_each_example_passes_and_an_unknown_field_is_refused(kind):
+    messages = pytest.importorskip("platform_kit.messages")  # not in the production-only install
     data = copy.deepcopy(messages.example(f"{kind}.v1"))
-    Envelope.from_dict(data)
+    messages.Envelope.from_dict(data)
     data["payload"]["salary"] = "1.00"
-    with pytest.raises(ContractError):
-        Envelope.from_dict(data)
+    with pytest.raises(messages.ContractError):
+        messages.Envelope.from_dict(data)
