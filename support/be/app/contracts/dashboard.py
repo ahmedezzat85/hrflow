@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import cover, listing
-from app.contracts.ending import ending_soon
+from app.contracts.ending import ending_soon, without_archived
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, ManagerRequest
 from app.contracts.numbering import CAIRO
 from app.service.people import names_of
@@ -76,7 +76,7 @@ def _ending(db: Session, at: dt.datetime) -> list[Item]:
     """Cover that ends soon with no renewal and nothing that runs on: one line per contract, or per client and kind
     for cover without a contract. The soonest end counts."""
     groups: dict[tuple, list] = {}
-    for one in ending_soon(db, listing.ENDING_DAYS, at=at):
+    for one in without_archived(db, ending_soon(db, listing.ENDING_DAYS, at=at)):
         if not one.followed and not one.not_renewing:
             key = one.agreement_id or (one.client_id, one.kind)
             groups.setdefault(key, []).append(one)

@@ -950,6 +950,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Renewals
+         * @description Cover that ends within 60 days, or ended and was not renewed.
+         */
+        get: operations["read_renewals_api_renewals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/renewals/not-renewing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Renewing
+         * @description Takes lines of one client off the list, with a reason. The same sent twice is saved once.
+         */
+        post: operations["not_renewing_api_renewals_not_renewing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -1280,6 +1320,15 @@ export interface components {
             rows: components["schemas"]["ListRow"][];
             /** Total */
             total: number;
+        };
+        /** Booked */
+        Booked: {
+            /** Agreement Id */
+            agreement_id: string;
+            /** Number */
+            number: string;
+            /** Status */
+            status: string;
         };
         /** BoughtLine */
         BoughtLine: {
@@ -2319,6 +2368,13 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
+        /** NotRenewing */
+        NotRenewing: {
+            /** Lines */
+            lines: components["schemas"]["SeenLine"][];
+            /** Reason */
+            reason: string;
+        };
         /** Option */
         Option: {
             /** City */
@@ -2507,6 +2563,72 @@ export interface components {
             /** Waiting */
             waiting: components["schemas"]["WaitingLine"][];
         };
+        /** RenewalLine */
+        RenewalLine: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Agreement Version */
+            agreement_version: number | null;
+            /** Amount */
+            amount: string | null;
+            /** Days Left */
+            days_left: number;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /** Entitlement Id */
+            entitlement_id: string;
+            /** Grace Until */
+            grace_until: string | null;
+            /** Kind */
+            kind: string;
+            /** Original Site Id */
+            original_site_id: string;
+            /** Original Site Name */
+            original_site_name: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            renewal: components["schemas"]["Booked"] | null;
+            /** Site Id */
+            site_id: string;
+            /** Site Name */
+            site_name: string;
+            /** Version */
+            version: number;
+        };
+        /** RenewalList */
+        RenewalList: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Rows */
+            rows: components["schemas"]["RenewalRow"][];
+        };
+        /** RenewalRefused */
+        RenewalRefused: {
+            /** Detail */
+            detail: string;
+        };
+        /** RenewalRow */
+        RenewalRow: {
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string | null;
+            /** Lines */
+            lines: components["schemas"]["RenewalLine"][];
+            /** Total */
+            total: string | null;
+        };
         /**
          * Reopen
          * @description Who follows the deal and when: needed only if the contract has none ("save as agreed").
@@ -2557,6 +2679,18 @@ export interface components {
         };
         /** SeenCover */
         SeenCover: {
+            /** Entitlement Id */
+            entitlement_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SeenLine
+         * @description A line as it was listed.
+         */
+        SeenLine: {
+            /** Agreement Version */
+            agreement_version: number | null;
             /** Entitlement Id */
             entitlement_id: string;
             /** Version */
@@ -2674,6 +2808,20 @@ export interface components {
              * @enum {string}
              */
             state: "covered" | "ending" | "waiting" | "none";
+        };
+        /** TakenOff */
+        TakenOff: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Client Name */
+            client_name: string;
+            /** Reason */
+            reason: string;
         };
         /** Target */
         Target: {
@@ -4828,6 +4976,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_renewals_api_renewals_get: {
+        parameters: {
+            query?: {
+                tab?: "yearly" | "free_year" | "cloud_free";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_renewing_api_renewals_not_renewing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotRenewing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakenOff"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalRefused"];
                 };
             };
         };

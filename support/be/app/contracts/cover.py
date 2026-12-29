@@ -54,7 +54,7 @@ class CoverAnswer:
 # Columns, not Entitlement objects: a session keeps those after a commit and would answer from what it loaded before.
 _READ = (Entitlement.id, Entitlement.client_product_id, Entitlement.site_id, Entitlement.kind, Entitlement.status,
          Entitlement.start_date, Entitlement.end_date, Entitlement.covered_from, Entitlement.capped_on,
-         Entitlement.cancel_kind, Entitlement.not_renewing_at)
+         Entitlement.cancel_kind, Entitlement.not_renewing_at, Entitlement.version)
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,8 @@ def includes(cover: Cover, work_kind: str) -> bool:
 def covers(db: Session, line_ids) -> list[Cover]:
     """The cover of these lines as the database has it now (a change not yet flushed is not seen)."""
     rows = db.execute(
-        select(*_READ, Agreement.id.label("agreement_id"), Agreement.number, Agreement.includes_new_installations)
+        select(*_READ, Agreement.id.label("agreement_id"), Agreement.number, Agreement.includes_new_installations,
+               Agreement.version.label("agreement_version"))
         .outerjoin(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .outerjoin(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.client_product_id.in_(set(line_ids)), Entitlement.kind != "on_demand")).all()

@@ -9,7 +9,7 @@ from app.clients.import_save import add_site as import_site
 from app.clients.guard import Refused as ProductRefused
 from app.clients.import_lookup import (ImportLine, ImportProduct, ImportSite, NamedClient, clients_by_id, clients_named,
                                        line_clients, lines_at, products_named, sites_of)
-from app.clients.places import Place, client_names, places
+from app.clients.places import Place, archived_ids, client_names, places, site_names
 from app.clients.product_lines import line_for, seen_line, set_installed_on
 from app.clients.product_routes import router as product_router
 from app.clients.record_routes import router as record_router
@@ -21,10 +21,10 @@ from app.clients.search import find_clients, ids_matching, mark_opened
 from app.clients.similar import find_similar, find_similar_names
 
 __all__ = ["CoverLine", "ImportLine", "ImportProduct", "ImportSite", "Line", "NamedClient", "Place", "ProductRefused",
-           "RecordChanged", "UnknownClient", "client_names", "clients_by_id", "clients_named", "cover_lines",
+           "RecordChanged", "UnknownClient", "archived_ids", "client_names", "clients_by_id", "clients_named", "cover_lines",
            "distributor_router", "find_clients", "find_similar", "find_similar_names", "ids_matching", "import_client",
            "import_product", "import_site", "line_clients", "line_for", "lines_at", "lines_in_use", "lock_client",
            "mark_opened", "places", "product_router", "products_named",
            "record_router",
-           "router", "seen_line", "set_guard", "set_installed_on",
+           "router", "seen_line", "set_guard", "set_installed_on", "site_names",
            "site_time_zones", "site_zone", "sites_of", "time_zones"]
