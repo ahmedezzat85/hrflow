@@ -164,6 +164,8 @@ def test_a_history_entry_keeps_its_rules(db, line):  # noqa: F811
     _refused(db, lambda: _record(db, system, release, kind="correction", corrects_id=first.id, note=NOTE),
              "uq_version_record_corrects_id")
     _record(db, system, release, kind="correction", corrects_id=fixed.id, note=NOTE)  # a correction can be corrected
+    settings = _record(db, system, None, kind="settings_change", note=NOTE)
+    _record(db, system, None, kind="correction", corrects_id=settings.id, note=NOTE)  # no version to invent
 
 
 def test_history_cannot_be_changed_or_deleted_by_the_runtime_login(db, app_engine, line):  # noqa: F811
@@ -266,6 +268,36 @@ def test_a_system_follows_its_line_through_a_move(db, client, products):  # noqa
                                                     ClientProduct.archived_at.is_(None)))
     guard_line = next(iter(clients.cover_lines(db, [kept]).values()))
     assert joined.client_product_id in guard_line.family
+
+
+def test_a_system_of_a_joined_site_keeps_the_site_joined_into_in_place(editor, db, client, products):  # noqa: F811
+    """CON-12: the system stays on the joined site's line, and guards the line, site and client it is read at. Also when
+    that site was itself joined on into another."""
+    right = _new_client(db, "Right Example Hospital")
+    product = products()
+    second = _new(db, ClientSite(client_id=right.id, name="Second site"))
+    third = _new(db, ClientSite(client_id=right.id, name="Third site"))
+    old = _new(db, ClientProduct(client_id=client.id, site_id=client.main_site, product_id=product))
+    _system(db, old)
+    db.commit()
+    clients.lock_for_move(db, client.id, {right.id})
+    moving.move_records(db, client.id, right.id, {client.main_site: (second.id, DAY)})
+    db.commit()
+    moving._join_lines(db, second.id, third, dt.datetime.now(dt.timezone.utc))  # a later join, second into third
+    second.merged_into_id, second.merged_from = third.id, DAY
+    second.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+
+    seen = editor.get(f"/api/clients/{right.id}").json()
+    shown = next(row for row in seen["products"] if row["site_id"] == third.id)
+    assert _archive(editor, right, shown).json()["detail"] == "system is recorded"
+    other = products("Other Example")
+    assert _change_product(editor, right, shown, other).json()["detail"] == "line has system"
+    version = next(site["version"] for site in seen["sites"] if site["id"] == third.id)
+    refused = editor.post(f"/api/clients/{right.id}/sites/{third.id}/archive", json={"version": version})
+    assert refused.json()["detail"] == "system is recorded"
+    refused = editor.post(f"/api/clients/{right.id}/archive", json={"version": seen["version"]})
+    assert refused.json()["detail"] == "system is recorded"
 
 
 def test_a_line_without_a_system_is_free(editor, db, client, products):  # noqa: F811

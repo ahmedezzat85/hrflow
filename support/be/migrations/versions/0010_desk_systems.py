@@ -103,7 +103,7 @@ def upgrade() -> None:
                                 name="fk_version_record_corrects"),
         sa.UniqueConstraint("corrects_id", name="uq_version_record_corrects_id"),
         *_checks(kind=_one_of("kind", KINDS),
-                 release="(kind = 'settings_change') = (release_id IS NULL)",
+                 release="kind = 'correction' OR (kind = 'settings_change') = (release_id IS NULL)",
                  corrects="(kind = 'correction') = (corrects_id IS NOT NULL) AND corrects_id <> id",
                  note=f"kind NOT IN ('settings_change', 'correction') OR {_written('note')}"),
         schema="desk")

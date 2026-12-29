@@ -101,7 +101,8 @@ class VersionRecord(Base):
                              name="fk_version_record_corrects"),
         UniqueConstraint("corrects_id", name="uq_version_record_corrects_id"),
         CheckConstraint(_one_of("kind", RECORD_KINDS), name="kind"),
-        CheckConstraint("(kind = 'settings_change') = (release_id IS NULL)", name="release"),
+        # A correction may have none: the one it replaces may be a settings change.
+        CheckConstraint("kind = 'correction' OR (kind = 'settings_change') = (release_id IS NULL)", name="release"),
         CheckConstraint("(kind = 'correction') = (corrects_id IS NOT NULL) AND corrects_id <> id", name="corrects"),
         CheckConstraint("kind NOT IN ('settings_change', 'correction') OR "
                         "NULLIF(btrim(note, E' \\t\\r\\n'), '') IS NOT NULL", name="note"),
