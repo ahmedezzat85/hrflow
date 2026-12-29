@@ -393,6 +393,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Requests */
+        get: operations["list_requests_api_billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/contracts/{agreement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Due
+         * @description What can be asked for on this contract now.
+         */
+        get: operations["read_due_api_billing_contracts__agreement_id__get"];
+        put?: never;
+        /**
+         * Ask For Invoice
+         * @description The same id again answers as the first time did. Answers with what is left to ask for.
+         */
+        post: operations["ask_for_invoice_api_billing_contracts__agreement_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients": {
         parameters: {
             query?: never;
@@ -1704,12 +1745,39 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** AskInvoice */
+        AskInvoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: number;
+        };
         /** AskRelease */
         AskRelease: {
             /** Reason */
             reason: string;
             /** Version */
             version: number;
+        };
+        /** AskableLine */
+        AskableLine: {
+            /** Amount */
+            amount: string;
+            /** End Date */
+            end_date: string | null;
+            /** Ended On */
+            ended_on: string | null;
+            /** Line Id */
+            line_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Name */
+            site_name: string;
+            /** Start Date */
+            start_date: string | null;
         };
         /** AttentionItem */
         AttentionItem: {
@@ -1743,6 +1811,53 @@ export interface components {
             rows: components["schemas"]["ListRow"][];
             /** Total */
             total: number;
+        };
+        /** BillingDue */
+        BillingDue: {
+            /** Billed To Name */
+            billed_to_name: string | null;
+            /** Currency */
+            currency: string;
+            /** Later */
+            later: number;
+            /** Lines */
+            lines: components["schemas"]["AskableLine"][];
+            /** Total */
+            total: string;
+            /** Version */
+            version: number;
+        };
+        /** BillingList */
+        BillingList: {
+            /** Rows */
+            rows: components["schemas"]["BillingRow"][];
+            /** Total */
+            total: number;
+        };
+        /** BillingRow */
+        BillingRow: {
+            /** Agreement Id */
+            agreement_id: string;
+            /** Asked On */
+            asked_on: string | null;
+            /** Billed To Id */
+            billed_to_id: string;
+            /** Billed To Name */
+            billed_to_name: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Ended On */
+            ended_on: string[];
+            /** Number */
+            number: string;
+            /** Request Id */
+            request_id: string | null;
+            /** Total */
+            total: string;
         };
         /** Booked */
         Booked: {
@@ -5340,6 +5455,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlaRefused"];
+                };
+            };
+        };
+    };
+    list_requests_api_billing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingList"];
+                };
+            };
+        };
+    };
+    read_due_api_billing_contracts__agreement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingDue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_invoice_api_billing_contracts__agreement_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskInvoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingDue"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
                 };
             };
         };

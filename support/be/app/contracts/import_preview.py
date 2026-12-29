@@ -67,6 +67,7 @@ class PreviewRow:
     installed_on: dt.date | None = None  # of the line in use at the site the row means
     time_zone: ZoneInfo = CAIRO  # of the site
     today: dt.date | None = None  # there
+    earlier_line_id: str | None = None  # "changed": the contract line the first import of this row made
 
 
 @dataclass
@@ -289,6 +290,7 @@ def _check_receipts(db: Session, matched: list[PreviewRow]) -> None:
                 same = receipt.payload_hash == payload_hash(found)
                 found.status = "already_here" if same else "changed"
                 if not same:
+                    found.earlier_line_id = receipt.agreement_line_id
                     found.notes.append("This row was imported before with other details. It will not be changed")
 
 

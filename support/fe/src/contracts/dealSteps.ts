@@ -36,6 +36,7 @@ const REASONS: Record<string, () => string> = {
   "renewed cover changed": () => t("dealStep.agree.renewedChanged"),
   "cover has started": () => t("dealStep.back.started"),
   "already invoiced or paid": () => t("dealStep.back.billed"),
+  "invoice asked": () => t("dealStep.back.asked"),
 };
 
 /** `page` names the products that stand in the way; a clash at another site of a joined one is named by its number. */

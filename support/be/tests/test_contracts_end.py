@@ -7,7 +7,7 @@ from sqlalchemy import event, select
 
 from platform_kit import context
 
-from app.contracts import ending_early, grace, releasing, starting
+from app.contracts import billing, ending_early, grace, releasing, starting
 from app.clients.models import ClientProduct
 from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, ManagerRequest
 from tests.test_clients_editing import editor  # noqa: F401
@@ -314,3 +314,19 @@ def test_a_repriced_deal_drops_the_line_cancelled_under_the_old_terms(manager, o
              end_date=deal["end_date"]))
     page = _ok(officer.get(f"/api/agreements/{deal['id']}/page"))
     assert sorted(line["product_id"] for line in page["lines"]) == sorted(both)
+
+
+def test_a_line_ended_early_can_still_be_billed_and_says_the_day(manager, db, running):  # noqa: F811
+    deal = running("A", "B")
+    offered = _ending(manager, deal)
+    before = billing.due(db, deal["id"])
+    assert [line.ended_on for line in before.lines] == [None, None]
+    db.rollback()
+    _ok(_end(manager, deal, TODAY + dt.timedelta(days=30), line_ids=[offered["lines"][0]["line_id"]]))
+    db.rollback()
+    due = billing.due(db, deal["id"])
+    days = {line.line_id: line.ended_on for line in due.lines}
+    assert days[offered["lines"][0]["line_id"]] == TODAY + dt.timedelta(days=30)
+    assert list(days.values()).count(None) == 1 and due.total == before.total
+    row, = billing.listed(db).rows
+    assert row.ended_on == [TODAY + dt.timedelta(days=30)]

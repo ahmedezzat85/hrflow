@@ -145,6 +145,7 @@ def _save(db: Session, batch_id: str, sha: str, found: Preview, can_edit_clients
     for f in found.rows:
         if f.status in SKIPPED:
             db.add(Receipt(batch_id=batch_id, row_number=f.row.number, situation=f.row.situation, result=f.status,
+                           agreement_line_id=f.earlier_line_id,  # so that billing knows what the row now says
                            ref_clean=reference_key(f.row), start_date=f.row.start_date,
                            source_client=clean_name(f.row.client)[:255], source_site=clean_name(f.row.site)[:255],
                            payload_hash=payload_hash(f)))

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One contract's page (CON-1c): its cover today, its terms, its lines by site and its history. A proposed deal is moved on from here,
 // and an agreed one moved back.
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { api } from "@/api/client";
@@ -12,6 +12,8 @@ import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
 import AddLines from "./AddLines.vue";
+import AskInvoice from "./billing/AskInvoice.vue";
+import { useDue } from "./billing/due";
 import { contractFacts, dateText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
@@ -139,6 +141,32 @@ async function graceTried(saved: boolean): Promise<void> {
   const mine = asked + 1;
   if (!(await refresh()) && mine === asked) state.value = "error";
 }
+// "Ask for invoice" (BIL-1b): there while an agreed or active contract has a line that was not asked for.
+const askForm = ref<InstanceType<typeof AskInvoice> | null>(null);
+const mayAsk = computed(() => session.person?.permissions.has("contracts.billing.request") ?? false);
+const billing = useDue(() => (mayAsk.value && contract.value && ["agreed", "active", "ended"].includes(contract.value.status)
+  ? { id: contract.value.id, stamp: `${contract.value.id}:${contract.value.version}` } : null));
+const invoiceAsked = ref(false);
+watch(() => route.params.id, () => (invoiceAsked.value = false));
+const askedBanner = ref<HTMLElement | null>(null);
+// The button that was pressed goes away: the focus moves to what was done.
+async function invoiceDone(): Promise<void> {
+  invoiceAsked.value = true;
+  await nextTick();
+  askedBanner.value?.focus();
+}
+const endedLines = computed(() => billing.due.value?.lines.filter((line) => line.ended_on) ?? []);
+function askInvoice(): void {
+  invoiceAsked.value = false;
+  if (contract.value) void askForm.value?.open({ id: contract.value.id, number: contract.value.number,
+    client: contract.value.client_name });
+}
+async function askTried(): Promise<void> {
+  const mine = asked + 1;
+  if (!(await refresh()) && mine === asked) state.value = "error";
+  void billing.read();
+}
+
 const inGrace = computed(() => contract.value?.lines.some((line) => line.grace_until) ?? false);
 
 const facts = computed(() => (contract.value ? contractFacts(contract.value) : []));
@@ -258,6 +286,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             {{ release.headerAction.label }}
           </button>
           <button
+            v-if="billing.due.value?.lines.length"
+            type="button"
+            class="btn btn-fill"
+            @click="askInvoice"
+          >
+            {{ t("billing.ask.button") }}
+          </button>
+          <button
             v-if="graceDue"
             type="button"
             class="btn btn-outline"
@@ -301,6 +337,45 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           {{ t("states.retry") }}
         </button>
       </div>
+      <ul
+        v-if="endedLines.length"
+        class="mt-4 rounded-lg bg-fv-area-ochre-bg p-4 text-sm text-fv-area-ochre-ink wrap-anywhere"
+      >
+        <li
+          v-for="line in endedLines"
+          :key="line.line_id"
+        >
+          {{ t("billing.endedLine", { product: line.product_name, site: line.site_name, day: dateText(line.ended_on!) }) }}
+        </li>
+      </ul>
+      <div
+        v-if="billing.failed.value"
+        class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted"
+      >
+        <p>{{ t("billing.unread") }}</p>
+        <button
+          type="button"
+          class="btn btn-link"
+          @click="billing.read()"
+        >
+          {{ t("billing.retry") }}
+        </button>
+      </div>
+      <div
+        v-if="invoiceAsked"
+        ref="askedBanner"
+        role="status"
+        tabindex="-1"
+        class="mt-4 rounded-lg bg-fv-area-green-bg p-4 font-semibold text-fv-area-green-ink"
+      >
+        {{ t("billing.done") }}
+      </div>
+      <AskInvoice
+        v-if="mayAsk"
+        ref="askForm"
+        @tried="askTried"
+        @asked="invoiceDone()"
+      />
       <GraceDialog
         ref="graceForm"
         :client-name="contract.client_name"
