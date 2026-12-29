@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import deals, ending_early, listing, releasing
+from app.contracts import adding, deals, ending_early, listing, releasing
 from app.contracts.cover import DayChanged
 from app.contracts.models import Agreement, Event
 from app.contracts.money import DEFAULT_CURRENCY
@@ -107,6 +107,35 @@ class AskRelease(SeenVersion):
 class KeepWaiting(SeenVersion):
     reason: str = Field(max_length=2000)
     request_id: str = Field(pattern=ID)
+
+
+class AddedLine(Storable):
+    id: uuid.UUID  # made by the browser, one for each line it wants to add
+    site_id: str = Field(pattern=ID)
+    product_id: str = Field(pattern=ID)
+    amount: str = Field(pattern=AMOUNT)
+    end_date: dt.date | None = None  # None: the day the contract ends
+    bought: Literal["not_set", "direct", "distributor"] = "not_set"
+    distributor_id: str | None = Field(None, pattern=ID)
+
+
+class AddedSite(Storable):
+    id: uuid.UUID
+    name: str = Field(max_length=255)
+    time_zone: str = Field(max_length=64)
+
+
+class AddLines(SeenVersion):
+    new_site: AddedSite | None = None
+    lines: list[AddedLine] = Field(min_length=1, max_length=MOST_LINES)
+
+
+class LineSuggestion(BaseModel):
+    currency: str
+    starts_on: dt.date
+    ends_on: dt.date
+    days: int
+    amount: Decimal | None
 
 
 class EndEarly(SeenVersion):
@@ -423,3 +452,30 @@ def end_early(agreement_id: str, new: EndEarly, request: Request, _who: SignedIn
 @router.post("/{agreement_id}/cancel", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
 def cancel_contract(agreement_id: str, new: CancelContract, request: Request, _who: SignedIn = Depends(RELEASE)):
     return _save(request, agreement_id, lambda db: ending_early.cancel(db, agreement_id, new.version, new.reason))
+
+
+@router.get("/{agreement_id}/lines/suggestion", response_model=LineSuggestion,
+            responses={422: {"model": DealRefused}}, dependencies=[Depends(READ)])
+def suggest_line_price(agreement_id: str, request: Request, product_id: str = Query(pattern=ID),
+                       site_id: str | None = Query(None, pattern=ID), end_date: dt.date | None = Query(None),
+                       _who: SignedIn = Depends(WRITE)):
+    """The period and the suggested price of a line to add (CON-4). No `site_id`: a site not saved yet."""
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in agreement_id:
+                raise deals.UnknownAgreement
+            return asdict(adding.suggestion(db, agreement_id, product_id, site_id, end_date))
+        except deals.UnknownAgreement:
+            raise HTTPException(status_code=404, detail="not found")
+        except deals.Refused as refused:
+            return JSONResponse(status_code=422, content=DealRefused(detail=refused.why).model_dump())
+
+
+@router.post("/{agreement_id}/lines", response_model=Deal, responses=ANSWERS, dependencies=[Depends(READ)])
+def add_lines(agreement_id: str, new: AddLines, request: Request, who: SignedIn = Depends(WRITE)):
+    """The same line ids again, with the same contents, answer with the lines already added."""
+    lines = [adding.NewLine(str(line.id), line.site_id, line.product_id, Decimal(line.amount), line.end_date,
+                            line.bought, line.distributor_id) for line in new.lines]
+    site = new.new_site and adding.NewSite(str(new.new_site.id), new.new_site.name, new.new_site.time_zone)
+    return _save(request, agreement_id, lambda db: adding.add_lines(
+        db, agreement_id, new.version, lines, new_site=site, may_change_clients=_may_add_products(who)))

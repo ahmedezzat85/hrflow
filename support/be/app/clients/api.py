@@ -16,6 +16,7 @@ from app.clients.record_routes import router as record_router
 from app.clients.records import RecordChanged
 from app.clients.records import lock as lock_client
 from app.clients.routes import router
+from app.clients.sites import add_site
 from app.clients.search import find_clients, ids_matching, mark_opened
 from app.clients.similar import find_similar, find_similar_names
 
