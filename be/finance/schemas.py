@@ -1403,7 +1403,9 @@ class SubscriptionChargeBase(BaseModel):
 
 
 class SubscriptionChargeCreate(SubscriptionChargeBase):
+    create_bill: Optional[bool] = Field(None, description="Whether to also create a vendor bill; omitted = the subscription's auto_generate_bill")
     bank_account_id: Optional[int] = Field(None, description="Optional bank account to record payment outflow")
+    expected_charge_id: Optional[int] = Field(None, description="The open expected charge this one settles, when its billing date differs")
 
 
 class SubscriptionChargeSettle(BaseModel):
@@ -1414,6 +1416,7 @@ class SubscriptionChargeSettle(BaseModel):
     payment_date: Optional[str] = Field(None, description="Payment date (YYYY-MM-DD); defaults to the billing date")
     amount: Optional[float] = Field(None, gt=0.0, description="Actual amount charged; defaults to the expected amount")
     variance_reason: Optional[str] = Field(None, max_length=255)
+    confirm_duplicate: bool = Field(False, description="Record the payment even though the account already holds one that looks the same")
 
 
 class SubscriptionChargeSkip(BaseModel):

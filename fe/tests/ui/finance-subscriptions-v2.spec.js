@@ -28,7 +28,6 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     const renewalBefore = await page.evaluate(() => FinanceMockState.subscriptions.find((s) => s.id === 2).next_renewal_date);
     await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
     await expect(page.locator('#subSettleModal')).toBeVisible();
-    await page.selectOption('#subSettleMode', 'already_paid_bill');
     await expect(page.locator('#subSettleAccountGroup')).toBeVisible();
     await page.fill('#subSettleAmount', '350');
     await page.fill('#subSettleVarianceReason', 'Extra seats');
@@ -54,7 +53,6 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
   test('the settle dialog attaches an optional receipt in the same step', async ({ page }) => {
     const missingBefore = Number(await page.locator('#subChgCountProofs').textContent());
     await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
-    await page.selectOption('#subSettleMode', 'already_paid_bill');
     await page.setInputFiles('#subSettleFile', receipt);
     await page.click('#subSettleSaveBtn');
     await expect(page.locator('#subSettleModal')).not.toBeVisible();
@@ -71,7 +69,6 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
     await expect(page.locator('#subSettleModal')).toBeVisible();
     expect(await page.locator('#subSettleFile').evaluate((el) => el.files.length)).toBe(0);
-    await page.selectOption('#subSettleMode', 'already_paid_bill');
     await page.click('#subSettleSaveBtn');
     await expect(page.locator('#subSettleModal')).not.toBeVisible();
     expect(await chargeThree(page)).toEqual({ status: 'settled', proof: 'pending', files: [] });
@@ -80,7 +77,6 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
   test('a failed upload keeps the charge settled and offers the proof dialog again', async ({ page }) => {
     await page.evaluate(() => { FinanceApi.uploadSubscriptionChargeProof = async () => { throw new Error('storage is down'); }; });
     await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
-    await page.selectOption('#subSettleMode', 'already_paid_bill');
     await page.setInputFiles('#subSettleFile', receipt);
     await page.click('#subSettleSaveBtn');
     await expect(page.locator('#subProofModal')).toBeVisible();
@@ -89,6 +85,70 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
     await expect(page.locator('#subChgCountExpected')).toHaveText('0');
     expect((await chargeThree(page)).status).toBe('settled');
     await page.click('#subProofModal button:has-text("Cancel")');
+  });
+
+  test('settle asks only for the account, amount and date, and starts on the US account', async ({ page }) => {
+    await page.evaluate(() => { FinanceMockState.subscriptions.find((s) => s.id === 2).payment_account_id = null; });
+    await page.evaluate(() => loadFinanceSubscriptions());
+    await expect(page.locator('#financeSubChargesBody tr').first()).toContainText('Not set');
+    await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+    await expect(page.locator('#subSettleModal')).toBeVisible();
+    await expect(page.locator('#subSettleAccount option:checked')).toHaveText('Voyance Overseas USD');
+    await expect(page.locator('#subSettleDate')).toHaveValue('2026-10-03');
+    await expect(page.locator('#subSettleModal')).not.toContainText('ledger');
+    // the account is required
+    await page.selectOption('#subSettleAccount', '');
+    await page.click('#subSettleSaveBtn');
+    await expect(page.locator('#subSettleModal')).toBeVisible();
+    expect((await chargeThree(page)).status).toBe('expected');
+    await page.click('#subSettleModal button:has-text("Cancel")');
+  });
+
+  for (const [button, outflows] of [['#subSettleUseRecordedBtn', 0], ['#subSettleRecordAnywayBtn', 1]]) {
+    test(`a payment already recorded is offered before paying twice: ${button}`, async ({ page }) => {
+      const before = await page.evaluate(() => {
+        FinanceMockState.transactions.push({ id: 90001, account_id: 1, date: '2026-10-05', amount: 320, currency: 'USD', direction: 'out', description: 'Slack Technologies' });
+        return FinanceMockState.accounts.find((a) => a.id === 1).current_balance;
+      });
+      await page.locator('#financeSubChargesBody tr .btn-charge-settle').click();
+      await page.click('#subSettleSaveBtn');
+      await expect(page.locator('#subSettleDuplicate')).toBeVisible();
+      await expect(page.locator('#subSettleDuplicateText')).toContainText('5 Oct 2026');
+      expect((await chargeThree(page)).status).toBe('expected');
+      await page.click(button);
+      await expect(page.locator('#subSettleModal')).not.toBeVisible();
+      const after = await page.evaluate(() => ({
+        balance: FinanceMockState.accounts.find((a) => a.id === 1).current_balance,
+        tx: FinanceMockState.subscriptionCharges.find((c) => c.id === 3).linked_transaction_id,
+      }));
+      expect(before - after.balance).toBe(320 * outflows);
+      expect(after.tx).toBe(outflows ? null : 90001);
+    });
+  }
+
+  test('Log Charge starts on the paying account and settles the expected charge unless told not to', async ({ page }) => {
+    const row = page.locator('#financeSubscriptionsTableBody tr', { hasText: 'Slack Business+' });
+    await row.locator('.btn-log-charge').click();
+    await expect(page.locator('#subscriptionChargeModal')).toBeVisible();
+    await expect(page.locator('#chargeBankAccountId option:checked')).toHaveText('Voyance Operating USD');
+    await expect(page.locator('#chargeExpectedLabel')).toContainText('3 Oct 2026');
+    await page.click('#btnSaveSubscriptionCharge');
+    await expect(page.locator('#subscriptionChargeModal')).not.toBeVisible();
+    await expect(page.locator('#subChgCountExpected')).toHaveText('0');
+    const bill = await page.evaluate(() => {
+      const c = FinanceMockState.subscriptionCharges.find((x) => x.id === 3);
+      return FinanceMockState.bills.find((b) => b.id === c.linked_bill_id && b.total === c.amount && /Slack/.test(b.notes || '')).status;
+    });
+    expect(bill).toBe('paid');
+
+    // AWS has no open expected charge, so nothing is offered; another currency lists only its own accounts
+    await page.locator('#financeSubscriptionsTableBody tr', { hasText: 'AWS' }).locator('.btn-log-charge').click();
+    await expect(page.locator('#chargeExpectedGroup')).toBeHidden();
+    await page.selectOption('#chargeCurrency', 'EGP');
+    await expect(page.locator('#chargeBankAccountId')).toContainText('CIB EGP Operating');
+    await expect(page.locator('#chargeBankAccountId')).not.toContainText('Voyance Operating USD');
+    await expect(page.locator('#chargeBankAccountId')).toHaveValue('');
+    await page.click('#subscriptionChargeModal button:has-text("Cancel")');
   });
 
   test('proofs missing are listed, never block, and can be marked unavailable with a reason', async ({ page }) => {

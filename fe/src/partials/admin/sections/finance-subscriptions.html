@@ -220,7 +220,7 @@
                     </div>
                     <div class="form-field">
                       <label for="chargeCurrency">Currency</label>
-                      <select id="chargeCurrency" class="filter-select">
+                      <select id="chargeCurrency" class="filter-select" onchange="fillChargeAccounts()">
                         <option value="USD">USD ($)</option>
                         <option value="EGP">EGP</option>
                         <option value="EUR">EUR (€)</option>
@@ -232,19 +232,31 @@
                       <input type="date" id="chargeDate" required>
                     </div>
                     <div class="form-field">
-                      <label for="chargeBankAccountId">Paid From Account <span class="opt">(Optional)</span></label>
+                      <label for="chargeBankAccountId">Paid from</label>
                       <select id="chargeBankAccountId" class="filter-select">
-                        <option value="">— Don't record ledger outflow —</option>
+                        <option value="">Not paid yet</option>
                       </select>
                     </div>
                     <div class="form-field full">
                       <div class="toggle-row">
                         <div>
-                          <div class="t-label">Link or Create Payable Bill</div>
-                          <div class="t-sub">Automatically records a matched Vendor Bill in AP queue</div>
+                          <div class="t-label">Create a vendor bill</div>
+                          <div class="t-sub">Recorded as paid when an account is chosen; otherwise it waits in Bills to be paid</div>
                         </div>
                         <label class="switch">
                           <input type="checkbox" id="chargeCreateBill" checked>
+                          <span class="slider"></span>
+                        </label>
+                      </div>
+                    </div>
+                    <div class="form-field full" id="chargeExpectedGroup" style="display:none;">
+                      <div class="toggle-row">
+                        <div>
+                          <div class="t-label" id="chargeExpectedLabel"></div>
+                          <div class="t-sub">Turn off if this is an extra charge and the expected one is still to be paid</div>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" id="chargeSettlesExpected" aria-labelledby="chargeExpectedLabel">
                           <span class="slider"></span>
                         </label>
                       </div>
@@ -319,31 +331,24 @@
                 <div class="modal-head-icon"><i class="fa-solid fa-check-double"></i></div>
                 <div class="modal-head-text">
                   <h3 id="subSettleTitle">Settle charge</h3>
-                  <p id="subSettleSub">Link a payment you already recorded, or record it as an Already paid bill.</p>
+                  <p id="subSettleSub">Record the payment from the account it was paid from.</p>
                 </div>
                 <button class="modal-close" onclick="closeModal('subSettleModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
               </div>
               <div class="modal-body">
                 <input type="hidden" id="subSettleChargeId">
                 <div class="form-grid">
-                  <div class="form-field full">
-                    <label for="subSettleMode">How was it paid? <span class="req">*</span></label>
-                    <select id="subSettleMode" onchange="onSubSettleModeChanged()">
-                      <option value="link_ledger">Link a payment already in the ledger</option>
-                      <option value="already_paid_bill">Create an Already paid bill</option>
-                    </select>
-                  </div>
-                  <div class="form-field full" id="subSettleLedgerGroup">
-                    <label for="subSettleLedger">Payment <span class="req">*</span></label>
-                    <select id="subSettleLedger"></select>
-                  </div>
-                  <div class="form-field" id="subSettleAccountGroup" style="display:none;">
+                  <div class="form-field full" id="subSettleAccountGroup">
                     <label for="subSettleAccount">Paid from <span class="req">*</span></label>
-                    <select id="subSettleAccount"></select>
+                    <select id="subSettleAccount" onchange="clearSubSettleDuplicate()"></select>
                   </div>
-                  <div class="form-field" id="subSettleAmountGroup" style="display:none;">
-                    <label for="subSettleAmount">Amount charged</label>
-                    <input type="number" id="subSettleAmount" min="0.01" step="0.01">
+                  <div class="form-field" id="subSettleAmountGroup">
+                    <label for="subSettleAmount">Amount charged <span class="req">*</span></label>
+                    <input type="number" id="subSettleAmount" min="0.01" step="0.01" oninput="clearSubSettleDuplicate()">
+                  </div>
+                  <div class="form-field">
+                    <label for="subSettleDate">Payment date <span class="req">*</span></label>
+                    <input type="date" id="subSettleDate" onchange="clearSubSettleDuplicate()">
                   </div>
                   <div class="form-field full">
                     <label for="subSettleVarianceReason">Reason for a different amount</label>
@@ -353,6 +358,15 @@
                     <label for="subSettleFile">Receipt or invoice <span class="opt">(Optional)</span></label>
                     <input type="file" id="subSettleFile" data-hv-file data-hv-size="compact" data-hv-max-mb="15" accept="application/pdf,image/*">
                     <span class="fv-sub" id="subSettleFileNote" style="display:none;"></span>
+                  </div>
+                  <div class="form-field full" id="subSettleDuplicate" role="alert" style="display:none;">
+                    <div class="fv-callout fv-callout--warn fv-callout--row">
+                      <span id="subSettleDuplicateText"></span>
+                      <div class="fv-callout__actions">
+                        <button type="button" class="btn btn-outline" id="subSettleUseRecordedBtn" onclick="saveSubscriptionSettle('use_recorded')">Use that payment</button>
+                        <button type="button" class="btn btn-outline" id="subSettleRecordAnywayBtn" onclick="saveSubscriptionSettle('record_anyway')">Record a second payment</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

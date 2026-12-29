@@ -4136,7 +4136,20 @@ if (typeof window !== "undefined") window._withBook = _withBook;
         const acc = (FinanceMockState.accounts || []).find((a) => a.id === Number(accId));
         if (!acc) throw new Error("bank_account_id is required: the subscription has no paying account");
         actual = Number(payload.amount != null ? payload.amount : (c.expected_amount != null ? c.expected_amount : c.amount));
-        if (Number(acc.current_balance || 0) < actual) throw new Error(`Account '${acc.account_name}' balance is below the payment.`);
+        if (!payload.confirm_duplicate) {
+          const day = Date.parse(payload.payment_date || c.billing_date);
+          const names = [sub && sub.name, sub && sub.vendor_name].filter(Boolean).map((n) => n.toLowerCase());
+          const same = (FinanceMockState.transactions || []).find((t) => t.account_id === acc.id && t.direction === "out" && !t.linked_transfer_id
+            && Math.abs(Number(t.amount) - actual) < 0.01 && Math.abs(Date.parse(t.date) - day) <= 7 * 86400000
+            && names.some((n) => String(t.description || "").toLowerCase().includes(n))
+            && !(FinanceMockState.subscriptionCharges || []).some((x) => x.linked_transaction_id === t.id));
+          if (same) {
+            const e = new Error("This account already has a payment to the same vendor, for the same amount, around this date.");
+            e.detail = { code: "possible_duplicate_payment", message: e.message, transaction: { id: same.id, date: same.date, amount: same.amount, currency: acc.currency, description: same.description || "" } };
+            throw e;
+          }
+        }
+        if (acc.visibility !== "partial" && Number(acc.current_balance || 0) < actual) throw new Error(`Account '${acc.account_name}' balance is below the payment.`);
         acc.current_balance = round(Number(acc.current_balance) - actual, 2);
         c.linked_bill_id = Math.max(0, ...(FinanceMockState.bills || []).map((b) => b.id)) + 1;
       } else {
@@ -4287,7 +4300,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       const varianceAmount = round(amount - baseRate, 2);
 
       let linkedBillId = null;
-      if (createBill || (sub && sub.auto_generate_bill)) {
+      if (createBill) {
         linkedBillId = (FinanceMockState.bills || []).length + 1;
         const newBill = {
           id: linkedBillId,
@@ -4300,13 +4313,13 @@ if (typeof window !== "undefined") window._withBook = _withBook;
           legal_entity: "Voyance Health Inc",
           issue_date: billingDate,
           due_date: billingDate,
-          status: "approved",
+          status: bankId ? "paid" : "approved",
           approval_status: "auto",
           currency,
           subtotal: amount,
           tax_amount: 0.0,
           total: amount,
-          amount_paid: 0.0,
+          amount_paid: bankId ? amount : 0.0,
           notes: `Recurring charge for subscription: ${sub ? sub.name : "Subscription"}`,
           created_at: new Date().toISOString(),
           created_by: "system",
@@ -4350,7 +4363,18 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       };
 
       if (!FinanceMockState.subscriptionCharges) FinanceMockState.subscriptionCharges = [];
-      FinanceMockState.subscriptionCharges.unshift(newCharge);
+      const expectedId = Number(data instanceof FormData ? data.get("expected_charge_id") : data.expected_charge_id) || null;
+      const expected = FinanceMockState.subscriptionCharges.find((c) => c.status === "expected" && c.subscription_id === newCharge.subscription_id
+        && (expectedId ? c.id === expectedId : c.billing_date === billingDate));
+      const proof = attachments.length ? "attached" : "pending";
+      if (expected) {
+        // the expected charge keeps its own billing date, so its cycle is not generated again
+        Object.assign(expected, newCharge, { id: expected.id, billing_date: expected.billing_date, status: "settled", proof_status: proof });
+        _advanceRenewal(expected);
+      } else {
+        Object.assign(newCharge, { status: "settled", proof_status: proof });
+        FinanceMockState.subscriptionCharges.unshift(newCharge);
+      }
 
       if (sub) {
         sub.charges_count = (sub.charges_count || 0) + 1;
@@ -4363,7 +4387,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
         if (bank) bank.current_balance = round(bank.current_balance - amount, 2);
       }
 
-      return newCharge;
+      return expected || newCharge;
     }
 
     if (data instanceof FormData) {
@@ -4383,7 +4407,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Request failed with status ${res.status}`);
+        throw new Error((err.detail && err.detail.message) || (typeof err.detail === "string" && err.detail) || `Request failed with status ${res.status}`);
       }
       return res.json();
     }
