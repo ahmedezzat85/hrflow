@@ -11,6 +11,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import AddLines from "./AddLines.vue";
 import { contractFacts, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
 import ContractHistory from "./ContractHistory.vue";
 import ContractLines from "./ContractLines.vue";
@@ -36,6 +37,7 @@ const release = ref<InstanceType<typeof ReleaseActions> | null>(null);
 const policyNow = ref(""); // the policy just chosen, said above the page
 const policyForm = ref<InstanceType<typeof PolicyDialog> | null>(null);
 const ending = ref<InstanceType<typeof EndActions> | null>(null);
+const addForm = ref<InstanceType<typeof AddLines> | null>(null);
 let asked = 0;
 
 const mayWrite = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
@@ -171,6 +173,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
             @click="ending.open()"
           >
             {{ ending.action.label }}
+          </button>
+          <button
+            v-if="mayFillDeals && contract.status === 'active'"
+            type="button"
+            class="btn btn-outline"
+            @click="addForm?.open()"
+          >
+            {{ t("addLines.button") }}
           </button>
           <div
             v-if="mayWrite && (contract.status === 'proposed' || contract.status === 'agreed')"
@@ -308,6 +318,14 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
         </div>
       </dl>
 
+      <AddLines
+        v-if="mayFillDeals"
+        :key="`add-${contract.id}`"
+        ref="addForm"
+        :contract="contract"
+        :refresh="refresh"
+        @unread="state = 'error'"
+      />
       <ContractLines
         :key="contract.id"
         class="mt-4"
