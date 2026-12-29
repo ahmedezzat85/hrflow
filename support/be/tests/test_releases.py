@@ -93,6 +93,8 @@ def test_a_second_press_adds_once(manager, products):  # noqa: F811
     assert _add(manager, product, release_id=release_id).status_code == 200
     again = _add(manager, product, release_id=release_id)
     assert again.status_code == 200 and len(again.json()["releases"]) == 1
+    _refused(_add(manager, product, "8.2", release_id=release_id), "already added")  # corrected after a lost answer
+    _refused(_add(manager, product, release_id=release_id, note="More"), "already added")
     assert _add(manager, products("Other Example"), release_id=release_id).status_code == 404
 
 
@@ -187,6 +189,7 @@ def test_a_product_no_longer_supported_keeps_its_versions_and_takes_no_new_one(d
     db.get(ProductRef, product).is_active = False
     db.commit()
     assert [p["id"] for p in manager.get("/api/desk/products").json()["products"]] == [product]
+    assert len(_versions(manager, product)) == 1  # archived: still readable
 
 
 def test_who_may_see_and_change_versions(db, app, hrflow, manager, products):  # noqa: F811

@@ -13,6 +13,7 @@ import { keepMine, savedValuesBy } from "@/shared/conflict/keepMine";
 import NotSaved from "@/shared/conflict/NotSaved.vue";
 import SavedValue from "@/shared/conflict/SavedValue.vue";
 import SelectField from "@/shared/SelectField.vue";
+import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import { today, type ProductVersions, type Release, type State } from "./releases";
@@ -37,9 +38,12 @@ const REASONS: Record<string, TextKey> = {
   "product cannot have versions": "versions.cannotAdd",
   "release is used": "versions.used",
   "release is named as a fix": "versions.isAFix",
+  "already added": "versions.alreadyAdded",
 };
 
-const emit = defineEmits<{ changed: [versions: ProductVersions] }>();
+// `stale`: what the panel shows is no longer what is stored.
+const emit = defineEmits<{ changed: [versions: ProductVersions]; stale: [] }>();
+const session = useSession();
 
 const id = useId();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
@@ -52,6 +56,7 @@ const problem = ref("");
 const saver = ref<components["schemas"]["ChangedByOther"] | null>(null);
 const valuesBy = ref<string | null>(null);
 const changed = ref<(keyof Form)[]>([]);
+const removing = ref(false); // the refused press was "Remove": there is nothing to "save again"
 let opened = 0; // an answer that arrives after the window was opened again belongs to the earlier version
 
 const formOf = (from: Release): Form => ({ number: from.number, released_on: from.released_on, note: from.note ?? "",
@@ -79,6 +84,8 @@ function forget(): void {
   valuesBy.value = null;
   changed.value = [];
 }
+
+const again = computed(() => saver.value !== null && !removing.value);
 
 async function open(of: ProductVersions, chosen?: Release): Promise<void> {
   opened += 1;
@@ -109,13 +116,18 @@ async function readAgain(turn: number): Promise<boolean> {
   release.value = now;
   form.value = kept.form;
   changed.value = kept.changed;
+  // A typed fault or fix stays in sight: they belong to "known fault", whatever state was saved meanwhile.
+  if (kept.form.state !== "known_fault" && (kept.form.fault !== (now.fault ?? "") || kept.form.fixed_in_id !== (now.fixed_in_id ?? ""))) {
+    form.value.state = "known_fault";
+    if (!changed.value.includes("state")) changed.value = [...changed.value, "state"];
+  }
   return true;
 }
 
 type Answer = { data?: ProductVersions; error?: unknown; response: Response };
 
-async function send(ask: () => Promise<Answer>): Promise<void> {
-  if (busy.value) return;
+async function send(ask: () => Promise<Answer>, remove = false): Promise<void> {
+  if (busy.value || session.savesBlocked) return;
   const turn = opened;
   busy.value = true;
   try {
@@ -127,6 +139,7 @@ async function send(ask: () => Promise<Answer>): Promise<void> {
     }
     if (turn !== opened) return;
     forget();
+    removing.value = remove;
     if (response.status === 409) {
       const before = release.value!.version;
       if (await readAgain(turn)) {
@@ -138,6 +151,7 @@ async function send(ask: () => Promise<Answer>): Promise<void> {
       const known = typeof why === "string" ? REASONS[why] : undefined;
       problem.value = t(known ?? (response.status === 403 ? "versions.notAllowed"
         : response.status === 404 ? "versions.gone" : "versions.failed"));
+      emit("stale");
     }
   } catch {
     if (turn === opened) {
@@ -168,7 +182,7 @@ function save(): void {
 function remove(): void {
   const now = release.value!;
   void send(() => api.POST("/api/desk/releases/{release_id}/remove",
-    { params: { path: { release_id: now.id } }, body: { version: now.version } }));
+    { params: { path: { release_id: now.id } }, body: { version: now.version } }), true);
 }
 
 defineExpose({ open });
@@ -197,6 +211,12 @@ defineExpose({ open });
           :saved="saver"
           :marked="changed.length > 0"
         />
+        <p
+          v-if="saver && removing"
+          class="text-sm"
+        >
+          {{ t("versions.notRemoved") }}
+        </p>
         <NotSaved
           v-if="problem"
           :title="t('versions.notSaved')"
@@ -362,16 +382,16 @@ defineExpose({ open });
         :disabled="busy"
         @click="dialog?.close()"
       >
-        {{ saver ? t("conflict.discard") : t("versions.cancel") }}
+        {{ again ? t("conflict.discard") : t("versions.cancel") }}
       </button>
-      <button
+      <SaveButton
         type="submit"
+        primary
         :form="`${id}-form`"
-        class="btn btn-fill"
         :disabled="busy"
       >
-        {{ saver ? t("conflict.saveAgain") : release ? t("versions.save") : t("versions.addButton") }}
-      </button>
+        {{ again ? t("conflict.saveAgain") : release ? t("versions.save") : t("versions.addButton") }}
+      </SaveButton>
     </template>
   </AppDialog>
 </template>

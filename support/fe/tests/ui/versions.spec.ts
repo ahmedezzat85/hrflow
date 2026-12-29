@@ -163,6 +163,39 @@ test("removing asks the service, which may refuse", async ({ page }) => {
   expect(state.saves).toEqual([{ path: "POST /api/desk/releases/r-7.5/remove", body: { version: 1 } }]);
 });
 
+test("a removed version leaves the list", async ({ page }) => {
+  const state = await open(page, manager);
+  await openVersions(page);
+  await row(page, "7.5").getByRole("button", { name: "Change version 7.5" }).click();
+  state.onSave = () => { state.releases = state.releases.slice(0, 2); };
+  await page.getByRole("button", { name: /^Remove/ }).click();
+  await expect(form(page)).toBeHidden();
+  await expect(row(page, "7.5")).toHaveCount(0);
+});
+
+test("a removal that came second offers no save again", async ({ page }) => {
+  const state = await open(page, manager);
+  await openVersions(page);
+  await row(page, "7.5").getByRole("button", { name: "Change version 7.5" }).click();
+  state.saveStatus = 409;
+  state.onSave = () => { state.releases[2] = release("7.5", { note: "Theirs", version: 2 }); };
+  await page.getByRole("button", { name: /^Remove/ }).click();
+  await expect(form(page)).toContainText("It was not removed");
+  await expect(page.getByRole("button", { name: "Save again" })).toHaveCount(0);
+});
+
+test("a typed fault stays in sight when the state was saved meanwhile", async ({ page }) => {
+  const state = await open(page, manager);
+  await openVersions(page);
+  await row(page, "8.0").getByRole("button", { name: "Change version 8.0" }).click();
+  await form(page).getByLabel("What is wrong?").fill("Mine");
+  state.saveStatus = 409;
+  state.onSave = () => { state.releases[1] = release("8.0", { version: 2 }); };
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(form(page).getByLabel("What is wrong?")).toHaveValue("Mine");
+  await expect(form(page).getByLabel("Known fault")).toBeChecked();
+});
+
 test("Support Desk's settings list the products with their current version", async ({ page }) => {
   await open(page, manager, "/desk/settings");
   await expect(page.locator("[data-product='1']")).toContainText("Current: 8.1");

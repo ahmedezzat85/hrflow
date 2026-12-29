@@ -107,8 +107,9 @@ def supported_products(db: Session, *where) -> list[SupportedProduct]:
 
 
 def supported_product(db: Session, product_id: str, lock: bool = False) -> SupportedProduct | None:
-    """`lock`: the product is not archived by a message before the caller commits."""
-    if lock:
-        db.execute(select(ProductRef.id).where(ProductRef.id == product_id).with_for_update(read=True))
+    """`lock`: until the caller commits, no message archives the product, its settings are not saved, and another
+    caller with `lock` waits."""
+    if lock:  # NO KEY UPDATE: rows that only name the product are not held up
+        db.execute(select(ProductRef.id).where(ProductRef.id == product_id).with_for_update(key_share=True))
     found = supported_products(db, ProductRef.id == product_id)
     return found[0] if found else None

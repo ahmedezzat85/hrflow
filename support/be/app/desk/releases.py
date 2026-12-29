@@ -26,6 +26,7 @@ AFTER_TODAY = "after today"
 FAULT_NEEDED = "fault is needed"
 BAD_FIX = "not a release to be fixed in"
 NOT_CHOOSABLE = "product cannot have versions"
+ALREADY_ADDED = "already added"
 USED = "release is used"
 IS_A_FIX = "release is named as a fix"
 
@@ -94,12 +95,16 @@ def _values(db: Session, product_id: str, release_id: str, *, number: str, relea
 
 
 def add(db: Session, product_id: str, release_id: str, person_id: str, **typed) -> None:
-    """The same id again changes nothing."""
+    """The same id and values again change nothing. Other values with the same id are refused: the first press was
+    stored although its answer was lost, and what was corrected since must not be dropped silently."""
     found = product(db, product_id, lock=True)
     already = db.get(ProductRelease, release_id)
     if already is not None:
         if already.product_id != product_id:
             raise Unknown
+        stored = (already.number, already.released_on, already.note or "")
+        if stored != (typed["number"].strip(), typed["released_on"], typed["note"].strip()):
+            raise Refused(ALREADY_ADDED)
         return
     if not can_add(found):
         raise Refused(NOT_CHOOSABLE)
@@ -113,12 +118,16 @@ def add(db: Session, product_id: str, release_id: str, person_id: str, **typed) 
 
 
 def _seen(db: Session, release_id: str, version: int) -> ProductRelease:
-    """The release, locked, as the person saw it."""
+    """The release, locked, as the person saw it. The product is locked first: writers of one product's releases take
+    turns, so two that name each other as the fix cannot deadlock."""
+    product_id = db.scalar(select(ProductRelease.product_id).where(ProductRelease.id == release_id))
+    if product_id is None:
+        raise Unknown
+    product(db, product_id, lock=True)
     release = db.scalar(select(ProductRelease).where(ProductRelease.id == release_id).with_for_update()
                         .execution_options(populate_existing=True))
     if release is None:
         raise Unknown
-    product(db, release.product_id, lock=True)
     if release.version != version:
         raise ChangedMeanwhile(release_id)
     return release

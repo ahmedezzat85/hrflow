@@ -57,6 +57,14 @@ function open(product: { id: string; name: string }): void {
   void load();
 }
 
+/** Reads the list again without blanking it. */
+async function reload(): Promise<void> {
+  const mine = ++asked;
+  const { data } = await api.GET("/api/desk/products/{product_id}/releases",
+    { params: { path: { product_id: productId.value } } }).catch(() => ({ data: undefined }));
+  if (mine === asked && data) versions.value = data;
+}
+
 function changed(now: ProductVersions): void {
   asked++;
   if (now.id === productId.value) versions.value = now;
@@ -122,6 +130,12 @@ defineExpose({ open });
               {{ t("versions.add") }}
             </SaveButton>
           </div>
+          <p
+            v-if="mayKeep && !versions.can_add"
+            class="mb-3 text-sm text-ink-muted"
+          >
+            {{ t("versions.cannotAddHere") }}
+          </p>
           <div
             v-if="!versions.releases.length"
             class="card p-4"
@@ -184,6 +198,7 @@ defineExpose({ open });
       v-if="mayKeep"
       ref="form"
       @changed="changed"
+      @stale="reload"
     />
   </dialog>
 </template>
