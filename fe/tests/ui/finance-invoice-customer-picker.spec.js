@@ -46,6 +46,25 @@ test.describe('BIL-8 — choose a customer quickly', () => {
     await expect(options.filter({ hasText: 'Archived Scan Co' })).toHaveCount(0);
   });
 
+  test('a list that arrives late keeps what was typed, and says it is loading meanwhile', async ({ page }) => {
+    await page.click('#invoiceModal .modal-close');
+    await page.evaluate(() => {
+      const real = FinanceApi.getCustomers.bind(FinanceApi);
+      FinanceApi.getCustomers = async (p) => { await new Promise((r) => { window.releaseCustomers = r; }); return real(p); };
+    });
+    await page.click('#financeNewInvoiceBtn');
+    await page.evaluate(() => { document.getElementById('invoiceCustomerId').innerHTML = '<option value=""></option>'; });
+    await field.fill('cres');
+    await expect(page.locator('.hv-ss__empty')).toHaveText('Loading…');
+    await page.evaluate(() => {
+      FinanceMockState.customers.push({ id: 950, name: 'Blue Crescent Imaging', is_active: true });
+      window.releaseCustomers();
+    });
+    await expect(options).toContainText('Never invoiced');
+    await expect(field).toHaveValue('cres');
+    await expect(options.locator('u')).toHaveText('Cres');
+  });
+
   test('matches part of the name, the legal name and the tax number', async () => {
     await field.fill('care reg');
     await expect(options).toHaveCount(1);
@@ -103,6 +122,14 @@ test.describe('BIL-8 — choose a customer quickly', () => {
     await field.fill('zzz');
     await page.keyboard.press('Tab');
     await expect(field).toHaveValue('Echo Clinics');
+
+    await field.fill('care reg'); // CareFirst's legal name; 'care' alone also matches others
+    await page.keyboard.press('Tab');
+    await expect(field).toHaveValue('CareFirst Health');
+
+    await field.fill('delta medical');
+    await page.locator('#invoiceNotes').click();
+    await expect(field).toHaveValue('Delta Medical');
 
     await field.fill('');
     await page.keyboard.press('Tab');

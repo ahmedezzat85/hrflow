@@ -1999,6 +1999,7 @@ tbody tr[hidden] {
 .hv-ss__name { font-weight: 600; overflow-wrap: anywhere; }
 .hv-ss__sub, .hv-ss__meta, .hv-ss__group, .hv-ss__empty { font-size: 12px; color: var(--ink-muted, var(--text3)); }
 .hv-ss__meta { flex: none; }
+.hv-ss__hint { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-muted, var(--text3)); }
 .hv-ss__group, .hv-ss__empty { padding: 6px 10px; }
 
 /* Phone layouts: every tap target is at least 44px (matches the other controls in hr-v3.css) */

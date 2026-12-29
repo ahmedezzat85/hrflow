@@ -4,6 +4,7 @@
  * Playwright selectOption keep working.
  * Per option: text (name), data-search (more names to match), data-code (a number, matched without
  * punctuation), data-sub and data-meta (shown), data-recent (ISO date; those options come first, newest first).
+ * The filler sets data-hv-state="loading" or "error" on the select while there is no list to search.
  * data-unlisted: can be shown as the current choice, but is not offered in the list.
  * On the select: data-hv-next (id focused after a pick), data-hv-recent-label, data-hv-other-label, data-hv-empty.
  * A change event fires only when the choice changes, so the form's per-choice defaults are not re-applied.
@@ -40,6 +41,36 @@ const HvSearchSelect = (() => {
     const recent = hits.filter((o) => o.dataset.recent)
       .sort((a, b) => b.dataset.recent.localeCompare(a.dataset.recent) || byName(a, b));
     return { recent, other: hits.filter((o) => !o.dataset.recent).sort(byName) };
+  }
+
+  // div() with the first occurrence of each typed word underlined; positions are found in the folded text.
+  function marked(className, text, query) {
+    const el = div(className);
+    el.dir = 'auto';
+    let folded = '';
+    const at = [];
+    for (let i = 0; i < text.length; i++) {
+      const f = fold(text[i]);
+      folded += f;
+      for (let n = 0; n < f.length; n++) at.push(i);
+    }
+    const hit = new Set();
+    fold(query).split(/\s+/).filter(Boolean).forEach((word) => {
+      const start = folded.indexOf(word);
+      if (start >= 0) for (let i = at[start]; i <= at[start + word.length - 1]; i++) hit.add(i);
+    });
+    for (let i = 0; i < text.length;) {
+      let j = i + 1;
+      while (j < text.length && hit.has(j) === hit.has(i)) j++;
+      const part = text.slice(i, j);
+      if (hit.has(i)) {
+        const u = document.createElement('u');
+        u.textContent = part;
+        el.appendChild(u);
+      } else el.appendChild(document.createTextNode(part));
+      i = j;
+    }
+    return el;
   }
 
   function div(className, text) {
@@ -99,7 +130,10 @@ const HvSearchSelect = (() => {
     });
     select.addEventListener('change', sync);
     select.addEventListener('focus', () => input.focus());
-    new MutationObserver(sync).observe(select, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+    new MutationObserver(() => {
+      if (isOpen(input)) open(select, input, sync, openState.query);
+      else sync();
+    }).observe(select, { childList: true, attributes: true, attributeFilter: ['disabled', 'data-hv-state'] });
     new MutationObserver(mirror).observe(select, { attributes: true, attributeFilter: ['class', 'aria-invalid', 'aria-describedby'] });
     sync();
 
@@ -109,7 +143,10 @@ const HvSearchSelect = (() => {
     // Leaving the field keeps the last choice; emptying it clears the choice.
     input.addEventListener('blur', () => {
       close();
-      if (!input.value.trim() && select.value) commit(select, '');
+      const typed = fold(input.value).trim();
+      const exact = Array.from(select.options).filter((o) => o.value && !o.dataset.unlisted && fold(o.text).trim() === typed);
+      if (!typed && select.value) commit(select, '');
+      else if (exact.length === 1 && exact[0].value !== select.value) commit(select, exact[0].value);
       else sync();
     });
   }
@@ -133,8 +170,8 @@ const HvSearchSelect = (() => {
         item.setAttribute('aria-selected', String(opt.value === select.value));
         item.dataset.value = opt.value;
         const text = div('hv-ss__text');
-        text.appendChild(div('hv-ss__name', opt.text));
-        if (opt.dataset.sub) text.appendChild(div('hv-ss__sub', opt.dataset.sub));
+        text.appendChild(marked('hv-ss__name', opt.text, query));
+        if (opt.dataset.sub) text.appendChild(marked('hv-ss__sub', opt.dataset.sub, query));
         item.appendChild(text);
         if (opt.dataset.meta) item.appendChild(div('hv-ss__meta', opt.dataset.meta));
         items.push(item);
@@ -142,14 +179,18 @@ const HvSearchSelect = (() => {
       });
     });
     if (!items.length) {
-      const empty = div('hv-ss__empty', select.dataset.hvEmpty || 'No matches');
+      const state = select.dataset.hvState;
+      const message = state === 'loading' ? 'Loading…'
+        : state === 'error' ? 'The list could not be loaded. Close the form and open it again.'
+          : select.dataset.hvEmpty || 'No matches';
+      const empty = div('hv-ss__empty', message);
       empty.setAttribute('role', 'status');
       list.appendChild(empty);
     }
     document.body.appendChild(list);
     input.setAttribute('aria-expanded', 'true');
     input.setAttribute('aria-controls', list.id);
-    openState = { select, input, sync, list, items, active: -1 };
+    openState = { select, input, sync, list, items, query, moved: false, active: -1 };
     place();
     const chosen = query ? -1 : items.findIndex((n) => n.getAttribute('aria-selected') === 'true');
     setActive(Math.max(0, chosen));
@@ -192,14 +233,14 @@ const HvSearchSelect = (() => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  function choose(index) {
+  function choose(index, advance = true) {
     const { select, items, sync } = openState;
     const value = items[index].dataset.value;
     close();
     if (value !== select.value) commit(select, value);
     else sync();
     const next = document.getElementById(select.dataset.hvNext || '');
-    if (next) next.focus();
+    if (advance && next) next.focus();
   }
 
   function close() {
@@ -213,17 +254,21 @@ const HvSearchSelect = (() => {
   }
 
   function onKey(e, select, input, sync) {
+    if (e.isComposing) return; // Enter belongs to the input method
     const k = e.key;
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       e.preventDefault();
       if (!isOpen(input)) { input.select(); open(select, input, sync, ''); return; }
       const n = openState.items.length;
+      openState.moved = true;
       if (n) setActive((openState.active + (k === 'ArrowDown' ? 1 : n - 1)) % n);
     } else if (k === 'Enter' && isOpen(input)) {
       e.preventDefault();
       if (openState.items.length) choose(openState.active);
-    } else if (k === 'Tab') {
-      close();
+    } else if (k === 'Tab' && isOpen(input)) {
+      // Tab takes the highlighted row if the user searched or moved to it; focus moves on as usual
+      if (openState.items.length && (openState.query.trim() || openState.moved)) choose(openState.active, false);
+      else close();
     }
   }
 
@@ -240,7 +285,8 @@ const HvSearchSelect = (() => {
     close();
     sync();
   }, true);
-  window.addEventListener('resize', close);
+  // A phone's keyboard resizes the window: move the list, do not close it
+  window.addEventListener('resize', () => { if (openState) place(); });
   document.addEventListener('scroll', (e) => {
     if (openState && !openState.list.contains(e.target)) place();
   }, true);

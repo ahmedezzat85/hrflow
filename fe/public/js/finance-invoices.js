@@ -699,19 +699,23 @@ function _showSavedCustomer(inv) {
 function _invoiceCustomerOptionHtml(c) {
   const sub = [c.legal_name, c.tax_id ? `Tax no. ${c.tax_id}` : ""].filter(Boolean).join(" · ");
   const last = c.last_invoiced_on || "";
-  const meta = last ? `Invoiced ${FinanceUI.formatDate(last)}` : "";
+  const meta = last ? `Invoiced ${FinanceUI.formatDate(last)}` : "Never invoiced";
   return `<option value="${c.id}" data-search="${escapeHtml(c.legal_name || "")}" data-code="${escapeHtml(c.tax_id || "")}" data-sub="${escapeHtml(sub)}" data-meta="${escapeHtml(meta)}" data-recent="${escapeHtml(last)}">${escapeHtml(c.name)}</option>`;
 }
 
 async function _populateInvoiceCustomerDropdown() {
   const sel = document.getElementById("invoiceCustomerId");
   if (!sel) return;
+  sel.dataset.hvState = "loading";
   try {
     const customers = await FinanceApi.getCustomers({ is_active: true });
+    delete sel.dataset.hvState;
     const chosen = sel.value; // a reload of the list must not drop a customer already chosen
     sel.innerHTML = `<option value="">— Select customer —</option>` + customers.map(_invoiceCustomerOptionHtml).join("");
-    sel.value = chosen;
-  } catch (_) {}
+    if (chosen) sel.value = chosen;
+  } catch (_) {
+    sel.dataset.hvState = "error";
+  }
 }
 
 async function saveInvoiceModal(targetStatus) {
