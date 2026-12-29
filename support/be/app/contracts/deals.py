@@ -289,6 +289,7 @@ def _open(db: Session, agreement_id: str, version: int, status: str, payer: str 
 def change(db: Session, agreement_id: str, version: int, terms: Terms, *, may_add_products: bool = True) -> Agreement:
     """Saves a proposed deal again, with all its terms."""
     agreement = _open(db, agreement_id, version, "proposed", terms.billed_to_id)
+    terms = _from_renewed(db, agreement, terms)  # before the dates are checked
     _check(terms, proposed=True)
     _check_owner(db, terms.owner_id, before=agreement.owner_id)
     total, amounts = _priced(terms)
@@ -307,16 +308,24 @@ def _renewal_start(db: Session, entitlement_id: str) -> dt.date | None:
     return old.end_date + dt.timedelta(days=1)
 
 
+def _from_renewed(db: Session, agreement: Agreement, terms: Terms) -> Terms:
+    """A deal of only renewed lines starts with the earliest of those it keeps, whatever start is sent."""
+    renewed = {(place.site_id, place.product_id): line
+               for line, place in lines_of(db, agreement.id) if line.renews_entitlement_id}
+    kept = [renewed.get((line.site_id, line.product_id)) for line in terms.lines]
+    if not kept or None in kept:
+        return terms
+    return replace(terms, start_date=min(
+        _renewal_start(db, line.renews_entitlement_id) or line.start_date for line in kept))
+
+
 def _check_renewed(db: Session, agreement: Agreement) -> None:
-    """A renewed line starts the day after what it renews: saving the deal takes that day again. A deal of only such
-    lines starts with the earliest of them; with other lines, its dates must still hold them."""
-    lines = _live_lines(db, agreement.id)
-    renewed = [line for line in lines if line.renews_entitlement_id]
+    """A renewed line starts the day after what it renews: saving the deal takes that day again. The contract's dates
+    must still hold it."""
+    renewed = [line for line in _live_lines(db, agreement.id) if line.renews_entitlement_id]
     for line in renewed:
         line.start_date = _renewal_start(db, line.renews_entitlement_id) or line.start_date
     starts = [line.start_date for line in renewed]
-    if renewed and len(renewed) == len(lines):
-        agreement.start_date = min(starts)
     if starts and agreement.start_date and agreement.start_date > min(starts):
         raise Refused("renewal starts are fixed")
     if starts and agreement.end_date and agreement.end_date < max(starts):

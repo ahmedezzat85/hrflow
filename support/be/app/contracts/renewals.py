@@ -390,8 +390,9 @@ def _request(client_id: str, chosen: Sequence[Chosen], terms: deals.Terms, agree
              ("owner_id", "follow_up_on", "billed_to_id", "currency", "pricing", "end_date")}
     return audit.plain(typed | {
         "client_id": client_id, "agreed": agreed, "total": money(terms.total),
-        "lines": sorted([c.entitlement_id, c.seen.version, c.seen.agreement_version, c.client_product_id,
-                         money(c.amount)] for c in chosen)})
+        # In the order sent: it decides who gets the odd piastre of a total that does not split evenly.
+        "lines": [[c.entitlement_id, c.seen.version, c.seen.agreement_version, c.client_product_id, money(c.amount)]
+                  for c in chosen]})
 
 
 def _sent_already(db: Session, agreement_id: str, request: dict) -> Agreement | None:

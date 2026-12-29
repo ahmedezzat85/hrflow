@@ -478,6 +478,30 @@ def test_a_deal_whose_renewed_cover_was_shortened_is_saved_again_before_agreeing
     assert [c.start_date for c in _covers(db, agreed)] == [TODAY + dt.timedelta(days=6)]
 
 
+def test_lines_sent_in_another_order_are_not_a_second_press(officer, client, running):  # noqa: F811
+    running("A", days=10), running("B", days=20)
+    body = _body(officer, client, _lines(officer), billed_to_id=client.id, total="900.01")
+    saved = _ok(officer.post(URL, json=body))
+    assert officer.post(URL, json=body | {"lines": body["lines"][::-1]}).status_code == 409
+    assert _ok(officer.post(URL, json=body)) == saved
+
+
+def test_a_shortened_source_may_be_saved_to_end_before_the_old_start(officer, client, db,  # noqa: F811
+                                                                     running):  # noqa: F811
+    old = running("A", days=20)
+    deal = _ok(_renew(officer, client, _lines(officer), agreed=False))
+    [cover] = _covers(db, old)
+    cover.end_date -= dt.timedelta(days=15)
+    db.commit()
+    saved = _ok(officer.put(f"/api/agreements/{deal['id']}", json={
+        "version": deal["version"], "owner_id": deal["owner_id"], "follow_up_on": deal["follow_up_on"],
+        "billed_to_id": client.id, "total": "900.00", "start_date": deal["start_date"],
+        "end_date": str(TODAY + dt.timedelta(days=10)),
+        "lines": [{"site_id": line["site_id"], "product_id": line["product_id"]} for line in deal["lines"]]}))
+    assert (saved["start_date"], saved["end_date"]) == (
+        str(TODAY + dt.timedelta(days=6)), str(TODAY + dt.timedelta(days=10)))
+
+
 @pytest.mark.parametrize("permissions", [[READ], [WRITE]])
 def test_renewing_needs_both_rights(app, hrflow, officer, client, running, permissions):  # noqa: F811
     running("A")
