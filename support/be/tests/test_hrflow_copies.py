@@ -286,7 +286,8 @@ def test_every_module_registers_its_own_handlers():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == str([
-        ("access.changed", "app.service.sign_in"), ("holidays.changed", "app.service.handlers"),
+        ("access.changed", "app.service.sign_in"), ("billing.state", "app.contracts.handlers"),
+        ("holidays.changed", "app.service.handlers"),
         ("platform.ping", "app.service.inbox"), ("product.changed", "app.clients.handlers"),
         ("staff.changed", "app.service.handlers")])
 

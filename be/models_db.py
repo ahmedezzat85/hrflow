@@ -473,3 +473,4 @@ attach_date_checks(Base.metadata)
 from platform_link import models as _platform_link_models  # noqa: E402,F401
 # Versions of products, staff and holidays, and their messages (session hooks, MSG-3b)
 import platform_link.record_changes  # noqa: E402,F401
+import platform_link.billing_changes  # noqa: E402,F401

@@ -69,10 +69,18 @@ class Page:
     history: list[Past]  # newest first
 
 
+def _kind(event: Event) -> str:
+    if event.kind == "cover_not_started":
+        return f"{event.kind}_{event.detail.get('reason')}"
+    return event.kind
+
+
 def _history(db: Session, agreement: Agreement, stands: listing.Standing, ran: list[listing.Days]) -> list[Past]:
     events = db.scalars(select(Event).where(Event.agreement_id == agreement.id).order_by(Event.at, Event.id)).all()
     names = names_of(db, [event.actor_id for event in events])
-    past = [Past(event.at.astimezone(CAIRO).date(), event.kind, names.get(event.actor_id or "")) for event in events]
+    # "Cover started" is shown once, from the covers themselves (below). Why paid cover did not start is in the kind.
+    past = [Past(event.at.astimezone(CAIRO).date(), _kind(event), names.get(event.actor_id or ""))
+            for event in events if event.kind != "cover_started"]
     if ran:  # the earliest day that has arrived, each at its own site
         past.append(Past(min(first for first, _ in ran), "cover_started"))
     if stands.note == "ended" and stands.on is not None:
