@@ -11,6 +11,12 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 [Queue](screens-m9/queue.webp) · [New ticket](screens-m9/new-ticket.webp) · [Detail missing](screens-m9/new-unknown.webp) · [Ticket page](screens-m9/ticket.webp) · [Cover answers](screens-m9/cover-states.webp) · [Attach](screens-m9/attach.webp) · [Files](screens-m9/attached.webp) · [Delete a file](screens-m9/delete-file.webp) · [Notifications](screens-m9/notices.webp)
 
+## New and changed screens for M10 (waiting for approval)
+
+[Source](m10-new-screens.html). What is new in each is in [m10-story-plans.md](../../m10-story-plans.md), section 6.
+
+[Queue](screens-m10/queue.webp) · [Critical ticket](screens-m10/critical.webp) · [Set a price](screens-m10/price.webp) · [Annual support](screens-m10/annual.webp) · [Charge a critical job](screens-m10/charge-after.webp) · [Something is missing](screens-m10/close-blocked.webp) · [End a session](screens-m10/end-session.webp) · [Price of one hour](screens-m10/paid-rate.webp)
+
 ## Support Desk · The queue
 
 | Screen | Id | Stories |
