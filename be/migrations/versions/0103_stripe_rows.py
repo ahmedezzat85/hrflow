@@ -21,6 +21,12 @@ depends_on: Union[str, Sequence[str], None] = None
 TABLE = 'finance_stripe_rows'
 
 
+# Same expression as finance/date_checks.py (a required date, not empty)
+_DATE_OK = ("(length(payment_date) = 10 AND substr(payment_date, 5, 1) = '-' AND substr(payment_date, 8, 1) = '-' "
+            "AND substr(payment_date, 1, 4) BETWEEN '1900' AND '2999' AND substr(payment_date, 6, 2) BETWEEN '01' AND '12' "
+            "AND substr(payment_date, 9, 2) BETWEEN '01' AND '31')")
+
+
 def upgrade() -> None:
     if TABLE in sa.inspect(op.get_bind()).get_table_names():
         return
@@ -37,10 +43,10 @@ def upgrade() -> None:
         sa.Column('payment_date', sa.String(10), nullable=False),
         sa.Column('customer_name', sa.String(255), nullable=True),
         sa.Column('plan_name', sa.String(255), nullable=True),
-        sa.Column('amount', sa.Float(), nullable=False),
-        sa.Column('fee', sa.Float(), nullable=False, server_default='0'),
-        sa.Column('refunded_amount', sa.Float(), nullable=False, server_default='0'),
-        sa.Column('fee_returned', sa.Float(), nullable=False, server_default='0'),
+        sa.Column('amount', sa.Numeric(18, 4), nullable=False),
+        sa.Column('fee', sa.Numeric(18, 4), nullable=False, server_default='0'),
+        sa.Column('refunded_amount', sa.Numeric(18, 4), nullable=False, server_default='0'),
+        sa.Column('fee_returned', sa.Numeric(18, 4), nullable=False, server_default='0'),
         ref('salesperson_id', 'finance_salespeople.id'),
         ref('product_id', 'finance_products.id'),
         ref('ledger_transaction_id', 'finance_ledger_transactions.id'),
@@ -49,6 +55,7 @@ def upgrade() -> None:
         sa.Column('import_batch_id', sa.Integer(), nullable=True),
         sa.Column('created_at', sa.DateTime(), nullable=True),
         sa.Column('created_by', sa.String(255), nullable=True),
+        sa.CheckConstraint(_DATE_OK, name='ck_dt_finance_stripe_rows_payment_date'),
     )
     op.create_index('ix_finance_stripe_rows_dedupe_key', TABLE, ['dedupe_key'], unique=True)
     op.create_index('ix_finance_stripe_rows_stripe_id', TABLE, ['stripe_id'])
