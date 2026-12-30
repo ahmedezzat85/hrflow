@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk.models_tickets import INSTALLATION, Ticket, TicketEvent
+from app.desk import life
+from app.desk.models_tickets import CLOSED, INSTALLATION, Ticket, TicketEvent
 from app.desk.numbering import next_number
 
 OPENED, COVER_CHECKED = "opened", "cover_checked"
@@ -29,6 +30,7 @@ SITE_NEEDED = "site is needed"
 UNKNOWN_SITE = "unknown site"
 UNKNOWN_CONTACT = "unknown contact"
 ALREADY_ADDED = "already added"
+UNKNOWN_LINK = "not a closed ticket of this client"
 
 
 class Unknown(Exception):
@@ -148,7 +150,7 @@ def contact_owners(db: Session, client_id: str) -> set[str]:
 def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, site_id: str, product_id: str,
                 title: str, description: str, came_by: str, work_kind: str, priority: str,
                 first_contact_at: dt.datetime | None, contact_id: str, contact_name: str,
-                may_write_clients: bool) -> None:
+                may_write_clients: bool, linked_to_id: str = "") -> None:
     """`product_id` empty: "I do not know yet". `first_contact_at` empty: now. A product the client does not have at
     the site is added to its products, and a caller typed by name to its contacts, in the same transaction. The same
     id and texts again change nothing."""
@@ -157,7 +159,8 @@ def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, 
     except clients.RecordChanged:
         raise Refused(ARCHIVED)
     values = {"client_id": client_id, "title": title.strip(), "description": description.strip() or None,
-              "came_by": came_by, "work_kind": work_kind, "priority": priority, "created_by": person_id}
+              "came_by": came_by, "work_kind": work_kind, "priority": priority, "created_by": person_id,
+              "linked_to_id": linked_to_id or None}
     # Kept with the opening, because the ticket holds what these became: a site or a time filled in.
     asked = {"site_id": site_id,
              "first_contact_at": first_contact_at.isoformat() if first_contact_at else None}
@@ -171,9 +174,14 @@ def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, 
                 or opened.get("asked") != asked or not _same_caller(db, already, contact_id, contact_name)):
             raise Refused(ALREADY_ADDED)  # no repeat: nothing typed may be dropped silently
         return
+    if linked_to_id:
+        earlier = db.get(Ticket, linked_to_id)
+        if (earlier is None or earlier.client_id != client_id
+                or life.status_now(db, [earlier])[earlier.id].status != CLOSED):
+            raise Refused(UNKNOWN_LINK)
     now = dt.datetime.now(dt.timezone.utc)
     first_contact = contact_time(first_contact_at, now)
-    site_id, line_id = _place(db, client_id, site_id, product_id, may_write_clients)
+    site_id, line_id = place(db, client_id, site_id, product_id, may_write_clients)
 
     if contact_id:
         owners = contact_owners(db, client_id)
@@ -203,7 +211,7 @@ def _same_caller(db: Session, ticket: Ticket, contact_id: str, contact_name: str
     return stored is not None and clients.same_name(stored.name, contact_name)
 
 
-def _place(db: Session, client_id: str, site_id: str, product_id: str,
+def place(db: Session, client_id: str, site_id: str, product_id: str,
            may_write_clients: bool) -> tuple[str | None, str | None]:
     """The ticket's site and product line. A single site is filled in."""
     sites = [s.id for s in clients.active_sites(db, client_id)]

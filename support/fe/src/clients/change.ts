@@ -62,6 +62,7 @@ const REASONS: Record<string, () => string> = {
   "system is recorded": () => t("client.systemStays"),
   "line has system": () => t("client.lineHasSystem"),
   "line has ticket": () => t("client.lineHasTicket"),
+  "client has open tickets": () => t("client.hasOpenTickets"),
 };
 
 /** `nameNeeded`: what to say when the name is empty. A reason that is not known here gets words that fit any. */

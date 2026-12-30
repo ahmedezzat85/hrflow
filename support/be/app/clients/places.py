@@ -67,6 +67,16 @@ class SiteAt:
     in_use: bool  # not archived, and not joined into another site
 
 
+def site_family(db: Session, site_id: str) -> tuple[str, list[str]]:
+    """The site that counts today for this one (CON-12: joined sites), and it with every site joined into it."""
+    now = site_id
+    while (into := db.scalar(select(ClientSite.merged_into_id).where(ClientSite.id == now))) is not None:
+        now = into
+    joined = select(ClientSite.id).where(ClientSite.id == now).cte(recursive=True)
+    joined = joined.union_all(select(ClientSite.id).join(joined, ClientSite.merged_into_id == joined.c.id))
+    return now, list(db.scalars(select(joined.c.id)))
+
+
 def site_at(db: Session, site_id: str) -> SiteAt | None:
     row = db.execute(select(ClientSite.id, ClientSite.client_id, ClientSite.time_zone, ClientSite.archived_at,
                             ClientSite.merged_into_id).where(ClientSite.id == site_id)).first()

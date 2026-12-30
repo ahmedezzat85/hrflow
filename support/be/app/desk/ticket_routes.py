@@ -10,7 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_val
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import tickets
+from app.desk import around, life, tickets
 from app.desk.models_tickets import Ticket
 from app.service.api import Storable, names_of
 from app.service.sign_in import SignedIn, require_permission
@@ -89,6 +89,7 @@ class NewTicket(Storable):
     first_contact_at: AwareDatetime | None = None  # empty: now
     contact_id: str = Field("", max_length=36)
     contact_name: str = Field("", max_length=200)  # not in the list: saved as a contact of the client
+    linked_to_id: str = Field("", max_length=36)  # "Open a linked ticket": the closed one it follows
 
     @field_validator("title")
     @classmethod
@@ -130,6 +131,7 @@ class TicketPage(BaseModel):
     created_by: str | None  # null: the person is not in our copy of the staff
     cover: TicketCover
     version: int
+    around: around.Around
 
 
 def _cover(cover: tickets.Cover, who: SignedIn) -> TicketCover:
@@ -201,7 +203,8 @@ def _page(db: Session, ticket_id: str, who: SignedIn) -> TicketPage:
             of = clients.client_names(db, [person.client_id]).get(person.client_id)
         contact = TicketContact(name=person.name, phone=person.phone, distributor_name=of)
     return TicketPage(
-        id=ticket.id, number=ticket.number, title=ticket.title, description=ticket.description, status=ticket.status,
+        id=ticket.id, number=ticket.number, title=ticket.title, description=ticket.description,
+        status=life.status_now(db, [ticket])[ticket.id].status, around=around.around(db, ticket),
         priority=ticket.priority, came_by=ticket.came_by, work_kind=ticket.work_kind,
         client=Named(id=ticket.client_id, name=client) if client is not None else None,
         site=Named(id=ticket.site_id, name=site) if site is not None else None,
@@ -221,7 +224,7 @@ def _answer(work):
         return work()
     except (tickets.Unknown, clients.UnknownClient):
         raise HTTPException(status_code=404, detail="not found")
-    except (tickets.Refused, clients.ProductRefused) as refused:
+    except (tickets.Refused, life.Refused, clients.ProductRefused) as refused:
         raise HTTPException(status_code=422, detail=str(getattr(refused, "why", refused)))
     except tickets.NotAllowed:
         raise HTTPException(status_code=403, detail="may not change the client")
@@ -245,7 +248,7 @@ def read_form(client_id: str, request: Request, work_kind: WorkKind = "problem",
 @router.post("/tickets", response_model=TicketPage)
 def open_ticket(new: NewTicket, request: Request, who: SignedIn = Depends(WRITE)):
     """The same id again answers with the ticket already opened."""
-    _known(new.client_id, new.site_id, new.product_id, new.contact_id)
+    _known(new.client_id, new.site_id, new.product_id, new.contact_id, new.linked_to_id)
     with request.app.state.sessions() as db:
         def work():
             tickets.open_ticket(db, str(new.id), who.person_id, **new.model_dump(exclude={"id"}),

@@ -160,6 +160,7 @@ async function save(): Promise<void> {
     product_id: chosen?.product_id ?? (picked.value.choice === "other" ? picked.value.otherId : ""),
     title: title.value.trim(), description: description.value.trim(), came_by: cameBy.value as CameBy,
     work_kind: workKind.value as WorkKind, priority: priority.value as Priority, first_contact_at: firstContact.value,
+    linked_to_id: typeof route.query.linked === "string" ? route.query.linked : "",
     contact_id: known.value?.id ?? "", contact_name: known.value ? "" : caller.value.trim(),
   };
   saving.value = true;
