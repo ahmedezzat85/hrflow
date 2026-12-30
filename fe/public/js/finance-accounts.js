@@ -842,12 +842,18 @@ function _ledgerRowHtml(tx, currency) {
   const sign = isIn ? "" : "\u2212";
   const isManual = tx.source === "manual";
   const source = isManual ? "" : `<span class="fv-sub" title="System-generated from ${esc(tx.source)}">Posted by ${esc(String(tx.source || "").replace(/_/g, " "))}</span>`;
-  const actions = isManual
-    ? FinanceUI.rowActions({ icons: [
-        { icon: "fa-pen", label: "Edit Transaction", onclick: `openEditFinanceTransactionModal(${tx.id})` },
-        { icon: "fa-trash", label: "Void / Delete Transaction", className: "fv-icon-btn--danger", onclick: `confirmDeleteFinanceTransaction(${tx.id})` },
-      ] })
-    : "";
+  // money received without an invoice can carry a product (invoice money is tagged on the invoice)
+  const canTag = isIn && !tx.linked_invoice_id && !tx.linked_transfer_id && tx.source !== "transfer" && !String(tx.source || "").endsWith("_reversal");
+  const icons = canTag
+    ? [{ icon: "fa-tag", label: "Set product", onclick: `openMoneyInProductModal(${tx.id}, ${tx.product_id || null}, ${tx.revenue_source_id || null})` }]
+    : [];
+  if (isManual) {
+    icons.push(
+      { icon: "fa-pen", label: "Edit Transaction", onclick: `openEditFinanceTransactionModal(${tx.id})` },
+      { icon: "fa-trash", label: "Void / Delete Transaction", className: "fv-icon-btn--danger", onclick: `confirmDeleteFinanceTransaction(${tx.id})` },
+    );
+  }
+  const actions = icons.length ? FinanceUI.rowActions({ icons }) : "";
   return `
         <tr>
           <td data-label="Date">${esc(FinanceUI.formatDate(tx.date))}</td>

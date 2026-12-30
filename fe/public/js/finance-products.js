@@ -181,3 +181,113 @@ window.openEditFinanceProductModal = openEditFinanceProductModal;
 window.onFinanceProductCurrencyChanged = onFinanceProductCurrencyChanged;
 window.saveFinanceProduct = saveFinanceProduct;
 window.toggleFinanceProductActive = toggleFinanceProductActive;
+
+// ------------------------------------------------------------------
+// Product tags on what is already recorded: invoices in bulk, and money-in rows without an invoice
+// ------------------------------------------------------------------
+function _tagOptions(list, label, selectedId, placeholder) {
+  const esc = FinanceUI.esc;
+  return `<option value="">${placeholder}</option>` + list.map((x) => `<option value="${x.id}"${x.id === selectedId ? " selected" : ""}>${esc(label(x))}</option>`).join("");
+}
+
+async function openTagInvoicesModal() {
+  try {
+    const [customers, products] = await Promise.all([FinanceApi.getCustomers(), FinanceApi.getProducts({ is_active: true })]);
+    document.getElementById("fTagCustomer").innerHTML = _tagOptions(customers, (c) => c.name, null, "Select customer");
+    document.getElementById("fTagProduct").innerHTML = _tagOptions(products, (p) => p.name, null, "Select product");
+    document.getElementById("fTagOnlyUntagged").checked = true;
+    await previewTagInvoices();
+    openModal("financeTagInvoicesModal");
+  } catch (err) {
+    toast("Could not open: " + (err.message || err), "fa-solid fa-triangle-exclamation");
+  }
+}
+
+function _tagRequest(apply) {
+  return {
+    customer_id: Number(document.getElementById("fTagCustomer").value) || 0,
+    product_id: Number(document.getElementById("fTagProduct").value) || 0,
+    only_untagged: document.getElementById("fTagOnlyUntagged").checked,
+    apply,
+  };
+}
+
+// The preview on screen is for one set of choices; a slower, older answer must not replace it
+let _tagPreviewRun = 0;
+async function previewTagInvoices() {
+  const run = ++_tagPreviewRun;
+  const body = document.getElementById("financeTagTableBody");
+  const summary = document.getElementById("financeTagSummary");
+  const apply = document.getElementById("financeTagApplyBtn");
+  const request = _tagRequest(false);
+  body.innerHTML = "";
+  apply.disabled = true;
+  if (!request.customer_id || !request.product_id) {
+    summary.textContent = "Choose a customer and a product to see what will change.";
+    return;
+  }
+  try {
+    const res = await FinanceApi.bulkSetInvoiceProduct(request);
+    if (run !== _tagPreviewRun) return;
+    summary.textContent = res.line_count
+      ? `${res.line_count} line(s) on ${res.invoice_count} invoice(s) will get this product.`
+      : "Nothing to change for this customer.";
+    body.innerHTML = res.invoices.map((i) => `
+      <tr><td data-label="Invoice">${FinanceUI.esc(i.invoice_number)}</td><td data-label="Issued">${FinanceUI.esc(FinanceUI.formatDate(i.issue_date))}</td>
+      <td data-label="Lines">${i.line_count}</td><td data-label="Amount" class="cell-money fv-num">${FinanceUI.moneyHtml(i.amount, i.currency)}</td></tr>`).join("");
+    apply.disabled = !res.line_count;
+  } catch (err) {
+    if (run === _tagPreviewRun) summary.textContent = err.message || String(err);
+  }
+}
+
+function applyTagInvoices() {
+  return withSubmitLock("financeTagApplyBtn", async () => {
+    try {
+      const res = await FinanceApi.bulkSetInvoiceProduct(_tagRequest(true));
+      closeModal("financeTagInvoicesModal");
+      toast(`Product set on ${res.line_count} line(s)`, "fa-solid fa-check");
+    } catch (err) {
+      toast("Could not set the product: " + (err.message || err), "fa-solid fa-triangle-exclamation");
+    }
+  });
+}
+
+async function openMoneyInProductModal(txId, productId, sourceId) {
+  try {
+    const [products, sources] = await Promise.all([FinanceApi.getProducts({ is_active: true }), FinanceApi.getRevenueSources({ is_active: true })]);
+    document.getElementById("fMoneyInTxId").value = txId;
+    document.getElementById("fMoneyInProduct").innerHTML = _tagOptions(products, (p) => p.name, productId, "No product");
+    document.getElementById("fMoneyInSource").innerHTML = _tagOptions(sources.filter((s) => s.code !== "invoice"), (s) => s.name, sourceId, "No source");
+    openModal("financeMoneyInProductModal");
+  } catch (err) {
+    toast("Could not open: " + (err.message || err), "fa-solid fa-triangle-exclamation");
+  }
+}
+
+function saveMoneyInProduct() {
+  return withSubmitLock("financeMoneyInProductSaveBtn", async () => {
+    const productSel = document.getElementById("fMoneyInProduct");
+    const sourceSel = document.getElementById("fMoneyInSource");
+    const payload = {};
+    // only what the user changed: an inactive product or source that is already there is left alone
+    if (!productSel.options[productSel.selectedIndex].defaultSelected) payload.product_id = Number(productSel.value) || null;
+    if (!sourceSel.options[sourceSel.selectedIndex].defaultSelected) payload.revenue_source_id = Number(sourceSel.value) || null;
+    try {
+      await FinanceApi.setMoneyInProduct(Number(document.getElementById("fMoneyInTxId").value), payload);
+      closeModal("financeMoneyInProductModal");
+      toast("Product saved", "fa-solid fa-check");
+      // the row is listed in the account workspace, or in the older ledger pane
+      const inWorkspace = document.getElementById("financeSubPaneWorkspace")?.offsetParent;
+      await (inWorkspace ? loadWorkspaceActivity() : loadAccountTransactions());
+    } catch (err) {
+      toast("Could not save: " + (err.message || err), "fa-solid fa-triangle-exclamation");
+    }
+  });
+}
+
+window.openTagInvoicesModal = openTagInvoicesModal;
+window.previewTagInvoices = previewTagInvoices;
+window.applyTagInvoices = applyTagInvoices;
+window.openMoneyInProductModal = openMoneyInProductModal;
+window.saveMoneyInProduct = saveMoneyInProduct;
