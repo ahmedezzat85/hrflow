@@ -7992,6 +7992,248 @@
         "title": "ProductVersions",
         "type": "object"
       },
+      "QueueAsk": {
+        "properties": {
+          "descending": {
+            "default": false,
+            "title": "Descending",
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "critical",
+                  "high",
+                  "normal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "number",
+                  "title",
+                  "status",
+                  "priority",
+                  "owner",
+                  "cover",
+                  "start",
+                  "age"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          },
+          "tab": {
+            "default": "open",
+            "enum": [
+              "mine",
+              "unassigned",
+              "waiting",
+              "open",
+              "done"
+            ],
+            "title": "Tab",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "QueueAsk",
+        "type": "object"
+      },
+      "QueueCounts": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mine",
+          "unassigned",
+          "waiting",
+          "open",
+          "done"
+        ],
+        "title": "QueueCounts",
+        "type": "object"
+      },
+      "QueueRow": {
+        "properties": {
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "cover": {
+            "enum": [
+              "covered",
+              "to_confirm",
+              "not_covered"
+            ],
+            "title": "Cover",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "may_start": {
+            "title": "May Start",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "owned": {
+            "title": "Owned",
+            "type": "boolean"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Name"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "open",
+              "waiting",
+              "resolved",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "wait_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client_reply",
+                  "price_or_payment",
+                  "remote_access"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Reason"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "client_name",
+          "site_name",
+          "product_name",
+          "status",
+          "wait_reason",
+          "priority",
+          "owned",
+          "owner_name",
+          "cover",
+          "may_start",
+          "since"
+        ],
+        "title": "QueueRow",
+        "type": "object"
+      },
       "Refusal": {
         "properties": {
           "by": {
@@ -10587,6 +10829,41 @@
           "around"
         ],
         "title": "TicketPage",
+        "type": "object"
+      },
+      "TicketQueue": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/QueueCounts"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/QueueRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "counts",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "TicketQueue",
         "type": "object"
       },
       "TicketStep": {
@@ -15398,6 +15675,44 @@
           }
         },
         "summary": "Open Ticket"
+      }
+    },
+    "/api/desk/tickets/search": {
+      "post": {
+        "operationId": "search_tickets_api_desk_tickets_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Tickets"
       }
     },
     "/api/desk/tickets/{ticket_id}": {

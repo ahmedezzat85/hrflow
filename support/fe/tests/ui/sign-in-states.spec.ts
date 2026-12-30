@@ -88,7 +88,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.locator("[data-state='no-access']")).toContainText("You do not have access to Support Desk");
       await expect(page.locator("[data-state='no-access']")).toContainText("Your access to this app has ended.");
       await expect(page.getByTestId("account-button")).toHaveCount(0);
-      await expect(page.locator("[data-page='desk-home']")).toHaveCount(0);
+      await expect(page.getByTestId("ticket-queue")).toHaveCount(0);
     });
 
     test("sign-in unavailable, then no app permission left: the banner goes, no access shows", async ({ page }) => {
@@ -169,9 +169,9 @@ for (const theme of ["light", "dark"] as const) {
 
     test("sign-in unavailable while the page is open: the page stays, then sign-in is back", async ({ page }) => {
       const answers = await sessionAnswers(page, OK);
-      await page.goto("/desk/");
+      await page.goto("/desk/faults"); // a page with nothing of its own to load
       await page.getByTestId("account-button").waitFor();
-      const pageContent = page.locator("[data-page='desk-home']");
+      const pageContent = page.locator("[data-page='desk-faults']");
       await expect(pageContent).toBeVisible();
       // Marks the page's element, to prove the same one is still there afterwards (not drawn again), and adds a
       // text box to the real page with text typed in it.
@@ -190,7 +190,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(down).toHaveAttribute("role", "alert");
       await expect(down).toContainText("We cannot check your sign-in right now");
       await expect(down).toContainText("What you typed stays here. Nothing can be saved until sign-in is back.");
-      await expect(page.locator("[data-page='desk-home'][data-kept='yes']")).toBeVisible();
+      await expect(page.locator("[data-page='desk-faults'][data-kept='yes']")).toBeVisible();
       await expect(page.getByLabel("Typed here")).toHaveValue("Made-up reply, typed before sign-in went down");
       await expect(page.getByTestId("account-button")).toBeVisible();
 
@@ -208,12 +208,12 @@ for (const theme of ["light", "dark"] as const) {
       await expect(back).toHaveAttribute("role", "status");
       await expect(back).toContainText("Sign-in is back");
       await expect(down).toHaveCount(0);
-      await expect(page.locator("[data-page='desk-home'][data-kept='yes']")).toBeVisible();
+      await expect(page.locator("[data-page='desk-faults'][data-kept='yes']")).toBeVisible();
       await expect(page.getByLabel("Typed here")).toHaveValue("Made-up reply, typed before sign-in went down");
 
       // "Sign-in is back" goes when another page is opened.
-      await page.locator("[data-menu='desk-faults']").click();
-      await expect(page).toHaveURL(/\/desk\/faults$/);
+      await page.locator("[data-menu='desk-home']").click();
+      await expect(page).toHaveURL(/\/desk\/$/);
       await expect(back).toHaveCount(0);
     });
   });
