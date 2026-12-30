@@ -11,6 +11,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import ClientConversation from "./thread/ClientConversation.vue";
 import TeamDiscussion from "./thread/TeamDiscussion.vue";
+import { send } from "./step";
 import type { Draft, Thread } from "./thread/thread";
 import type { TicketPage } from "./ticket";
 
@@ -93,9 +94,6 @@ async function add(draft: Draft): Promise<boolean> {
   return false;
 }
 
-// TKT-4's "steps" route. It is not in this branch's API types yet: type this call once both are merged.
-type Step = (path: string, init: object) => Promise<{ response: Response }>;
-
 async function setOpen(): Promise<void> {
   if (busy.value) return;
   busy.value = true;
@@ -103,9 +101,8 @@ async function setOpen(): Promise<void> {
   const params = { path: { ticket_id: props.ticket.id } };
   try {
     const { data } = await api.GET("/api/desk/tickets/{ticket_id}", { params });
-    const done = data && await (api.POST as unknown as Step)("/api/desk/tickets/{ticket_id}/steps", {
-      params, body: { step: "open", version: data.version } });
-    if (done?.response.ok) offerOpen.value = false;
+    const done = data && await send(props.ticket.id, { step: "open", version: data.version });
+    if (done && "page" in done) offerOpen.value = false;
     else problem.value = t("thread.notOpened");
     await load();
     emit("changed");

@@ -16,7 +16,7 @@ export interface Picked {
   otherId: string;
 }
 
-const props = defineProps<{ form: TicketForm }>();
+const props = defineProps<{ form: TicketForm; mustKnow?: boolean }>();  // mustKnow: no "I do not know yet" (TKT-4)
 const picked = defineModel<Picked>({ required: true });
 const id = useId();
 
@@ -33,7 +33,8 @@ watch([() => props.form, () => picked.value.siteId], () => {
   const { choice, otherId } = picked.value;
   const offered = choice === "unknown" || lines.value.some((l) => l.id === choice)
     || (choice === "other" && props.form.may_add && others.value.length > 0);
-  const only = lines.value.length === 1 ? lines.value[0]!.id : lines.value.length === 0 ? "unknown" : "";
+  const only = lines.value.length === 1 ? lines.value[0]!.id
+    : lines.value.length === 0 && !props.mustKnow ? "unknown" : "";
   const next = offered ? choice : only;
   const other = others.value.some((p) => p.id === otherId) ? otherId : "";
   if (next !== choice || other !== otherId) set({ choice: next, otherId: other });
@@ -42,7 +43,8 @@ watch([() => props.form, () => picked.value.siteId], () => {
 const rows = computed(() => {
   const found: { value: string; name: string; note: string; cover?: TicketCover }[] = lines.value.map((l) => ({
     value: l.id, name: l.product_name, note: several.value ? siteName(l.site_id) : "", cover: l.cover }));
-  found.push({ value: "unknown", name: t("ticket.unknownProduct"), note: t("ticket.unknownProductNote") });
+  if (!props.mustKnow)
+    found.push({ value: "unknown", name: t("ticket.unknownProduct"), note: t("ticket.unknownProductNote") });
   if (props.form.may_add && others.value.length > 0) {
     const other = others.value.find((p) => p.id === picked.value.otherId);
     found.push({ value: "other", name: t("ticket.otherProduct"), note: t("ticket.otherProductNote"), cover: other?.cover });

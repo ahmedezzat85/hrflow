@@ -17,7 +17,10 @@ const ticketOf = (extra: Record<string, unknown> = {}) => ({
   first_contact_at: "2027-01-04T08:12:00Z", created_at: "2027-01-04T08:12:00Z", created_by: "Mona Example",
   cover: { result: "covered", reason_code: "active", kind: "annual", agreement_id: null, agreement_number: null,
     covered_until: null, starts_on: null, ended_on: null, refused_on: null },
-  version: 1, ...extra,
+  version: 1,
+  around: { site_id: "s1", product_id: "p1", wait_reason: null, close_reason: null, closes_at: null, owner: null,
+    needs_bought: false, linked_to: null, duplicate_of: null, history: [], systems: [], earlier: [] },
+  ...extra,
 });
 
 type Entry = Record<string, unknown>;
@@ -114,7 +117,7 @@ test("logging what they said on a waiting ticket offers to set it back to Open",
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("client-feed")).toContainText("phone call");
   expect(state.sent[0]).toMatchObject({ direction: "in", how: "phone", said_at: null });
-  await page.getByRole("button", { name: "Set back to Open" }).click();
+  await page.getByTestId("offer-open").getByRole("button", { name: "Set back to Open" }).click();
   await expect(page.getByTestId("offer-open")).toHaveCount(0);
   expect(state.steps).toEqual([{ step: "open", version: 1 }]);
 });

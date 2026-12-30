@@ -262,6 +262,137 @@
         "title": "AnswerRefused",
         "type": "object"
       },
+      "Around": {
+        "properties": {
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedTicket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earlier": {
+            "items": {
+              "$ref": "#/components/schemas/LinkedTicket"
+            },
+            "title": "Earlier",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryLine"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "linked_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedTicket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs_bought": {
+            "title": "Needs Bought",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/SystemHere"
+            },
+            "title": "Systems",
+            "type": "array"
+          },
+          "wait_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Reason"
+          }
+        },
+        "required": [
+          "site_id",
+          "product_id",
+          "wait_reason",
+          "close_reason",
+          "closes_at",
+          "owner",
+          "needs_bought",
+          "linked_to",
+          "duplicate_of",
+          "history",
+          "systems",
+          "earlier"
+        ],
+        "title": "Around",
+        "type": "object"
+      },
       "AskInvoice": {
         "properties": {
           "id": {
@@ -394,6 +525,29 @@
           "ended_on"
         ],
         "title": "AskableLine",
+        "type": "object"
+      },
+      "Assignee": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "open"
+        ],
+        "title": "Assignee",
         "type": "object"
       },
       "AttentionItem": {
@@ -3409,6 +3563,24 @@
         "title": "Distributor",
         "type": "object"
       },
+      "DistributorChoice": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DistributorChoice",
+        "type": "object"
+      },
       "DistributorList": {
         "properties": {
           "distributors": {
@@ -4237,6 +4409,86 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "HistoryLine": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "by"
+        ],
+        "title": "HistoryLine",
+        "type": "object"
+      },
       "Hours": {
         "properties": {
           "confirmed": {
@@ -4975,6 +5227,52 @@
           "asked"
         ],
         "title": "Linked",
+        "type": "object"
+      },
+      "LinkedTicket": {
+        "properties": {
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "status",
+          "close_reason",
+          "since"
+        ],
+        "title": "LinkedTicket",
         "type": "object"
       },
       "ListRow": {
@@ -6496,6 +6794,12 @@
             "title": "Id",
             "type": "string"
           },
+          "linked_to_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Linked To Id",
+            "type": "string"
+          },
           "priority": {
             "enum": [
               "critical",
@@ -7040,6 +7344,115 @@
           "reversed_by"
         ],
         "title": "PaymentShown",
+        "type": "object"
+      },
+      "Person": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Person",
+        "type": "object"
+      },
+      "PlaceTicket": {
+        "properties": {
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "status",
+          "priority",
+          "close_reason",
+          "site_name",
+          "product_name",
+          "created_at"
+        ],
+        "title": "PlaceTicket",
+        "type": "object"
+      },
+      "PlaceTickets": {
+        "properties": {
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceTicket"
+            },
+            "title": "Tickets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tickets"
+        ],
+        "title": "PlaceTickets",
         "type": "object"
       },
       "Policy": {
@@ -9248,6 +9661,47 @@
         "title": "Standing",
         "type": "object"
       },
+      "StepChoices": {
+        "properties": {
+          "assignees": {
+            "items": {
+              "$ref": "#/components/schemas/Assignee"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "distributors": {
+            "items": {
+              "$ref": "#/components/schemas/DistributorChoice"
+            },
+            "title": "Distributors",
+            "type": "array"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "owner_id",
+          "assignees",
+          "distributors"
+        ],
+        "title": "StepChoices",
+        "type": "object"
+      },
       "System": {
         "properties": {
           "behind": {
@@ -9497,6 +9951,67 @@
           "in_subscription"
         ],
         "title": "SystemCover",
+        "type": "object"
+      },
+      "SystemHere": {
+        "properties": {
+          "behind": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behind"
+          },
+          "current_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_name",
+          "name",
+          "number",
+          "current_number",
+          "behind"
+        ],
+        "title": "SystemHere",
         "type": "object"
       },
       "SystemHistory": {
@@ -10097,6 +10612,9 @@
       },
       "TicketPage": {
         "properties": {
+          "around": {
+            "$ref": "#/components/schemas/Around"
+          },
           "bought": {
             "anyOf": [
               {
@@ -10264,9 +10782,169 @@
           "created_at",
           "created_by",
           "cover",
-          "version"
+          "version",
+          "around"
         ],
         "title": "TicketPage",
+        "type": "object"
+      },
+      "TicketStep": {
+        "properties": {
+          "bought": {
+            "default": "",
+            "enum": [
+              "",
+              "direct",
+              "distributor"
+            ],
+            "title": "Bought",
+            "type": "string"
+          },
+          "close_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solved",
+                  "client_declined",
+                  "not_our_work",
+                  "no_answer",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "distributor_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Distributor Id",
+            "type": "string"
+          },
+          "first_contact_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Contact At"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "of_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Of Id",
+            "type": "string"
+          },
+          "person_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Person Id",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "critical",
+                  "high",
+                  "normal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "product_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Site Id",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "take",
+              "assign",
+              "wait",
+              "open",
+              "resolve",
+              "reopen",
+              "close",
+              "duplicate",
+              "priority",
+              "work_kind",
+              "product",
+              "first_contact"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "wait_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client_reply",
+                  "price_or_payment",
+                  "remote_access"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Reason"
+          },
+          "work_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "problem",
+                  "request",
+                  "upgrade",
+                  "installation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Kind"
+          }
+        },
+        "required": [
+          "version",
+          "step"
+        ],
+        "title": "TicketStep",
         "type": "object"
       },
       "TimeZone": {
@@ -14181,6 +14859,46 @@
         "summary": "Read Behind"
       }
     },
+    "/api/desk/clients/{client_id}/tickets": {
+      "get": {
+        "description": "The client's tickets that are not done.",
+        "operationId": "client_tickets_api_desk_clients__client_id__tickets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceTickets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Tickets"
+      }
+    },
     "/api/desk/products": {
       "get": {
         "description": "The products that have versions, or may get them: not those whose support is in the subscription.",
@@ -14509,6 +15227,46 @@
           }
         },
         "summary": "Add System"
+      }
+    },
+    "/api/desk/sites/{site_id}/tickets": {
+      "get": {
+        "description": "Every ticket of the site, done ones too, with those of the sites joined into it.",
+        "operationId": "site_tickets_api_desk_sites__site_id__tickets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceTickets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Site Tickets"
       }
     },
     "/api/desk/systems/{system_id}": {
@@ -14880,6 +15638,46 @@
         "summary": "Read Ticket"
       }
     },
+    "/api/desk/tickets/{ticket_id}/choices": {
+      "get": {
+        "description": "Who may be assigned, and the distributors a product may have been bought through.",
+        "operationId": "read_choices_api_desk_tickets__ticket_id__choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Choices"
+      }
+    },
     "/api/desk/tickets/{ticket_id}/messages": {
       "post": {
         "description": "The same id again adds nothing.",
@@ -14928,6 +15726,119 @@
           }
         },
         "summary": "Add Entry"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/same-client": {
+      "get": {
+        "operationId": "read_same_client_api_desk_tickets__ticket_id__same_client_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedTicket"
+                  },
+                  "title": "Response Read Same Client Api Desk Tickets  Ticket Id  Same Client Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Same Client"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/steps": {
+      "post": {
+        "operationId": "take_step_api_desk_tickets__ticket_id__steps_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Step"
       }
     },
     "/api/desk/tickets/{ticket_id}/thread": {

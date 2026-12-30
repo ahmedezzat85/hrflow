@@ -35,7 +35,9 @@ const ticketOf = (id: string, extra: Record<string, unknown> = {}) => ({
   priority: "normal", came_by: "phone", work_kind: "problem", client: { id: CLIENT, name: "River Example Clinic" },
   site: { id: "s1", name: "Main site" }, product_name: "RadView Example", bought: "direct", distributor_name: null,
   contact: null, first_contact_at: "2027-01-04T08:12:00Z", created_at: "2027-01-04T08:12:00Z", created_by: "Mona Example",
-  cover: ANNUAL, version: 1, ...extra,
+  cover: ANNUAL, version: 1,
+  around: { site_id: "s1", product_id: null, wait_reason: null, close_reason: null, closes_at: null, owner: null,
+    needs_bought: false, linked_to: null, duplicate_of: null, history: [], systems: [], earlier: [] }, ...extra,
 });
 
 const json = (route: Route, body: unknown, status = 200) =>

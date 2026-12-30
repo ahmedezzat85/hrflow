@@ -145,7 +145,8 @@ const systems = ref<InstanceType<typeof SystemsPanel> | null>(null);
 const siteOf = (siteId: string) => props.client.sites.find((site) => site.id === siteId);
 function openSystems(siteId: string): void {
   const site = siteOf(siteId);
-  if (site) systems.value?.open({ id: site.id, name: site.name, city: site.city, clientName: props.client.name,
+  if (site) systems.value?.open({ id: site.id, name: site.name, city: site.city, clientId: props.client.id,
+    clientName: props.client.name,
     archived: Boolean(props.client.archived_at) });
 }
 const question = ref<InstanceType<typeof ArchiveQuestion> | null>(null);

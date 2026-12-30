@@ -11,6 +11,9 @@ import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
 import CoverBand from "./CoverBand.vue";
+import TicketActions from "./TicketActions.vue";
+import TicketAround from "./TicketAround.vue";
+import TicketHistory from "./TicketHistory.vue";
 import type { TicketPage } from "./ticket";
 import TicketDetails from "./TicketDetails.vue";
 import TicketHeader from "./TicketHeader.vue";
@@ -35,6 +38,16 @@ async function load(): Promise<void> {
     if (asked === mine) state.value = "failed";
   }
 }
+// After a step, or when someone else saved first: read again without taking the page away, so drafts stay.
+async function reload(): Promise<void> {
+  const id = String(route.params.id);
+  try {
+    const { data } = await api.GET("/api/desk/tickets/{ticket_id}", { params: { path: { ticket_id: id } } });
+    if (data && data.id === String(route.params.id)) ticket.value = data;
+  } catch {
+    // The page stays as it was.
+  }
+}
 watch(() => route.params.id, (id) => id && void load(), { immediate: true });
 onBeforeUnmount(() => asked?.abort());
 </script>
@@ -56,10 +69,25 @@ onBeforeUnmount(() => asked?.abort());
     data-testid="ticket-page"
   >
     <TicketHeader :ticket="ticket" />
+    <TicketActions
+      :key="ticket.id"
+      :ticket="ticket"
+      @saved="ticket = $event"
+      @changed="reload"
+    />
     <CoverBand :ticket="ticket" />
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <TicketThread :ticket="ticket" />
-      <TicketDetails :ticket="ticket" />
+      <div class="flex min-w-0 flex-col gap-4">
+        <TicketThread
+          :ticket="ticket"
+          @changed="reload"
+        />
+        <TicketHistory :ticket="ticket" />
+      </div>
+      <div class="flex min-w-0 flex-col gap-4">
+        <TicketAround :ticket="ticket" />
+        <TicketDetails :ticket="ticket" />
+      </div>
     </div>
   </article>
 </template>
