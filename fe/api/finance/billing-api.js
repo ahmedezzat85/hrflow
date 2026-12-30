@@ -1,6 +1,6 @@
 /**
  * fe/api/finance/billing-api.js
- * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing; BIL-5: reissuing), with its mock.
+ * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing; BIL-5: reissuing; BIL-6: the daily check), with its mock.
  * In mock mode Contracts is off, as with the platform link off; `&contracts=1` turns it on with made-up requests.
  */
 (function (root) {
@@ -117,7 +117,68 @@
     return invoice.invoice_number;
   };
 
+  // The daily check (BIL-6). `&contractsDown=1`: a check cannot read Contracts. A difference that was sent again agrees
+  // at the next check.
+  const _differences = () => {
+    if (FinanceMockState.billingDifferences) return FinanceMockState.billingDifferences;
+    const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
+    const side = (status, total) => ({ status, number: null, total: total || null, currency: total ? "EGP" : null });
+    const row = (id, kind, what, number, client, contracts, finance, days) => ({
+      id, kind, what, agreement_number: number, client_name: client, contracts, finance, since: ago(days), can_send: true,
+    });
+    const at = new Date();
+    at.setHours(6, 0, 0, 0);
+    return (FinanceMockState.billingDifferences = {
+      differences: [
+        row(1, "missing_in_finance", null, "AGR-2026-0324", "Harbor Line Hospital", side("asked", "54000.00"), side(null), 1),
+        row(2, "state_differs", "payment_not_shown", "AGR-2026-0323", "Sunfield Scan Center", side("sent"), side("paid"), 0),
+        row(3, "message_parked", null, "AGR-2026-0287", "Cedar Gate Hospital", side("sent"), side("void"), 2),
+      ],
+      last_good_check: at.toISOString(),
+      last_check: { ok: true, at: at.toISOString(), error: null },
+      sent: [],
+    });
+  };
+  const _listed = () => {
+    const { differences, last_good_check, last_check } = _differences();
+    return { differences: differences.map((d) => ({ ...d })), last_good_check, last_check: { ...last_check } };
+  };
+
   const FinanceBillingApi = {
+    async getBillingDifferences() {
+      if (_isMock()) {
+        _seed();
+        _require("finance.invoice.read");
+        return _listed();
+      }
+      return apiRequest("GET", "/api/finance/billing/differences");
+    },
+    async checkBillingNow() {
+      if (_isMock()) {
+        _seed();
+        _require("finance.invoice.write");
+        const state = _differences();
+        const now = new Date().toISOString();
+        if (new URLSearchParams(window.location.search).get("contractsDown") === "1") {
+          state.last_check = { ok: false, at: now, error: "Contracts could not be reached." };
+        } else {
+          state.differences = state.differences.filter((d) => !state.sent.includes(d.id));
+          state.last_good_check = now;
+          state.last_check = { ok: true, at: now, error: null };
+        }
+        return _listed();
+      }
+      return apiRequest("POST", "/api/finance/billing/differences/check");
+    },
+    async sendBillingDifferenceAgain(id) {
+      if (_isMock()) {
+        _seed();
+        _require("finance.invoice.write");
+        _differences().sent.push(Number(id));
+        return { sent: true };
+      }
+      return apiRequest("POST", `/api/finance/billing/differences/${id}/send-again`);
+    },
     async getWaitingPayers() {
       if (_isMock()) {
         _seed();

@@ -12,3 +12,6 @@ Rules:
 - Removing or renaming a field, or changing its meaning, needs a new version; the producer sends the old version
   until every receiver understands the new one.
 - Payloads carry ids, names and states, never ticket text, connection details, salaries or bank data.
+
+`examples/billing.check.v1.json` is not a message: it is one page of Support's answer to HRFlow's daily billing check
+(`GET /internal/v1/billing/requests`, BIL-6). Both services test against it.

@@ -1,0 +1,30 @@
+{
+  "records": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "agreement_number": "C-2027-001",
+      "client_name": "Example Hospital",
+      "state": "open",
+      "cancel_asked": false,
+      "currency": "USD",
+      "total": "1000.00",
+      "held_version": 2,
+      "copy": {
+        "state": "drafted",
+        "number": "INV-EXAMPLE-1",
+        "status": "sent",
+        "currency": "USD",
+        "total": "1000.00",
+        "paid": "0.00",
+        "withheld": "0.00",
+        "open": "1000.00"
+      },
+      "cover_waiting": true,
+      "messages": {
+        "requested": null,
+        "cancelled": null
+      }
+    }
+  ],
+  "next": null
+}

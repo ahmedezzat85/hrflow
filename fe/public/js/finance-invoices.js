@@ -105,6 +105,7 @@ async function loadFinanceInvoices() {
   if (bar) bar.style.display = "block";
   FinancePayers.load(); // payers of Contracts that wait (BIL-7); on its own, so a failure does not hide the invoices
   FinanceContracts.clearBanner();
+  FinanceDifferences.load(); // the daily check's tab and count (BIL-6)
 
   try {
     const cachedState = FinanceTable.getState("finance_invoices");
@@ -1223,6 +1224,30 @@ function switchInvoiceSubTab(subTab) {
   const conCust = document.getElementById("financeCustomersContainer");
   const addCustBtn = document.getElementById("financeAddCustomerBtn");
   const newInvBtn = document.getElementById("financeNewInvoiceBtn");
+
+  // Differences (BIL-6) has its own container and no search or "new" button.
+  const differences = subTab === "differences";
+  const tabDiff = document.getElementById("tabFinanceDifferences");
+  const conDiff = document.getElementById("financeDifferencesContainer");
+  if (tabDiff) {
+    tabDiff.classList.toggle("active", differences);
+    tabDiff.setAttribute("aria-selected", String(differences));
+    tabDiff.setAttribute("tabindex", differences ? "0" : "-1");
+  }
+  if (conDiff) conDiff.style.display = differences ? "" : "none";
+  if (differences) {
+    [tabInv, tabCust].forEach((tab) => {
+      if (!tab) return;
+      tab.classList.remove("active");
+      tab.setAttribute("aria-selected", "false");
+      tab.setAttribute("tabindex", "-1");
+    });
+    [boxInv, boxCust, conInv, conCust, addCustBtn, newInvBtn].forEach((el) => {
+      if (el) el.style.display = "none";
+    });
+    FinanceDifferences.load();
+    return;
+  }
 
   if (subTab === "customers") {
     if (tabInv) {

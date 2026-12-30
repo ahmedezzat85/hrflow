@@ -18,6 +18,8 @@ ALLOWED: dict[str, set[tuple[str, str]]] = {
     "hrflow": {
         ("GET", f"{PREFIX}/ping"),
         ("POST", f"{PREFIX}/messages"),
+        ("GET", f"{PREFIX}/billing/requests"),  # the daily check (BIL-6)
+        ("POST", f"{PREFIX}/billing/requests/{{request_id}}/resend"),
     },
 }
 

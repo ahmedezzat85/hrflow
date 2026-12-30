@@ -1,4 +1,5 @@
 """What the contracts module offers. Other modules and app/main.py import only this (tools/check_boundaries.py)."""
+from app.contracts import billing_check_routes as _billing_check  # noqa: F401  (adds /internal/v1/billing, BIL-6)
 from app.contracts.answering_routes import router as answering_router
 from app.contracts.billing_routes import router as billing_router
 from app.contracts.cover import CoverAnswer, UnknownLine, check_cover, check_cover_many, decide_cover, explain

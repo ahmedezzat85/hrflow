@@ -280,7 +280,7 @@ def _payload(request: BillingRequest, agreement: Agreement, client_name: str, pa
                    "site_name": line.site_name, "description": description,
                    "period_start": line.start_date and line.start_date.isoformat(),
                    "period_end": line.end_date and line.end_date.isoformat(),
-                   "amount": f"{line.amount:.2f}"} for line, description in rows],
+                   "amount": None if line.amount is None else f"{line.amount:.2f}"} for line, description in rows],
         "asked_by": asked_by, "asked_at": request.asked_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "note": request.note, "replaces": request.replaces_id,
         "existing_invoice_number": request.existing_invoice_number,

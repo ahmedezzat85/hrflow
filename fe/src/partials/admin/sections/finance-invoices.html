@@ -3,6 +3,7 @@
             <div class="filter-tabs fv-subnav" id="financeInvoiceSubNav" role="tablist" aria-label="Sales invoices sub navigation">
               <button class="filter-tab active" id="tabFinanceInvoices" role="tab" aria-selected="true" tabindex="0" onclick="switchInvoiceSubTab('invoices')">Invoices</button>
               <button class="filter-tab" id="tabFinanceCustomers" role="tab" aria-selected="false" tabindex="-1" onclick="switchInvoiceSubTab('customers')">Customers</button>
+              <button class="filter-tab" id="tabFinanceDifferences" role="tab" aria-selected="false" tabindex="-1" onclick="switchInvoiceSubTab('differences')" style="display:none;">Differences <span class="fv-pill__count" id="financeDifferencesCount" style="display:none;"></span></button>
             </div>
             <div class="fv-head-actions">
               <div class="fv-search" id="financeInvoiceSearchBox">
@@ -78,6 +79,32 @@
               </div>
               <div id="financeInvoicesPagination" class="pagination-bar" style="display: none;"></div>
             </div>
+          </div>
+
+          <!-- 3. Differences between Finance and Contracts (BIL-6); the tab shows only with the platform link on -->
+          <div class="fv-waiting" id="financeDifferencesContainer" style="display: none;">
+            <div class="fv-callout fv-callout--row" id="financeDifferencesBar">
+              <span id="financeDifferencesLast" role="status"></span>
+              <div class="fv-callout__actions" id="financeDifferencesBarActions"><button type="button" class="btn btn-outline btn-check-now" onclick="FinanceDifferences.check(this)">Check now</button></div>
+            </div>
+            <div class="fv-table-card" id="financeDifferencesCard" style="display: none;">
+              <div class="fv-table-scroll">
+                <table class="fv-table responsive-card-table sticky-actions" id="financeDifferencesTable">
+                  <thead>
+                    <tr><th>What is different</th><th>Contracts</th><th>Finance</th><th>Since</th><th class="col-actions"><span class="fv-sr-only">Actions</span></th></tr>
+                  </thead>
+                  <tbody id="financeDifferencesTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <p class="fv-sub" id="financeDifferencesNote" style="display: none;">A line leaves this list when the two agree. It cannot be dismissed.</p>
+            <div class="fv-table-card" id="financeDifferencesNone" style="display: none;">
+              <div class="empty-state fv-empty">
+                <p class="fv-strong">Contracts and Finance agree</p>
+                <p class="fv-sub" id="financeDifferencesNoneLast"></p>
+              </div>
+            </div>
+            <div id="financeDifferencesNoneActions" style="display: none;"><button type="button" class="btn btn-outline btn-check-now" onclick="FinanceDifferences.check(this)">Check now</button></div>
           </div>
 
           <!-- 2. Customers Sub-View -->
