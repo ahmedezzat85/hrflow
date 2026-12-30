@@ -2017,6 +2017,62 @@
     "clear": "Clear the filters",
     "versionNumber": "{number} · {state}"
   },
+  "thread": {
+    "tabs": "Discussion",
+    "tab": {
+      "client": "Client conversation",
+      "team": "Team discussion"
+    },
+    "what": "What are you writing",
+    "modes": {
+      "reply": "Reply to client",
+      "log": "Log what they said"
+    },
+    "theClient": "the client",
+    "writeTo": "Write to {name}…",
+    "replyNote": "Send it from your email or chat. No patient information.",
+    "copy": "Copy reply",
+    "copied": "Reply copied, with [{number}] in the first line",
+    "copiedNext": "Paste it into your email or chat, send it, then press Mark as sent.",
+    "copyFailed": "It could not be copied. Select the text and copy it yourself.",
+    "markSent": "Mark as sent",
+    "howLabel": "How",
+    "how": {
+      "phone": "Phone call",
+      "email": "Email",
+      "chat": "Chat"
+    },
+    "when": "When",
+    "saidLabel": "What the client said",
+    "saidHint": "What did {name} say?",
+    "logNote": "Saved as from the client. No patient information.",
+    "save": "Save",
+    "clientFeed": "Client conversation, newest first",
+    "sentToClient": "Sent to client",
+    "fromClient": "From client",
+    "closed": "This ticket is closed. It takes no more replies; new trouble gets a linked ticket.",
+    "teamLabel": "Comment for the team",
+    "teamHint": "Ask a question or post an update. @ mentions a colleague.",
+    "teamOnly": "Team only. The client never sees this. No patient information.",
+    "mention": "Mention",
+    "colleagues": "Colleagues",
+    "post": "Post to team",
+    "teamFeed": "Team discussion, newest first",
+    "teamEmpty": "Nothing written yet.",
+    "mentionedYou": "{name} mentioned you in the team discussion.",
+    "openTeam": "Open",
+    "stillWaiting": "This ticket is still waiting.",
+    "setOpen": "Set back to Open",
+    "notOpened": "The ticket was not set back to Open. Check its status and try again.",
+    "notSaved": "It was not saved",
+    "failed": "Try again. What you typed is still here.",
+    "archived": "This client is archived, so nothing more can be added.",
+    "notMentionable": "Someone you named can no longer be mentioned. Remove the name and post again.",
+    "later": "The time cannot be later than now.",
+    "tooOld": "The time is too long ago.",
+    "alreadySaved": "An earlier try was saved. Check the conversation before saving again."
+  },
+
   "ticketLife": {
     "take": "Take it",
     "assign": "Assign",
