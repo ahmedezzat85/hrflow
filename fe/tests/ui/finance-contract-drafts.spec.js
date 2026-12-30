@@ -188,6 +188,25 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+test('a reissue keeps the channel and account, and an inactive customer is refused', async ({ page }) => {
+  await open(page);
+  await issueAndVoid(page);
+  const result = await page.evaluate(async () => {
+    const old = FinanceMockState.invoices.find((i) => i.invoice_number === 'INV-2026-900');
+    const account = FinanceMockState.accounts.find((a) => a.currency === 'EGP');
+    Object.assign(old, { revenue_channel: 'local_egp', expected_bank_account_id: account.id, has_scan: true, attachment_count: 1 });
+    const customer = FinanceMockState.customers.find((c) => c.id === old.customer_id);
+    customer.is_active = false;
+    const refused = await FinanceApi.reissueBillingRequest(old.contract.request_id, old.id).then(() => '', (e) => e.detail.code);
+    customer.is_active = true;
+    const made = await FinanceApi.reissueBillingRequest(old.contract.request_id, old.id);
+    const invoice = FinanceMockState.invoices.find((i) => i.id === made.invoice_id);
+    return { refused, account: account.id, got: [invoice.revenue_channel, invoice.expected_bank_account_id, invoice.has_scan, invoice.attachment_count] };
+  });
+  expect(result.refused).toBe('customer_inactive');
+  expect(result.got).toEqual(['local_egp', result.account, false, 0]);
+});
+
 test('an ordinary voided invoice and a refused request have no Reissue', async ({ page }) => {
   await open(page);
   await page.evaluate(async () => {

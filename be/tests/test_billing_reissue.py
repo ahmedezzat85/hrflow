@@ -33,6 +33,44 @@ def _void(api, cookies, invoice_id):  # noqa: F811
     assert voided.status_code == 200, voided.text
 
 
+def _timeline(api, cookies, invoice_id):  # noqa: F811
+    from finance.routers import activity
+
+    if not any(r.path.startswith(activity.router.prefix) for r in api.app.routes):
+        api.app.include_router(activity.router)
+    found = api.get(f"{activity.router.prefix}/invoice/{invoice_id}", cookies=cookies)
+    assert found.status_code == 200, found.text
+    return " | ".join(event["plain_text"] for event in found.json()["timeline"])
+
+
+def _account(make, **fields):  # noqa: F811
+    from finance.models import FinanceBankAccountDB
+
+    with make() as db:
+        account = FinanceBankAccountDB(account_name=f"Example {uuid.uuid4().hex[:6]}", account_number="EX-1",
+                                       currency="USD", account_type="bank", current_balance=0.0, **fields)
+        db.add(account)
+        db.commit()
+        return account.id
+
+
+@pytest.mark.parametrize("still_active", [True, False])
+def test_the_channel_and_an_active_receiving_account_are_kept(make, api, admin_cookies, still_active):  # noqa: F811
+    from finance.models import FinanceBankAccountDB
+
+    message, row, invoice = _draft(make, currency="USD")
+    account = _account(make, is_active=True)
+    _issue(api, admin_cookies, invoice.id, expected_bank_account_id=account, revenue_channel="overseas_usd")
+    _void(api, admin_cookies, invoice.id)
+    with make() as db:
+        db.get(FinanceBankAccountDB, account).is_active = still_active
+        db.commit()
+    made = _reissue(api, admin_cookies, row.id, invoice.id)
+    assert made.status_code == 200, made.text
+    new = _stored(make, message)[1]
+    assert (new.revenue_channel, new.expected_bank_account_id) == ("overseas_usd", account if still_active else None)
+
+
 def _line_values(invoice):
     return [(ln.description, ln.quantity, ln.unit_price, ln.line_total, ln.product_id) for ln in invoice.lines]
 
@@ -72,7 +110,9 @@ def test_a_voided_invoice_is_made_again_on_the_same_request(make, api, admin_coo
     with make() as db:
         audited = {(a.action, a.target_id) for a in db.query(AuditLogDB).filter(
             AuditLogDB.target_id.in_([str(invoice.id), str(new.id)]))}
-    assert {("invoice.reissued", str(invoice.id)), ("invoice.created", str(new.id))} <= audited
+    assert {("invoice.reissued", str(invoice.id)), ("invoice.reissue_of", str(new.id))} <= audited
+    assert f"Made by reissue (replaces {number}" in _timeline(api, admin_cookies, new.id)
+    assert f"Reissued as a new draft (replaced by {new.invoice_number}" in _timeline(api, admin_cookies, invoice.id)
 
 
 def test_a_second_press_makes_nothing_and_it_can_be_voided_and_reissued_again(make, api, admin_cookies):  # noqa: F811

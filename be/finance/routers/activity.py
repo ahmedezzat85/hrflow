@@ -57,6 +57,12 @@ def _ts(value: Optional[datetime]) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S") if value else ""
 
 
+_INVOICE_AUDIT_LABELS = {
+    "invoice.updated": "Invoice edited",
+    "invoice.reissued": "Reissued as a new draft",  # on the voided invoice (BIL-5)
+    "invoice.reissue_of": "Made by reissue",  # on the new draft
+}
+
 # Audit actions the invoice timeline already derives from the stored columns (no second line for them)
 _DERIVED_INVOICE_AUDITS = {
     "invoice.created", "invoice.sent", "invoice.voided", "invoice.payment_recorded", "invoice.payment_reversed",
@@ -135,7 +141,7 @@ def _build_invoice_timeline(db: Session, inv: SalesInvoiceDB, cust_name: str) ->
         action = a.action or "audit_action"
         if action in _DERIVED_INVOICE_AUDITS:
             continue
-        label = "Invoice edited" if action == "invoice.updated" else action
+        label = _INVOICE_AUDIT_LABELS.get(action, action)
         details = a.details
         events.append(TimelineEvent(
             id=f"audit-{a.id}",

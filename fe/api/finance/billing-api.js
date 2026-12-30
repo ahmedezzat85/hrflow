@@ -179,12 +179,20 @@
         if (mine.length && old !== mine[mine.length - 1]) fail("already_reissued", "This invoice has already been replaced. Reload the list.");
         if (!old || !old.contract.reissuable) fail("not_reissuable", "This request has no invoice that can be made again.");
         if (old.status !== "void") fail("not_void", "Only a voided invoice can be reissued.");
+        const customer = _customer(old.customer_id);
+        if (customer && customer.is_active === false) fail("customer_inactive", `Customer '${customer.name}' is inactive. Activate it first.`);
+        const account = (FinanceMockState.accounts || []).find((a) => a.id === old.expected_bank_account_id && a.is_active !== false);
         const id = Math.max(...FinanceMockState.invoices.map((i) => i.id)) + 1;
         const issued = new Date().toISOString().slice(0, 10);
         const invoice = {
           ...old, id, invoice_number: `DRAFT-${id}`, status: "draft", issue_date: issued, due_date: issued,
           amount_paid: 0, balance: old.total, void_reason: null, voided_by: null, voided_at: null, sent_at: null,
           payment_link: null, notes: "", next_action: "Review & Send to Customer",
+          revenue_channel: old.revenue_channel || null, expected_bank_account_id: account ? account.id : null,
+          expected_bank_account_name: account ? account.account_name : null, has_bank_discrepancy: false,
+          withheld_total: 0, payment_status: "unpaid", is_overdue: false, days_overdue: 0, sent_by: null,
+          attachment_count: 0, has_scan: false, import_batch_id: null, vat_obligation_notice: null,
+          created_at: new Date().toISOString(), created_by: "Sami Fathy",
           contract: { ...old.contract, voided_by_name: "" },
           lines: old.lines.map((ln) => ({ ...ln, invoice_id: id })),
         };

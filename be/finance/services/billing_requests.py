@@ -19,7 +19,7 @@ from finance import invoice_status as inv_status
 from finance.models import BillingRequestDB, PayerMatchDB, ProductDB, SalesInvoiceDB
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import SalesInvoiceCreate, SalesInvoiceLineCreate
-from finance.services.invoices_service import InvoicesService
+from finance.services.invoices_service import VALID_REVENUE_CHANNELS, InvoicesService
 from models_db import AuditLogDB, UserDB
 from platform_link import billing_changes, save_notes
 from platform_link.models import PlatformRecordVersion
@@ -201,7 +201,7 @@ def reissue(db: Session, request_row_id: int, *, invoice_id: int, actor: str) ->
     now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
     for action, target, details in (
         ("invoice.reissued", old.id, f"replaced by {new.invoice_number}; billing request #{row.id}"),
-        ("invoice.created", new.id, f"invoice {new.invoice_number}; replaces {old_number}; billing request #{row.id}"),
+        ("invoice.reissue_of", new.id, f"replaces {old_number}; billing request #{row.id}"),
     ):
         db.add(AuditLogDB(timestamp=now, actor_email=actor, action=action, target_type="invoice",
                           target_id=str(target), details=details))
@@ -223,7 +223,8 @@ def lock_payer(session: Session, source: str, payer_id: str) -> None:
 def make_draft(session: Session, row: BillingRequestDB, customer, *, actor: str = ACTOR,
                replaces: SalesInvoiceDB | None = None) -> SalesInvoiceDB:
     """A draft invoice for a stored request. The caller sends the new state and commits. With `replaces` (BIL-5) the
-    lines and tax rates are that invoice's, and the caller writes the activity entry."""
+    lines, tax rates, revenue channel and
+    receiving account (if still active) are that invoice's, and the caller writes the activity entry."""
     request = row.request
     products = dict(
         session.query(ProductDB.public_id, ProductDB.id)
@@ -233,7 +234,7 @@ def make_draft(session: Session, row: BillingRequestDB, customer, *, actor: str 
     terms = customer.payment_terms_days
     terms = cd.DEFAULT_PAYMENT_TERMS_DAYS if terms is None else min(max(terms, 0), MAX_TERMS_DAYS)
     due = issued + timedelta(days=terms)
-    currency, rates = request["currency"], {}
+    currency, kept = request["currency"], {}
     if replaces is None:
         lines = [
             SalesInvoiceLineCreate(description=ln["description"], quantity=1, unit_price=float(ln["amount"]),
@@ -242,8 +243,12 @@ def make_draft(session: Session, row: BillingRequestDB, customer, *, actor: str 
         ]
     else:
         currency = replaces.currency
-        rates = {"vat_rate": float(replaces.vat_rate or 0),
-                 "withholding_tax_rate": float(replaces.withholding_tax_rate or 0)}
+        account, channel = replaces.expected_bank_account, replaces.revenue_channel
+        kept = {"vat_rate": float(replaces.vat_rate or 0),
+                "withholding_tax_rate": float(replaces.withholding_tax_rate or 0),
+                # without them the invoice would be filed in the wrong book
+                "revenue_channel": channel if channel in VALID_REVENUE_CHANNELS else None,
+                "expected_bank_account_id": account.id if account is not None and account.is_active else None}
         lines = [
             SalesInvoiceLineCreate(description=ln.description, quantity=float(ln.quantity),
                                    unit_price=float(ln.unit_price), line_total=float(ln.line_total),
@@ -263,7 +268,7 @@ def make_draft(session: Session, row: BillingRequestDB, customer, *, actor: str 
                     created = service.create_invoice(
                         SalesInvoiceCreate(
                             customer_id=customer.id, invoice_number=number, issue_date=issued.isoformat(),
-                            due_date=due.isoformat(), currency=currency, lines=lines, **rates,
+                            due_date=due.isoformat(), currency=currency, lines=lines, **kept,
                         ),
                         actor=actor, commit=False,
                     )
