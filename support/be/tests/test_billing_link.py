@@ -156,3 +156,20 @@ def test_an_unlinked_invoice_keeps_its_reversed_payment_in_sight(db, biller, imp
     page = _ok(biller.get(f"/api/agreements/{deal['id']}/page"))
     assert page["bills"] == [] and [a["amount"] for a in page["closed_alerts"]] == ["1000.00"]
     assert _to_link(biller, deal)[0]["invoice_number"] == "INV-EXAMPLE-1"
+
+
+def test_a_contract_is_not_paid_while_lines_wait_to_be_linked(db, biller, imported, deliver):  # noqa: F811
+    deal = imported("INV-EXAMPLE-1", "INV-EXAMPLE-2")
+    first = _to_link(biller, deal)[0]
+    _ok(_link(biller, first))
+    assert deliver(_state(_requests(db, deal)[0].id, 1, status="paid", payments=[_payment()])) == "applied"
+    db.rollback()
+    money = _ok(biller.get(f"/api/agreements/{deal['id']}/page"))["money"]
+    assert (money["invoice"], money["payment"]) != ("sent", "paid") and money["payment"] == "part_paid"
+
+
+def test_the_same_request_twice_in_one_call_is_one(db, biller, imported):  # noqa: F811
+    deal = imported("INV-EXAMPLE-1")
+    group, request_id = _to_link(biller, deal)[0], _id()
+    assert _ok(_link(biller, group, group, ids=[request_id, request_id]))
+    assert [request.id for request in _requests(db, deal)] == [request_id]

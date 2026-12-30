@@ -275,7 +275,7 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
       const contractNotesHtml = !contract ? "" : [
         inv.status === "draft" ? `<span class="fv-sub">From Contracts</span>` : "",
         _isRefusedDraft(inv) ? `<span class="fv-sub">Refused</span>` : "",
-        contract.cancelled && inv.status !== "void" ? `<span class="fv-note fv-note--warn" title="${esc(contract.cancelled.reason)}">Contract cancelled</span>` : "",
+        contract.cancelled && inv.status !== "void" ? `<span class="fv-note fv-note--warn" title="${esc(contract.cancelled.reason)}">Contract cancelled${contract.cancelled.agreement_number ? `: ${esc(contract.cancelled.agreement_number)}` : ""}</span>` : "",
       ].join("");
 
       // Actions: one text button, then up to three icons (the view action is the customer name / row click)

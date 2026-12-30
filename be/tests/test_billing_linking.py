@@ -1,5 +1,6 @@
 """BIL-3d: the accountant confirms a link between an imported contract and an invoice Finance has. Made-up data only."""
 import uuid
+from datetime import datetime
 
 import pytest
 
@@ -55,8 +56,9 @@ def _compare(api, cookies, request_id):  # noqa: F811
     return found.json()
 
 
-def _link(api, cookies, request_id, invoice_id):  # noqa: F811
-    return api.post(f"{BILLING}/requests/{request_id}/link", cookies=cookies, json={"invoice_id": invoice_id})
+def _link(api, cookies, request_id, invoice_id, accepted=()):  # noqa: F811
+    return api.post(f"{BILLING}/requests/{request_id}/link", cookies=cookies,
+                    json={"invoice_id": invoice_id, "accepted_warnings": list(accepted)})
 
 
 def _matches(make, payer_id):  # noqa: F811
@@ -147,8 +149,53 @@ def test_another_payer_or_currency_is_a_warning_and_a_match_is_not_changed(make,
         db.commit()
     _message_, row = _asked(make, number, payer_id=payer)
     assert _compare(api, admin_cookies, row.id)["warnings"] == ["currency", "payer"]
-    assert _link(api, admin_cookies, row.id, invoice_id).status_code == 200
+    unseen = _link(api, admin_cookies, row.id, invoice_id, ["currency"])
+    assert unseen.status_code == 409 and unseen.json()["detail"]["code"] == "warnings_not_accepted"
+    assert _link(api, admin_cookies, row.id, invoice_id, ["currency", "payer"]).status_code == 200
     assert _matches(make, payer) == [matched]
+
+
+def test_a_different_payer_is_not_remembered(make, api, admin_cookies):  # noqa: F811
+    customer, _name = _customer(make)
+    invoice_id, number = _invoice(make, customer)
+    payer = str(uuid.uuid4())
+    _message_, row = _asked(make, number, payer_id=payer)
+    linked = _link(api, admin_cookies, row.id, invoice_id, ["payer"])
+    assert linked.status_code == 200 and linked.json()["payer_matched"] is False
+    assert _matches(make, payer) == []
+
+
+def test_saving_the_match_drafts_the_payers_waiting_requests(make, api, admin_cookies):  # noqa: F811
+    customer, name = _customer(make)
+    invoice_id, number = _invoice(make, customer)
+    payer = str(uuid.uuid4())
+    waiting = _message(payer)
+    assert _receive(make, waiting) == "applied"
+    assert _stored(make, waiting)[0].state == "waiting_payer"
+    _message_, row = _asked(make, number, payer_name=name, payer_id=payer)
+    linked = _link(api, admin_cookies, row.id, invoice_id).json()
+    drafted = _stored(make, waiting)[0]
+    assert drafted.state == "drafted" and len(linked["drafted"]) == 1
+    assert _states(make, waiting)[-1][1]["invoice"]["number"] == linked["drafted"][0]
+
+
+def test_a_cancelled_second_contract_on_a_shared_invoice_is_named(make, api, admin_cookies):  # noqa: F811
+    from finance.models import BillingRequestDB
+
+    customer, name = _customer(make)
+    invoice_id, number = _invoice(make, customer)
+    _first, first = _asked(make, number, payer_name=name)
+    _second, second = _asked(make, number, payer_name=name)
+    for row in (first, second):
+        assert _link(api, admin_cookies, row.id, invoice_id).status_code == 200
+    with make() as db:
+        cancelled = db.get(BillingRequestDB, second.id)
+        cancelled.cancelled_at, cancelled.cancel_reason = datetime.utcnow(), "Made-up"
+        cancelled.agreement_number = second_number = "AGR-2026-9999"
+        db.commit()
+    mark = api.get(f"{INVOICES}/{invoice_id}", cookies=admin_cookies).json()["contract"]
+    assert mark["request_id"] == first.id
+    assert (mark["cancelled"]["agreement_number"], mark["cancelled"]["reason"]) == (second_number, "Made-up")
 
 
 def test_two_contracts_on_one_invoice(make, api, admin_cookies):  # noqa: F811

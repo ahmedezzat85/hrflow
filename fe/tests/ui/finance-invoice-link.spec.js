@@ -88,3 +88,19 @@ test('without the right to write, the window only shows', async ({ page }) => {
   await expect(page.locator('#contractLinkSubmitBtn')).toBeHidden();
   await expect(page.locator('#contractLinkRefuseBtn')).toBeHidden();
 });
+
+test('what differs is confirmed once more before linking', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    await FinanceApi.getWaitingLinks();
+    FinanceMockState.linkRequests[0].payer_name = 'Another Example Payer';
+  });
+  await review(page, 'AGR-2026-0311');
+  await expect(page.locator('#contractLinkRows .fv-note--warn')).toHaveCount(1);
+  await expect(page.locator('#contractLinkInfo')).not.toContainText('will remember');
+  await expect(page.locator('#contractLinkSubmitBtn')).toBeDisabled();
+  await page.locator('#contractLinkConfirmBox').check();
+  await page.locator('#contractLinkSubmitBtn').click();
+  await expect(modal(page)).toBeHidden();
+  await expect(rows(page)).toHaveCount(1);
+});

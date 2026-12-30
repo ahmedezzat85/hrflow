@@ -36,7 +36,7 @@ from platform_kit import context
 from app.clients import api as clients
 from app.contracts import changes, deals, events
 from app.contracts.models import (Agreement, AgreementLine, BillingRequest, BillingRequestLine, Entitlement,
-                                  ImportRow)
+                                  ImportBatch, ImportRow)
 from app.contracts.numbering import CAIRO
 from app.service import messages
 from app.service.people import names_of
@@ -200,8 +200,12 @@ def _to_link(db: Session) -> list[ToLink]:
     if not found:
         return []
     line_ids = [line.id for line, _ in found]
-    imported = dict(db.execute(select(ImportRow.agreement_line_id, ImportRow.external_ref).where(
-        ImportRow.agreement_line_id.in_(line_ids), ImportRow.settlement == "hrflow_unmatched")).all())
+    # A line imported twice: the number of the latest import
+    imported = dict(db.execute(
+        select(ImportRow.agreement_line_id, ImportRow.external_ref)
+        .join(ImportBatch, ImportBatch.id == ImportRow.batch_id)
+        .where(ImportRow.agreement_line_id.in_(line_ids), ImportRow.settlement == "hrflow_unmatched")
+        .order_by(ImportBatch.imported_at, ImportRow.row_number, ImportRow.id)).all())
     refused: dict[str, BillingRequest] = {}  # the latest refused link of each line
     for line_id, request in db.execute(
             select(BillingRequestLine.agreement_line_id, BillingRequest)
@@ -221,6 +225,11 @@ def _to_link(db: Session) -> list[ToLink]:
                    a.currency, number, [line.id for line in lines[:MOST_ASKED]],
                    _known_total([line.amount for line in lines[:MOST_ASKED]]), before and _refusal(before))
             for (_, number, _), (a, before, lines) in shown]
+
+
+def linkable_contracts(db: Session, agreement_ids: Collection[str]) -> set[str]:
+    """Those of these contracts with a line that waits to be linked to an invoice Finance has."""
+    return {agreement.id for _, agreement in db.execute(_linkable(Agreement.id.in_(agreement_ids)))}
 
 
 def askable_contracts(db: Session, agreement_ids: Collection[str]) -> set[str]:
@@ -482,6 +491,12 @@ def ask_link(db: Session, agreement_id: str, version: int, links: list[Link], as
         raise deals.UnknownAgreement
     deals.lock_clients(db, *found)
     person_id = context.current_actor().person_id
+    # The same request twice in one call is one request; two different ones under one id are refused
+    by_id: dict[str, Link] = {}
+    for one in links:
+        if by_id.setdefault(one.request_id, one) != one:
+            raise deals.SavedOtherwise
+    links = list(by_id.values())
     saved = [db.get(BillingRequest, one.request_id) for one in links]
     if any(saved):  # before the version: the first press moved the contract on
         if not all(one is not None and (one.agreement_id, one.asked_by, one.existing_invoice_number)

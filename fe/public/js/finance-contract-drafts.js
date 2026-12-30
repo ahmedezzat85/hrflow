@@ -59,7 +59,7 @@ const FinanceContracts = (() => {
     el("contractDraftCancelled").style.display = ref.cancelled ? "" : "none";
     if (ref.cancelled) {
       el("contractDraftCancelledText").textContent =
-        `Contracts cancelled this contract${ref.cancelled.by ? ` (${ref.cancelled.by}, ${day(ref.cancelled.at)})` : ""}: ${ref.cancelled.reason}`;
+        `Contracts cancelled ${ref.cancelled.agreement_number || "this contract"}${ref.cancelled.by ? ` (${ref.cancelled.by}, ${day(ref.cancelled.at)})` : ""}: ${ref.cancelled.reason}`;
     }
     el("contractDraftCancelledRefuse").style.display = write ? "" : "none";
     el("contractDraftNumber").value = isDraftNumber(draft.invoice_number) ? "" : draft.invoice_number;
@@ -188,7 +188,9 @@ const FinanceContracts = (() => {
       const invoice = await FinanceApi.getInvoice(invoiceId);
       const ref = invoice.contract;
       if (!ref || !ref.linked || invoice.status !== "void") return loadFinanceInvoices(); // it changed
-      openRefusal(ref.request_id, `${invoice.invoice_number} · ${ref.agreement_number}`, ref.cancelled, true);
+      // The reason is filled in only when the cancelled contract is the one being unlinked
+      const own = ref.cancelled && (ref.cancelled.agreement_number || ref.agreement_number) === ref.agreement_number;
+      openRefusal(ref.request_id, `${invoice.invoice_number} · ${ref.agreement_number}`, own ? ref.cancelled : null, true);
     } catch (err) {
       showToast(err.message || "The invoice could not be opened.", "error");
     }
@@ -303,7 +305,7 @@ const FinanceContracts = (() => {
         <td data-label="Contract">${esc(row.agreement_number)}</td>
         <td data-label="Asked">${esc([row.asked_by, day(row.asked_at)].filter(Boolean).join(", "))}</td>
         <td data-label="Invoice number"><bdi>${esc(row.invoice_number)}</bdi></td>
-        <td><button type="button" class="btn ${canWrite() ? "btn-fill" : "btn-outline"} btn-review-link" onclick="FinanceContracts.openLink(${row.request_id})" aria-label="${label} link of ${esc(row.invoice_number)}, ${esc(row.agreement_number)}">${label}</button></td>
+        <td><button type="button" class="btn ${canWrite() ? "btn-fill" : "btn-outline"} btn-review-link" onclick="FinanceContracts.openLink(${row.request_id})" aria-label="${esc(label)} link of ${esc(row.invoice_number)}, ${esc(row.agreement_number)}">${esc(label)}</button></td>
       </tr>`).join("");
   }
 
@@ -331,14 +333,14 @@ const FinanceContracts = (() => {
       ["Payment", "", found ? esc(STATUS[found.status] || found.status) : ""],
     ];
     el("contractLinkRows").innerHTML = rows.map(([label, said, has]) => `
-      <tr><th scope="row">${label}</th><td data-label="Contracts says"><bdi>${esc(said)}</bdi></td><td data-label="Finance has">${has}</td></tr>`).join("");
+      <tr><th scope="row">${esc(label)}</th><td data-label="Contracts says"><bdi>${esc(said)}</bdi></td><td data-label="Finance has">${has}</td></tr>`).join("");
     const notes = [];
     if (linking.problem) notes.push(`${linking.problem.message} Refuse the request, so that Contracts can correct it.`);
     if (linking.cancelled) notes.push(`Contracts cancelled this contract: ${linking.cancelled.reason}`);
     if (linking.also_linked.length) notes.push(`This invoice is also linked to ${linking.also_linked.join(", ")}.`);
     el("contractLinkWarning").textContent = notes.join(" ");
     el("contractLinkWarning").style.display = notes.length ? "" : "none";
-    const remember = write && !linking.problem && !linking.matched_customer
+    const remember = write && !linking.problem && !linking.matched_customer && !linking.warnings.includes("payer")
       && (typeof SessionInfo === "undefined" || SessionInfo.hasPermission("finance.customer.write"));
     el("contractLinkInfo").textContent = "Linking changes nothing on the invoice. Contracts will see its amounts and payments, and cover starts when it is paid in full."
       + (remember ? ` HRFlow will remember ${linking.payer_name} as ${found.customer_name}.` : "");
@@ -346,7 +348,16 @@ const FinanceContracts = (() => {
     el("contractLinkError").style.display = "none";
     el("contractLinkRefuseBtn").style.display = write ? "" : "none";
     el("contractLinkSubmitBtn").style.display = write && !linking.problem ? "" : "none";
+    // A wrong link is undone only by voiding the invoice, so anything that differs is confirmed once more
+    const differs = write && !linking.problem && (linking.warnings.length > 0 || Boolean(linking.cancelled));
+    el("contractLinkConfirm").style.display = differs ? "" : "none";
+    el("contractLinkConfirmBox").checked = false;
+    el("contractLinkSubmitBtn").disabled = differs;
     openModal("contractLinkModal");
+  }
+
+  function confirmLink() {
+    el("contractLinkSubmitBtn").disabled = !el("contractLinkConfirmBox").checked;
   }
 
   function refuseLink() {
@@ -359,10 +370,11 @@ const FinanceContracts = (() => {
     el("contractLinkError").style.display = "none";
     setBusy(true);
     try {
-      const made = await FinanceApi.linkBillingRequest(linking.request_id, linking.invoice.id);
+      const made = await FinanceApi.linkBillingRequest(linking.request_id, linking.invoice.id, linking.warnings);
       closeModal("contractLinkModal");
       loadFinanceInvoices();
-      showBanner(`${made.invoice_number} linked to ${made.agreement_number}.`, "See it in Contracts");
+      const drafts = made.drafted && made.drafted.length ? ` Drafts made: ${made.drafted.join(", ")}.` : "";
+      showBanner(`${made.invoice_number} linked to ${made.agreement_number}.${drafts}`, "See it in Contracts");
     } catch (err) {
       fail("contractLinkError", err.message || "The invoice was not linked.");
       loadFinanceInvoices(); // it may have changed
@@ -372,6 +384,6 @@ const FinanceContracts = (() => {
   }
 
   return { review, totals, save, refuse, refuseOpen, openRefusal, openReissue, reissue, clearBanner,
-    openUnlink, loadLinks, openLink, refuseLink, link };
+    openUnlink, loadLinks, openLink, confirmLink, refuseLink, link };
 })();
 window.FinanceContracts = FinanceContracts;

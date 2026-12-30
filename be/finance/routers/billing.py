@@ -91,6 +91,7 @@ def send_difference_again(
 
 class LinkRequest(BaseModel):
     invoice_id: int  # the invoice the window showed
+    accepted_warnings: list[str] = Field(default_factory=list, max_length=5)  # what differs, as the person confirmed
 
 
 @router.get("/links")
@@ -113,7 +114,8 @@ def confirm_link(
 ):
     actor = current_user.get("email") or current_user.get("sub") or "user"
     return invoice_linking.confirm(db, request_id, invoice_id=payload.invoice_id, actor=actor,
-                                   may_match="finance.customer.write" in held)
+                                   may_match="finance.customer.write" in held,
+                                    accepted=payload.accepted_warnings)
 
 
 class PayerMatchRequest(BaseModel):

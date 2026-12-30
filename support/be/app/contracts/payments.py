@@ -163,7 +163,9 @@ def of_contracts(db: Session, agreement_ids: Collection[str]) -> dict[str, Money
     found: dict[str, list[Money]] = {}
     for request, ref in requests:
         found.setdefault(request.agreement_id, []).append(money_of(ref, request.id in reversed_))
-    for agreement_id in billing.askable_contracts(db, agreement_ids):
+    # Lines that wait to be linked count too: a contract is not "paid" while part of it has no invoice here (BIL-3d)
+    waiting = billing.askable_contracts(db, agreement_ids) | billing.linkable_contracts(db, agreement_ids)
+    for agreement_id in waiting:
         found.setdefault(agreement_id, []).append(Money("none", "unpaid", False))
     return {agreement_id: _combined(all_) for agreement_id, all_ in found.items()}
 

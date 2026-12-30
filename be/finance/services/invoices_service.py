@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 
 from config import Config
 from finance import invoice_status as inv_status
-from finance.contract_ref import contract_ref
+from finance.contract_ref import cancellation, contract_ref
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import (
     SalesInvoiceCreate,
@@ -198,6 +198,14 @@ class InvoicesService:
                 elif row.state == "drafted" and row.agreement_number not in (
                         refs[row.invoice_id]["agreement_number"], *refs[row.invoice_id]["also"]):
                     refs[row.invoice_id]["also"].append(row.agreement_number)
+            # A cancelled contract is flagged whichever of them it is, and named (BIL-3d)
+            for row in rows:
+                ref = refs[row.invoice_id]
+                if row.state == "drafted" and row.cancelled_at is not None and not ref["cancelled"]:
+                    ref["cancelled"] = cancellation(row) | {"agreement_number": row.agreement_number}
+            for ref in refs.values():
+                if ref["also"] and ref["cancelled"]:
+                    ref["cancelled"].setdefault("agreement_number", ref["agreement_number"])
             voiders = {r.voided_by for r in responses if r.id in refs and r.voided_by}
             names = dict(self.repo.db.query(UserDB.email, UserDB.name).filter(UserDB.email.in_(voiders)).all()) if voiders else {}
             for response in responses:

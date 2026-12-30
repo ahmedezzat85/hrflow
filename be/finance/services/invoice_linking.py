@@ -48,17 +48,7 @@ def compare(db: Session, request_row_id: int) -> dict:
     invoice = find_invoice(db, row.request["existing_invoice_number"])
     problem = _problem(db, invoice)
     match = _match(db, row)
-    warnings = []
-    if invoice is not None:
-        if invoice.currency != row.request["currency"]:
-            warnings.append("currency")
-        if match is not None:
-            same = match.customer_id == invoice.customer_id
-        else:
-            same = any(c["id"] == invoice.customer_id and c["reason"] in _SURE
-                       for c in payer_matching.likely_customers(db, row.source, row.request["payer"]))
-        if not same:
-            warnings.append("payer")
+    warnings = _warnings(db, row, invoice, match)
     return _summary(row) | {
         "problem": None if problem is None else {"code": problem, "message": _PROBLEMS[problem]},
         "warnings": warnings,
@@ -75,10 +65,13 @@ def compare(db: Session, request_row_id: int) -> dict:
     }
 
 
-def confirm(db: Session, request_row_id: int, *, invoice_id: int, actor: str, may_match: bool) -> dict:
+def confirm(db: Session, request_row_id: int, *, invoice_id: int, actor: str, may_match: bool,
+            accepted: list[str] = ()) -> dict:
     """Links the request to the invoice the person saw, and commits. A second press answers as the first did.
 
-    The payer match is saved when there is none and the person may match payers (`finance.customer.write`).
+    `accepted`: the warnings the person confirmed; one they did not see refuses the link.
+    The payer match is saved when there is none, the person may match payers (`finance.customer.write`) and the payer
+    was not warned as different; the payer's waiting requests then get their drafts, as after matching.
     Locks as everything that touches these rows: payer, invoice, billing request."""
     row = _request(db, request_row_id)
     billing_requests.lock_payer(db, row.source, row.payer_id)
@@ -99,21 +92,41 @@ def confirm(db: Session, request_row_id: int, *, invoice_id: int, actor: str, ma
     if problem is not None:
         raise _refused(problem, _PROBLEMS[problem])
 
+    match = _match(db, row)
+    warnings = _warnings(db, row, invoice, match)
+    if set(warnings) - set(accepted):
+        raise _refused("warnings_not_accepted", "Check what differs and confirm it. Open the request again.")
+
     row.invoice_id, row.state = invoice.id, "drafted"  # "drafted": it has its invoice
-    matched = False
-    if may_match and _match(db, row) is None and invoice.customer.is_active:
+    matched, drafted = False, []
+    if may_match and match is None and "payer" not in warnings and invoice.customer.is_active:
         match = PayerMatchDB(source=row.source, payer_id=row.payer_id, customer_id=invoice.customer_id,
                              matched_by=actor)
         db.add(match)
         db.flush()
+        drafted, _failed = payer_matching.draft_waiting(db, row.source, row.payer_id, invoice.customer)
         _audit(db, actor, "payer.matched", "payer_match", match.id,
-               f"old customer -; new customer {invoice.customer_id}; drafts -")
+               f"old customer -; new customer {invoice.customer_id}; drafts {', '.join(drafted) or '-'}")
         matched = True
     _audit(db, actor, "invoice.linked", "invoice", invoice.id, f"billing request #{row.id}")
     billing_requests.send_state(db, row, changed=True)
-    result = _result(row, invoice) | {"payer_matched": matched}
+    result = _result(row, invoice) | {"payer_matched": matched, "drafted": drafted}
     db.commit()
     return result
+
+
+def _warnings(db: Session, row: BillingRequestDB, invoice: SalesInvoiceDB | None,
+              match: PayerMatchDB | None) -> list[str]:
+    """What differs and needs a second look: "currency", "payer"."""
+    if invoice is None:
+        return []
+    warnings = ["currency"] if invoice.currency != row.request["currency"] else []
+    if match is not None:
+        same = match.customer_id == invoice.customer_id
+    else:
+        same = any(c["id"] == invoice.customer_id and c["reason"] in _SURE
+                   for c in payer_matching.likely_customers(db, row.source, row.request["payer"]))
+    return warnings if same else warnings + ["payer"]
 
 
 def find_invoice(db: Session, number: str) -> SalesInvoiceDB | None:

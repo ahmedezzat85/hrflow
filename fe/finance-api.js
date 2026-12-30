@@ -10352,11 +10352,17 @@ async getEntityActivity(entityType, entityId) {
       }
       return apiRequest("GET", `/api/finance/billing/requests/${requestId}/link`);
     },
-    async linkBillingRequest(requestId, invoiceId) {
+    async linkBillingRequest(requestId, invoiceId, acceptedWarnings = []) {
       if (_isMock()) {
         _seedLinks();
         _require("finance.invoice.write");
+        const seen = await this.getRequestLink(requestId);
         const r = _linkRequest(requestId);
+        const refuse = (message) => { const error = new Error(message); error.status = 409; throw error; };
+        if (r.state !== "waiting_link") refuse("This request no longer waits to be linked.");
+        if (seen.problem) refuse(seen.problem.message);
+        if (!seen.invoice || seen.invoice.id !== Number(invoiceId)) refuse("This request changed. Open it again.");
+        if (seen.warnings.some((w) => !acceptedWarnings.includes(w))) refuse("Check what differs and confirm it. Open the request again.");
         const invoice = FinanceMockState.invoices.find((i) => i.id === Number(invoiceId));
         r.state = "drafted";
         invoice.contract = { request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name,
@@ -10364,7 +10370,8 @@ async getEntityActivity(entityType, entityId) {
         return { request_id: r.id, invoice_id: invoice.id, invoice_number: invoice.invoice_number,
           agreement_number: r.agreement_number, payer_matched: true };
       }
-      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/link`, { invoice_id: invoiceId });
+      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/link`,
+        { invoice_id: invoiceId, accepted_warnings: acceptedWarnings });
     },
     async getWaitingPayers() {
       if (_isMock()) {
