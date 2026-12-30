@@ -123,7 +123,8 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 
 - **Delivers:** the Tickets page, with one shared Vue list toolbar (pills, search, actions) that later lists reuse: Mine, Unassigned, Waiting, All open, Done, with counts; search by number, client, site and words (also Arabic); priority filter; keys `↑ ↓ Enter A N /`; "Assign" from the list once TKT-4 is in.
 - **Order:** decision 1. Done shows the newest first.
-- **Screen:** new mock-up 1. The number is the link; no "View" button. An open queue refreshes by itself; this does not count as activity (architecture plan, idle limit).
+- **Table** (chosen by the owner, December 30, 2026), in this order: **ID** (year and number only, such as `2026-0041`), **Ticket** (title, with client, site and product underneath), **Status**, **Priority**, **Owner**, **Covered?**, **Start?** ("May work start?"), **Age** (time open or waiting). Status, priority, cover and start are pills. On a narrower screen the title and the line under it are cut short with "…"; rows stay one height.
+- **Screen:** new mock-up 1. The ID is the link; no "View" button. An open queue refreshes by itself; this does not count as activity (architecture plan, idle limit).
 - **Tests:** order; each tab equals its count; search; 2,000 tickets answer in under 2 seconds with a fixed number of queries; no `desk.ticket.read`.
 
 ### TKT-4 Work a ticket (M)
@@ -165,7 +166,7 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 
 | # | Mock-up | What is new | Needed before |
 |---|---|---|---|
-| 1 | [The queue](mocks/round-4/screens-m9/queue.webp) | Styled as the Employees page; no deadlines, "Open or waiting"; Sites and Settings in the menu | TKT-3 |
+| 1 | [The queue](mocks/round-4/screens-m9/queue.webp) | Styled as the Employees page, with the table above; no deadlines; Sites and Settings in the menu | TKT-3 |
 | 2 | [New ticket](mocks/round-4/screens-m9/new-ticket.webp) | Who contacted us, first contact, installation or upgrade, cloud cover through a distributor | TKT-1 |
 | 3 | [New ticket with a detail missing](mocks/round-4/screens-m9/new-unknown.webp) | "I do not know yet", to confirm | TKT-1 |
 | 4 | [The ticket page](mocks/round-4/screens-m9/ticket.webp) | Without deadlines, sessions and payment; earlier tickets | TKT-4 |
