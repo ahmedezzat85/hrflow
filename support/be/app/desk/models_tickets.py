@@ -74,6 +74,9 @@ class Ticket(Base):
         # Checked at the commit: a moved client's sites and tickets change their client in one transaction.
         ForeignKeyConstraint(["site_id", "client_id"], ["clients.client_site.id", "clients.client_site.client_id"],
                              name="fk_ticket_site_of_client", deferrable=True, initially="DEFERRED"),
+        ForeignKeyConstraint(["client_product_id", "site_id"],
+                             ["clients.client_product.id", "clients.client_product.site_id"],
+                             name="fk_ticket_line_at_site"),
         CheckConstraint(_written("title"), name="title"),
         CheckConstraint(_one_of("came_by", CAME_BY), name="came_by"),
         CheckConstraint(_one_of("work_kind", TICKET_WORK_KINDS), name="work_kind"),
@@ -85,6 +88,7 @@ class Ticket(Base):
         CheckConstraint("(status = 'closed') = (close_reason IS NOT NULL)", name="closed"),
         CheckConstraint("COALESCE(close_reason = 'duplicate', false) = (duplicate_of_id IS NOT NULL) "
                         "AND duplicate_of_id <> id", name="duplicate"),
+        CheckConstraint("linked_to_id <> id", name="linked"),
         CheckConstraint("status <> 'new' OR owner_id IS NULL", name="new_owner"),
         CheckConstraint("(site_id IS NULL OR client_id IS NOT NULL) AND "
                         "(client_product_id IS NULL OR site_id IS NOT NULL)", name="place"),
@@ -93,6 +97,7 @@ class Ticket(Base):
         Index("ix_ticket_client_id", "client_id"),
         Index("ix_ticket_site_id", "site_id"),
         Index("ix_ticket_client_product_id", "client_product_id"),
+        Index("ix_ticket_linked_to_id", "linked_to_id"),
         Index("ix_ticket_status_owner_id", "status", "owner_id"),
         {"schema": "desk"},
     )
@@ -101,7 +106,7 @@ class Ticket(Base):
     number: Mapped[str] = _col(String(20), nullable=False)  # app.desk.numbering
     client_id: Mapped[str | None] = _ref("clients.client.id")
     site_id: Mapped[str | None] = _col(String(36))
-    client_product_id: Mapped[str | None] = _ref("clients.client_product.id")
+    client_product_id: Mapped[str | None] = _col(String(36))
     title: Mapped[str] = _col(String(200), rule=Rule.TEXT, nullable=False)
     description: Mapped[str | None] = _col(Text, rule=Rule.TEXT)
     came_by: Mapped[str] = _col(String(8), nullable=False)
@@ -112,6 +117,7 @@ class Ticket(Base):
     wait_reason: Mapped[str | None] = _col(String(20))
     close_reason: Mapped[str | None] = _col(String(20))
     duplicate_of_id: Mapped[str | None] = _ref("desk.ticket.id")
+    linked_to_id: Mapped[str | None] = _ref("desk.ticket.id")  # the earlier one this follows up (TKT-4)
     owner_id: Mapped[str | None] = _col(String(64))  # a person's id at HRFlow
     first_contact_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), nullable=False)
     contact_id: Mapped[str | None] = _ref("clients.client_contact.id")  # who contacted us

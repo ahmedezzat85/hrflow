@@ -1,17 +1,23 @@
 """The tickets of a duplicate client go to the right one (CON-12). app/main.py hands this to the clients module beside
 the other checks (app.clients.api.set_guard), so neither clients nor contracts calls desk.
 
-A ticket never stops a change. Its site and product line stay as logged: a joined site keeps its tickets.
+A product line with tickets keeps its product and site, as one with cover or a system does: a ticket names the line
+and its site together. Nothing else is stopped, and a move leaves both as logged: a joined site keeps its tickets.
+`line.family` also counts tickets of joined sites.
 """
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.desk.models_tickets import Ticket
 
+LINE_HAS_TICKET = "line has ticket"  # a fixed text the screens know
+
 
 class TicketGuard:
-    def line_change(self, db: Session, line) -> None:
-        return None
+    def line_change(self, db: Session, line) -> str | None:
+        """A new site or product for the line."""
+        query = select(Ticket.id).where(Ticket.client_product_id.in_(line.family))
+        return LINE_HAS_TICKET if db.scalar(query.limit(1)) else None
 
     def lines_archive(self, db: Session, lines: list) -> None:
         return None

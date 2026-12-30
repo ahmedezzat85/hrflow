@@ -61,12 +61,14 @@ def _moment(name: str, server_default=CLOCK, nullable: bool = False) -> sa.Colum
 
 
 def upgrade() -> None:
+    # So that a ticket can name a product line together with its site.
+    op.create_unique_constraint("uq_client_product_id_site_id", "client_product", ["id", "site_id"], schema="clients")
     op.create_table(
         "ticket", _id(),
         sa.Column("number", sa.String(20), nullable=False),
         _ref("client_id", "clients.client.id", nullable=True),
         sa.Column("site_id", sa.String(36)),
-        _ref("client_product_id", "clients.client_product.id", nullable=True),
+        sa.Column("client_product_id", sa.String(36)),
         sa.Column("title", sa.String(200), nullable=False),
         sa.Column("description", sa.Text()),
         sa.Column("came_by", sa.String(8), nullable=False),
@@ -77,6 +79,7 @@ def upgrade() -> None:
         sa.Column("wait_reason", sa.String(20)),
         sa.Column("close_reason", sa.String(20)),
         _ref("duplicate_of_id", "desk.ticket.id", nullable=True),
+        _ref("linked_to_id", "desk.ticket.id", nullable=True),
         _person("owner_id", nullable=True),
         _moment("first_contact_at", server_default=None),
         _ref("contact_id", "clients.client_contact.id", nullable=True),
@@ -88,6 +91,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["site_id", "client_id"],
                                 ["clients.client_site.id", "clients.client_site.client_id"],
                                 name="fk_ticket_site_of_client", deferrable=True, initially="DEFERRED"),
+        sa.ForeignKeyConstraint(["client_product_id", "site_id"],
+                                ["clients.client_product.id", "clients.client_product.site_id"],
+                                name="fk_ticket_line_at_site"),
         *_checks(
             title=_written("title"),
             came_by=_one_of("came_by", "phone", "email", "chat", "internal"),
@@ -101,12 +107,13 @@ def upgrade() -> None:
             closed="(status = 'closed') = (close_reason IS NOT NULL)",
             duplicate="COALESCE(close_reason = 'duplicate', false) = (duplicate_of_id IS NOT NULL) "
                       "AND duplicate_of_id <> id",
+            linked="linked_to_id <> id",
             new_owner="status <> 'new' OR owner_id IS NULL",
             place="(site_id IS NULL OR client_id IS NOT NULL) AND (client_product_id IS NULL OR site_id IS NOT NULL)",
             to_confirm="status <> 'closed' OR client_product_id IS NOT NULL",
             decision="coverage_decision_id IS NULL OR client_product_id IS NOT NULL"),
         schema="desk")
-    for columns in (["client_id"], ["site_id"], ["client_product_id"], ["status", "owner_id"]):
+    for columns in (["client_id"], ["site_id"], ["client_product_id"], ["linked_to_id"], ["status", "owner_id"]):
         op.create_index(f"ix_ticket_{'_'.join(columns)}", "ticket", columns, schema="desk")
 
     op.create_table(
@@ -190,3 +197,4 @@ def downgrade() -> None:
     op.drop_column("staff_ref", "may_work_tickets", schema="service")
     for table in TABLES:
         op.drop_table(table, schema="desk")
+    op.drop_constraint("uq_client_product_id_site_id", "client_product", schema="clients")

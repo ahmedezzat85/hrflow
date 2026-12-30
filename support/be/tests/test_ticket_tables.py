@@ -15,7 +15,8 @@ from app.service.audit import NOT_AUDITED
 from app.service.models import AuditLog, StaffRef, StoredFile
 from app.service.session import make_session_factory
 from tests.test_clients_page import staff  # noqa: F401  (fixture)
-from tests.test_clients_products import _new_client, client, products  # noqa: F401
+from tests.test_clients_products import _add, _new_client, _save, client, products  # noqa: F401
+from tests.test_clients_products import _refused as _turned_down
 from tests.test_clients_search import app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contracts_deals import _ok
 from tests.test_contracts_move import _move, _preview, duplicate, manager  # noqa: F401
@@ -90,7 +91,15 @@ def test_a_ticket_refuses_what_does_not_fit(db, client, line):  # noqa: F811
             ({"client_id": None}, "ck_ticket_place"),
             ({"client_id": other.id}, "fk_ticket_site_of_client")):
         _refused(db, lambda: _ticket(db, client, line, **kw), rule)
+    theirs = _new(db, ClientProduct(client_id=other.id, site_id=other.main_site, product_id=line.product_id))
+    annex = _new(db, ClientSite(client_id=client.id, name="Annex"))
+    at_annex = _new(db, ClientProduct(client_id=client.id, site_id=annex.id, product_id=line.product_id))
+    for wrong in (theirs, at_annex):  # another client's line, and another site's line
+        _refused(db, lambda: _ticket(db, client, wrong), "fk_ticket_line_at_site")
     first = _ticket(db, client, line)
+    _refused(db, lambda: _ticket(db, client, line, id=first.id[::-1], linked_to_id=first.id[::-1]),
+             "ck_ticket_linked")
+    _ticket(db, client, line, linked_to_id=first.id)
     _refused(db, lambda: _ticket(db, client, line, duplicate_of_id=first.id), "ck_ticket_duplicate")
     _refused(db, lambda: _ticket(db, client, line, number=first.number), "uq_ticket_number")
     _ticket(db, client, line, status="closed", close_reason="duplicate", duplicate_of_id=first.id)
@@ -119,6 +128,17 @@ def test_a_person_may_not_work_tickets_until_hrflow_says_so(db):  # noqa: F811
                                version=1, received_at=NOW))
     db.refresh(person)
     assert person.may_work_tickets is False
+
+
+def test_a_line_with_a_ticket_keeps_its_product_and_site(db, manager, client, products):  # noqa: F811
+    annex = _new(db, ClientSite(client_id=client.id, name="Annex")).id
+    db.commit()
+    used = _ok(_add(manager, client, products()))["products"][0]
+    _ticket(db, client, db.get(ClientProduct, used["id"]))
+    db.commit()
+    for change in ({"site_id": annex}, {"product_id": products("Other")}):
+        assert _turned_down(_save(manager, client, used, **change)) == "line has ticket"
+    assert _save(manager, client, used, bought="direct").status_code == 200  # the rest can still change
 
 
 # ---- The runtime login -----------------------------------------------------------------------------------------------

@@ -164,6 +164,7 @@ class ClientProduct(_Record, Base):
         ForeignKeyConstraint(["site_id", "client_id"], ["clients.client_site.id", "clients.client_site.client_id"],
                              name="fk_client_product_site_of_client", deferrable=True, initially="IMMEDIATE"),
         UniqueConstraint("id", "site_id", "product_id", name="uq_client_product_id_site_id_product_id"),  # for cover
+        UniqueConstraint("id", "site_id", name="uq_client_product_id_site_id"),  # for tickets
         CheckConstraint("bought IN ('not_set', 'direct', 'distributor')", name="bought"),
         CheckConstraint("(bought = 'distributor') = (distributor_id IS NOT NULL)", name="distributor"),
         CheckConstraint("distributor_id <> client_id", name="not_through_itself"),
