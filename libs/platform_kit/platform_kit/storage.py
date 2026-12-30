@@ -47,7 +47,7 @@ def is_dicom(data: bytes) -> bool:
 def _is_program(data: bytes) -> bool:
     return data[:2] == b"MZ" or data[:4] == b"\x7fELF" or data[:4] in (
         b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe",
-    ) or data[:2] == b"#!"
+    ) or data[:2] == b"#!" or data[:64].removeprefix(b"\xef\xbb\xbf").lstrip().lower().startswith(b"@echo off")
 
 
 # Text that a browser or server would run rather than show: web pages, SVG, XML, PHP and embedded scripts.
@@ -67,8 +67,8 @@ def _office_type(data: bytes) -> str | None:
             names = set(z.namelist())
     except (zipfile.BadZipFile, ValueError):
         return None
-    if "[Content_Types].xml" not in names:
-        return None
+    if "[Content_Types].xml" not in names or any(n.lower().endswith("vbaproject.bin") for n in names):
+        return None  # not an Office file, or one that carries macros
     if any(n.startswith("word/") for n in names):
         return DOCX
     if any(n.startswith("xl/") for n in names):
