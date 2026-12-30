@@ -1396,6 +1396,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Entry
+         * @description The same id again adds nothing.
+         */
+        post: operations["add_entry_api_desk_tickets__ticket_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Thread */
+        get: operations["read_thread_api_desk_tickets__ticket_id__thread_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -3870,6 +3907,29 @@ export interface components {
             /** Site Id */
             site_id: string;
         };
+        /** NewEntry */
+        NewEntry: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "client" | "team";
+            /** Direction */
+            direction?: ("in" | "out") | null;
+            /** How */
+            how?: ("phone" | "email" | "chat") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mentions */
+            mentions?: string[];
+            /** Said At */
+            said_at?: string | null;
+            /** Text */
+            text: string;
+        };
         /** NewFreeYear */
         NewFreeYear: {
             /**
@@ -5138,6 +5198,39 @@ export interface components {
              * Format: date
              */
             start_date: string;
+        };
+        /** Thread */
+        Thread: {
+            /** Client */
+            client: components["schemas"]["ThreadEntry"][];
+            /** People */
+            people: components["schemas"]["Named"][];
+            /** Status */
+            status: string;
+            /** Team */
+            team: components["schemas"]["ThreadEntry"][];
+        };
+        /** ThreadEntry */
+        ThreadEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string | null;
+            /** Direction */
+            direction: ("in" | "out") | null;
+            /** How */
+            how: ("phone" | "email" | "chat") | null;
+            /** Id */
+            id: string;
+            /** Mentions */
+            mentions: components["schemas"]["Named"][];
+            /** Mentions Me */
+            mentions_me: boolean;
+            /** Text */
+            text: string;
         };
         /** TicketContact */
         TicketContact: {
@@ -8473,6 +8566,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_entry_api_desk_tickets__ticket_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_thread_api_desk_tickets__ticket_id__thread_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
                 };
             };
             /** @description Validation Error */

@@ -69,6 +69,7 @@ async function answer(page: Page, role: RoleName = "agent") {
     return state.status === 200 ? json(r, ticketOf(body.id, state.ticket))
       : json(r, { detail: state.detail }, state.status);
   });
+  await page.route("**/api/desk/tickets/*/thread", (r) => json(r, { status: "new", client: [], team: [], people: [] }));
   await page.route("**/api/desk/tickets/*", (r) =>
     json(r, ticketOf(new URL(r.request().url()).pathname.split("/").pop()!, state.ticket)));
   return state;

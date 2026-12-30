@@ -5958,6 +5958,86 @@
         "title": "NewDealLine",
         "type": "object"
       },
+      "NewEntry": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "client",
+              "team"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in",
+                  "out"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "email",
+                  "chat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Mentions",
+            "type": "array"
+          },
+          "said_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said At"
+          },
+          "text": {
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "text"
+        ],
+        "title": "NewEntry",
+        "type": "object"
+      },
       "NewFreeYear": {
         "properties": {
           "id": {
@@ -9702,6 +9782,125 @@
           "if_refused"
         ],
         "title": "Term",
+        "type": "object"
+      },
+      "Thread": {
+        "properties": {
+          "client": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadEntry"
+            },
+            "title": "Client",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "team": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadEntry"
+            },
+            "title": "Team",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "client",
+          "team",
+          "people"
+        ],
+        "title": "Thread",
+        "type": "object"
+      },
+      "ThreadEntry": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in",
+                  "out"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "email",
+                  "chat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
+          "mentions_me": {
+            "title": "Mentions Me",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "how",
+          "text",
+          "at",
+          "author",
+          "mentions",
+          "mentions_me"
+        ],
+        "title": "ThreadEntry",
         "type": "object"
       },
       "TicketContact": {
@@ -14679,6 +14878,95 @@
           }
         },
         "summary": "Read Ticket"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/messages": {
+      "post": {
+        "description": "The same id again adds nothing.",
+        "operationId": "add_entry_api_desk_tickets__ticket_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Entry"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/thread": {
+      "get": {
+        "operationId": "read_thread_api_desk_tickets__ticket_id__thread_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Thread"
       }
     },
     "/api/distributors": {
