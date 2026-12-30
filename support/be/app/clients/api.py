@@ -15,7 +15,8 @@ from app.clients.moving import MODELS as MOVE_MODELS
 from app.clients.moving import (MoveClient, MoveSite, Seen, lines_bought_through, lock_for_move, move_client,
                                 move_records, seen_records)
 from app.clients.payers import Payer, payer
-from app.clients.places import Place, SiteAt, archived_ids, client_names, places, products_at, site_at, site_names
+from app.clients.places import (ListedSite, Place, SiteAt, archived_ids, client_names, listed_sites, places,
+                                products_at, site_at, site_names)
 from app.clients.product_lines import line_for, line_now, seen_line, set_installed_on
 from app.clients.product_routes import router as product_router
 from app.clients.products import SupportedProduct, supported_product, supported_products
@@ -27,7 +28,7 @@ from app.clients.sites import add_site, time_zones
 from app.clients.search import ClientSummary, find_clients, ids_matching, mark_opened, summaries
 from app.clients.similar import find_similar, find_similar_names
 
-__all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "MOVE_MODELS", "MoveClient",
+__all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "ListedSite", "MOVE_MODELS", "MoveClient",
            "MoveSite", "NamedClient", "PageStamp", "Payer", "Place", "ProductRefused", "RecordChanged", "Seen", "SiteAt",
            "SupportedProduct",
            "UnknownClient",
@@ -35,7 +36,7 @@ __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProd
            "clients_named", "cover_lines", "distributor_router", "distributors_of", "find_clients", "find_similar",
            "find_similar_names", "gone_among", "ids_matching",
            "import_client", "import_product", "import_site", "line_clients", "line_for", "line_ids_counting_at",
-           "line_now", "lines_at",
+           "line_now", "lines_at", "listed_sites",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
            "move_records", "page_stamp", "payer", "places", "product_router", "products_at", "products_named",
            "record_router", "router", "site_at",

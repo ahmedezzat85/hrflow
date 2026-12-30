@@ -2,6 +2,7 @@
 // The versions of one product, in a panel at the side (SYS-1): the highest number first, which is the current one.
 // People who keep versions add, change and mark them here; everyone else who may see the panel only reads it.
 import { computed, ref, useId } from "vue";
+import { RouterLink, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
 import { longDate } from "@/clients/client";
@@ -19,6 +20,7 @@ const emit = defineEmits<{ changed: [] }>();
 
 const id = useId();
 const session = useSession();
+const router = useRouter();
 const dialog = ref<HTMLDialogElement | null>(null);
 const name = ref("");
 const productId = ref("");
@@ -28,6 +30,15 @@ const form = ref<InstanceType<typeof ReleaseForm> | null>(null);
 let asked = 0;
 
 const mayKeep = computed(() => session.person?.permissions.has("desk.release.manage") ?? false);
+
+/** The list of sites filtered to one version (SYS-5a), for a person who may open it in this app. */
+function sitesPage(release: Release) {
+  const may = (key: string) => session.person?.permissions.has(key) ?? false;
+  if (!may("desk.ticket.read")) return null;
+  const query = { product: productId.value, release: release.id };
+  if (router.hasRoute("desk-sites")) return { name: "desk-sites", query };
+  return may("contracts.client.read") ? { name: "contracts-clients", query: { tab: "sites", ...query } } : null;
+}
 
 const sites = (count: number) => (count === 1 ? t("versions.oneSite") : t("versions.manySites", { count: String(count) }));
 const installed = computed(() => {
@@ -196,10 +207,20 @@ defineExpose({ open });
                     <bdi>{{ release.note }}</bdi>
                   </p>
                 </div>
-                <span
-                  v-if="release.sites"
-                  class="text-sm whitespace-nowrap text-ink-muted"
-                >{{ sites(release.sites) }}</span>
+                <template v-if="release.sites">
+                  <RouterLink
+                    v-if="sitesPage(release)"
+                    :to="sitesPage(release)!"
+                    class="link text-sm whitespace-nowrap"
+                    :aria-label="t('versions.sitesLabel', { sites: sites(release.sites), number: release.number })"
+                  >
+                    {{ sites(release.sites) }}
+                  </RouterLink>
+                  <span
+                    v-else
+                    class="text-sm whitespace-nowrap text-ink-muted"
+                  >{{ sites(release.sites) }}</span>
+                </template>
                 <SaveButton
                   v-if="mayKeep"
                   row

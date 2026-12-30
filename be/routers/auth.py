@@ -245,6 +245,7 @@ _APP_MENUS = {
     "desk": (
         ("new", ("desk.ticket.write",), True),
         ("", ("desk.ticket.read",), False),
+        ("sites", ("desk.ticket.read",), False),
         ("faults", ("desk.ticket.read",), False),
         ("decisions", ("contracts.unpaid.read", "contracts.cover.release"), False),
         ("settings", ("desk.release.manage",), False),
