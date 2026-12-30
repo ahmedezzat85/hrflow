@@ -1074,7 +1074,7 @@
       "cover_started": "Cover started",
       "cover_ran_out": "Cover ended",
       "billing_drafted": "Finance made the draft invoice",
-      "billing_refused": "Invoice refused by Finance",
+      "billing_refused": "Invoice refused in Finance",
       "billing_withdrawn": "Invoice request withdrawn",
       "billing_linked": "Invoice linked",
       "invoice_sent": "Invoice sent",
