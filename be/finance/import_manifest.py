@@ -34,6 +34,9 @@ KIND_COLUMNS: Dict[str, tuple] = {
     "transfers": ("from_account", "to_account", "date", "from_amount", "to_amount", "fx_rate", "fee", "exchange_reference"),
     # Standalone bank fees (monthly charge, card fee): one money-out ledger row per line on a company account.
     "bank_fees": ("account", "date", "amount", "currency", "description", "category", "reference"),
+    # REV-S3: a Stripe file. type blank = payment; refund rows carry the stripe_id of the payment they give back.
+    "stripe": ("type", "payment_date", "customer_name", "plan_name", "amount", "fee", "stripe_id", "salesperson",
+               "product", "invoice_number", "payout_account"),
 }
 
 # Headers that must be present. Cells may still be blank where a Draft allows it; whether a blank cell is
@@ -47,7 +50,10 @@ OPTIONAL_HEADERS = (
     "to_amount", "fx_rate", "fee", "exchange_reference",  # transfers
 )
 # Optional only for one kind (the same name is required for other kinds, e.g. currency on bills)
-KIND_OPTIONAL_HEADERS = {"bank_fees": ("currency", "description", "category", "reference")}
+KIND_OPTIONAL_HEADERS = {
+    "bank_fees": ("currency", "description", "category", "reference"),
+    "stripe": ("row_ref", "type", "plan_name", "stripe_id", "salesperson", "invoice_number", "payout_account"),
+}
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _XLSX_MAGIC = b"PK\x03\x04"
@@ -226,9 +232,10 @@ def parse_manifest(filename: str, content: bytes, kind: str) -> Manifest:
             if h in known and h_i < len(cells):
                 values[h] = cells[h_i]
         rows.append(ManifestRow(number=len(rows) + 1, line=header_idx + 1 + offset, values=values))
-        if len(rows) > cfg.MAX_DOCUMENTS_PER_RUN:
+        limit = cfg.KIND_MAX_ROWS.get(kind, cfg.MAX_DOCUMENTS_PER_RUN)
+        if len(rows) > limit:
             raise ManifestError(
-                f"The manifest has more than {cfg.MAX_DOCUMENTS_PER_RUN} documents. {cfg.LIMIT_HELP}"
+                f"The manifest has more than {limit} documents. {cfg.LIMIT_HELP}"
             )
     if not rows:
         raise ManifestError("The manifest has a header but no document rows.")

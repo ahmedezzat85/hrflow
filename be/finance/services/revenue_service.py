@@ -12,10 +12,11 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import HTTPException, UploadFile
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
-from finance import books, cash_basis, revenue
+from finance import books, cash_basis, revenue, stripe_rows
 from finance.models import (
     CustomerDB,
     FinanceAttachmentDB,
@@ -269,6 +270,10 @@ class RevenueService:
         ).first()
         if already:
             raise HTTPException(status_code=400, detail="This receipt has already been reversed")
+        if self.db.query(LedgerTransactionDB.id).filter(
+                LedgerTransactionDB.source == REVERSAL_SOURCE,
+                LedgerTransactionDB.reference.like(f"REV-{orig.id}-P%")).first():
+            raise HTTPException(status_code=400, detail="Part of this receipt was already refunded, so it cannot be reversed in full")
         rev_date = self._reversal_date(payload.reversal_date, orig.date)
         try:
             rev = LedgerRepository(self.db).create_transaction(
@@ -294,6 +299,7 @@ class RevenueService:
             raise HTTPException(status_code=400, detail=str(e))
         for field in ("revenue_source_id", "product_id", "customer_id", "period_start", "period_end", "memo_gross_amount", "memo_fee_amount"):
             setattr(rev, field, getattr(orig, field))
+        stripe_rows.return_fee(self.db, orig.id, rev_date, created_by)  # REV-S3: an imported fee goes back too
         self.db.commit()
         self.db.refresh(rev)
         return self._to_response(rev)
@@ -333,7 +339,8 @@ class RevenueService:
             # A reversed receipt: its reversing row carries the same tags, so the two still net to nothing per product
             if tx.source == RECEIPT_SOURCE:
                 for rev in self.db.query(LedgerTransactionDB).filter(
-                        LedgerTransactionDB.source == REVERSAL_SOURCE, LedgerTransactionDB.reference == f"REV-{tx.id}"):
+                        LedgerTransactionDB.source == REVERSAL_SOURCE,
+                        or_(LedgerTransactionDB.reference == f"REV-{tx.id}", LedgerTransactionDB.reference.like(f"REV-{tx.id}-P%"))):
                     rev.product_id, rev.revenue_source_id = tx.product_id, tx.revenue_source_id
             self.db.commit()
             try:

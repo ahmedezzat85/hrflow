@@ -1414,6 +1414,37 @@ class BillingCheckDB(Base):
     __table_args__ = (Index("ix_finance_billing_checks_source_started", "source", "started_at"),)
 
 
+class StripeRowDB(Base):
+    """What a Stripe file import recorded (REV-S3). `dedupe_key` stops the same row being recorded twice."""
+    __tablename__ = "finance_stripe_rows"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    dedupe_key = Column(String(160), nullable=True)
+    kind = Column(String(10), nullable=False)  # payment | refund | fee | payout
+    stripe_id = Column(String(100), nullable=True)
+    payment_date = Column(String(10), nullable=False)
+    customer_name = Column(String(255), nullable=True)  # as the file has it, also when it is not an HRFlow customer
+    plan_name = Column(String(255), nullable=True)
+    amount = Column(Float, nullable=False)
+    fee = Column(Float, nullable=False, default=0.0, server_default="0")
+    refunded_amount = Column(Float, nullable=False, default=0.0, server_default="0")
+    fee_returned = Column(Float, nullable=False, default=0.0, server_default="0")
+    salesperson_id = Column(Integer, ForeignKey("finance_salespeople.id", ondelete="SET NULL"), nullable=True)
+    product_id = Column(Integer, ForeignKey("finance_products.id", ondelete="SET NULL"), nullable=True)
+    ledger_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="SET NULL"), nullable=True)
+    fee_ledger_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="SET NULL"), nullable=True)
+    payment_id = Column(Integer, ForeignKey("finance_payments.id", ondelete="SET NULL"), nullable=True)
+    import_batch_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    created_by = Column(String(255), nullable=True)
+
+    __table_args__ = (
+        Index("ix_finance_stripe_rows_dedupe_key", "dedupe_key", unique=True),
+        Index("ix_finance_stripe_rows_stripe_id", "stripe_id"),
+        Index("ix_finance_stripe_rows_ledger", "ledger_transaction_id"),
+    )
+
+
 import finance.period_lock  # noqa: E402,F401
 # The automatic audit trail of finance records (after_flush hook, audit 2026-11 H-4).
 import finance.audit_trail  # noqa: E402,F401
