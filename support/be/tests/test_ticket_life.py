@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
 
-from app.clients.models import ClientProduct
+from app.clients.models import ClientProduct, ClientSite
 from app.contracts import api as contracts
 from app.contracts.models import BusinessCalendar, CoverageDecision
 from app.desk.models_tickets import Ticket, TicketEvent
@@ -217,3 +217,16 @@ def test_a_change_of_product_keeps_both_cover_answers(db, agent, me, client, pro
     db.expire_all()
     assert len(db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == ticket["id"],
                                                     TicketEvent.kind == "cover_checked")).all()) == 4
+
+def test_a_product_change_follows_a_joined_site(db, agent, me, client, products):  # noqa: F811
+    old, new = products(), products("Archive Example")
+    ticket = _ticket(db, agent, client, old)
+    kept = str(uuid.uuid4())
+    db.add(ClientSite(id=kept, client_id=client.id, name="Kept site"))
+    db.commit()
+    gone = db.get(ClientSite, client.main_site)
+    gone.merged_into_id, gone.merged_from, gone.archived_at = kept, dt.date.today(), NOW
+    db.commit()
+    _has(db, client, new, site_id=kept)
+    ticket = _done(agent, ticket, "product", product_id=new)
+    assert (ticket["site"]["id"], ticket["around"]["site_id"], ticket["around"]["product_id"]) == (kept, kept, new)
