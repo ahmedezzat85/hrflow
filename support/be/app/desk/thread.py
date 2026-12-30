@@ -39,6 +39,12 @@ def channels_used(db: Session, ticket_id: str) -> dict[str, str]:
     return {d["message_id"]: d["how"] for d in details}
 
 
+def _logged(db: Session, ticket_id: str, message_id: str) -> dict | None:
+    return db.scalar(select(TicketEvent.detail).where(
+        TicketEvent.ticket_id == ticket_id, TicketEvent.kind == LOGGED,
+        TicketEvent.detail["message_id"].astext == message_id))
+
+
 def mentions_of(db: Session, message_ids: list[str]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for message_id, person_id in db.execute(select(Mention.message_id, Mention.person_id)
@@ -63,15 +69,20 @@ def add(db: Session, ticket_id: str, message_id: str, person_id: str, *, channel
     only."""
     ticket = life.lock(db, ticket_id)  # also the second of two presses waits here for the first
     text = text.strip()
+    mentions = list(dict.fromkeys(mentions))
+    # What was typed besides the words, kept in the history (a time, never text): a repeat must match it too.
+    logged = {"message_id": message_id, "how": how,
+              "said_at": said_at.astimezone(dt.timezone.utc).isoformat() if said_at else None}
     already = db.get(TicketMessage, message_id)
     if already is not None:
         same = (already.ticket_id, already.author_id, already.channel, already.direction, already.text)
-        if same != (ticket_id, person_id, channel, direction, text):
+        if (same != (ticket_id, person_id, channel, direction, text)
+                or set(mentions_of(db, [message_id]).get(message_id, [])) != set(mentions)
+                or (direction == IN and _logged(db, ticket_id, message_id) != logged)):
             raise tickets.Refused(ALREADY_ADDED)  # no repeat: nothing typed may be dropped silently
         return ticket
     if channel == CLIENT_SIDE and ticket.status == CLOSED:
         raise tickets.Refused(CLOSED_TICKET)
-    mentions = list(dict.fromkeys(mentions))
     if not all(may_work_tickets(db, mentioned) for mentioned in mentions):
         raise tickets.Refused(NOT_MENTIONABLE)
     message = TicketMessage(id=message_id, ticket_id=ticket_id, channel=channel, direction=direction, text=text,
@@ -83,7 +94,7 @@ def add(db: Session, ticket_id: str, message_id: str, person_id: str, *, channel
     db.add_all(Mention(message_id=message_id, person_id=mentioned) for mentioned in mentions)
     if direction == IN:
         db.add(TicketEvent(ticket_id=ticket_id, kind=LOGGED, actor_id=person_id,
-                           detail={"message_id": message_id, "how": how}))
+                           detail=logged))
         life.client_replied(db, ticket, person_id)
     db.flush()
     return ticket

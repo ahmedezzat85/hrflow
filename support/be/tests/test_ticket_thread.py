@@ -89,6 +89,12 @@ def test_the_same_entry_is_added_once(db, agent, client):  # noqa: F811
     assert len(answer.json()["client"]) == 1
     changed = agent.post(_url(ticket), json=body | {"text": "Other words"})
     assert (changed.status_code, changed.json()["detail"]) == (422, "already added")
+    for other in ({"how": "email"}, {"said_at": "2027-01-04T08:00:00Z"}):
+        changed = agent.post(_url(ticket), json=body | other)
+        assert (changed.status_code, changed.json()["detail"]) == (422, "already added"), other
+    note = _entry(text="Noted")
+    assert agent.post(_url(ticket), json=note).status_code == 200
+    assert agent.post(_url(ticket), json=note | {"mentions": [NOBODY]}).json()["detail"] == "already added"
 
 
 def test_what_the_client_said_reopens_a_resolved_ticket(db, agent, client):  # noqa: F811
