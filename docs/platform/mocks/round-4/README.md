@@ -5,6 +5,12 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 - A ticket opens full screen. Statuses: New, Open, Waiting, Resolved, Closed.
 - **Not drawn:** a manager permanently deleting a file (TKT-6); "who contacted us" and cloud cover on a new ticket (TKT-1, TKT-2). The first step, choosing the client, is now the [search box](../round-1/README.md#client-search-box) (D-085); offering annual support beside paid hours (PAY-1).
 
+## New and changed screens for M9 (approved December 30, 2026)
+
+[Source](m9-new-screens.html): the accepted screens with the M9 changes applied. The list, and what is new in each, is in [m9-story-plans.md](../../m9-story-plans.md), section 6.
+
+[Queue](screens-m9/queue.webp) · [New ticket](screens-m9/new-ticket.webp) · [Detail missing](screens-m9/new-unknown.webp) · [Ticket page](screens-m9/ticket.webp) · [Cover answers](screens-m9/cover-states.webp) · [Attach](screens-m9/attach.webp) · [Files](screens-m9/attached.webp) · [Delete a file](screens-m9/delete-file.webp) · [Notifications](screens-m9/notices.webp)
+
 ## Support Desk · The queue
 
 | Screen | Id | Stories |

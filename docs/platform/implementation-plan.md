@@ -408,6 +408,8 @@ Split into small stories in [m8-story-plans.md](m8-story-plans.md) (D-092). SYS-
 
 ### M9 Tickets
 
+Split into small stories, with details and the owner's decisions (D-093), in [m9-story-plans.md](m9-story-plans.md). M9 has no deadlines; they arrive with M10.
+
 **TKT-1 Open a ticket (M).** As a support agent, I want to log a request in under a minute.
 - It starts from the search box: choose a client, or add one with only its name. A single product or site is filled in.
 - Client, product, type, priority, how it arrived, when they first contacted us, and who did: a person at the client or at its distributor. The site is asked only when there are several.
