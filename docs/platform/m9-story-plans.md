@@ -1,6 +1,6 @@
 # M9 story plans: tickets
 
-**Status:** Written December 30, 2026. **Draft: waiting for the owner to approve this plan and the screens in section 6.** The answers in section 2 are given (D-093). Progress is in [implementation-status.md](implementation-status.md).
+**Status:** Written December 30, 2026. **Approved by the owner on December 30, 2026,** with the screens in section 6 and the proposals in section 2 (D-093). Coding starts only on the owner's go-ahead. Progress is in [implementation-status.md](implementation-status.md).
 **Read first:** [architecture-plan.md](architecture-plan.md) (sections 4 and 6, "Attachments", "How requests arrive"), [implementation-plan.md](implementation-plan.md) (M9), [round 4 screens](mocks/round-4/README.md) (approved December 27, 2026).
 
 M9 is **9 pull requests**: one for each thing you can try, and separate ones for permissions and files. The working rules are in `AGENTS.md`, "Delivery rules for milestones".
@@ -35,7 +35,7 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 | 7 | A count on the Home page card | **Later.** M9 does not change Home | - |
 | 8 | Does "Sites" stay in Support Desk's menu (left open by D-092)? | **It stays** | TKT-1 |
 
-### Proposed here, approved with this plan
+### Proposed by this plan, approved with it
 
 | # | Rule | Why |
 |---|---|---|
@@ -162,7 +162,7 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 
 ## 6. Screens
 
-**Approved** (December 27, 2026): the [round 4 screens](mocks/round-4/README.md), with what section 1 removes. **New or changed, waiting for your approval** ([source](mocks/round-4/m9-new-screens.html), made-up data):
+**Approved** (December 27, 2026): the [round 4 screens](mocks/round-4/README.md), with what section 1 removes. **New or changed, approved December 30, 2026** ([source](mocks/round-4/m9-new-screens.html), made-up data):
 
 | # | Mock-up | What is new | Needed before |
 |---|---|---|---|

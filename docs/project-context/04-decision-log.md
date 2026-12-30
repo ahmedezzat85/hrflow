@@ -910,7 +910,7 @@ The following items are established architectural baseline rules or future roadm
 
 ### D-093 — M9 Tickets Before Deadlines and Scanner
 
-- **Status:** Accepted by the owner, December 30, 2026. Not implemented. The M9 story plan and its new screens wait for approval.
+- **Status:** Accepted by the owner, December 30, 2026. Not implemented. The owner approved the M9 story plan, its new screens and its proposals A to E the same day.
 - **Decision:** (1) M9 has no deadlines: the queue is ordered by priority, then by how long a ticket is open or waiting; deadline columns and notices come with M10. (2) No virus scanner is chosen yet: attachments are built in M9, stored, and cannot be opened until a scanner is connected. (3) Everyone who works tickets is told of a new ticket nobody owns. (4) Only people who may work tickets can be assigned or mentioned. (5) A ticket waiting for the client with nothing logged for 3 working days reminds its owner once. (6) A Support Desk count on the Home page is later. (7) "Sites" stays in Support Desk's menu (left open by D-092).
 - **Reason:** Tickets can be used and checked before the clocks and the money of M10; the scanner choice stays open, as for contract files.
 - **Consequence:** A scanner must be connected before go-live, or staff cannot open attached or signed files.
