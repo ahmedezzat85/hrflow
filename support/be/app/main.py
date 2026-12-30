@@ -61,7 +61,7 @@ def create_app(
     app.state.files_root = settings.files_root
     app.state.file_scanner = None  # none is connected: a new file waits to be checked and cannot be opened
     load_message_handlers()
-    clients.set_guard(contracts.LineGuard(), desk.SystemGuard())  # clients may not call these, so handed in here
+    clients.set_guard(contracts.LineGuard(), desk.SystemGuard(), desk.TicketGuard())  # clients may not call these, so handed in here
     app.include_router(internal.router)
     app.include_router(sign_in_module.router)
     app.include_router(clients.router)

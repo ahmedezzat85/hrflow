@@ -80,6 +80,7 @@ class Preview:
     seen: list[clients.Seen]
     preview_id: str = ""  # of the clients in their roles, the joins and `seen`; the save names it again
     done: bool = False  # this very move was made already
+    tickets: int = 0  # they move too; not part of "seen", as tickets change all day
 
 
 def _named(db: Session, client_id: str) -> list[Agreement]:
@@ -201,7 +202,8 @@ def preview(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, s
                    len(clients.lines_bought_through(db, duplicate_id)),
                    sum(a.billed_to_id == duplicate_id for a in named),
                    _overlaps(db, duplicate, right, _days(right, joins)), seen,
-                   preview_id_of(duplicate_id, right_id, joins, seen))
+                   preview_id_of(duplicate_id, right_id, joins, seen),
+                   tickets=clients.records_of(db, duplicate_id).get("tickets", 0))
 
 
 def _lock(db: Session, duplicate_id: str, right_id: str) -> None:
@@ -245,7 +247,8 @@ def move(db: Session, duplicate_id: str, right_id: str, joins: Mapping[str, str]
     named = _named(db, duplicate_id)
     facts = {"choice": choice, "from_id": duplicate_id, "from_name": duplicate.name, "client_name": right.name,
              "sites": len(duplicate.sites), "joined_sites": len(joins), "contacts": duplicate.contacts,
-             "product_lines": duplicate.lines_in_use, "contracts": [a.number for a in named]}
+             "product_lines": duplicate.lines_in_use, "contracts": [a.number for a in named],
+             "tickets": clients.records_of(db, duplicate_id).get("tickets", 0)}
     with events.decision(db, "client_moved", reason, detail=facts, client_id=right_id):
         theirs = {line.id for line in lines.values() if line.client_id == duplicate_id}
         covers = {cover.id: cover for cover in db.scalars(select(Entitlement).where(

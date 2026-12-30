@@ -3592,6 +3592,8 @@ export interface components {
             seen: components["schemas"]["Seen-Output"][];
             /** Sites */
             sites: components["schemas"]["MoveSite"][];
+            /** Tickets */
+            tickets: number;
         };
         /** MoveRefused */
         MoveRefused: {

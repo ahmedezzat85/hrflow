@@ -1,0 +1,40 @@
+"""The tickets of a duplicate client go to the right one (CON-12). app/main.py hands this to the clients module beside
+the other checks (app.clients.api.set_guard), so neither clients nor contracts calls desk.
+
+A product line with tickets keeps its product and site, as one with cover or a system does: a ticket names the line
+and its site together. Nothing else is stopped, and a move leaves both as logged: a joined site keeps its tickets.
+`line.family` also counts tickets of joined sites.
+"""
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.desk.models_tickets import Ticket
+
+LINE_HAS_TICKET = "line has ticket"  # a fixed text the screens know
+
+
+class TicketGuard:
+    def line_change(self, db: Session, line) -> str | None:
+        """A new site or product for the line."""
+        query = select(Ticket.id).where(Ticket.client_product_id.in_(line.family))
+        return LINE_HAS_TICKET if db.scalar(query.limit(1)) else None
+
+    def lines_archive(self, db: Session, lines: list) -> None:
+        return None
+
+    def site_archive(self, db: Session, site_id: str, time_zone: str, lines: list) -> None:
+        return None
+
+    def client_archive(self, db: Session, client_id: str, lines: list) -> None:
+        return None
+
+    def client_records(self, db: Session, client_id: str) -> dict[str, int]:
+        return {"tickets": db.scalar(select(func.count()).select_from(Ticket).where(Ticket.client_id == client_id))}
+
+    def client_moved(self, db: Session, duplicate_id: str, right_id: str) -> None:
+        """The caller holds both clients' locks and commits. Each ticket goes to its next version, so a screen read
+        before the move cannot save over it."""
+        for ticket in db.scalars(select(Ticket).where(Ticket.client_id == duplicate_id).order_by(Ticket.id)
+                                 .with_for_update().execution_options(populate_existing=True)):
+            ticket.client_id = right_id
+        db.flush()

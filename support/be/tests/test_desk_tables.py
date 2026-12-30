@@ -83,7 +83,7 @@ def test_the_migration_matches_the_models(migrated):
         engine.dispose()
     modelled = {str(k.name) for t in tables for k in Base.metadata.tables[t].constraints
                 if isinstance(k, CheckConstraint)}
-    assert found == modelled and len(tables) == 3
+    assert found == modelled and len(tables) == 10
 
 
 def test_down_and_up_again(migrated):
@@ -240,7 +240,7 @@ def test_a_site_and_a_client_with_a_system_in_use_stay(editor, db, client, produ
     assert editor.post(f"/api/clients/{client.id}/archive", json={"version": seen["version"]}).status_code == 200
 
 
-def test_a_system_follows_its_line_through_a_move(db, client, products):  # noqa: F811
+def test_a_system_follows_its_line_through_a_move(app, db, client, products):  # noqa: F811
     """CON-12: a moved site changes client; a joined one is read at the site it was joined into."""
     right = _new_client(db, "Right Example Hospital")
     product = products()

@@ -43,6 +43,7 @@ NOT_AUDITED = {
     "service.record_version": "delivery bookkeeping",
     "clients.recent_client": "which clients a person opened last, for the search box; it changes no business record",
     "contracts.agreement_number": "a counter; the number itself is audited on the contract",
+    "desk.ticket_number": "a counter; the number itself is audited on the ticket",
 }
 
 AUDIT_REASON_KEY = "audit_reason"

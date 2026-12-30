@@ -5402,6 +5402,10 @@
             },
             "title": "Sites",
             "type": "array"
+          },
+          "tickets": {
+            "title": "Tickets",
+            "type": "integer"
           }
         },
         "required": [
@@ -5413,6 +5417,7 @@
           "right_contracts",
           "bought_through",
           "billed_to",
+          "tickets",
           "overlaps",
           "seen",
           "preview_id",

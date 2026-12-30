@@ -6,6 +6,9 @@ A guard has `line_change(db, line)`, `lines_archive(db, lines)`, `site_archive(d
 `client_archive(db, client_id, lines)`; each answers a fixed text the screens know, or None. Without a guard every such
 change fails: cover must never be moved because something was not connected. A guard with `line_added(db, line)` is also
 told of a product that is new to a client (CON-13).
+
+Moving a duplicate client (CON-12): `client_records(db, client_id)` counts, by name, what a guard's module holds of a
+client, for the preview, and `client_moved(db, duplicate_id, right_id)` moves it in the same transaction.
 """
 from dataclasses import dataclass
 
@@ -77,6 +80,14 @@ def check(change: str, db: Session, *args) -> None:
         why = getattr(guard, change)(db, *args)
         if why:
             raise Refused(why)
+
+
+def records_of(db: Session, client_id: str) -> dict[str, int]:
+    """What other modules hold of a client, by name."""
+    if not _guards:
+        raise RuntimeError("no guard is connected (app.clients.api.set_guard)")
+    return {name: count for guard in _guards if hasattr(guard, "client_records")
+            for name, count in guard.client_records(db, client_id).items()}
 
 
 def tell(news: str, db: Session, *args) -> None:

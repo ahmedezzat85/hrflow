@@ -278,6 +278,7 @@ const moves = computed(() => {
       value: found.billed_to + found.bought_through > 0
         ? t("move.namedCounts", { billed: String(found.billed_to), bought: String(found.bought_through) })
         : t("move.none") },
+    ...(found.tickets ? [{ label: t("move.tickets"), value: String(found.tickets) }] : []),
   ];
 });
 

@@ -122,6 +122,9 @@ class StaffRef(Base):
     # Not unique: when two people swap addresses in HRFlow, the messages arrive one after the other.
     email: Mapped[str] = mapped_column(String(255), nullable=False, info={"audit": Rule.TEXT})
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, info={"audit": Rule.VALUE})
+    # Who may be assigned or mentioned (TKT-0b fills it). Until HRFlow has said, no.
+    may_work_tickets: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"),
+                                                   info={"audit": Rule.VALUE})
     version: Mapped[int] = mapped_column(BigInteger, nullable=False, info={"audit": Rule.KEY})
     received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, info={"audit": Rule.KEY})
 
