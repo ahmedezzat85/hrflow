@@ -504,7 +504,7 @@ def get_entity_activity(
             related.append(RelatedRecordItem(
                 entity_type="payment",
                 entity_id=p.id,
-                title=f"Payment #{p.id} ({p.method})" + (" [REVERSED]" if p.is_reversed else ""),
+                title=f"Payment #{p.id} ({p.paid_by or p.method})" + (" [REVERSED]" if p.is_reversed else ""),
                 badge=(
                     f"{'Refunded' if p.reversal_kind == 'refund' else 'Reversed'} on {p.reversal_date}"
                     if p.is_reversed and p.reversal_date else f"Paid into {bank_name}"
