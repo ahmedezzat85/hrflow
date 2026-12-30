@@ -152,3 +152,55 @@ test('a waiting request can be refused', async ({ page }) => {
   await page.locator('#contractRefuseSubmitBtn').click();
   await expect(waiting).toHaveCount(2);
 });
+
+// BIL-5: a voided invoice from Contracts is made again
+async function issueAndVoid(page) {
+  await makeDraft(page);
+  await draftRow(page).locator('.btn-review-draft').click();
+  await page.locator('#contractDraftNumber').fill('INV-2026-900');
+  await page.locator('#contractDraftIssueBtn').click();
+  await expect(window_(page)).toBeHidden();
+  await page.evaluate(async () => {
+    const invoice = FinanceMockState.invoices.find((i) => i.invoice_number === 'INV-2026-900');
+    await FinanceApi.voidInvoice(invoice.id, 'Made-up');
+    await loadFinanceInvoices();
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`a voided invoice from Contracts is reissued (${theme})`, async ({ page }) => {
+    await open(page, { theme });
+    await issueAndVoid(page);
+    const old = rows(page).filter({ hasText: 'INV-2026-900' });
+    await old.locator('.btn-reissue-invoice').click();
+    const dialog = page.locator('#contractReissueModal');
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('#contractReissueSubtitle')).toContainText('INV-2026-900');
+    await expect(page.locator('#contractReissueSubtitle')).toContainText('AGR-2026-0323');
+    await expect(page.locator('#contractReissueLines')).toContainText('41,000');
+    await expect(page.locator('#contractReissueOld')).toContainText('voided by Sami Fathy. It is kept.');
+    await page.locator('#contractReissueSubmitBtn').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#financeContractBanner')).toContainText('in place of INV-2026-900');
+    await expect(rows(page).filter({ hasText: 'DRAFT-' }).filter({ hasText: 'From Contracts' })).toHaveCount(1);
+    await expect(old).toContainText('Void');
+    await expect(old.locator('.btn-reissue-invoice')).toHaveCount(0);
+  });
+}
+
+test('an ordinary voided invoice and a refused request have no Reissue', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const invoice = FinanceMockState.invoices.find((i) => i.status === 'sent' && !i.amount_paid);
+    await FinanceApi.voidInvoice(invoice.id, 'Made-up');
+    await loadFinanceInvoices();
+  });
+  await makeDraft(page);
+  await draftRow(page).locator('.btn-review-draft').click();
+  await page.locator('#contractDraftRefuseBtn').click();
+  await page.locator('#contractRefuseReason').fill('Wrong payer.');
+  await page.locator('#contractRefuseSubmitBtn').click();
+  await page.locator('#tabQueueVoid').click();
+  await expect(draftRow(page)).toContainText('Refused');
+  await expect(page.locator('.btn-reissue-invoice')).toHaveCount(0);
+});

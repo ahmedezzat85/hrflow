@@ -1,6 +1,6 @@
 /**
  * fe/api/finance/billing-api.js
- * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing), with its mock.
+ * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing; BIL-5: reissuing), with its mock.
  * In mock mode Contracts is off, as with the platform link off; `&contracts=1` turns it on with made-up requests.
  */
 (function (root) {
@@ -109,7 +109,7 @@
       id, customer_id: customer.id, customer_name: customer.name, invoice_number: `DRAFT-${r.id}`,
       issue_date: issued, due_date: issued, status: "draft", currency: r.currency, subtotal: amount, vat_rate: tax ? 14 : 0,
       tax_amount: tax, total: amount + tax, amount_paid: 0, balance: amount + tax, withholding_tax_rate: 0,
-      contract: { request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, asked_by: r.asked_by, asked_at: r.asked_at, state: "drafted", cancelled: r.cancelled || null },
+      contract: { request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, asked_by: r.asked_by, asked_at: r.asked_at, state: "drafted", cancelled: r.cancelled || null, reissuable: true },
       lines: [{ id, invoice_id: id, description: `Support, ${r.client_name}`, quantity: 1, unit_price: amount, line_total: amount }],
     };
     FinanceMockState.invoices.push(invoice);
@@ -162,12 +162,38 @@
         if (invoice && invoice.status !== "draft" && invoice.status !== "void") fail("invoice_issued", "An issued invoice cannot be refused. Void it instead.");
         if (invoice) {
           Object.assign(invoice, { status: "void", void_reason: reason.trim(), balance: invoice.total });
-          invoice.contract.state = "refused";
+          Object.assign(invoice.contract, { state: "refused", reissuable: false });
         }
         r.state = "refused";
         return { request_id: r.id, state: r.state, invoice_id: invoice ? invoice.id : null, agreement_number: r.agreement_number };
       }
       return apiRequest("POST", `/api/finance/billing/requests/${requestId}/refuse`, { reason });
+    },
+    async reissueBillingRequest(requestId, invoiceId) {
+      if (_isMock()) {
+        _seed();
+        _require("finance.invoice.write");
+        const fail = (code, message) => { const e = new Error(message); e.status = 409; e.detail = { code, message }; throw e; };
+        const mine = FinanceMockState.invoices.filter((i) => i.contract && i.contract.request_id === Number(requestId));
+        const old = mine.find((i) => i.id === Number(invoiceId));
+        if (mine.length && old !== mine[mine.length - 1]) fail("already_reissued", "This invoice has already been replaced. Reload the list.");
+        if (!old || !old.contract.reissuable) fail("not_reissuable", "This request has no invoice that can be made again.");
+        if (old.status !== "void") fail("not_void", "Only a voided invoice can be reissued.");
+        const id = Math.max(...FinanceMockState.invoices.map((i) => i.id)) + 1;
+        const issued = new Date().toISOString().slice(0, 10);
+        const invoice = {
+          ...old, id, invoice_number: `DRAFT-${id}`, status: "draft", issue_date: issued, due_date: issued,
+          amount_paid: 0, balance: old.total, void_reason: null, voided_by: null, voided_at: null, sent_at: null,
+          payment_link: null, notes: "", next_action: "Review & Send to Customer",
+          contract: { ...old.contract, voided_by_name: "" },
+          lines: old.lines.map((ln) => ({ ...ln, invoice_id: id })),
+        };
+        old.contract = null; // the request points at the new invoice
+        FinanceMockState.invoices.push(invoice);
+        return { request_id: Number(requestId), invoice_id: id, invoice_number: invoice.invoice_number,
+          previous_number: old.invoice_number };
+      }
+      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/reissue`, { invoice_id: invoiceId });
     },
     async matchPayer(requestId, body) {
       if (_isMock()) {

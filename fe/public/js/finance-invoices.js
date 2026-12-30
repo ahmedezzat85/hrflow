@@ -284,6 +284,9 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
         primary = { label: "Send", kind: "fill", className: "btn-send-invoice", onclick: `sendInvoiceAction(${inv.id})`, attrs: `title="Approve and issue invoice" aria-label="Send Invoice ${esc(inv.invoice_number)}"` };
       } else if ((derivedStatus === "sent" || derivedStatus === "partially_paid") && balance > 0) {
         primary = { label: "Record receipt", kind: "fill", className: "btn-record-receipt", onclick: `openPaymentModal(${inv.id})`, attrs: 'title="Record Payment"' };
+      } else if (inv.status === "void" && contract && contract.reissuable
+        && (typeof SessionInfo === "undefined" || SessionInfo.hasPermission("finance.invoice.write"))) {
+        primary = { label: "Reissue", kind: "fill", className: "btn-reissue-invoice", onclick: `FinanceContracts.openReissue(${inv.id})`, attrs: `aria-label="Reissue invoice ${esc(inv.invoice_number)}"` };
       }
       const icons = [];
       const fromContractsDraft = contract && inv.status === "draft"; // reviewed or refused, in one window

@@ -1,10 +1,11 @@
 // ==========================================
-// Sales invoices: completing or refusing a draft made from Contracts (BIL-2a)
+// Sales invoices: completing or refusing a draft made from Contracts (BIL-2a), reissuing a voided one (BIL-5)
 // ==========================================
 // An invoice carries `contract` only with the platform link on. The server locks its customer, currency and lines.
 const FinanceContracts = (() => {
   let draft = null; // the invoice open in the review window
   let target = null; // what the refusal window refuses: { requestId, title }
+  let voided = null; // the invoice the reissue window would replace
   let busy = false;
 
   const el = (id) => document.getElementById(id);
@@ -114,7 +115,7 @@ const FinanceContracts = (() => {
 
   function setBusy(value) {
     busy = value;
-    ["contractDraftRefuseBtn", "contractDraftSaveBtn", "contractDraftIssueBtn", "contractRefuseSubmitBtn"]
+    ["contractDraftRefuseBtn", "contractDraftSaveBtn", "contractDraftIssueBtn", "contractRefuseSubmitBtn", "contractReissueSubmitBtn"]
       .forEach((id) => { el(id).disabled = value; });
   }
 
@@ -201,6 +202,52 @@ const FinanceContracts = (() => {
     }
   }
 
-  return { review, totals, save, refuse, refuseOpen, openRefusal, clearBanner };
+  // --- reissuing a voided invoice (BIL-5) ----------------------------------------------------------------------------
+
+  async function openReissue(invoiceId) {
+    try {
+      voided = await FinanceApi.getInvoice(invoiceId);
+    } catch (err) {
+      showToast(err.message || "The invoice could not be opened.", "error");
+      return;
+    }
+    const ref = voided.contract;
+    if (!ref || !ref.reissuable || voided.status !== "void") {
+      loadFinanceInvoices(); // it changed since the list was drawn
+      return;
+    }
+    el("contractReissueSubtitle").textContent =
+      [voided.invoice_number, voided.customer_name, ref.agreement_number].filter(Boolean).join(" · ");
+    el("contractReissueCancelled").style.display = ref.cancelled ? "" : "none";
+    el("contractReissueCancelled").textContent = ref.cancelled ? `Contracts cancelled this contract: ${ref.cancelled.reason}` : "";
+    el("contractReissueLines").innerHTML = (voided.lines || []).map((ln) => `
+      <tr>
+        <td data-label="Line">${esc(ln.description)}</td>
+        <td data-label="Amount before tax" class="cell-money fv-num">${esc(money(ln.line_total, voided.currency))}</td>
+      </tr>`).join("");
+    const by = ref.voided_by_name ? `, voided by ${ref.voided_by_name}` : "";
+    el("contractReissueOld").textContent = `Old invoice: ${voided.invoice_number}${by}. It is kept.`;
+    el("contractReissueError").style.display = "none";
+    openModal("contractReissueModal");
+  }
+
+  async function reissue() {
+    if (busy || !voided) return;
+    el("contractReissueError").style.display = "none";
+    setBusy(true);
+    try {
+      const made = await FinanceApi.reissueBillingRequest(voided.contract.request_id, voided.id);
+      closeModal("contractReissueModal");
+      loadFinanceInvoices();
+      showBanner(`${made.invoice_number} made in place of ${made.previous_number}.`, "See it in Contracts");
+    } catch (err) {
+      fail("contractReissueError", err.message || "The new draft was not made.");
+      loadFinanceInvoices(); // someone else may have made it
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { review, totals, save, refuse, refuseOpen, openRefusal, openReissue, reissue, clearBanner };
 })();
 window.FinanceContracts = FinanceContracts;

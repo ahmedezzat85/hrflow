@@ -3,7 +3,7 @@ be/finance/routers/billing.py
 Billing requests from Contracts, as Finance handles them. Matching a payer (BIL-7):
  - finance.invoice.read and finance.customer.read  (waiting requests, the matching window)
  - finance.customer.write                          (match a payer, correct a match)
-Refusing a request (BIL-2a, `request_router`): finance.invoice.write.
+Refusing a request (BIL-2a) and reissuing its voided invoice (BIL-5), on `request_router`: finance.invoice.write.
 Mounted only when PLATFORM_LINK_ENABLED is on (main.py, the link block); off, the routes do not exist.
 """
 from typing import Optional
@@ -48,6 +48,21 @@ def refuse_request(
 ):
     actor = current_user.get("email") or current_user.get("sub") or "user"
     return billing_requests.refuse(db, request_id, reason=payload.reason, actor=actor)
+
+
+class ReissueRequest(BaseModel):
+    invoice_id: int  # the voided invoice to replace, so that a second press makes nothing
+
+
+@request_router.post("/requests/{request_id}/reissue")
+def reissue_invoice(
+    request_id: int,
+    payload: ReissueRequest,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    db: Session = Depends(get_db),
+):
+    actor = current_user.get("email") or current_user.get("sub") or "user"
+    return billing_requests.reissue(db, request_id, invoice_id=payload.invoice_id, actor=actor)
 
 
 class PayerMatchRequest(BaseModel):

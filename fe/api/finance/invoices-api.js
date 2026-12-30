@@ -282,6 +282,7 @@
       inv.void_reason = reason || null;
       inv.voided_by = "mock.admin@hrflow.test";
       inv.voided_at = new Date().toISOString();
+      if (inv.contract) inv.contract.voided_by_name = "Sami Fathy";
       inv.vat_obligation_notice = _mockSyncVat(inv);
       inv.is_overdue = false;
       inv.next_action = "Archived (Voided)";
