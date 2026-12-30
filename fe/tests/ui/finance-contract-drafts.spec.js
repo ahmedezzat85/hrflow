@@ -152,3 +152,74 @@ test('a waiting request can be refused', async ({ page }) => {
   await page.locator('#contractRefuseSubmitBtn').click();
   await expect(waiting).toHaveCount(2);
 });
+
+// BIL-5: a voided invoice from Contracts is made again
+async function issueAndVoid(page) {
+  await makeDraft(page);
+  await draftRow(page).locator('.btn-review-draft').click();
+  await page.locator('#contractDraftNumber').fill('INV-2026-900');
+  await page.locator('#contractDraftIssueBtn').click();
+  await expect(window_(page)).toBeHidden();
+  await page.evaluate(async () => {
+    const invoice = FinanceMockState.invoices.find((i) => i.invoice_number === 'INV-2026-900');
+    await FinanceApi.voidInvoice(invoice.id, 'Made-up');
+    await loadFinanceInvoices();
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`a voided invoice from Contracts is reissued (${theme})`, async ({ page }) => {
+    await open(page, { theme });
+    await issueAndVoid(page);
+    const old = rows(page).filter({ hasText: 'INV-2026-900' });
+    await old.locator('.btn-reissue-invoice').click();
+    const dialog = page.locator('#contractReissueModal');
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('#contractReissueSubtitle')).toContainText('INV-2026-900');
+    await expect(page.locator('#contractReissueSubtitle')).toContainText('AGR-2026-0323');
+    await expect(page.locator('#contractReissueLines')).toContainText('41,000');
+    await expect(page.locator('#contractReissueOld')).toContainText('voided by Sami Fathy. It is kept.');
+    await page.locator('#contractReissueSubmitBtn').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#financeContractBanner')).toContainText('in place of INV-2026-900');
+    await expect(rows(page).filter({ hasText: 'DRAFT-' }).filter({ hasText: 'From Contracts' })).toHaveCount(1);
+    await expect(old).toContainText('Void');
+    await expect(old.locator('.btn-reissue-invoice')).toHaveCount(0);
+  });
+}
+
+test('a reissue keeps the channel and account, and an inactive customer is refused', async ({ page }) => {
+  await open(page);
+  await issueAndVoid(page);
+  const result = await page.evaluate(async () => {
+    const old = FinanceMockState.invoices.find((i) => i.invoice_number === 'INV-2026-900');
+    const account = FinanceMockState.accounts.find((a) => a.currency === 'EGP');
+    Object.assign(old, { revenue_channel: 'local_egp', expected_bank_account_id: account.id, has_scan: true, attachment_count: 1 });
+    const customer = FinanceMockState.customers.find((c) => c.id === old.customer_id);
+    customer.is_active = false;
+    const refused = await FinanceApi.reissueBillingRequest(old.contract.request_id, old.id).then(() => '', (e) => e.detail.code);
+    customer.is_active = true;
+    const made = await FinanceApi.reissueBillingRequest(old.contract.request_id, old.id);
+    const invoice = FinanceMockState.invoices.find((i) => i.id === made.invoice_id);
+    return { refused, account: account.id, got: [invoice.revenue_channel, invoice.expected_bank_account_id, invoice.has_scan, invoice.attachment_count] };
+  });
+  expect(result.refused).toBe('customer_inactive');
+  expect(result.got).toEqual(['local_egp', result.account, false, 0]);
+});
+
+test('an ordinary voided invoice and a refused request have no Reissue', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const invoice = FinanceMockState.invoices.find((i) => i.status === 'sent' && !i.amount_paid);
+    await FinanceApi.voidInvoice(invoice.id, 'Made-up');
+    await loadFinanceInvoices();
+  });
+  await makeDraft(page);
+  await draftRow(page).locator('.btn-review-draft').click();
+  await page.locator('#contractDraftRefuseBtn').click();
+  await page.locator('#contractRefuseReason').fill('Wrong payer.');
+  await page.locator('#contractRefuseSubmitBtn').click();
+  await page.locator('#tabQueueVoid').click();
+  await expect(draftRow(page)).toContainText('Refused');
+  await expect(page.locator('.btn-reissue-invoice')).toHaveCount(0);
+});

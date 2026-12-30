@@ -1,11 +1,11 @@
-"""Billing requests from Contracts (BIL-1c, BIL-2a): `billing.requested` is stored and, when Finance knows the payer, becomes a
+"""Billing requests from Contracts (BIL-1c, BIL-2a, BIL-5): `billing.requested` is stored and, when Finance knows the payer, becomes a
 draft sales invoice. Every answer is `billing.state`, the whole current state of the request.
 
 - A request is stored once, unique by source and request id. A repeat changes nothing and is answered again.
 - The draft is made by the same invoice service as the screen, in the transaction of the request: both or neither.
 - A draft counts nowhere that other drafts do not count.
 
-Only `refuse` commits. Loaded only when the platform link is on."""
+Only `refuse` and `reissue` commit. Loaded only when the platform link is on."""
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -19,7 +19,7 @@ from finance import invoice_status as inv_status
 from finance.models import BillingRequestDB, PayerMatchDB, ProductDB, SalesInvoiceDB
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import SalesInvoiceCreate, SalesInvoiceLineCreate
-from finance.services.invoices_service import InvoicesService
+from finance.services.invoices_service import VALID_REVENUE_CHANNELS, InvoicesService
 from models_db import AuditLogDB, UserDB
 from platform_link import billing_changes, save_notes
 from platform_link.models import PlatformRecordVersion
@@ -168,6 +168,50 @@ def refuse(db: Session, request_row_id: int, *, reason: str, actor: str) -> dict
     return result
 
 
+def reissue(db: Session, request_row_id: int, *, invoice_id: int, actor: str) -> dict:
+    """A new draft in place of a request's voided invoice (BIL-5): the same customer and lines, linked to the same
+    request. The voided invoice is kept, its number goes to the request's earlier ones and Contracts is told. Commits.
+
+    `invoice_id` is the voided invoice the person saw: a second press, or a second accountant, finds it replaced.
+    Locks as `refuse` does: payer, invoice, billing request."""
+    row = db.get(BillingRequestDB, request_row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Billing request not found")
+
+    def refused(code: str, message: str):
+        return HTTPException(status_code=409, detail={"code": code, "message": message})
+
+    lock_payer(db, row.source, row.payer_id)
+    current = db.query(BillingRequestDB.invoice_id).filter(BillingRequestDB.id == request_row_id).scalar()
+    old = InvoicesRepository(db).lock(current) if current is not None else None
+    row = (db.query(BillingRequestDB).filter(BillingRequestDB.id == request_row_id)
+           .with_for_update().populate_existing().one())
+    if row.state != "drafted" or row.kind == "existing_invoice":
+        raise refused("not_reissuable", "This request has no invoice that can be made again.")
+    if old is None or row.invoice_id != invoice_id or old.id != invoice_id:
+        raise refused("already_reissued", "This invoice has already been replaced. Reload the list.")
+    if old.status != inv_status.VOID:
+        raise refused("not_void", "Only a voided invoice can be reissued.")
+    if not old.customer.is_active:
+        raise refused("customer_inactive", f"Customer '{old.customer.name}' is inactive. Activate it first.")
+
+    old_number = old.invoice_number
+    row.earlier_invoices = [*(row.earlier_invoices or []), old_number]
+    new = make_draft(db, row, old.customer, actor=actor, replaces=old)
+    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    for action, target, details in (
+        ("invoice.reissued", old.id, f"replaced by {new.invoice_number}; billing request #{row.id}"),
+        ("invoice.reissue_of", new.id, f"replaces {old_number}; billing request #{row.id}"),
+    ):
+        db.add(AuditLogDB(timestamp=now, actor_email=actor, action=action, target_type="invoice",
+                          target_id=str(target), details=details))
+    send_state(db, row, changed=True)
+    result = {"request_id": row.id, "invoice_id": new.id, "invoice_number": new.invoice_number,
+              "previous_number": old_number, "agreement_number": row.agreement_number}
+    db.commit()
+    return result
+
+
 def lock_payer(session: Session, source: str, payer_id: str) -> None:
     """Held until the transaction ends. A request that arrives while the payer is being matched (BIL-7 takes the same
     lock) then either sees the match or is seen as waiting."""
@@ -176,8 +220,11 @@ def lock_payer(session: Session, source: str, payer_id: str) -> None:
     lock_record_version(session, PlatformRecordVersion, source, "payer", payer_id)
 
 
-def make_draft(session: Session, row: BillingRequestDB, customer) -> SalesInvoiceDB:
-    """A draft invoice for a stored request. The caller sends the new state and commits."""
+def make_draft(session: Session, row: BillingRequestDB, customer, *, actor: str = ACTOR,
+               replaces: SalesInvoiceDB | None = None) -> SalesInvoiceDB:
+    """A draft invoice for a stored request. The caller sends the new state and commits. With `replaces` (BIL-5) the
+    lines, tax rates, revenue channel and
+    receiving account (if still active) are that invoice's, and the caller writes the activity entry."""
     request = row.request
     products = dict(
         session.query(ProductDB.public_id, ProductDB.id)
@@ -187,11 +234,27 @@ def make_draft(session: Session, row: BillingRequestDB, customer) -> SalesInvoic
     terms = customer.payment_terms_days
     terms = cd.DEFAULT_PAYMENT_TERMS_DAYS if terms is None else min(max(terms, 0), MAX_TERMS_DAYS)
     due = issued + timedelta(days=terms)
-    lines = [
-        SalesInvoiceLineCreate(description=ln["description"], quantity=1, unit_price=float(ln["amount"]),
-                               line_total=float(ln["amount"]), product_id=products.get(ln["product_id"]))
-        for ln in request["lines"]
-    ]
+    currency, kept = request["currency"], {}
+    if replaces is None:
+        lines = [
+            SalesInvoiceLineCreate(description=ln["description"], quantity=1, unit_price=float(ln["amount"]),
+                                   line_total=float(ln["amount"]), product_id=products.get(ln["product_id"]))
+            for ln in request["lines"]
+        ]
+    else:
+        currency = replaces.currency
+        account, channel = replaces.expected_bank_account, replaces.revenue_channel
+        kept = {"vat_rate": float(replaces.vat_rate or 0),
+                "withholding_tax_rate": float(replaces.withholding_tax_rate or 0),
+                # without them the invoice would be filed in the wrong book
+                "revenue_channel": channel if channel in VALID_REVENUE_CHANNELS else None,
+                "expected_bank_account_id": account.id if account is not None and account.is_active else None}
+        lines = [
+            SalesInvoiceLineCreate(description=ln.description, quantity=float(ln.quantity),
+                                   unit_price=float(ln.unit_price), line_total=float(ln.line_total),
+                                   product_id=ln.product_id)
+            for ln in sorted(replaces.lines, key=lambda ln: ln.id)
+        ]
     repo = InvoicesRepository(session)
     service = InvoicesService(repo)
 
@@ -205,9 +268,9 @@ def make_draft(session: Session, row: BillingRequestDB, customer) -> SalesInvoic
                     created = service.create_invoice(
                         SalesInvoiceCreate(
                             customer_id=customer.id, invoice_number=number, issue_date=issued.isoformat(),
-                            due_date=due.isoformat(), currency=request["currency"], lines=lines,
+                            due_date=due.isoformat(), currency=currency, lines=lines, **kept,
                         ),
-                        actor=ACTOR, commit=False,
+                        actor=actor, commit=False,
                     )
                 break
             except IntegrityError:  # taken at this moment by someone else
@@ -221,7 +284,8 @@ def make_draft(session: Session, row: BillingRequestDB, customer) -> SalesInvoic
     row.invoice_id = created.id
     row.state = "drafted"
     session.flush()
-    save_notes.note(session, _AUDIT, created.id, number)
+    if replaces is None:
+        save_notes.note(session, _AUDIT, created.id, number)
     return session.get(SalesInvoiceDB, created.id)
 
 

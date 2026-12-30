@@ -18,4 +18,6 @@ def contract_ref(row) -> dict:
         "asked_at": request.get("asked_at"),
         "state": row.state,
         "cancelled": cancellation(row),
+        # BIL-5: a voided invoice of this request can be made again. A linked imported invoice was not made by it.
+        "reissuable": row.state == "drafted" and row.kind != "existing_invoice",
     }

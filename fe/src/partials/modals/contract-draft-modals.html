@@ -102,3 +102,29 @@
       </div>
     </div>
   </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-teal" id="contractReissueModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="contractReissueTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 id="contractReissueTitle">Reissue this invoice</h3>
+          <p id="contractReissueSubtitle"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('contractReissueModal')" aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-callout fv-callout--danger" id="contractReissueError" role="alert" style="display:none;"></div>
+        <div class="fv-callout fv-callout--warn" id="contractReissueCancelled" role="status" style="display:none;"></div>
+        <p>A new draft is made with the same customer and lines. It stays linked to the same request, and Contracts shows the new invoice.</p>
+        <table class="fv-table responsive-card-table">
+          <thead><tr><th>Line</th><th class="cell-money fv-num">Amount before tax</th></tr></thead>
+          <tbody id="contractReissueLines"></tbody>
+        </table>
+        <p class="fv-sub" id="contractReissueOld"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('contractReissueModal')">Cancel</button>
+        <button type="button" class="btn btn-fill" id="contractReissueSubmitBtn" onclick="FinanceContracts.reissue()">Make the new draft</button>
+      </div>
+    </div>
+  </div>

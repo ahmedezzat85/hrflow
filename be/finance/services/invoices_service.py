@@ -20,6 +20,7 @@ from finance.schemas import (
 )
 from finance.models import SalesInvoiceDB, PaymentDB, FinanceBankAccountDB, BillingRequestDB
 from finance.services.vat_statutory_sync import sync_vat_obligation_safely
+from models_db import UserDB
 
 
 from datetime import datetime, date
@@ -188,8 +189,12 @@ class InvoicesService:
             rows = (self.repo.db.query(BillingRequestDB)
                     .filter(BillingRequestDB.invoice_id.in_([r.id for r in responses])).all())
             refs = {row.invoice_id: contract_ref(row) for row in rows}
+            voiders = {r.voided_by for r in responses if r.id in refs and r.voided_by}
+            names = dict(self.repo.db.query(UserDB.email, UserDB.name).filter(UserDB.email.in_(voiders)).all()) if voiders else {}
             for response in responses:
                 response.contract = refs.get(response.id)
+                if response.contract is not None:
+                    response.contract["voided_by_name"] = names.get(response.voided_by) or ""
         return responses
 
     def _from_contracts(self, invoice_id: int) -> bool:
