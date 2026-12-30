@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Every site with a recorded system (SYS-2b): its versions and its cover today, with the filters that answer "which
 // sites run 8.0?" (SYS-5a). A site's name opens what is installed there.
-import { computed, onMounted, reactive, ref, useId, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, useId, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
@@ -39,7 +39,11 @@ async function read(blank: boolean): Promise<void> {
   if (blank) data.value = null;
   const answer = await api.GET("/api/desk/sites").catch(() => ({ data: undefined }));
   if (mine !== asked) return;
-  if (answer.data) data.value = answer.data;
+  if (answer.data) {
+    data.value = answer.data;
+    // A product that is installed nowhere any more, also one a link named, filters nothing.
+    if (filters.product && !answer.data.products.some((one) => one.id === filters.product)) productChosen("");
+  }
   else if (blank) failed.value = true;
 }
 onMounted(() => void read(true));
@@ -88,7 +92,9 @@ const summary = computed(() => {
     return t("siteList.some", { shown: String(rows.value.length), total: String(all.value.length) });
   }
   const clients = new Set(all.value.map((site) => site.client_id)).size;
-  return t("siteList.count", { sites: String(all.value.length), clients: String(clients) });
+  const sites = all.value.length === 1 ? t("versions.oneSite") : t("versions.manySites", { count: String(all.value.length) });
+  return t("siteList.count", { sites, clients: clients === 1 ? t("siteList.oneClient")
+    : t("siteList.manyClients", { count: String(clients) }) });
 });
 
 interface Versions {
@@ -126,6 +132,17 @@ function each(site: SiteRow): (Versions & { number: string })[] {
     return { number: found.number, tone: one.behind ? "warning" : "success",
       label: t(one.behind ? "systems.behind" : "systems.current"), detail };
   });
+}
+
+const search = ref<HTMLInputElement | null>(null);
+/** The button that had the focus may be gone with its row, or with "no site matches": the search box takes it. */
+async function keepFocus(): Promise<void> {
+  await nextTick();
+  if (!document.activeElement || document.activeElement === document.body) search.value?.focus();
+}
+function clear(): void {
+  Object.assign(filters, NO_FILTERS);
+  void keepFocus();
 }
 
 const TONES = {
@@ -172,6 +189,7 @@ function open(site: SiteRow): void {
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <input
+          ref="search"
           v-model="filters.text"
           type="search"
           class="field w-full max-w-xs"
@@ -234,7 +252,7 @@ function open(site: SiteRow): void {
         <button
           type="button"
           class="btn btn-outline"
-          @click="Object.assign(filters, NO_FILTERS)"
+          @click="clear"
         >
           {{ t("siteList.clear") }}
         </button>
@@ -347,6 +365,7 @@ function open(site: SiteRow): void {
     <SystemsPanel
       ref="panel"
       @changed="read(false)"
+      @close="keepFocus"
     />
   </div>
 </template>

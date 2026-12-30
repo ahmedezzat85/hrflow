@@ -57,7 +57,9 @@ export function coverShown(site: SiteRow, filters: Filters): Shown {
   // All alike: the one to look at first is a cover to confirm, else the one that ends soonest.
   const first = found.find((one) => one.cover.result === "to_confirm")
     ?? [...found].sort((a, b) => (a.cover.covered_until ?? "9999").localeCompare(b.cover.covered_until ?? "9999"))[0]!;
-  return shownCover(first.cover);
+  const shown = shownCover(first.cover);
+  // Not covered, with several products: say which one the reason is about.
+  return group === "none" && found.length > 1 ? { ...shown, detail: `${first.product_name}: ${shown.detail}` } : shown;
 }
 
 export function matching(sites: SiteRow[], filters: Filters): SiteRow[] {
@@ -67,7 +69,7 @@ export function matching(sites: SiteRow[], filters: Filters): SiteRow[] {
     return systems.length > 0
       && (!filters.behind || systems.some((one) => one.behind))
       && (!filters.cover || coverGroup(site, filters) === filters.cover)
-      && (!typed || [site.client_name, site.client_name_ar, site.name, site.city, site.client_city]
+      && (!typed || [site.client_name, site.client_name_ar, site.name, site.city ?? site.client_city]
         .some((value) => value && plain(value).includes(typed)));
   });
 }

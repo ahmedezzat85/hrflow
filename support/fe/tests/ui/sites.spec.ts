@@ -83,7 +83,7 @@ test("the tab's number is the number of rows it shows", async ({ page }) => {
 test("search finds by client, site or city, Arabic too however the alef is written", async ({ page }) => {
   await open(page);
   const box = listed(page).getByRole("searchbox");
-  for (const [typed, found] of [["cedar", 2], ["outpatient", 1], ["مركز الامل", 1], ["الرئيسى", 1], ["مدينه", 1], ["giza", 3]] as const) {
+  for (const [typed, found] of [["cedar", 2], ["outpatient", 1], ["مركز الامل", 1], ["الرئيسى", 1], ["مدينه", 1], ["giza", 2]] as const) {
     await box.fill(typed);
     await expect(rows(page), typed).toHaveCount(found);
   }
@@ -91,6 +91,7 @@ test("search finds by client, site or city, Arabic too however the alef is writt
   await expect(listed(page)).toContainText("No site matches");
   await listed(page).getByRole("button", { name: "Clear the filters" }).click();
   await expect(rows(page)).toHaveCount(3);
+  await expect(box).toBeFocused();
 });
 
 test("product, version and cover answer which sites run 8.0", async ({ page }) => {

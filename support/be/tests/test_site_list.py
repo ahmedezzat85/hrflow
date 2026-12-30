@@ -6,9 +6,10 @@ import uuid
 from sqlalchemy import event, select
 
 from app.clients.models import Client, ClientProduct, ClientSite
-from app.desk.models import SiteSystem, VersionRecord
+from app.desk.models import ProductRelease, SiteSystem, VersionRecord
 from tests.test_clients_products import _new_client, client, products  # noqa: F401
 from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_contracts_tables import _cover
 from tests.test_systems import BOTH, LOOKER, OUTSIDER, _clean, _release, engineer, keeper  # noqa: F401
 
 
@@ -85,11 +86,20 @@ def test_what_is_left_out(db, keeper, client, products):  # noqa: F811
     assert list(_named(_list(keeper))) == [("Example Hospital", "Main site")]
 
 
-def test_who_may_read_it(db, app, hrflow, client, products):  # noqa: F811
+def test_who_may_read_it(db, app, hrflow, keeper, client, products):  # noqa: F811
     product = products()
     _put(db, client.id, client.main_site, product)
-    cover = _list(_signed_in(app, hrflow, LOOKER))["sites"][0]["products"][0]["cover"]
-    assert (cover["agreement_id"], cover["agreement_number"]) == (None, None)
+    line = db.scalar(select(ClientProduct).where(ClientProduct.product_id == product))
+    start = dt.date.today() - dt.timedelta(days=2)
+    _cover(db, line, kind="annual", start=start, covered_from=start, status="active")
+    db.commit()
+
+    def cover(browser) -> dict:
+        return _list(browser)["sites"][0]["products"][0]["cover"]
+
+    hidden = cover(_signed_in(app, hrflow, LOOKER))
+    assert (hidden["result"], hidden["agreement_id"], hidden["agreement_number"]) == ("covered", None, None)
+    assert cover(keeper)["agreement_number"].startswith("T-")
     assert _signed_in(app, hrflow, OUTSIDER).get("/api/desk/sites").status_code == 403
 
 
@@ -122,3 +132,22 @@ def test_300_sites_answer_quickly_with_fixed_queries(db, keeper, app_engine, cli
     assert (few, many) == (2, 300)
     assert more == queries
     assert seconds < 2
+
+
+def test_a_joined_sites_line_and_what_fixes_a_fault(db, keeper, client, products):  # noqa: F811
+    """One entry for a product, with the site's own line; a known fault names the version that fixes it."""
+    product = products()
+    old, new = _release(db, product, "8.0"), _release(db, product, "8.1")
+    release = db.get(ProductRelease, old)
+    release.state, release.fault, release.fixed_in_id = "known_fault", "Made-up fault", new
+    db.commit()
+    joined = _site(db, client.id, "Joined", merged_into_id=client.main_site, merged_from=dt.date(2026, 1, 1),
+                   archived_at=dt.datetime.now(dt.timezone.utc))
+    _put(db, client.id, joined, product, old)
+    _put(db, client.id, client.main_site, product, new)
+    own = db.scalar(select(ClientProduct.id).where(ClientProduct.site_id == client.main_site))
+    found = _list(keeper)
+    row = found["sites"][0]
+    assert len(row["systems"]) == 2
+    assert [p["cover"]["line_id"] for p in row["products"]] == [own]
+    assert found["products"][0]["releases"][1]["fixed_in"] == "8.1"

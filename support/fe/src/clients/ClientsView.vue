@@ -71,20 +71,28 @@ onMounted(load);
   <div>
     <div
       v-if="maySeeSites"
-      role="group"
-      :aria-label="t('clients.show')"
-      class="mb-3 flex w-fit gap-1 card p-1"
+      class="mb-3 flex flex-wrap items-start justify-between gap-2"
     >
-      <button
-        v-for="[tab, label] in TABS"
-        :key="tab"
-        type="button"
-        :class="['btn btn-row', onSites === (tab === 'sites') ? 'bg-brand-wash text-brand-ink' : 'btn-quiet']"
-        :aria-pressed="onSites === (tab === 'sites') ? 'true' : 'false'"
-        @click="show(tab)"
+      <div
+        role="group"
+        :aria-label="t('clients.show')"
+        class="flex gap-1 card p-1"
       >
-        {{ t(label) }}
-      </button>
+        <button
+          v-for="[tab, label] in TABS"
+          :key="tab"
+          type="button"
+          :class="['btn btn-row', onSites === (tab === 'sites') ? 'bg-brand-wash text-brand-ink' : 'btn-quiet']"
+          :aria-pressed="onSites === (tab === 'sites') ? 'true' : 'false'"
+          @click="show(tab)"
+        >
+          {{ t(label) }}
+        </button>
+      </div>
+      <NewClient
+        v-if="mayAdd && onSites"
+        @open="choose"
+      />
     </div>
     <SitesList v-if="onSites" />
     <!-- A toolbar over the table, as on HRFlow's pages: the top bar already names the page. -->
