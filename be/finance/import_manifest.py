@@ -26,7 +26,9 @@ KIND_COLUMNS: Dict[str, tuple] = {
     # cash_withdrawal funds, required for that purpose) are optional.
     "cheques": ("account", "cheque_number", "payee", "amount", "currency", "issue_date", "purpose", "destination_account"),
     "invoices": ("customer_name", "invoice_number", "issue_date", "due_date", "currency", "description", "amount", "vat_rate",
-                 "expected_account", "revenue_channel"),
+                 "expected_account", "revenue_channel",
+                 # REV-S2: the product sold, and (all blank = stay a Draft) the payment already received
+                 "product", "paid_date", "paid_into_account", "payment_reference", "withheld_amount", "ledger_match"),
     # Money moving between two company accounts (D-028 inter-book transfer when the books differ); source_file is the
     # supporting document and is attached to both ledger legs.
     "transfers": ("from_account", "to_account", "date", "from_amount", "to_amount", "fx_rate", "fee", "exchange_reference"),
@@ -41,6 +43,7 @@ OPTIONAL_HEADERS = (
     "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status",  # bills
     "purpose", "destination_account",  # cheques
     "expected_account", "revenue_channel",  # invoices
+    "product", "paid_into_account", "withheld_amount", "ledger_match",  # invoices (REV-S2; paid_date and payment_reference are listed above)
     "to_amount", "fx_rate", "fee", "exchange_reference",  # transfers
 )
 # Optional only for one kind (the same name is required for other kinds, e.g. currency on bills)

@@ -298,3 +298,27 @@ test.describe('Finance Import screen: rows that post (D-052)', () => {
     expect(await page.evaluate(() => FinanceMockState.transactions.filter((t) => t.entry_type === 'bank_fee').map((t) => [t.direction, t.amount, t.payment_type_code]))).toEqual([['out', 25.5, 'BANK_FEES']]);
   });
 });
+
+test.describe('Finance Import: paid sales invoices (REV-S2)', () => {
+  test('a row with payment columns says it posts, asks to confirm and creates a paid invoice', async ({ page }) => {
+    await openImport(page);
+    const { account, currency, customer } = await page.evaluate(() => {
+      const a = FinanceMockState.accounts.find((x) => x.currency === 'USD');
+      return { account: a.account_name, currency: a.currency, customer: FinanceMockState.customers[0].name };
+    });
+    await page.selectOption('#financeImportKind', 'invoices');
+    const manifest = [
+      'row_ref,source_file,confidence,review_flags,notes,customer_name,invoice_number,issue_date,due_date,currency,description,amount,paid_date,paid_into_account',
+      `I-0001,,,,,"${customer}",HIST-P1,2026-04-10,2026-05-10,${currency},Licence,100.00,2026-04-20,"${account}"`,
+    ].join('\n');
+    await page.setInputFiles('#financeImportManifest', { name: 'manifest.csv', mimeType: 'text/csv', buffer: Buffer.from(manifest) });
+    await page.click('#financeImportDryRunBtn');
+    await expect(page.locator('#financeImportReportBody tr')).toContainText('posts one inflow');
+    await expect(page.locator('#financeImportCommitBtn')).toHaveText('Create 1 record (1 posts to the ledger)');
+
+    await page.click('#financeImportCommitBtn');
+    await confirmDialog(page);
+    await expect(page.locator('.btn-import-open')).toHaveText('Open record');
+    expect(await page.evaluate(() => FinanceMockState.invoices.find((i) => i.invoice_number === 'HIST-P1').status)).toBe('paid');
+  });
+});

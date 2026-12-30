@@ -72,6 +72,8 @@ A subscription charge is one receipt per charge. HRFlow records the money, not t
 - If a matching money-in row already exists (same account, amount, close date), the preview offers to link it. No second ledger row is written.
 - Customers must exist.
 - The purchase order number goes in the existing `notes` column.
+- As built: the account column is `paid_into_account`; `withheld_amount` records tax the customer kept; `ledger_match` takes the money row to link, or `new` when it is another payment. A row whose money is already recorded is not imported without it.
+- A paid row accrues the salesperson's commission like any receipt; the dry run says so.
 
 ### S3 Stripe file import (L)
 
