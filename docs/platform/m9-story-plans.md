@@ -80,6 +80,7 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 ## 4. Rules for every story
 
 - **The rules of M3, M5 and M8** apply, including the warning when two people edit the same record, and the list and page layout rules of `AGENTS.md`.
+- **Lists look like HRFlow's Employees page** (owner, December 30, 2026): round filter pills with counts on the left, never underlined tabs; on the same line a small search box (about 230px), then other filters and the buttons; one table card with sortable headers and "Showing 1–5 of 5" below. A story with a list puts its screenshot beside the Employees page in the pull request, light and dark.
 - **The `desk` module owns tickets.** It reads clients, sites, lines and contacts through `clients`, and cover, work hours and holidays through `contracts`. Neither calls `desk`; what they must tell it is connected in `app/main.py`, as `set_guard` is.
 - **Ticket text, messages, file names and reasons never appear in logs or audit rows,** only that they changed. Every note box says: no patient information. Text is shown as text, never as HTML.
 - **Numbers** are `SUP-2027-0001`, from a counter of the desk module, never reused. (The mock-ups show the year 2026.)
@@ -120,7 +121,7 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 
 ### TKT-3 The queue (M)
 
-- **Delivers:** the Tickets page: Mine, Unassigned, Waiting, All open, Done, with counts; search by number, client, site and words (also Arabic); priority filter; keys `↑ ↓ Enter A N /`; "Assign" from the list once TKT-4 is in.
+- **Delivers:** the Tickets page, with one shared Vue list toolbar (pills, search, actions) that later lists reuse: Mine, Unassigned, Waiting, All open, Done, with counts; search by number, client, site and words (also Arabic); priority filter; keys `↑ ↓ Enter A N /`; "Assign" from the list once TKT-4 is in.
 - **Order:** decision 1. Done shows the newest first.
 - **Screen:** new mock-up 1. The number is the link; no "View" button. An open queue refreshes by itself; this does not count as activity (architecture plan, idle limit).
 - **Tests:** order; each tab equals its count; search; 2,000 tickets answer in under 2 seconds with a fixed number of queries; no `desk.ticket.read`.
@@ -164,7 +165,7 @@ M10 adds deadlines and money. **Not shown until it exists** (as in M8; nothing s
 
 | # | Mock-up | What is new | Needed before |
 |---|---|---|---|
-| 1 | [The queue](mocks/round-4/screens-m9/queue.webp) | No deadlines, "Open or waiting"; Sites and Settings in the menu | TKT-3 |
+| 1 | [The queue](mocks/round-4/screens-m9/queue.webp) | Styled as the Employees page; no deadlines, "Open or waiting"; Sites and Settings in the menu | TKT-3 |
 | 2 | [New ticket](mocks/round-4/screens-m9/new-ticket.webp) | Who contacted us, first contact, installation or upgrade, cloud cover through a distributor | TKT-1 |
 | 3 | [New ticket with a detail missing](mocks/round-4/screens-m9/new-unknown.webp) | "I do not know yet", to confirm | TKT-1 |
 | 4 | [The ticket page](mocks/round-4/screens-m9/ticket.webp) | Without deadlines, sessions and payment; earlier tickets | TKT-4 |
