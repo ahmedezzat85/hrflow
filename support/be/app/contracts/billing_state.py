@@ -34,7 +34,7 @@ def apply(db: Session, envelope) -> None:
     if agreement_id is None:
         # Refused, not dropped: HRFlow parks it and keeps it, to be sent again (BIL-6).
         raise CannotStore("record_id: no such billing request")
-    agreement, archived = _lock(db, agreement_id)
+    agreement, archived = lock_contract(db, agreement_id)
     request = db.scalar(select(BillingRequest).where(BillingRequest.id == envelope.record_id).with_for_update()
                         .execution_options(populate_existing=True))
     ref = db.get(InvoiceRef, request.id)
@@ -81,7 +81,7 @@ def _paid_in_full(said: dict) -> bool:
     return bool(invoice) and invoice["status"] == "paid" and invoice["open"] == "0.00"
 
 
-def _lock(db: Session, agreement_id: str) -> tuple[Agreement, bool]:
+def lock_contract(db: Session, agreement_id: str) -> tuple[Agreement, bool]:
     """The client's lock and then the contract's, as every writer of cover does. An archived client can still be
     invoiced and paid; only its cover cannot start."""
     client_id = db.scalar(select(Agreement.client_id).where(Agreement.id == agreement_id))

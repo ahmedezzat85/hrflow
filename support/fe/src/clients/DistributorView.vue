@@ -14,6 +14,7 @@ import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
 import ClientContacts from "./ClientContacts.vue";
+import DistributorUnpaid from "./DistributorUnpaid.vue";
 import ClientEdit from "./ClientEdit.vue";
 import ClientInitials from "./ClientInitials.vue";
 import { useClientPage } from "./page";
@@ -222,6 +223,7 @@ const total = computed(() => (bought.value?.clients === 1
         </p>
       </template>
     </section>
+    <DistributorUnpaid :client-id="client.id" />
     <ClientEdit
       ref="edit"
       :client="client"

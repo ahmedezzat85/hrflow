@@ -163,6 +163,65 @@
         "title": "AddedSite",
         "type": "object"
       },
+      "AlertShown": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reversed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reversed On"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "amount",
+          "currency",
+          "reversed_on"
+        ],
+        "title": "AlertShown",
+        "type": "object"
+      },
+      "Amount": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "Amount",
+        "type": "object"
+      },
       "Answer": {
         "properties": {
           "reason": {
@@ -325,6 +384,28 @@
             ],
             "title": "Agreement Id"
           },
+          "alert_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
           "by": {
             "anyOf": [
               {
@@ -344,6 +425,17 @@
             "title": "Client Name",
             "type": "string"
           },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
           "days": {
             "anyOf": [
               {
@@ -360,8 +452,11 @@
               "release_asked",
               "import_asked",
               "cloud_to_confirm",
+              "payment_reversed",
               "follow_up",
               "ending",
+              "refused",
+              "no_invoice",
               "released_unpaid"
             ],
             "title": "Kind",
@@ -370,6 +465,17 @@
           "lines": {
             "title": "Lines",
             "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "number": {
             "anyOf": [
@@ -400,6 +506,17 @@
             },
             "title": "Sites",
             "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -412,7 +529,12 @@
           "days",
           "by",
           "sites",
-          "lines"
+          "lines",
+          "note",
+          "amount",
+          "currency",
+          "alert_id",
+          "version"
         ],
         "title": "AttentionItem",
         "type": "object"
@@ -436,6 +558,123 @@
           "rows"
         ],
         "title": "Behind",
+        "type": "object"
+      },
+      "Bill": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertShown"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "asked_on": {
+            "format": "date",
+            "title": "Asked On",
+            "type": "string"
+          },
+          "billed_to_name": {
+            "title": "Billed To Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "money": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentShown"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
+          "previous_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Previous Numbers",
+            "type": "array"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "withheld": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withheld"
+          }
+        },
+        "required": [
+          "request_id",
+          "money",
+          "billed_to_name",
+          "asked_on",
+          "number",
+          "currency",
+          "total",
+          "paid",
+          "withheld",
+          "open",
+          "previous_numbers",
+          "payments",
+          "alerts"
+        ],
+        "title": "Bill",
         "type": "object"
       },
       "BillingDue": {
@@ -549,6 +788,18 @@
             "title": "Client Name",
             "type": "string"
           },
+          "cover_started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Started On"
+          },
           "currency": {
             "title": "Currency",
             "type": "string"
@@ -561,8 +812,60 @@
             "title": "Ended On",
             "type": "array"
           },
+          "invoice": {
+            "enum": [
+              "none",
+              "draft",
+              "sent",
+              "void"
+            ],
+            "title": "Invoice",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
           "number": {
             "title": "Number",
+            "type": "string"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
+          },
+          "open_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Currency"
+          },
+          "payment": {
+            "enum": [
+              "unpaid",
+              "part_paid",
+              "paid"
+            ],
+            "title": "Payment",
             "type": "string"
           },
           "refused": {
@@ -579,6 +882,10 @@
               }
             ],
             "title": "Request Id"
+          },
+          "reversed": {
+            "title": "Reversed",
+            "type": "boolean"
           },
           "total": {
             "title": "Total",
@@ -597,7 +904,14 @@
           "request_id",
           "asked_on",
           "ended_on",
-          "refused"
+          "refused",
+          "invoice",
+          "invoice_number",
+          "payment",
+          "open",
+          "open_currency",
+          "reversed",
+          "cover_started_on"
         ],
         "title": "BillingRow",
         "type": "object"
@@ -1801,6 +2115,13 @@
             ],
             "title": "Billed To Name"
           },
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
           "client_id": {
             "title": "Client Id",
             "type": "string"
@@ -1891,6 +2212,16 @@
             },
             "title": "Lines",
             "type": "array"
+          },
+          "money": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "number": {
             "title": "Number",
@@ -1988,7 +2319,9 @@
           "closed_by_name",
           "closed_on",
           "lines",
-          "history"
+          "history",
+          "money",
+          "bills"
         ],
         "title": "ContractPage",
         "type": "object"
@@ -2200,6 +2533,20 @@
             "format": "date",
             "title": "Today",
             "type": "string"
+          },
+          "unpaid": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Unpaid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unpaid"
           }
         },
         "required": [
@@ -2207,6 +2554,7 @@
           "covered",
           "not_covered",
           "ending",
+          "unpaid",
           "attention"
         ],
         "title": "Dashboard",
@@ -4400,6 +4748,16 @@
             "title": "Id",
             "type": "string"
           },
+          "money": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "number": {
             "title": "Number",
             "type": "string"
@@ -4445,7 +4803,8 @@
           "cover",
           "end_date",
           "total",
-          "currency"
+          "currency",
+          "money"
         ],
         "title": "ListRow",
         "type": "object"
@@ -4630,6 +4989,40 @@
           "by"
         ],
         "title": "ManagerDecision",
+        "type": "object"
+      },
+      "Money": {
+        "properties": {
+          "invoice": {
+            "enum": [
+              "none",
+              "draft",
+              "sent",
+              "void"
+            ],
+            "title": "Invoice",
+            "type": "string"
+          },
+          "payment": {
+            "enum": [
+              "unpaid",
+              "part_paid",
+              "paid"
+            ],
+            "title": "Payment",
+            "type": "string"
+          },
+          "reversed": {
+            "title": "Reversed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "invoice",
+          "payment",
+          "reversed"
+        ],
+        "title": "Money",
         "type": "object"
       },
       "Move": {
@@ -5584,6 +5977,40 @@
         "title": "NotRenewing",
         "type": "object"
       },
+      "NoteReversal": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "NoteReversal",
+        "type": "object"
+      },
+      "Noted": {
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "Noted",
+        "type": "object"
+      },
       "Option": {
         "properties": {
           "added": {
@@ -5736,6 +6163,54 @@
         "title": "OverlapCover",
         "type": "object"
       },
+      "Owed": {
+        "properties": {
+          "agreement_id": {
+            "title": "Agreement Id",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agreement_id",
+          "number",
+          "client_id",
+          "client_name",
+          "request_id",
+          "invoice_number",
+          "currency",
+          "open"
+        ],
+        "title": "Owed",
+        "type": "object"
+      },
       "OwnerChoice": {
         "properties": {
           "id": {
@@ -5865,6 +6340,114 @@
           "name"
         ],
         "title": "Payable",
+        "type": "object"
+      },
+      "PayerUnpaid": {
+        "properties": {
+          "known": {
+            "title": "Known",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Owed"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/Amount"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "known",
+          "totals",
+          "rows"
+        ],
+        "title": "PayerUnpaid",
+        "type": "object"
+      },
+      "PaymentShown": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "paid_by": {
+            "enum": [
+              "bank_transfer",
+              "stripe_link",
+              "other"
+            ],
+            "title": "Paid By",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "reversed": {
+            "title": "Reversed",
+            "type": "boolean"
+          },
+          "reversed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reversed By"
+          },
+          "reversed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reversed On"
+          },
+          "withheld": {
+            "title": "Withheld",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "amount",
+          "withheld",
+          "currency",
+          "paid_by",
+          "recorded_by",
+          "reversed",
+          "reversed_on",
+          "reversed_by"
+        ],
+        "title": "PaymentShown",
         "type": "object"
       },
       "Policy": {
@@ -8523,6 +9106,24 @@
         "title": "TimeZone",
         "type": "object"
       },
+      "Unpaid": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "Unpaid",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -10190,7 +10791,27 @@
     },
     "/api/billing": {
       "get": {
+        "description": "`show=unpaid`: only the sent invoices that are not paid in full.",
         "operationId": "list_requests_api_billing_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "unpaid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Show"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -10201,9 +10822,79 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Requests"
+      }
+    },
+    "/api/billing/alerts/{alert_id}/note": {
+      "post": {
+        "description": "A manager notes a reversed payment with a reason. The same note again answers as the first did.",
+        "operationId": "note_reversal_api_billing_alerts__alert_id__note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteReversal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Noted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Note Reversal"
       }
     },
     "/api/billing/contracts/{agreement_id}": {
@@ -10302,6 +10993,46 @@
           }
         },
         "summary": "Ask For Invoice"
+      }
+    },
+    "/api/billing/payers/{client_id}/unpaid": {
+      "get": {
+        "description": "What is unpaid on sent invoices billed to this client, such as a distributor (CLI-5).",
+        "operationId": "read_payer_unpaid_api_billing_payers__client_id__unpaid_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayerUnpaid"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Payer Unpaid"
       }
     },
     "/api/billing/requests/{request_id}": {

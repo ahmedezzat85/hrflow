@@ -12,8 +12,11 @@ import { useSession } from "@/shared/session";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import AskInvoice from "../billing/AskInvoice.vue";
+import NoteReversal from "../billing/NoteReversal.vue";
+import { moneyText } from "../contract";
 import NewContract from "../NewContract.vue";
-import { about, action, chip, when, type Dashboard } from "./dashboard";
+import { about, action, chip, when, type Dashboard, type Item } from "./dashboard";
 
 const router = useRouter();
 const session = useSession();
@@ -21,6 +24,15 @@ const mayAdd = computed(() => session.person?.permissions.has("contracts.client.
 const mayContract = computed(() => session.person?.permissions.has("contracts.agreement.write") ?? false);
 const newContract = ref<InstanceType<typeof NewContract> | null>(null);
 const data = ref<Dashboard | null>(null);
+const askForm = ref<InstanceType<typeof AskInvoice> | null>(null);
+const noteForm = ref<InstanceType<typeof NoteReversal> | null>(null);
+function ask(item: Item): void {
+  void askForm.value?.open({ id: item.agreement_id!, number: item.number!, client: item.client_name });
+}
+function note(item: Item): void {
+  void noteForm.value?.open({ id: item.alert_id!, version: item.version!,
+    about: `${item.client_name} · ${item.number} · ${moneyText(item.amount!, item.currency!)}` });
+}
 const failed = ref(false);
 
 async function load(): Promise<void> {
@@ -57,6 +69,14 @@ const numbers = computed(() => {
     v-if="mayContract"
     ref="newContract"
   />
+  <AskInvoice
+    ref="askForm"
+    @tried="load"
+  />
+  <NoteReversal
+    ref="noteForm"
+    @tried="load"
+  />
   <ErrorState
     v-if="failed"
     @retry="load"
@@ -91,7 +111,7 @@ const numbers = computed(() => {
       </div>
     </div>
 
-    <ul class="mb-4 grid gap-3 md:grid-cols-3">
+    <ul :class="['mb-4 grid gap-3', data.unpaid ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3']">
       <li
         v-for="one in numbers"
         :key="one.show"
@@ -106,6 +126,28 @@ const numbers = computed(() => {
             <span class="block text-2xl font-semibold text-ink-strong">{{ one.count }}</span>
             <span class="block font-semibold">{{ one.label }}</span>
             <span class="block text-sm text-ink-muted">{{ one.note }}</span>
+          </span>
+        </RouterLink>
+      </li>
+      <li v-if="data.unpaid">
+        <RouterLink
+          :to="{ name: 'contracts-billing', query: { show: 'unpaid' } }"
+          class="card flex h-full items-center gap-3 p-4"
+          data-testid="number-unpaid"
+        >
+          <span class="tile bg-fv-area-danger-bg text-fv-area-danger-ink"><AppIcon name="box" /></span>
+          <span class="min-w-0">
+            <span
+              v-for="one in data.unpaid"
+              :key="one.currency"
+              class="block text-2xl font-semibold text-ink-strong wrap-anywhere"
+            >{{ moneyText(one.amount, one.currency) }}</span>
+            <span
+              v-if="!data.unpaid.length"
+              class="block text-2xl font-semibold text-ink-strong"
+            >{{ t("billing.nothing") }}</span>
+            <span class="block font-semibold">{{ t("dashboard.unpaid") }}</span>
+            <span class="block text-sm text-ink-muted">{{ t("dashboard.unpaidNote") }}</span>
           </span>
         </RouterLink>
       </li>
@@ -162,7 +204,26 @@ const numbers = computed(() => {
             <span :class="['pill inline-block', chip(item).colour]">{{ chip(item).text }}</span>
             <span class="block text-sm text-ink-muted wrap-anywhere">{{ when(item, data.today) }}</span>
           </span>
+          <button
+            v-if="item.kind === 'no_invoice'"
+            type="button"
+            class="btn btn-outline"
+            :aria-label="`${t('billing.ask.button')}: ${item.client_name}`"
+            @click="ask(item)"
+          >
+            {{ t("billing.ask.button") }}
+          </button>
+          <button
+            v-else-if="item.kind === 'payment_reversed'"
+            type="button"
+            class="btn btn-outline"
+            :aria-label="`${t('billing.note.button')}: ${item.client_name}`"
+            @click="note(item)"
+          >
+            {{ t("billing.note.button") }}
+          </button>
           <RouterLink
+            v-else
             :to="action(item).to"
             class="btn btn-outline md:w-24"
             :aria-label="`${action(item).label}: ${item.client_name}`"

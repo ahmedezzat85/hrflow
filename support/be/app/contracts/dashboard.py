@@ -1,24 +1,27 @@
 """What needs attention on the Contracts start page (CON-8). Worked out when asked; nothing is stored or changed.
 
-A person sees only the lines they can act on. Support does not know yet what was paid (BIL-3, M6): "released, not paid"
-is every contract with cover that was released early and still runs.
+A person sees only the lines they can act on. "Released, not paid" is every contract with cover that was released early,
+still runs, and whose invoice Finance has not said is paid in full (BIL-3b; payments.py).
 """
 import datetime as dt
 from dataclasses import dataclass, replace
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.contracts import answering, cover, direct_cover, listing
+from app.contracts import answering, billing, cover, direct_cover, listing, payments
 from app.contracts.ending import ending_soon, without_archived
-from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, ManagerRequest
+from app.contracts.models import (Agreement, AgreementLine, BillingRequest, BillingRequestLine, Entitlement, Event,
+                                  InvoiceRef, ManagerRequest)
 from app.contracts.numbering import CAIRO
 from app.service.people import names_of
 
 WRITE = "contracts.agreement.write"
 RELEASE = "contracts.cover.release"
 CLIENTS = "contracts.client.read"
+ASK = "contracts.billing.request"
 
 
 @dataclass(frozen=True)
@@ -27,7 +30,9 @@ class Item:
     release, or the day a subscription is to be answered by. Without a contract (a free year, cloud or free cover) there is no
     number: open the client."""
 
-    kind: str  # release_asked, import_asked, cloud_to_confirm, follow_up, ending, released_unpaid
+    # release_asked, import_asked, cloud_to_confirm, payment_reversed, follow_up, ending, refused, no_invoice,
+    # released_unpaid
+    kind: str
     client_id: str
     agreement_id: str | None = None
     number: str | None = None
@@ -37,6 +42,11 @@ class Item:
     sites: tuple[str, ...] = ()
     lines: int = 0
     client_name: str = ""
+    note: str | None = None  # refused: what Finance said
+    amount: Decimal | None = None  # payment_reversed
+    currency: str | None = None
+    alert_id: str | None = None
+    version: int | None = None  # of the reversed payment's alert: sent back with the note
 
 
 def today(at: dt.datetime) -> dt.date:
@@ -111,14 +121,42 @@ def _released_unpaid(db: Session, at: dt.datetime) -> list[Item]:
         .join(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.status == "active", Entitlement.released_early, Entitlement.end_date >= earliest)).all()
     lines = clients.cover_lines(db, {line_id for line_id, _, _ in released})
+    paid = set(db.execute(
+        select(AgreementLine.agreement_id, AgreementLine.client_product_id)
+        .join(BillingRequestLine, BillingRequestLine.agreement_line_id == AgreementLine.id)
+        .join(BillingRequest, BillingRequest.id == BillingRequestLine.request_id)
+        .join(InvoiceRef, InvoiceRef.request_id == BillingRequest.id)
+        .where(BillingRequest.state == "open", InvoiceRef.status == "paid", InvoiceRef.open_amount == 0)).all())
     running = {agreement.id: agreement for line_id, end_date, agreement in released
-               if end_date >= cover.today_in(lines[line_id].time_zone, at)}
+               if (agreement.id, line_id) not in paid and end_date >= cover.today_in(lines[line_id].time_zone, at)}
     when = dict(db.execute(select(Event.agreement_id, func.max(Event.at))
                            .where(Event.kind == "released", Event.agreement_id.in_(running))
                            .group_by(Event.agreement_id)).all())
     items = [Item("released_unpaid", a.client_id, a.id, a.number,
                   when[a.id].astimezone(CAIRO).date() if a.id in when else None) for a in running.values()]
     return _with_lines(db, sorted(items, key=lambda item: (item.on or dt.date.min, item.number)))
+
+
+def _reversed(db: Session) -> list[Item]:
+    return _with_lines(db, [
+        Item("payment_reversed", one.client_id, one.agreement_id, one.number, one.alert.reversed_on or one.raised_on,
+             amount=one.alert.amount, currency=one.alert.currency, alert_id=one.alert.id, version=one.alert.version)
+        for one in payments.open_alerts(db)])
+
+
+def _billing(db: Session) -> list[Item]:
+    """What Finance refused and was not sent again, then the agreed contracts no invoice was asked for."""
+    fresh, again = billing.waiting_to_ask(db)
+    again.sort(key=lambda one: (one[1].closed_at, one[1].id), reverse=True)
+    refused = [Item("refused", a.client_id, a.id, a.number, request.closed_at.astimezone(CAIRO).date(),
+                    by=request.closed_by_name, note=request.closed_reason) for a, request, _ in again]
+    agreed = sorted((a for a, _ in fresh if a.status == "agreed"), key=lambda a: a.number)
+    return _with_lines(db, refused + [Item("no_invoice", a.client_id, a.id, a.number) for a in agreed])
+
+
+def unpaid(db: Session) -> list[payments.Amount] | None:
+    """Unpaid on sent invoices, per currency. None: Finance has told of no invoice yet, so there is no number."""
+    return payments.totals(payments.owed(db)) if payments.any_invoice(db) else None
 
 
 def attention(db: Session, permissions: frozenset[str], at: dt.datetime) -> list[Item]:
@@ -128,9 +166,13 @@ def attention(db: Session, permissions: frozenset[str], at: dt.datetime) -> list
         items += _release_asked(db)
     if RELEASE in permissions and CLIENTS in permissions:  # both answers name the client (app/contracts routes)
         items += _import_asked(db) + _cloud_to_confirm(db)
+    if RELEASE in permissions:
+        items += _reversed(db)
     if WRITE in permissions:
         # A line without a contract opens the client, so it is only for who may see clients.
         items += _follow_ups(db, at) + [i for i in _ending(db, at) if i.agreement_id or CLIENTS in permissions]
+    if ASK in permissions:
+        items += _billing(db)
     if WRITE in permissions or RELEASE in permissions:
         items += _released_unpaid(db, at)
     names = clients.client_names(db, [item.client_id for item in items])

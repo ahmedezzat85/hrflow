@@ -11,10 +11,11 @@ type Item = components["schemas"]["AttentionItem"];
 
 const item = (kind: string, more: Partial<Item> = {}): Item => ({
   kind: kind as Item["kind"], client_id: "c1", client_name: "Example Hospital", agreement_id: "a1",
-  number: "AGR-2026-0001", on: "2026-12-27", days: null, by: null, sites: ["Main site"], lines: 1, ...more,
+  number: "AGR-2026-0001", on: "2026-12-27", days: null, by: null, sites: ["Main site"], lines: 1,
+  note: null, amount: null, currency: null, alert_id: null, version: null, ...more,
 });
 const busy: components["schemas"]["Dashboard"] = {
-  today: "2026-12-27", covered: 4, not_covered: 2, ending: 1,
+  today: "2026-12-27", covered: 4, not_covered: 2, ending: 1, unpaid: null,
   attention: [
     item("release_asked", { by: "Mona Example", sites: ["East", "Main site", "West"], lines: 3 }),
     item("cloud_to_confirm", { agreement_id: null, number: null, on: "2026-12-22", days: 3,
@@ -31,7 +32,7 @@ const quiet = { ...busy, not_covered: 0, ending: 0, attention: [] };
 const listRow: components["schemas"]["ListRow"] = {
   id: "a1", number: "AGR-2026-0001", status: "active", client_id: "c1", client_name: "Example Hospital",
   sites: ["Main site"], products: ["Example Archive"], cover: { state: "ending", note: "ends_in", days: 19, on: "2027-01-15" },
-  end_date: "2027-01-15", total: "150000.00", currency: "EGP",
+  end_date: "2027-01-15", total: "150000.00", currency: "EGP", money: null,
 };
 
 async function open(page: Page, body: unknown = busy, person: SessionReply = sessionFor("manager"), path = "/contracts/") {

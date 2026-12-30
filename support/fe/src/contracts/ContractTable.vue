@@ -5,6 +5,7 @@ import { RouterLink } from "vue-router";
 import ClientInitials from "@/clients/ClientInitials.vue";
 import { t } from "@/i18n";
 
+import { INVOICE_CHIP, invoiceText, PAYMENT_CHIP, paymentText } from "./billing/money";
 import { dateText, moneyText, siteSummary, STATUS_CHIP, type ListRow, type Status } from "./contract";
 import CoverState from "./CoverState.vue";
 
@@ -20,20 +21,26 @@ withDefaults(defineProps<{
     <table class="w-full text-left text-text xl:table-fixed">
       <thead class="max-xl:sr-only">
         <tr class="border-b border-fv-line">
-          <th class="table-head w-[30%] pl-4">
+          <th class="table-head w-[24%] pl-4">
             {{ t("contractList.contract") }}
           </th>
-          <th class="table-head w-[19%]">
+          <th class="table-head w-[16%]">
             {{ t("contractList.products") }}
           </th>
-          <th class="table-head w-[21%]">
+          <th class="table-head w-[18%]">
             {{ t("contractList.cover") }}
           </th>
           <th class="table-head">
             {{ t("contractList.ends") }}
           </th>
-          <th class="table-head w-[18%]">
+          <th class="table-head w-[13%]">
             {{ t("contractList.total") }}
+          </th>
+          <th class="table-head w-[10%]">
+            {{ t("billing.invoice") }}
+          </th>
+          <th class="table-head w-[11%]">
+            {{ t("billing.payment") }}
           </th>
         </tr>
       </thead>
@@ -112,6 +119,30 @@ withDefaults(defineProps<{
               v-else
               class="text-ink-muted"
             >{{ t("contractList.notPriced") }}</span>
+          </td>
+          <td class="px-3 py-3 max-xl:mr-3 max-xl:inline-block max-xl:p-0 max-xl:py-1">
+            <template v-if="row.money">
+              <span class="text-sm text-ink-muted xl:hidden">{{ `${t("billing.invoice")}: ` }}</span>
+              <span :class="['pill', INVOICE_CHIP[row.money.invoice]]">{{ invoiceText(row.money.invoice) }}</span>
+            </template>
+            <span
+              v-else
+              class="text-ink-muted max-xl:hidden"
+            >—</span>
+          </td>
+          <td class="px-3 py-3 max-xl:inline-block max-xl:p-0 max-xl:py-1">
+            <template v-if="row.money">
+              <span class="text-sm text-ink-muted xl:hidden">{{ `${t("billing.payment")}: ` }}</span>
+              <span :class="['pill', PAYMENT_CHIP[row.money.payment]]">{{ paymentText(row.money.payment) }}</span>
+              <span
+                v-if="row.money.reversed"
+                class="block text-sm font-semibold text-danger"
+              >{{ t("billing.reversed") }}</span>
+            </template>
+            <span
+              v-else
+              class="text-ink-muted max-xl:hidden"
+            >—</span>
           </td>
         </tr>
       </tbody>

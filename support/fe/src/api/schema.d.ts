@@ -400,10 +400,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Requests */
+        /**
+         * List Requests
+         * @description `show=unpaid`: only the sent invoices that are not paid in full.
+         */
         get: operations["list_requests_api_billing_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/alerts/{alert_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Note Reversal
+         * @description A manager notes a reversed payment with a reason. The same note again answers as the first did.
+         */
+        post: operations["note_reversal_api_billing_alerts__alert_id__note_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -428,6 +451,26 @@ export interface paths {
          * @description The same id again answers as the first time did. Answers with what is left to ask for.
          */
         post: operations["ask_for_invoice_api_billing_contracts__agreement_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/payers/{client_id}/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Payer Unpaid
+         * @description What is unpaid on sent invoices billed to this client, such as a distributor (CLI-5).
+         */
+        get: operations["read_payer_unpaid_api_billing_payers__client_id__unpaid_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1808,6 +1851,26 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
+        /** AlertShown */
+        AlertShown: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /** Id */
+            id: string;
+            /** Reversed On */
+            reversed_on: string | null;
+            /** Version */
+            version: number;
+        };
+        /** Amount */
+        Amount: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+        };
         /** Answer */
         Answer: {
             /** Reason */
@@ -1860,27 +1923,37 @@ export interface components {
         AttentionItem: {
             /** Agreement Id */
             agreement_id: string | null;
+            /** Alert Id */
+            alert_id: string | null;
+            /** Amount */
+            amount: string | null;
             /** By */
             by: string | null;
             /** Client Id */
             client_id: string;
             /** Client Name */
             client_name: string;
+            /** Currency */
+            currency: string | null;
             /** Days */
             days: number | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "release_asked" | "import_asked" | "cloud_to_confirm" | "follow_up" | "ending" | "released_unpaid";
+            kind: "release_asked" | "import_asked" | "cloud_to_confirm" | "payment_reversed" | "follow_up" | "ending" | "refused" | "no_invoice" | "released_unpaid";
             /** Lines */
             lines: number;
+            /** Note */
+            note: string | null;
             /** Number */
             number: string | null;
             /** On */
             on: string | null;
             /** Sites */
             sites: string[];
+            /** Version */
+            version: number | null;
         };
         /** Behind */
         Behind: {
@@ -1888,6 +1961,37 @@ export interface components {
             rows: components["schemas"]["ListRow"][];
             /** Total */
             total: number;
+        };
+        /** Bill */
+        Bill: {
+            /** Alerts */
+            alerts: components["schemas"]["AlertShown"][];
+            /**
+             * Asked On
+             * Format: date
+             */
+            asked_on: string;
+            /** Billed To Name */
+            billed_to_name: string;
+            /** Currency */
+            currency: string;
+            money: components["schemas"]["Money"];
+            /** Number */
+            number: string | null;
+            /** Open */
+            open: string | null;
+            /** Paid */
+            paid: string | null;
+            /** Payments */
+            payments: components["schemas"]["PaymentShown"][];
+            /** Previous Numbers */
+            previous_numbers: string[];
+            /** Request Id */
+            request_id: string;
+            /** Total */
+            total: string | null;
+            /** Withheld */
+            withheld: string | null;
         };
         /** BillingDue */
         BillingDue: {
@@ -1927,16 +2031,36 @@ export interface components {
             client_id: string;
             /** Client Name */
             client_name: string;
+            /** Cover Started On */
+            cover_started_on: string | null;
             /** Currency */
             currency: string;
             /** Ended On */
             ended_on: string[];
+            /**
+             * Invoice
+             * @enum {string}
+             */
+            invoice: "none" | "draft" | "sent" | "void";
+            /** Invoice Number */
+            invoice_number: string | null;
             /** Number */
             number: string;
+            /** Open */
+            open: string | null;
+            /** Open Currency */
+            open_currency: string | null;
+            /**
+             * Payment
+             * @enum {string}
+             */
+            payment: "unpaid" | "part_paid" | "paid";
             /** Refused */
             refused: boolean;
             /** Request Id */
             request_id: string | null;
+            /** Reversed */
+            reversed: boolean;
             /** Total */
             total: string;
         };
@@ -2330,6 +2454,8 @@ export interface components {
             billed_to_id: string | null;
             /** Billed To Name */
             billed_to_name: string | null;
+            /** Bills */
+            bills: components["schemas"]["Bill"][];
             /** Client Id */
             client_id: string;
             /** Client Name */
@@ -2353,6 +2479,7 @@ export interface components {
             id: string;
             /** Lines */
             lines: components["schemas"]["ContractLine"][];
+            money: components["schemas"]["Money"] | null;
             /** Number */
             number: string;
             /** Owner Id */
@@ -2446,6 +2573,8 @@ export interface components {
              * Format: date
              */
             today: string;
+            /** Unpaid */
+            unpaid: components["schemas"]["Unpaid"][] | null;
         };
         /** Deal */
         Deal: {
@@ -3216,6 +3345,7 @@ export interface components {
             end_date: string | null;
             /** Id */
             id: string;
+            money: components["schemas"]["Money"] | null;
             /** Number */
             number: string;
             /** Products */
@@ -3281,6 +3411,21 @@ export interface components {
             lines: components["schemas"]["DecisionLine"][];
             /** Reason */
             reason: string;
+        };
+        /** Money */
+        Money: {
+            /**
+             * Invoice
+             * @enum {string}
+             */
+            invoice: "none" | "draft" | "sent" | "void";
+            /**
+             * Payment
+             * @enum {string}
+             */
+            payment: "unpaid" | "part_paid" | "paid";
+            /** Reversed */
+            reversed: boolean;
         };
         /** Move */
         Move: {
@@ -3692,6 +3837,18 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** NoteReversal */
+        NoteReversal: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
+        /** Noted */
+        Noted: {
+            /** Alert Id */
+            alert_id: string;
+        };
         /** Option */
         Option: {
             /** Added */
@@ -3735,6 +3892,25 @@ export interface components {
              * Format: date
              */
             start_date: string;
+        };
+        /** Owed */
+        Owed: {
+            /** Agreement Id */
+            agreement_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Number */
+            number: string;
+            /** Open */
+            open: string;
+            /** Request Id */
+            request_id: string;
         };
         /** OwnerChoice */
         OwnerChoice: {
@@ -3780,6 +3956,44 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PayerUnpaid */
+        PayerUnpaid: {
+            /** Known */
+            known: boolean;
+            /** Rows */
+            rows: components["schemas"]["Owed"][];
+            /** Totals */
+            totals: components["schemas"]["Amount"][];
+        };
+        /** PaymentShown */
+        PaymentShown: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Id */
+            id: string;
+            /**
+             * Paid By
+             * @enum {string}
+             */
+            paid_by: "bank_transfer" | "stripe_link" | "other";
+            /** Recorded By */
+            recorded_by: string;
+            /** Reversed */
+            reversed: boolean;
+            /** Reversed By */
+            reversed_by: string | null;
+            /** Reversed On */
+            reversed_on: string | null;
+            /** Withheld */
+            withheld: string;
         };
         /** Policy */
         Policy: {
@@ -4618,6 +4832,13 @@ export interface components {
             id: string;
             /** Offset Minutes */
             offset_minutes: number;
+        };
+        /** Unpaid */
+        Unpaid: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -5714,7 +5935,9 @@ export interface operations {
     };
     list_requests_api_billing_get: {
         parameters: {
-            query?: never;
+            query?: {
+                show?: "unpaid" | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5728,6 +5951,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    note_reversal_api_billing_alerts__alert_id__note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteReversal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Noted"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
                 };
             };
         };
@@ -5803,6 +6079,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    read_payer_unpaid_api_billing_payers__client_id__unpaid_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayerUnpaid"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -261,6 +261,7 @@ SIGNED_IN_ANSWERS = {
     "/api/manager-decisions": 403,
     "/api/billing": 200,
     "/api/billing/contracts/{agreement_id}": 200,
+    "/api/billing/payers/{client_id}/unpaid": 200,
     "/api/billing/requests/{request_id}": 404,  # no refused request here
     "/api/clients/{client_id}": 200,
     "/api/contracts/clients/{client_id}/cover": 200,

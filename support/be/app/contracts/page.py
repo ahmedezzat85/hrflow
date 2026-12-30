@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.contracts import grace, listing
+from app.contracts import grace, listing, payments
 from app.contracts.deals import UnknownAgreement
 from app.contracts.models import Agreement, AgreementLine, Event, SlaPolicy
 from app.contracts.numbering import CAIRO
@@ -69,6 +69,8 @@ class Page:
     closed_on: dt.date | None
     lines: list[PageLine]
     history: list[Past]  # newest first
+    money: payments.Money | None  # None: nothing is known of an invoice (BIL-3b)
+    bills: list[payments.Bill]  # the open requests, the oldest first
 
 
 def _kind(event: Event) -> str:
@@ -83,6 +85,8 @@ def _past(event: Event, names: dict[str, str]) -> Past:
     on, kind = event.at.astimezone(CAIRO).date(), _kind(event)
     if event.kind == "billing_refused":  # a person of HRFlow, as its message names them
         return Past(on, kind, event.detail.get("by"), event.detail.get("reason"))
+    if event.kind == "payment_reversal_noted":
+        return Past(on, kind, names.get(event.actor_id or ""), event.manager_reason)
     again = kind == "billing_asked_again"
     return Past(on, kind, names.get(event.actor_id or ""), event.detail.get("note") if again else None,
                 event.detail.get("billed_to_name") if again and event.detail.get("other_payer") else None)
@@ -146,7 +150,9 @@ def contract_page(db: Session, agreement_id: str) -> Page:
         SlaPolicy.id == agreement.sla_policy_id if agreement.sla_policy_id else SlaPolicy.is_default))
     names = clients.client_names(db, [agreement.client_id, agreement.billed_to_id])
     people = names_of(db, [agreement.owner_id, agreement.closed_by])
+    money, bills = payments.of_contract(db, agreement.id)
     return Page(
+        money=money, bills=bills,
         id=agreement.id, number=agreement.number, version=agreement.version,
         status=listing.shown_status(agreement, stands),
         client_id=agreement.client_id, client_name=names[agreement.client_id],

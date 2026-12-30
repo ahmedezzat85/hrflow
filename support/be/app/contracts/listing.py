@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.contracts import cover
+from app.contracts import cover, payments
 from app.contracts.models import Agreement, AgreementLine, Entitlement
 from app.contracts.numbering import CAIRO
 
@@ -46,6 +46,7 @@ class Row:
     end_date: dt.date | None
     total: Decimal | None
     currency: str
+    money: payments.Money | None  # None: nothing is known of an invoice (BIL-3b)
 
 
 @dataclass(frozen=True)
@@ -216,6 +217,7 @@ def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]
     # A site joined into another goes by the name of the one it counts at now.
     counting = clients.cover_lines(db, places)
     site_names = clients.site_names(db, {one.counts_at for one in counting.values()})
+    money = payments.of_contracts(db, [a.id for a in shown])
 
     rows = []
     for agreement in shown:
@@ -227,7 +229,7 @@ def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]
             agreement.id, agreement.number, judged_all.status[agreement.id], agreement.client_id,
             names[agreement.client_id], tuple(sorted({site_names[counting[line.client_product_id].counts_at] for line in lines[agreement.id]})),
             tuple(sorted({place.product_name for place in own})), stands, last_day(agreement, lines[agreement.id]),
-            agreement.total, agreement.currency))
+            agreement.total, agreement.currency, money.get(agreement.id)))
     return rows
 
 

@@ -15,7 +15,9 @@ const row = (n: number, more: object = {}) => ({
   agreement_id: `00000000-0000-4000-8000-00000000030${n}`, number: `AGR-2026-030${n}`, client_id: `client-${n}`,
   client_name: `Example Hospital ${n}`, billed_to_id: `client-${n}`, billed_to_name: `Example Hospital ${n}`,
   currency: "EGP", total: "54000.00", request_id: null as string | null, asked_on: null as string | null,
-  ended_on: [] as string[], refused: false, ...more,
+  ended_on: [] as string[], refused: false, invoice: "none", invoice_number: null as string | null, payment: "unpaid",
+  open: null as string | null, open_currency: null as string | null, reversed: false,
+  cover_started_on: null as string | null, ...more,
 });
 const ROWS = [row(1, { billed_to_id: "client-9", billed_to_name: "Example Medical Supplies" }),
   row(2, { request_id: "request-2", asked_on: "2026-01-05", currency: "USD", total: "900.50" })];
@@ -52,11 +54,11 @@ const dialog = (page: Page) => page.locator("dialog[open]");
 const rows = (page: Page) => page.getByRole("table", { name: "Billing requests" }).locator("tbody tr");
 const ask = (page: Page) => page.getByRole("button", { name: /^Ask for invoice/ });
 
-test("the page: what to ask, what waits, and no payment columns yet", async ({ page }) => {
+test("the page: what to ask, what waits, and nothing known shown as a dash", async ({ page }) => {
   await api(page);
   await page.goto("/contracts/billing");
   await expect(rows(page)).toHaveCount(2);
-  await expect(page.getByRole("columnheader")).toHaveText(["Client", "Billed to", "Asked for", "Invoice", "Actions"]);
+  await expect(page.getByRole("columnheader")).toHaveText(["Client", "Billed to", "Asked for", "Invoice", "Payment", "Open", "Actions"]);
   await expect(rows(page).nth(0)).toContainText("Example Medical Supplies");
   await expect(rows(page).nth(0)).toContainText("EGP 54,000");
   await expect(rows(page).nth(0)).toContainText("None");
@@ -65,7 +67,8 @@ test("the page: what to ask, what waits, and no payment columns yet", async ({ p
   await expect(rows(page).nth(1)).toContainText("USD 900.50");
   await expect(rows(page).nth(1)).toContainText("Waiting for Finance since 5 Jan 2026");
   await expect(rows(page).nth(1).getByRole("link", { name: /^Open/ })).toHaveAttribute("href", /contracts\/0+-0000-4000-8000-000000000302$/);
-  await expect(page.getByText("Payment", { exact: true })).toHaveCount(0);
+  await expect(rows(page).nth(1)).toContainText("Unpaid");
+  await expect(rows(page).nth(1)).not.toContainText("USD 0");
 });
 
 test("ask from the list: the lines, the total, one request", async ({ page }) => {
