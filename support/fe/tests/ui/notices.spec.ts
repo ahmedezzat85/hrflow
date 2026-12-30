@@ -107,3 +107,13 @@ for (const theme of THEMES) {
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notices-${theme}.png` });
   });
 }
+
+test("on a phone nothing is wider than the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await answer(page);
+  await page.goto("/desk/notifications");
+  await expect(count(page)).toHaveText("3");
+  await expect(notices(page).getByRole("link", { name: "SUP-2026-0046" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notices-phone.png` });
+});
