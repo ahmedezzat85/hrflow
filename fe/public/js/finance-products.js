@@ -187,7 +187,7 @@ window.toggleFinanceProductActive = toggleFinanceProductActive;
 // ------------------------------------------------------------------
 function _tagOptions(list, label, selectedId, placeholder) {
   const esc = FinanceUI.esc;
-  return `<option value="">${placeholder}</option>` + list.map((x) => `<option value="${x.id}"${x.id === selectedId ? " selected" : ""}>${esc(label(x))}</option>`).join("");
+  return `<option value="">${esc(placeholder)}</option>` + list.map((x) => `<option value="${x.id}"${x.id === selectedId ? " selected" : ""}>${esc(label(x))}</option>`).join("");
 }
 
 async function openTagInvoicesModal() {
