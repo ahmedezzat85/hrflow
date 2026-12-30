@@ -1,0 +1,187 @@
+"""The list of tickets (TKT-3): the five tabs with their counts, the search, the priority filter and the order.
+
+- **One statement for the counts and one for the page**, however many tickets there are; the names are then read for
+  the page only. Search and priority count in the tabs too, so each tab holds as many rows as it says.
+- **Order** (M9, decision 1): critical, high, normal, then the one open or waiting longest. Done: the newest first.
+- **The cover shown is the kept answer** of the ticket, from its history, as on the ticket page.
+- **Words** are found in the title and the description, compared cleaned as names are (platform_kit.names). The typed
+  text is never logged.
+"""
+import datetime as dt
+import re
+import unicodedata
+from dataclasses import dataclass
+
+from sqlalchemy import ColumnElement, and_, case, exists, false, func, literal_column, or_, select, true
+from sqlalchemy.orm import Session
+
+from platform_kit.names import clean_name
+
+from app.clients import api as clients
+from app.desk.models_tickets import (CLOSED, CRITICAL, HIGH, NEW, NORMAL_PRIORITY, OPEN, RESOLVED, WAITING, Ticket,
+                                     TicketEvent)
+from app.desk.tickets import COVER_CHECKED, UNKNOWN_PRODUCT
+from app.service.api import names_of
+
+MINE, UNASSIGNED, WAITING_TAB, ALL_OPEN, DONE = "mine", "unassigned", "waiting", "open", "done"
+TABS = (MINE, UNASSIGNED, WAITING_TAB, ALL_OPEN, DONE)
+PAGE_SIZE = 50
+LONGEST_SEARCH = 200
+MOST_WORDS = 10
+# "2026-0041", "SUP-2026-0041": a ticket number, not looked for among phone numbers.
+NUMBER = re.compile(r"(sup-)?\d{4}-\d+|sup-[\d-]*")
+BETWEEN_WORDS = re.compile(r"[\s\-\u2010-\u2015]+")
+
+# What clean_name does to letters, for a text that is only stored as typed: the same letters count as one, and the
+# vowel marks, the tatweel and invisible direction marks are dropped.
+_SAME_FROM, _SAME_TO = "أإآٱىیة", "ااااييه"
+
+
+def _span(first: int, last: int) -> str:
+    return "".join(map(chr, range(first, last + 1)))
+
+
+_DROPPED = "".join((_span(0x0610, 0x061A), _span(0x064B, 0x065F), _span(0x06D6, 0x06DC), _span(0x06DF, 0x06E4),
+                    _span(0x06E7, 0x06E8), _span(0x06EA, 0x06ED), _span(0x200B, 0x200F), _span(0x202A, 0x202E),
+                    _span(0x2066, 0x2069), "\u0640\u0670\u00ad\u061c\ufeff"))
+
+
+@dataclass(frozen=True)
+class Row:
+    id: str
+    number: str
+    title: str
+    client_name: str | None
+    site_name: str | None
+    product_name: str | None
+    status: str
+    wait_reason: str | None
+    priority: str
+    owned: bool
+    owner_name: str | None
+    cover: str
+    may_start: bool
+    since: dt.datetime
+
+
+@dataclass(frozen=True)
+class Queue:
+    rows: list[Row]
+    counts: dict[str, int]
+    total: int  # in the chosen tab
+    page: int
+
+
+def _plain(column) -> ColumnElement:
+    composed = func.normalize(func.coalesce(column, ""), literal_column("NFKC"))
+    return func.translate(func.lower(composed), _SAME_FROM + _DROPPED, _SAME_TO)
+
+
+def _in_the_text(words: list[str]) -> ColumnElement[bool]:
+    """Every word, in the title or the description. Cleaning the stored text letter by letter is slow, so Latin words
+    are looked for in the text as typed, and other words in the text cleaned once for all of them (OFFSET 0 keeps the
+    database from cleaning it again for each word)."""
+    stored = Ticket.title.concat(" ").concat(func.coalesce(Ticket.description, ""))
+    if all(word.isascii() for word in words):
+        return and_(*(func.lower(stored).contains(word, autoescape=True) for word in words))
+    cleaned = select(_plain(stored).label("body")).correlate(Ticket).offset(0).subquery()
+    return exists(select(literal_column("1")).select_from(cleaned)
+                  .where(*(cleaned.c.body.contains(word, autoescape=True) for word in words)))
+
+
+def _latin_digits(text: str) -> str:
+    return "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
+
+
+def _found(db: Session, typed: str) -> ColumnElement[bool]:
+    """Number, client, site, or every typed word in the title or the description."""
+    typed = typed.replace("\0", " ").strip()
+    if not typed:
+        return true()
+    cleaned = _latin_digits(clean_name(typed))
+    words = list(dict.fromkeys(filter(None, BETWEEN_WORDS.split(cleaned))))[:MOST_WORDS]
+    if not words:
+        return false()
+    ways = [func.lower(Ticket.number).contains(cleaned, autoescape=True), _in_the_text(words)]
+    if not NUMBER.fullmatch(cleaned):
+        ways.append(Ticket.client_id.in_(clients.ids_matching(db, typed)))
+        ways.append(Ticket.site_id.in_(clients.site_ids_matching(db, words)))
+    return or_(*ways)
+
+
+def _in_tab(person_id: str) -> dict[str, ColumnElement[bool]]:
+    not_done = Ticket.status.in_((NEW, OPEN, WAITING))
+    return {MINE: and_(not_done, Ticket.owner_id == person_id), UNASSIGNED: and_(not_done, Ticket.owner_id.is_(None)),
+            WAITING_TAB: Ticket.status == WAITING, ALL_OPEN: not_done, DONE: Ticket.status.in_((RESOLVED, CLOSED))}
+
+
+def _cover() -> ColumnElement[str]:
+    kept = (select(TicketEvent.detail["result"].astext)
+            .where(TicketEvent.ticket_id == Ticket.id, TicketEvent.kind == COVER_CHECKED,
+                   TicketEvent.detail["decision_id"].astext == Ticket.coverage_decision_id)
+            .order_by(TicketEvent.at.desc()).limit(1).scalar_subquery())
+    return func.coalesce(kept, UNKNOWN_PRODUCT.result)
+
+
+def _ranked(column, values) -> ColumnElement[int]:
+    return case({value: rank for rank, value in enumerate(values)}, value=column, else_=len(values))
+
+
+def _order(db: Session, sort: str | None, descending: bool, tab: str, where, cover, waits) -> list:
+    """Without a `sort`, the order of the tab. With one, that column, then the order of an open tab."""
+    priority = _ranked(Ticket.priority, (CRITICAL, HIGH, NORMAL_PRIORITY))
+    longest = Ticket.status_since.asc()
+    number = [func.length(Ticket.number), Ticket.number]  # the counter may outgrow its four digits
+    if sort is None:
+        return [Ticket.status_since.desc(), *number] if tab == DONE else [priority, longest, *number]
+    if sort == "age":  # ascending age: the youngest first
+        return [Ticket.status_since.asc() if descending else Ticket.status_since.desc(), *number]
+    if sort == "owner":
+        ids = db.scalars(select(Ticket.owner_id).where(*where, Ticket.owner_id.is_not(None)).distinct()).all()
+        names = names_of(db, ids)
+        by_name = sorted(ids, key=lambda i: (names.get(i, "").casefold(), i))
+        keys = [_ranked(Ticket.owner_id, by_name) if by_name else Ticket.owner_id]  # nobody last
+    else:
+        keys = {"number": number, "title": [func.lower(Ticket.title)],
+                "status": [_ranked(Ticket.status, (NEW, OPEN, WAITING, RESOLVED, CLOSED))], "priority": [priority],
+                "cover": [_ranked(cover, ("covered", "to_confirm", "not_covered"))], "start": [waits]}[sort]
+    if descending:
+        keys = [key.desc() for key in keys]
+    return [*keys, priority, longest, *number]
+
+
+def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority: str | None = None,
+               sort: str | None = None, descending: bool = False, page: int = 1) -> Queue:
+    where = [_found(db, typed)]
+    if priority:
+        where.append(Ticket.priority == priority)
+    tabs = _in_tab(person_id)
+    counted = db.execute(select(*(func.count().filter(tabs[name]).label(name) for name in TABS))
+                         .select_from(Ticket).where(*where)).one()
+    counts = {name: getattr(counted, name) for name in TABS}
+    total = counts[tab]
+    page = min(max(page, 1), max(1, -(-total // PAGE_SIZE)))  # the last page when the list got shorter
+
+    cover = _cover()
+    # "May work start?" by proposal A: not covered waits for a price, unless it is critical.
+    waits = case((and_(cover == "not_covered", Ticket.priority != CRITICAL), 1), else_=0)
+    in_tab = [*where, tabs[tab]]
+    found = db.execute(
+        select(Ticket.id, Ticket.number, Ticket.title, Ticket.client_id, Ticket.site_id, Ticket.client_product_id,
+               Ticket.status, Ticket.wait_reason, Ticket.priority, Ticket.owner_id, Ticket.status_since,
+               cover.label("cover"), waits.label("waits"))
+        .where(*in_tab)
+        .order_by(*_order(db, sort, descending, tab, in_tab, cover, waits))
+        .limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
+
+    client_names = clients.client_names(db, [t.client_id for t in found])
+    site_names = clients.site_names(db, [t.site_id for t in found if t.site_id])
+    lines = clients.places(db, [t.client_product_id for t in found if t.client_product_id])
+    owners = names_of(db, [t.owner_id for t in found])
+    rows = [Row(id=t.id, number=t.number, title=t.title, client_name=client_names.get(t.client_id),
+                site_name=site_names.get(t.site_id),
+                product_name=lines[t.client_product_id].product_name if t.client_product_id else None,
+                status=t.status, wait_reason=t.wait_reason, priority=t.priority, owned=t.owner_id is not None,
+                owner_name=owners.get(t.owner_id), cover=t.cover, may_start=not t.waits, since=t.status_since)
+            for t in found]
+    return Queue(rows, counts, total, page)
