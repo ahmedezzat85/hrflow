@@ -110,12 +110,12 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M7 | CLD-5 Alerts | S | - | Planned | | |
 | M7 | CLD-6 Move HRFlow | L | - | Planned | | |
 | M7 | CLD-7 Contracts go-live | M | - | Planned | | |
-| M8 | SYS-1a Base for M8 | S | - | Merged | [#431](https://github.com/ahmedezzat85/hrflow/pull/431) | Migration 0011; audit rules, add-only history for the runtime login, version sorting, joined and moved sites |
-| M8 | SYS-1 Product versions | S | 3 | Merged | [#433](https://github.com/ahmedezzat85/hrflow/pull/433) | API tests for numbers, current release, states, permissions; browser tests of the panel |
-| M8 | SYS-2a Systems at a site | M | 3 | Merged | [#440](https://github.com/ahmedezzat85/hrflow/pull/440) | 16 API tests; browser tests of the site panel, adding, editing, permissions, phone |
-| M8 | SYS-3 Version history | M | 3 | Merged | [#442](https://github.com/ahmedezzat85/hrflow/pull/442) | API tests for upgrades, corrections, past records, two writers, add-only; browser tests of the history and the record form |
+| M8 | SYS-1a Base for M8 | S | - | Accepted | [#431](https://github.com/ahmedezzat85/hrflow/pull/431) | Migration 0011; audit rules, add-only history for the runtime login, version sorting, joined and moved sites |
+| M8 | SYS-1 Product versions | S | 3 | Accepted | [#433](https://github.com/ahmedezzat85/hrflow/pull/433) | API tests for numbers, current release, states, permissions; browser tests of the panel |
+| M8 | SYS-2a Systems at a site | M | 3 | Accepted | [#440](https://github.com/ahmedezzat85/hrflow/pull/440) | 16 API tests; browser tests of the site panel, adding, editing, permissions, phone |
+| M8 | SYS-3 Version history | M | 3 | Accepted | [#442](https://github.com/ahmedezzat85/hrflow/pull/442) | API tests for upgrades, corrections, past records, two writers, add-only; browser tests of the history and the record form |
 | M8 | SYS-4 Connection details | - | - | Removed (D-092) | | |
-| M8 | SYS-2b The list of sites, with SYS-5a Version report (one story) | M | 3 | Merged | [#446](https://github.com/ahmedezzat85/hrflow/pull/446) | API tests (300 sites under 2 s, fixed queries, Arabic names, permissions); browser tests of the list and its filters |
+| M8 | SYS-2b The list of sites, with SYS-5a Version report (one story) | M | 3 | Accepted | [#446](https://github.com/ahmedezzat85/hrflow/pull/446) | API tests (300 sites under 2 s, fixed queries, Arabic names, permissions); browser tests of the list and its filters |
 | M8 | SYS-5 Import | M | 3 | Planned: later, before go-live (D-092) | | |
 | M8 | SYS-6 Site follow-ups | M | 3 | Planned: later (D-092) | | |
 | M9 | TKT-1 Open a ticket | M | 4 | Planned | | |
@@ -149,6 +149,8 @@ M2 demo (plan section 7) ran on the test stack at 276d8be on 2026-12-27: all six
 
 M3 demo (plan section 8): the owner ran it on the test stack and accepted M3 on 2026-12-29.
 
+M8 demo (M8 story plans, section 7): rehearsed on the test stack and accepted by the owner on 2026-12-30. The import (SYS-5) and site follow-ups (SYS-6) are not part of it.
+
 ## Checkpoints
 
 What each one shows is in the [implementation plan](implementation-plan.md), section 2a. States: Planned, Ready for you, Good, Fixes needed.
@@ -165,7 +167,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 6.1 | Ready for you | 2026-12-30 | Not waited for, on your instruction of 2026-12-29 |
 | M6 demo | Ready for you | 2026-12-30 | |
 | 8.1 | Good | 2026-12-30 | Accepted: "8.1 is good" (told to the coordinating session) |
-| M8 demo | Ready for you | 2026-12-30 | |
+| M8 demo | Good | 2026-12-30 | "Accepted" |
 | 9.1 | Planned | | |
 | 9.2 | Planned | | |
 | M9 demo | Planned | | |
