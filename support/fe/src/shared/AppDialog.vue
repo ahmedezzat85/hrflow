@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 import AppIcon from "./AppIcon.vue";
 
 // `locked`: something is being saved. The person cannot close the window until the answer is shown in it.
-const props = defineProps<{ title: string; text: string; locked?: boolean;
+const props = defineProps<{ title: string; text: string; locked?: boolean; wide?: boolean;
   icon: "search" | "edit" | "warning" | "clients" | "box" | "distributors" | "move" | "lock" }>();
 const emit = defineEmits<{ closed: [] }>();
 
@@ -56,7 +56,8 @@ defineExpose({ open, close });
     ref="dialog"
     :aria-labelledby="`${id}-title`"
     :aria-describedby="`${id}-text`"
-    class="dialog w-[40rem] max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+    :class="wide ? 'w-[54rem]' : 'w-[40rem]'"
+    class="dialog max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
     @close="onClose"
     @cancel="props.locked && $event.preventDefault()"
     @keydown.esc="props.locked && $event.preventDefault()"

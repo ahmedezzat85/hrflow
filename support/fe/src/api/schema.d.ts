@@ -1339,6 +1339,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/ticket-form/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Form
+         * @description The client's sites, products with their cover for that day and kind of work, and people.
+         */
+        get: operations["read_form_api_desk_ticket_form__client_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Ticket
+         * @description The same id again answers with the ticket already opened.
+         */
+        post: operations["open_ticket_api_desk_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Ticket */
+        get: operations["read_ticket_api_desk_tickets__ticket_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -2150,6 +2207,15 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["BoughtLine"][];
         };
+        /** Caller */
+        Caller: {
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** CancelContract */
         CancelContract: {
             /** Reason */
@@ -2320,7 +2386,7 @@ export interface components {
             /** City */
             city: string | null;
             /** Contacts */
-            contacts: components["schemas"]["Contact"][];
+            contacts: components["schemas"]["app__clients__reading__Contact"][];
             /** Id */
             id: string;
             /** Legal Name */
@@ -2410,27 +2476,6 @@ export interface components {
             at: string;
             /** By */
             by: string | null;
-        };
-        /** Contact */
-        Contact: {
-            /** Email */
-            email: string | null;
-            /** Id */
-            id: string;
-            /** Is Main */
-            is_main: boolean;
-            /** Job Title */
-            job_title: string | null;
-            /** Name */
-            name: string;
-            /** Phone */
-            phone: string | null;
-            /** Site */
-            site: string | null;
-            /** Site Id */
-            site_id: string | null;
-            /** Version */
-            version: number;
         };
         /**
          * ContactChange
@@ -3035,6 +3080,33 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FormLine */
+        FormLine: {
+            /** Bought */
+            bought: string;
+            cover: components["schemas"]["TicketCover"];
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Id */
+            site_id: string;
+        };
+        /**
+         * FormProduct
+         * @description A supported product the client does not have at every site: choosing it there adds it to the client.
+         */
+        FormProduct: {
+            cover: components["schemas"]["TicketCover"];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** FreeYear */
         FreeYear: {
             /**
@@ -3628,6 +3700,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Named */
+        Named: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * NewClient
          * @description What is typed so far; every field may be empty. As long as the columns of the client.
@@ -3960,6 +4039,60 @@ export interface components {
              * @default
              */
             release_id: string;
+        };
+        /** NewTicket */
+        NewTicket: {
+            /**
+             * Came By
+             * @enum {string}
+             */
+            came_by: "phone" | "email" | "chat" | "internal";
+            /** Client Id */
+            client_id: string;
+            /**
+             * Contact Id
+             * @default
+             */
+            contact_id: string;
+            /**
+             * Contact Name
+             * @default
+             */
+            contact_name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** First Contact At */
+            first_contact_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "critical" | "high" | "normal";
+            /**
+             * Product Id
+             * @default
+             */
+            product_id: string;
+            /**
+             * Site Id
+             * @default
+             */
+            site_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Work Kind
+             * @enum {string}
+             */
+            work_kind: "problem" | "request" | "upgrade" | "installation";
         };
         /** NotRenewing */
         NotRenewing: {
@@ -4985,6 +5118,93 @@ export interface components {
              */
             start_date: string;
         };
+        /** TicketCover */
+        TicketCover: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Covered Until */
+            covered_until: string | null;
+            /** Ended On */
+            ended_on: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Reason Code */
+            reason_code: string;
+            /** Refused On */
+            refused_on: string | null;
+            /** Result */
+            result: string;
+            /** Starts On */
+            starts_on: string | null;
+        };
+        /** TicketForm */
+        TicketForm: {
+            client: components["schemas"]["Named"];
+            /** Contacts */
+            contacts: components["schemas"]["Caller"][];
+            /** Lines */
+            lines: components["schemas"]["FormLine"][];
+            /** May Add */
+            may_add: boolean;
+            /** Products */
+            products: components["schemas"]["FormProduct"][];
+            /** Sites */
+            sites: components["schemas"]["Named"][];
+        };
+        /** TicketPage */
+        TicketPage: {
+            /** Bought */
+            bought: string | null;
+            /**
+             * Came By
+             * @enum {string}
+             */
+            came_by: "phone" | "email" | "chat" | "internal";
+            client: components["schemas"]["Named"] | null;
+            contact: components["schemas"]["app__desk__ticket_routes__Contact"] | null;
+            cover: components["schemas"]["TicketCover"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Description */
+            description: string | null;
+            /** Distributor Name */
+            distributor_name: string | null;
+            /**
+             * First Contact At
+             * Format: date-time
+             */
+            first_contact_at: string;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "critical" | "high" | "normal";
+            /** Product Name */
+            product_name: string | null;
+            site: components["schemas"]["Named"] | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Work Kind
+             * @enum {string}
+             */
+            work_kind: "problem" | "request" | "upgrade" | "installation";
+        };
         /** TimeZone */
         TimeZone: {
             /** Id */
@@ -5124,6 +5344,27 @@ export interface components {
             /** Requests */
             requests: components["schemas"]["Waiting"][];
         };
+        /** Contact */
+        app__clients__reading__Contact: {
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: string;
+            /** Is Main */
+            is_main: boolean;
+            /** Job Title */
+            job_title: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Site */
+            site: string | null;
+            /** Site Id */
+            site_id: string | null;
+            /** Version */
+            version: number;
+        };
         /** Seen */
         app__contracts__move_routes__Seen: {
             /** Id */
@@ -5139,6 +5380,15 @@ export interface components {
             reason: string;
             /** Version */
             version: number;
+        };
+        /** Contact */
+        app__desk__ticket_routes__Contact: {
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
         };
     };
     responses: never;
@@ -5180,7 +5430,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5233,7 +5483,7 @@ export interface operations {
                     "application/json": components["schemas"]["CoveredProducts"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5361,7 +5611,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5405,7 +5655,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5449,7 +5699,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5493,7 +5743,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5568,7 +5818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5714,7 +5964,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5758,7 +6008,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5794,7 +6044,7 @@ export interface operations {
                     "application/json": components["schemas"]["LineSuggestion"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5838,7 +6088,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5944,7 +6194,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5988,7 +6238,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6032,7 +6282,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6107,7 +6357,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6182,7 +6432,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6257,7 +6507,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6301,7 +6551,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6407,7 +6657,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7262,7 +7512,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7306,7 +7556,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7350,7 +7600,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7394,7 +7644,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7438,7 +7688,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7480,7 +7730,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7608,7 +7858,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7641,7 +7891,7 @@ export interface operations {
                     "application/json": components["schemas"]["MovePreview"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8137,6 +8387,104 @@ export interface operations {
             };
         };
     };
+    read_form_api_desk_ticket_form__client_id__get: {
+        parameters: {
+            query?: {
+                work_kind?: "problem" | "request" | "upgrade" | "installation";
+                first_contact_at?: string | null;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketForm"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_ticket_api_desk_tickets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTicket"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ticket_api_desk_tickets__ticket_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_distributors_api_distributors_get: {
         parameters: {
             query?: never;
@@ -8290,7 +8638,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8498,7 +8846,7 @@ export interface operations {
                     "application/json": components["schemas"]["RenewalTaken"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8531,7 +8879,7 @@ export interface operations {
                     "application/json": components["schemas"]["TakenOff"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8571,7 +8919,7 @@ export interface operations {
                     "application/json": components["schemas"]["RenewalTaken"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8635,7 +8983,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8679,7 +9027,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8801,7 +9149,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8843,7 +9191,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8885,7 +9233,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8929,7 +9277,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8973,7 +9321,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9017,7 +9365,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;

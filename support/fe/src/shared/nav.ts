@@ -127,6 +127,8 @@ export const PAGES: Record<AppId, (MenuItem & { menu?: string })[]> = {
       rule: has("contracts.agreement.read"), menu: "contracts-list" },
   ],
   desk: [
+    { name: "desk-ticket", path: "tickets/:id", labelKey: "ticket.page", icon: "tickets",
+      rule: has("desk.ticket.read"), menu: "desk-home" },
     { name: "desk-client", path: "clients/:id", labelKey: "client.title", icon: "clients",
       rule: has("contracts.client.read") },
   ],
