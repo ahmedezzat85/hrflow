@@ -338,8 +338,10 @@ class SubscriptionsService:
         )
 
     def get_attachment(self, attachment_id: int) -> FinanceAttachmentDB:
+        """A subscription charge's file only. The table also holds cheque, bill, invoice and statement documents, which
+        have their own routes and permissions; here they answer like an id that does not exist."""
         att = self.repo.get_attachment_by_id(attachment_id)
-        if not att:
+        if not att or att.subscription_charge_id is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Attachment with ID {attachment_id} not found",
