@@ -9867,13 +9867,13 @@ async getEntityActivity(entityType, entityId) {
   const KIND_COLUMNS = {
     bills: ["vendor_name", "bill_number", "issue_date", "due_date", "currency", "category", "total_amount", "description", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status"],
     cheques: ["account", "cheque_number", "payee", "amount", "currency", "issue_date", "purpose", "destination_account"],
-    invoices: ["customer_name", "invoice_number", "issue_date", "due_date", "currency", "description", "amount", "vat_rate", "expected_account", "revenue_channel"],
+    invoices: ["customer_name", "invoice_number", "issue_date", "due_date", "currency", "description", "amount", "vat_rate", "expected_account", "revenue_channel", "product", "paid_date", "paid_into_account", "payment_reference", "withheld_amount", "ledger_match"],
     transfers: ["from_account", "to_account", "date", "from_amount", "to_amount", "fx_rate", "fee", "exchange_reference"],
     bank_fees: ["account", "date", "amount", "currency", "description", "category", "reference"],
   };
   // Optional for one kind only: the same name is required elsewhere (currency on bills, cheques and invoices)
   const KIND_OPTIONAL = { bank_fees: ["currency", "description", "category", "reference"] };
-  const OPTIONAL_COLUMNS = ["source_file", "confidence", "review_flags", "notes", "vat_rate", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status", "purpose", "destination_account", "expected_account", "revenue_channel", "to_amount", "fx_rate", "fee", "exchange_reference"];
+  const OPTIONAL_COLUMNS = ["source_file", "confidence", "review_flags", "notes", "vat_rate", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status", "purpose", "destination_account", "expected_account", "revenue_channel", "product", "paid_into_account", "withheld_amount", "ledger_match", "to_amount", "fx_rate", "fee", "exchange_reference"];
   const IMPORT_PERMISSIONS = { bills: "finance.bill.write", cheques: "finance.account.write", invoices: "finance.invoice.write", transfers: "finance.account.write", bank_fees: "finance.account.write" };
   const LIMITS = {
     max_documents_per_run: 50,
@@ -10039,6 +10039,17 @@ async getEntityActivity(entityType, entityId) {
       if (kind === "invoices" && v.expected_account && !(FinanceMockState.accounts || []).some((a) => String(a.account_name || "").toLowerCase() === v.expected_account.toLowerCase() || String(a.id) === v.expected_account)) {
         findings.push(_finding("error", "expected_account_unknown", `Account '${v.expected_account}' does not exist (use its exact name or id)`));
       }
+      if (kind === "invoices") {
+        const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+        if (v.product && !(FinanceMockState.products || []).some((p) => same(p.code, v.product) || same(p.name, v.product))) findings.push(_finding("error", "product_unknown", `Product '${v.product}' does not exist (use its code or exact name)`));
+        if (v.paid_date || v.paid_into_account) {
+          const acct = (FinanceMockState.accounts || []).find((a) => same(a.account_name, v.paid_into_account) || String(a.id) === v.paid_into_account);
+          if (!v.paid_date || !v.paid_into_account) findings.push(_finding("error", "payment_incomplete", "paid_date and paid_into_account must both be filled, or every payment column left blank for a Draft"));
+          else if (!acct) findings.push(_finding("error", "paid_into_unknown", `Account '${v.paid_into_account}' was not found (use its exact name or id)`));
+          else if (v.currency && !same(v.currency, acct.currency)) findings.push(_finding("error", "currency_mismatch", `The invoice is in ${v.currency.toUpperCase()} but '${acct.account_name}' is in ${acct.currency}`));
+          else findings.push(_finding("warning", "will_post_ledger", `Will issue the invoice and record ${(Number(v.amount || 0) - Number(v.withheld_amount || 0)).toFixed(2)} ${acct.currency} into '${acct.account_name}' on ${v.paid_date}: posts one inflow to the ledger`));
+        }
+      }
       report.rows.push({
         row_number: i + 1, line: i + 2, row_ref: v.row_ref, source_file: v.source_file || null,
         status: _statusOf(findings), findings, created_id: null,
@@ -10108,7 +10119,9 @@ async getEntityActivity(entityType, entityId) {
               status: "draft", currency: v.currency || cust.default_currency || "USD", subtotal: amount, vat_rate: 0, tax_amount: 0, total: amount,
               amount_paid: 0, balance: amount, import_batch_id: batchId, has_scan: !!v.source_file, attachment_count: v.source_file ? 1 : 0,
               notes: `Imported (batch ${batchId}, row ${v.row_ref}).`, created_at: new Date().toISOString(),
-              lines: amount ? [{ id: id * 10, invoice_id: id, description: v.description || "Invoice total", quantity: 1, unit_price: amount, line_total: amount }] : [],
+              ...(v.paid_date && v.paid_into_account ? { status: "paid", amount_paid: amount, balance: 0 } : {}),
+              lines: amount ? [{ id: id * 10, invoice_id: id, description: v.description || "Invoice total", quantity: 1, unit_price: amount, line_total: amount,
+                product_id: ((FinanceMockState.products || []).find((p) => [p.code, p.name].some((x) => String(x || "").toLowerCase() === String(v.product || "").toLowerCase())) || {}).id || null }] : [],
             });
             r.created_id = id;
           } else if (kind === "transfers") {

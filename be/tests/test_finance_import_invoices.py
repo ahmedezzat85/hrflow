@@ -241,3 +241,118 @@ def test_expected_account_and_channel_route_the_invoice_to_its_book(app_client, 
     bad = dict(row, row_ref="I-0002", invoice_number="RT-002", expected_account="No Such Account", revenue_channel="moon")
     codes = [f["code"] for f in post_import(app_client, admin_cookies, "invoices", manifest_csv("invoices", [bad]), build_zip({})).json()["rows"][0]["findings"]]
     assert "expected_account_unknown" in codes and "revenue_channel_invalid" in codes
+
+
+# ---------------- REV-S2: product and payment columns
+def _confirm(client, cookies, rows):
+    files = {"manifest": ("manifest.csv", manifest_csv("invoices", rows), "text/csv"),
+             "archive": ("package.zip", build_zip({}), "application/zip")}
+    resp = client.post("/api/finance/imports/invoices", files=files, data={"confirm_posting": "true"}, cookies=cookies)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def _account(name="Made-up USD", currency="USD", balance=0.0):
+    from db import get_db_context
+    from finance.models import FinanceBankAccountDB
+
+    with get_db_context() as db:
+        row = FinanceBankAccountDB(account_name=name, bank_name="Made-up Bank", account_number=name, currency=currency,
+                                   account_type="bank", opening_balance=balance, current_balance=balance, is_active=True)
+        db.add(row)
+        db.commit()
+        return row.id
+
+
+def _product(code="VPAX-T"):
+    from db import get_db_context
+    from finance.models import ProductDB
+
+    with get_db_context() as db:
+        row = ProductDB(name=f"Made-up {code}", code=code, product_type="support")
+        db.add(row)
+        db.commit()
+        return row.id
+
+
+def _paid(n, customer, **extra):
+    return _row(n, customer, source_file="", paid_date="2025-11-20", paid_into_account="Made-up USD", **extra)
+
+
+def test_a_paid_row_is_issued_paid_and_tagged(app_client, admin_cookies):
+    make_customer(app_client, admin_cookies, "Acme Clinics")
+    account, product = _account(), _product()
+    rows = [_paid(1, "Acme Clinics", product="vpax-t", payment_reference="CHQ-1")]
+
+    before = _counts()
+    dry = _run(app_client, admin_cookies, rows, {})
+    assert dry["rows_posting"] == 1 and _counts() == before
+
+    resp = post_import(app_client, admin_cookies, "invoices", manifest_csv("invoices", rows), build_zip({}), commit=True)
+    assert resp.status_code == 409 and _counts() == before  # posting needs the confirmation
+
+    report = _confirm(app_client, admin_cookies, rows)
+    inv = app_client.get(f"{BASE}/{report['rows'][0]['created_id']}", cookies=admin_cookies).json()
+    assert inv["status"] == "paid" and inv["amount_paid"] == 1200.0
+    assert inv["lines"][0]["product_id"] == product and inv["expected_bank_account_id"] == account
+    after = _counts()
+    assert after["finance_payments"] == before["finance_payments"] + 1
+    assert after["finance_ledger_transactions"] == before["finance_ledger_transactions"] + 1
+
+    again = _run(app_client, admin_cookies, rows, {})
+    assert again["rows_ok"] + again["rows_warning"] == 0  # the same file again creates nothing
+
+
+def test_money_already_recorded_is_linked_not_posted_twice(app_client, admin_cookies):
+    make_customer(app_client, admin_cookies, "Acme Clinics")
+    account = _account()
+    from db import get_db_context
+    from finance.models import RevenueSourceDB
+
+    with get_db_context() as db:
+        source = db.query(RevenueSourceDB.id).filter(RevenueSourceDB.code != "invoice", RevenueSourceDB.is_active == True).first()[0]  # noqa: E712
+    receipt = app_client.post("/api/finance/revenue-receipts", cookies=admin_cookies, json={
+        "account_id": account, "date": "2025-11-18", "amount": 1200.0, "description": "Made-up receipt",
+        "revenue_source_id": source})
+    assert receipt.status_code in (200, 201), receipt.text
+    tx_id = receipt.json()["id"]
+    before = _counts()
+
+    report = _run(app_client, admin_cookies, [_paid(1, "Acme Clinics")], {})
+    assert report["rows_duplicate"] == 1 and "money_already_recorded" in _codes(report["rows"][0])
+    wrong = _run(app_client, admin_cookies, [_paid(1, "Acme Clinics", ledger_match="999999")], {})
+    assert "ledger_match_not_found" in _codes(wrong["rows"][0])
+
+    rows = [_paid(1, "Acme Clinics", ledger_match=f"#{tx_id}")]
+    done = _confirm(app_client, admin_cookies, rows)
+    inv = app_client.get(f"{BASE}/{done['rows'][0]['created_id']}", cookies=admin_cookies).json()
+    assert inv["status"] == "paid"
+    after = _counts()
+    assert after["finance_ledger_transactions"] == before["finance_ledger_transactions"]
+    assert after["finance_payments"] == before["finance_payments"] + 1
+
+    from db import get_db_context
+    from finance.models import LedgerTransactionDB, PaymentDB
+
+    with get_db_context() as db:
+        tx = db.get(LedgerTransactionDB, tx_id)
+        assert tx.linked_invoice_id == inv["id"] and tx.source == "invoice_payment" and tx.date == "2025-11-18"
+        assert db.query(PaymentDB).filter(PaymentDB.ledger_transaction_id == tx_id).count() == 1
+
+
+def test_payment_columns_are_checked_before_anything_is_written(app_client, admin_cookies):
+    make_customer(app_client, admin_cookies, "Acme Clinics")
+    _account()
+    _account("Made-up EGP", "EGP")
+    before = _counts()
+    rows = [
+        _row(1, "Acme Clinics", source_file="", paid_date="2025-11-20"),
+        _paid(2, "Acme Clinics", product="NOPE"),
+        _row(3, "Acme Clinics", source_file="", paid_date="2025-11-20", paid_into_account="Made-up EGP"),
+        _paid(4, "Acme Clinics", withheld_amount="50"),
+    ]
+    report = _run(app_client, admin_cookies, rows, {})
+    codes = [_codes(r) for r in report["rows"]]
+    assert "payment_incomplete" in codes[0] and "product_unknown" in codes[1]
+    assert "currency_mismatch" in codes[2] and "withheld_exceeds_expected" in codes[3]
+    assert _counts() == before

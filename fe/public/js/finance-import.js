@@ -193,7 +193,7 @@ async function commitFinanceImport() {
     title: posting ? "Create records and post to the ledger" : "Create drafts",
     summary: `<strong>${FinanceUI.esc(FINANCE_IMPORT_LABELS[r.kind] || r.kind)}</strong> · ${n} document${n === 1 ? "" : "s"}`,
     consequence: posting
-      ? `${posting} of ${n} row${n === 1 ? "" : "s"} will post to the ledger and change account balances (paid bills, transfers and bank fees). The other rows are created as Drafts. Rows with errors or duplicates are skipped. Confirm only if the cashbooks do not already hold these movements.`
+      ? `${posting} of ${n} row${n === 1 ? "" : "s"} will post to the ledger and change account balances (paid bills and invoices, transfers and bank fees). The other rows are created as Drafts. Rows with errors or duplicates are skipped. Confirm only if the cashbooks do not already hold these movements.`
       : `${n} Draft${n === 1 ? "" : "s"} will be created with their documents attached. Rows with errors or duplicates are skipped. Nothing is approved, paid or posted to the ledger.`,
     actionLabel: posting ? "Create and post" : "Create drafts",
     actionClass: "btn btn-fill",
@@ -254,7 +254,7 @@ function renderFinanceImportReport() {
         .map((f) => `<div class="fv-import-msg fv-import-msg--${esc(f.level)}"><span class="fv-import-msg__code">${esc(f.code)}</span> ${esc(f.message)}</div>`)
         .join("");
       const created = row.created_id && drawerType
-        ? `<button type="button" class="btn btn-outline btn-import-open" onclick="FinanceDrawer.open('${drawerType}', ${Number(row.created_id)}, this)">Open draft</button>`
+        ? `<button type="button" class="btn btn-outline btn-import-open" onclick="FinanceDrawer.open('${drawerType}', ${Number(row.created_id)}, this)">${(row.findings || []).some((f) => f.code === "will_post_ledger") ? "Open record" : "Open draft"}</button>`
         : "";
       return `<tr data-row-ref="${esc(row.row_ref)}" data-status="${esc(row.status)}">
         <td data-label="Line">${esc(row.line)}</td>
