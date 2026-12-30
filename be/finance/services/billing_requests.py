@@ -125,6 +125,9 @@ def refuse(db: Session, request_row_id: int, *, reason: str, actor: str) -> dict
     """Finance refuses a request that has no issued invoice (BIL-2a): its draft is voided, the request is closed and
     Contracts is told who refused and why. Commits.
 
+    Also a link that waits to be confirmed (BIL-3d), and a confirmed one whose invoice has since been voided: the
+    request lets go of it, so that Contracts can ask to link another. The invoice is not touched.
+
     Locks in the order of everything else that touches these rows: payer, invoice, billing request."""
     row = db.get(BillingRequestDB, request_row_id)
     if row is None:
@@ -140,12 +143,14 @@ def refuse(db: Session, request_row_id: int, *, reason: str, actor: str) -> dict
 
     if row.state == "refused":
         raise refused("already_refused", "This request has already been refused.")
-    if row.state not in ("waiting_payer", "drafted"):
+    if row.state not in ("waiting_payer", "waiting_link", "drafted"):
         raise refused("not_refusable", "This request cannot be refused here.")
     if row.invoice_id != invoice_id:
         raise refused("request_changed", "This request changed. Open it again.")
-    if invoice is not None and (invoice.sent_at is not None
-                                or invoice.status not in (inv_status.DRAFT, inv_status.VOID)):
+    linked = row.kind == "existing_invoice" and invoice is not None  # BIL-3d: it was not made for this request
+    unlinking = linked and invoice.status == inv_status.VOID
+    if invoice is not None and not unlinking and (invoice.sent_at is not None
+                                                  or invoice.status not in (inv_status.DRAFT, inv_status.VOID)):
         raise refused("invoice_issued", "An issued invoice cannot be refused. Void it instead.")
 
     now = datetime.utcnow()
@@ -156,7 +161,8 @@ def refuse(db: Session, request_row_id: int, *, reason: str, actor: str) -> dict
     row.closed_by_name, row.closed_at, row.closed_reason = _name(db, actor)[:255], now, reason
     db.add(AuditLogDB(
         timestamp=now.strftime("%Y-%m-%d %H:%M:%S"), actor_email=actor,
-        action="invoice.refused" if invoice is not None else "billing_request.refused",
+        action=("invoice.unlinked" if unlinking else
+                "invoice.refused" if invoice is not None else "billing_request.refused"),
         target_type="invoice" if invoice is not None else "billing_request",
         target_id=str(invoice.id if invoice is not None else row.id),
         details=f"billing request #{row.id}; reason: {reason}",

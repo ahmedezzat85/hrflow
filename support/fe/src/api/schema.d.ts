@@ -457,6 +457,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/contracts/{agreement_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask To Link
+         * @description Asks Finance to link lines of the contract to invoices it has. The same ids again answer as the first time.
+         */
+        post: operations["ask_to_link_api_billing_contracts__agreement_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/payers/{client_id}/unpaid": {
         parameters: {
             query?: never;
@@ -1915,6 +1935,13 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** AskLink */
+        AskLink: {
+            /** Requests */
+            requests: components["schemas"]["LinkOne"][];
+            /** Version */
+            version: number;
+        };
         /** AskRelease */
         AskRelease: {
             /** Reason */
@@ -1995,6 +2022,8 @@ export interface components {
             billed_to_name: string;
             /** Currency */
             currency: string;
+            /** Link Number */
+            link_number: string | null;
             money: components["schemas"]["Money"];
             /** Number */
             number: string | null;
@@ -2034,6 +2063,8 @@ export interface components {
         BillingList: {
             /** Rows */
             rows: components["schemas"]["BillingRow"][];
+            /** To Link */
+            to_link: components["schemas"]["ToLink"][];
             /** Total */
             total: number;
         };
@@ -2064,6 +2095,8 @@ export interface components {
             invoice: "none" | "draft" | "sent" | "void";
             /** Invoice Number */
             invoice_number: string | null;
+            /** Link Number */
+            link_number: string | null;
             /** Number */
             number: string;
             /** Open */
@@ -2082,7 +2115,7 @@ export interface components {
             /** Reversed */
             reversed: boolean;
             /** Total */
-            total: string;
+            total: string | null;
         };
         /** Booked */
         Booked: {
@@ -2480,6 +2513,8 @@ export interface components {
             client_id: string;
             /** Client Name */
             client_name: string;
+            /** Closed Alerts */
+            closed_alerts: components["schemas"]["AlertShown"][];
             /** Closed By Name */
             closed_by_name: string | null;
             /** Closed On */
@@ -3351,6 +3386,37 @@ export interface components {
             product_id: string;
             /** Site Id */
             site_id: string;
+        };
+        /** LinkOne */
+        LinkOne: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Line Ids */
+            line_ids: string[];
+        };
+        /** LinkRefusal */
+        LinkRefusal: {
+            /** By */
+            by: string | null;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Reason */
+            reason: string | null;
+            /** Request Id */
+            request_id: string;
+        };
+        /** Linked */
+        Linked: {
+            /** Asked */
+            asked: number;
         };
         /** ListRow */
         ListRow: {
@@ -4924,6 +4990,32 @@ export interface components {
             /** Offset Minutes */
             offset_minutes: number;
         };
+        /** ToLink */
+        ToLink: {
+            /** Agreement Id */
+            agreement_id: string;
+            /** Billed To Id */
+            billed_to_id: string;
+            /** Billed To Name */
+            billed_to_name: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Line Ids */
+            line_ids: string[];
+            /** Number */
+            number: string;
+            refusal: components["schemas"]["LinkRefusal"] | null;
+            /** Total */
+            total: string | null;
+            /** Version */
+            version: number;
+        };
         /** Unpaid */
         Unpaid: {
             /** Amount */
@@ -6152,6 +6244,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingDue"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealRefused"];
+                };
+            };
+        };
+    };
+    ask_to_link_api_billing_contracts__agreement_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Linked"];
                 };
             };
             /** @description Conflict */

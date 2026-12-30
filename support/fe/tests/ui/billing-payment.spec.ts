@@ -14,7 +14,7 @@ const sent: Schemas["Money"] = { invoice: "sent", payment: "part_paid", reversed
 const bill: Schemas["Bill"] = {
   request_id: "request-1", money: sent, billed_to_name: "Example Medical Supplies", asked_on: "2027-01-05",
   number: "INV-EXAMPLE-1", currency: "EGP", total: "60000.00", paid: "20000.00", withheld: "1000.00",
-  open: "39000.00", previous_numbers: ["INV-EXAMPLE-0"],
+  open: "39000.00", previous_numbers: ["INV-EXAMPLE-0"], link_number: null,
   payments: [
     { id: "1", date: "2027-02-01", amount: "20000.00", withheld: "1000.00", currency: "EGP", paid_by: "stripe_link",
       recorded_by: "Example Accountant", reversed: false, reversed_on: null, reversed_by: null },
@@ -29,14 +29,14 @@ const PAGE: Schemas["ContractPage"] = {
   owner_id: null, owner_name: null, follow_up_on: null, currency: "EGP", pricing: "total", total: "54000.00",
   start_date: "2027-01-01", end_date: "2027-12-31", cover: { state: "waiting", note: "waits_release", on: null, days: null },
   sla_policy_name: null, closed_reason: null, closed_by_name: null, closed_on: null, lines: [], history: [],
-  money: sent, bills: [bill],
+  money: sent, bills: [bill], closed_alerts: [],
 };
 const row = (n: number, more: Partial<Schemas["BillingRow"]>): Schemas["BillingRow"] => ({
   agreement_id: `${ID.slice(0, -1)}${n}`, number: `AGR-2026-030${n}`, client_id: `client-${n}`,
   client_name: `Example Hospital ${n}`, billed_to_id: `client-${n}`, billed_to_name: `Example Hospital ${n}`,
   currency: "EGP", total: "54000.00", request_id: `request-${n}`, asked_on: "2027-01-05", ended_on: [], refused: false,
   invoice: "sent", invoice_number: `INV-EXAMPLE-${n}`, payment: "unpaid", open: "61560.00", open_currency: "EGP",
-  reversed: false, cover_started_on: null, ...more,
+  reversed: false, cover_started_on: null, link_number: null, ...more,
 });
 const ROWS = [row(1, {}), row(2, { payment: "part_paid", open: "100.50", open_currency: "USD", reversed: true }),
   row(3, { payment: "paid", open: "0.00", cover_started_on: "2027-01-09" }),
@@ -50,7 +50,7 @@ async function api(page: Page, role: RoleName = "manager") {
   await page.route("**/api/session", (r) => json(r, sessionFor(role)));
   await page.route(/\/api\/billing(\?.*)?$/, (r) => {
     state.asked.push(new URL(r.request().url()).search);
-    return json(r, { total: ROWS.length, rows: r.request().url().includes("unpaid") ? ROWS.slice(0, 2) : ROWS });
+    return json(r, { total: ROWS.length, rows: r.request().url().includes("unpaid") ? ROWS.slice(0, 2) : ROWS, to_link: [] });
   });
   await page.route("**/api/billing/contracts/*", (r) => json(r, { version: 4, billed_to_name: "Example Medical Supplies",
     currency: "EGP", total: "0.00", later: 0, refused: [], lines: [] }));

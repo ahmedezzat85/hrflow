@@ -1,6 +1,6 @@
 /**
  * fe/api/finance/billing-api.js
- * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing; BIL-5: reissuing; BIL-6: the daily check), with its mock.
+ * Finance API - Billing from Contracts (BIL-7: matching a payer to a customer; BIL-2a: refusing; BIL-5: reissuing; BIL-3d: linking; BIL-6: the daily check), with its mock.
  * In mock mode Contracts is off, as with the platform link off; `&contracts=1` turns it on with made-up requests.
  */
 (function (root) {
@@ -144,6 +144,28 @@
     return { differences: differences.map((d) => ({ ...d })), last_good_check, last_check: { ...last_check } };
   };
 
+  // BIL-3d: imported contracts that ask to be linked. Each names an invoice by its number.
+  const _seedLinks = () => {
+    _seed();
+    if (FinanceMockState.linkRequests) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const sent = (FinanceMockState.invoices || []).find((i) => i.status === "sent" && !i.contract);
+    const ask = (id, number, invoiceNumber, payer, currency) => ({
+      id, agreement_number: number, client_name: "Example Scan Center", payer_name: payer, invoice_number: invoiceNumber,
+      currency, amount_before_tax: null, asked_by: "Dina Sami", asked_at: `${today}T09:30:00Z`, cancelled: null, state: "waiting_link",
+    });
+    FinanceMockState.linkRequests = [
+      ask(51, "AGR-2026-0311", sent.invoice_number, sent.customer_name, sent.currency),
+      ask(52, "AGR-2026-0312", "INV-EXAMPLE-404", "Example Imaging", "EGP"),
+    ];
+  };
+  const _linkRequest = (id) => (FinanceMockState.linkRequests || []).find((r) => r.id === Number(id));
+  const _linkSummary = (r) => ({
+    request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name, payer_name: r.payer_name,
+    invoice_number: r.invoice_number, currency: r.currency, amount_before_tax: r.amount_before_tax, asked_by: r.asked_by,
+    asked_at: r.asked_at, cancelled: r.cancelled,
+  });
+
   const FinanceBillingApi = {
     async getBillingDifferences() {
       if (_isMock()) {
@@ -178,6 +200,53 @@
         return { sent: true };
       }
       return apiRequest("POST", `/api/finance/billing/differences/${id}/send-again`);
+    },
+    async getWaitingLinks() {
+      if (_isMock()) {
+        _seedLinks();
+        return FinanceMockState.linkRequests.filter((r) => r.state === "waiting_link").map(_linkSummary);
+      }
+      return apiRequest("GET", "/api/finance/billing/links");
+    },
+    async getRequestLink(requestId) {
+      if (_isMock()) {
+        _seedLinks();
+        const r = _linkRequest(requestId);
+        const found = FinanceMockState.invoices.find((i) => i.invoice_number.toLowerCase() === r.invoice_number.toLowerCase());
+        const code = !found ? "unknown_number" : ["draft", "void"].includes(found.status) ? found.status : null;
+        const messages = { unknown_number: "Finance has no invoice with this number.", void: "This invoice is void.", draft: "This invoice is still a draft. Issue it first." };
+        const warnings = [];
+        if (found && found.currency !== r.currency) warnings.push("currency");
+        if (found && found.customer_name !== r.payer_name) warnings.push("payer");
+        return {
+          ..._linkSummary(r), problem: code ? { code, message: messages[code] } : null, warnings, matched_customer: null,
+          also_linked: [],
+          invoice: found ? { id: found.id, number: found.invoice_number, customer_name: found.customer_name,
+            currency: found.currency, total: String(found.total), status: found.status } : null,
+        };
+      }
+      return apiRequest("GET", `/api/finance/billing/requests/${requestId}/link`);
+    },
+    async linkBillingRequest(requestId, invoiceId, acceptedWarnings = []) {
+      if (_isMock()) {
+        _seedLinks();
+        _require("finance.invoice.write");
+        const seen = await this.getRequestLink(requestId);
+        const r = _linkRequest(requestId);
+        const refuse = (message) => { const error = new Error(message); error.status = 409; throw error; };
+        if (r.state !== "waiting_link") refuse("This request no longer waits to be linked.");
+        if (seen.problem) refuse(seen.problem.message);
+        if (!seen.invoice || seen.invoice.id !== Number(invoiceId)) refuse("This request changed. Open it again.");
+        if (seen.warnings.some((w) => !acceptedWarnings.includes(w))) refuse("Check what differs and confirm it. Open the request again.");
+        const invoice = FinanceMockState.invoices.find((i) => i.id === Number(invoiceId));
+        r.state = "drafted";
+        invoice.contract = { request_id: r.id, agreement_number: r.agreement_number, client_name: r.client_name,
+          asked_by: r.asked_by, asked_at: r.asked_at, state: "drafted", cancelled: null, reissuable: false, linked: true, also: [] };
+        return { request_id: r.id, invoice_id: invoice.id, invoice_number: invoice.invoice_number,
+          agreement_number: r.agreement_number, payer_matched: true };
+      }
+      return apiRequest("POST", `/api/finance/billing/requests/${requestId}/link`,
+        { invoice_id: invoiceId, accepted_warnings: acceptedWarnings });
     },
     async getWaitingPayers() {
       if (_isMock()) {
@@ -215,7 +284,7 @@
       if (_isMock()) {
         _seed();
         _require("finance.invoice.write");
-        const r = _request(requestId);
+        const r = _linkRequest(requestId) || _request(requestId);
         const invoice = (FinanceMockState.invoices || []).find((i) => i.contract && i.contract.request_id === r.id);
         const fail = (code, message) => { const e = new Error(message); e.status = 409; e.detail = { code, message }; throw e; };
         if (!String(reason || "").trim()) throw new Error("Say what Contracts should change.");

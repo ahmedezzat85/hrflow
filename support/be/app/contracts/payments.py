@@ -83,6 +83,7 @@ class Bill:
     previous_numbers: list[str]
     payments: list[Payment]
     alerts: list[Alert]  # reversed payments a manager has not noted
+    link_number: str | None = None  # the invoice Finance was asked to link (BIL-3d)
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,9 @@ def of_contracts(db: Session, agreement_ids: Collection[str]) -> dict[str, Money
     found: dict[str, list[Money]] = {}
     for request, ref in requests:
         found.setdefault(request.agreement_id, []).append(money_of(ref, request.id in reversed_))
-    for agreement_id in billing.askable_contracts(db, agreement_ids):
+    # Lines that wait to be linked count too: a contract is not "paid" while part of it has no invoice here (BIL-3d)
+    waiting = billing.askable_contracts(db, agreement_ids) | billing.linkable_contracts(db, agreement_ids)
+    for agreement_id in waiting:
         found.setdefault(agreement_id, []).append(Money("none", "unpaid", False))
     return {agreement_id: _combined(all_) for agreement_id, all_ in found.items()}
 
@@ -190,9 +193,19 @@ def of_contract(db: Session, agreement_id: str) -> tuple[Money | None, list[Bill
             request.id, money_of(ref, request.id in reversed_), names[request.billed_to_id],
             request.asked_at.astimezone(CAIRO).date(), ref and ref.invoice_number,
             (ref and ref.currency) or request.currency, ref and ref.total, ref and ref.paid, ref and ref.withheld,
-            open_amount(ref), list(ref.previous_numbers) if ref else [], payments, alerts.get(request.id, [])))
+            open_amount(ref), list(ref.previous_numbers) if ref else [], payments, alerts.get(request.id, []),
+            request.existing_invoice_number))
     money = of_contracts(db, [agreement_id]).get(agreement_id)
     return money, bills
+
+
+def alerts_of_closed(db: Session, agreement_id: str) -> list[Alert]:
+    """Reversed payments not noted, of requests that are closed now: a voided invoice that was unlinked (BIL-3d)."""
+    return [Alert(alert.id, alert.version, alert.amount, alert.currency, alert.reversed_on) for alert in db.scalars(
+        select(PaymentAlert).join(BillingRequest, BillingRequest.id == PaymentAlert.request_id)
+        .where(BillingRequest.agreement_id == agreement_id, BillingRequest.state != "open",
+               PaymentAlert.noted_at.is_(None), PaymentAlert.resolved_at.is_(None))
+        .order_by(PaymentAlert.raised_at, PaymentAlert.id))]
 
 
 def owed(db: Session, payer_id: str | None = None) -> list[Owed]:
@@ -237,6 +250,7 @@ def billing_page(db: Session, today: dt.date, unpaid_only: bool = False) -> bill
     """The Billing requests page, with the invoice and payment of each request. `unpaid_only`: the list behind the
     start page's unpaid sum, one row for each invoice it counts."""
     listed = billing.listed(db, [one.request_id for one in owed(db)] if unpaid_only else None)
+    to_link = listed.to_link
     ids = [row.request_id for row in listed.rows if row.request_id and not row.refused]
     refs = {ref.request_id: ref for ref in db.scalars(select(InvoiceRef).where(InvoiceRef.request_id.in_(ids)))}
     reversed_ = reversed_requests(db, ids)
@@ -251,7 +265,7 @@ def billing_page(db: Session, today: dt.date, unpaid_only: bool = False) -> bill
                           reversed=money.reversed,
                           cover_started_on=started.get(row.request_id) if money.payment == "paid" else None)
         rows.append(row)
-    return billing.Listed(listed.total, rows)
+    return billing.Listed(listed.total, rows, to_link)
 
 
 def any_invoice(db: Session) -> bool:
@@ -289,7 +303,7 @@ def open_alerts(db: Session) -> list[OpenAlert]:
         select(PaymentAlert, Agreement)
         .join(BillingRequest, BillingRequest.id == PaymentAlert.request_id)
         .join(Agreement, Agreement.id == BillingRequest.agreement_id)
-        .where(BillingRequest.state == "open", PaymentAlert.noted_at.is_(None), PaymentAlert.resolved_at.is_(None))
+        .where(PaymentAlert.noted_at.is_(None), PaymentAlert.resolved_at.is_(None))
         .order_by(PaymentAlert.raised_at, PaymentAlert.id)).all()
     return [OpenAlert(Alert(alert.id, alert.version, alert.amount, alert.currency, alert.reversed_on),
                       agreement.id, agreement.number, agreement.client_id, alert.raised_at.astimezone(CAIRO).date())

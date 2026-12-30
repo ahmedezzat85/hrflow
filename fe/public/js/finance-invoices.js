@@ -106,6 +106,7 @@ async function loadFinanceInvoices() {
   FinancePayers.load(); // payers of Contracts that wait (BIL-7); on its own, so a failure does not hide the invoices
   FinanceContracts.clearBanner();
   FinanceDifferences.load(); // the daily check's tab and count (BIL-6)
+  FinanceContracts.loadLinks(); // contracts that ask to be linked to an invoice (BIL-3d)
 
   try {
     const cachedState = FinanceTable.getState("finance_invoices");
@@ -270,11 +271,11 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
       // BIL-2a: the contract it came from
       const contract = inv.contract;
       const contractLineHtml = contract
-        ? `<span class="fv-sub fv-contract">${esc([contract.agreement_number, contract.client_name].filter(Boolean).join(" "))}</span>` : "";
+        ? `<span class="fv-sub fv-contract">${esc([contract.agreement_number, contract.client_name].filter(Boolean).join(" "))}${contract.also && contract.also.length ? esc(`, ${contract.also.join(", ")}`) : ""}</span>` : "";
       const contractNotesHtml = !contract ? "" : [
         inv.status === "draft" ? `<span class="fv-sub">From Contracts</span>` : "",
         _isRefusedDraft(inv) ? `<span class="fv-sub">Refused</span>` : "",
-        contract.cancelled && inv.status !== "void" ? `<span class="fv-note fv-note--warn" title="${esc(contract.cancelled.reason)}">Contract cancelled</span>` : "",
+        contract.cancelled && inv.status !== "void" ? `<span class="fv-note fv-note--warn" title="${esc(contract.cancelled.reason)}">Contract cancelled${contract.cancelled.agreement_number ? `: ${esc(contract.cancelled.agreement_number)}` : ""}</span>` : "",
       ].join("");
 
       // Actions: one text button, then up to three icons (the view action is the customer name / row click)
@@ -288,6 +289,9 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
       } else if (inv.status === "void" && contract && contract.reissuable
         && (typeof SessionInfo === "undefined" || SessionInfo.hasPermission("finance.invoice.write"))) {
         primary = { label: "Reissue", kind: "fill", className: "btn-reissue-invoice", onclick: `FinanceContracts.openReissue(${inv.id})`, attrs: `aria-label="Reissue invoice ${esc(inv.invoice_number)}"` };
+      } else if (inv.status === "void" && contract && contract.linked && contract.state === "drafted"
+        && (typeof SessionInfo === "undefined" || SessionInfo.hasPermission("finance.invoice.write"))) {
+        primary = { label: "Unlink", kind: "outline", className: "btn-unlink-invoice", onclick: `FinanceContracts.openUnlink(${inv.id})`, attrs: `aria-label="Unlink invoice ${esc(inv.invoice_number)} from its contract"` };
       }
       const icons = [];
       const fromContractsDraft = contract && inv.status === "draft"; // reviewed or refused, in one window

@@ -18,6 +18,7 @@ import AskInvoice from "./AskInvoice.vue";
 import { sinceText, type BillingRow, type Target } from "./billing";
 import { INVOICE_CHIP, invoiceText, openText, PAYMENT_CHIP, paymentText } from "./money";
 import SendAgain from "./SendAgain.vue";
+import ToLinkList from "./ToLinkList.vue";
 
 const session = useSession();
 const route = useRoute();
@@ -27,7 +28,9 @@ const mayAsk = computed(() => session.person?.permissions.has("contracts.billing
 
 const listed = ref<components["schemas"]["BillingList"] | null>(null);
 const failed = ref(false);
-const done = ref<(Target & { again?: boolean }) | null>(null);
+const done = ref<(Target & { again?: boolean; link?: boolean }) | null>(null);
+const sentAll = ref<{ sent: number; failed: number } | null>(null); // "Ask to link all" (BIL-3d)
+const toLink = computed(() => listed.value?.to_link ?? []);
 const dialog = ref<InstanceType<typeof AskInvoice> | null>(null);
 let asked = 0;
 
@@ -63,10 +66,16 @@ function seeWhy(row: BillingRow): void {
 
 const banner = ref<HTMLElement | null>(null);
 // The button that was pressed is gone, or will be once the list is read again: the focus goes to what was done.
-async function asking(target: Target & { again?: boolean }): Promise<void> {
+async function asking(target: Target & { again?: boolean; link?: boolean }): Promise<void> {
+  sentAll.value = null;
   done.value = target;
   await nextTick();
   banner.value?.focus();
+}
+
+function askedAll(sent: number, failed: number): void {
+  done.value = null;
+  sentAll.value = { sent, failed };
 }
 
 const HEADS = ["client", "billedTo", "askedFor", "invoice", "payment", "openAmount"] as const;
@@ -97,25 +106,40 @@ const CELL = "block min-w-0 break-words py-1 lg:table-cell lg:px-3 lg:py-3 lg:al
       class="mb-4 rounded-lg bg-fv-area-green-bg p-4 text-fv-area-green-ink wrap-anywhere"
     >
       <p class="font-semibold">
-        {{ t(done.again ? "billing.sentAgain" : "billing.done") }}
+        {{ t(done.link ? "billing.link.done" : done.again ? "billing.sentAgain" : "billing.done") }}
       </p>
       <p class="text-sm">
-        {{ t("billing.doneText", { number: done.number, client: done.client }) }}
+        {{ t(done.link ? "billing.link.doneText" : "billing.doneText", { number: done.number, client: done.client }) }}
       </p>
     </div>
   </div>
+  <p
+    v-if="sentAll"
+    role="status"
+    class="mb-4 rounded-lg bg-fv-area-green-bg p-4 font-semibold text-fv-area-green-ink"
+  >
+    {{ t("billing.link.sentAll", { count: String(sentAll.sent) }) }}
+    <span v-if="sentAll.failed">{{ t("billing.link.notSent", { count: String(sentAll.failed) }) }}</span>
+  </p>
+  <ToLinkList
+    v-if="toLink.length"
+    :groups="toLink"
+    @tried="read()"
+    @asked="asking({ ...$event, link: true })"
+    @asked-all="askedAll"
+  />
   <ErrorState
     v-if="failed"
     @retry="read()"
   />
   <LoadingState v-else-if="!listed" />
   <EmptyState
-    v-else-if="!listed.rows.length"
+    v-else-if="!listed.rows.length && !toLink.length"
     :title="t(unpaidOnly ? 'billing.noneUnpaid' : 'billing.empty')"
     :text="t(unpaidOnly ? 'billing.noneUnpaidText' : 'billing.emptyText')"
   />
   <div
-    v-else
+    v-else-if="listed.rows.length"
     class="card overflow-hidden"
   >
     <table
@@ -187,7 +211,7 @@ const CELL = "block min-w-0 break-words py-1 lg:table-cell lg:px-3 lg:py-3 lg:al
             role="cell"
             :class="CELL"
           >
-            <span class="lg:hidden">{{ `${t("billing.askedFor")}: ` }}</span>{{ moneyText(row.total, row.currency) }}
+            <span class="lg:hidden">{{ `${t("billing.askedFor")}: ` }}</span>{{ row.total === null ? "—" : moneyText(row.total, row.currency) }}
           </td>
           <td
             role="cell"
@@ -203,6 +227,10 @@ const CELL = "block min-w-0 break-words py-1 lg:table-cell lg:px-3 lg:py-3 lg:al
               v-if="row.refused"
               class="mt-1 block text-sm font-semibold text-danger"
             >{{ t("billing.refused") }}</span>
+            <bdi
+              v-if="row.link_number && row.invoice === 'none'"
+              class="mt-1 block text-sm"
+            >{{ t("billing.link.waiting", { number: row.link_number }) }}</bdi>
             <span
               v-if="row.asked_on && row.invoice === 'none'"
               class="mt-1 block text-sm text-ink-muted"
@@ -280,5 +308,6 @@ const CELL = "block min-w-0 break-words py-1 lg:table-cell lg:px-3 lg:py-3 lg:al
     ref="refusal"
     @tried="read()"
     @sent-again="asking({ ...$event, again: true })"
+    @link-asked="asking({ ...$event, link: true })"
   />
 </template>

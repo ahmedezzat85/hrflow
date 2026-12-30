@@ -79,6 +79,35 @@
     </div>
   </div>
 
+  <div class="modal-overlay fv fv-dialog fv-area-teal" id="contractLinkModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="contractLinkTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 id="contractLinkTitle">Link this invoice to the contract?</h3>
+          <p id="contractLinkSubtitle"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('contractLinkModal')" aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="fv-callout fv-callout--danger" id="contractLinkError" role="alert" style="display:none;"></div>
+        <div class="fv-callout fv-callout--warn" id="contractLinkWarning" role="status" style="display:none;"></div>
+        <table class="fv-table responsive-card-table">
+          <thead><tr><th><span class="fv-sr-only">What</span></th><th>Contracts says</th><th>Finance has</th></tr></thead>
+          <tbody id="contractLinkRows"></tbody>
+        </table>
+        <div class="fv-callout" id="contractLinkInfo"></div>
+        <label class="fv-check" id="contractLinkConfirm" style="display:none;"><input type="checkbox" id="contractLinkConfirmBox" onchange="FinanceContracts.confirmLink()"> I checked what differs. Link it anyway.</label>
+      </div>
+      <div class="modal-foot fv-foot-split">
+        <button type="button" class="btn btn-outline" id="contractLinkRefuseBtn" onclick="FinanceContracts.refuseLink()">Refuse…</button>
+        <div class="fv-foot-right">
+          <button type="button" class="btn" onclick="closeModal('contractLinkModal')">Cancel</button>
+          <button type="button" class="btn btn-fill" id="contractLinkSubmitBtn" onclick="FinanceContracts.link()">Link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay fv fv-dialog fv-area-teal" id="contractRefuseModal">
     <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="contractRefuseTitle">
       <div class="modal-head">

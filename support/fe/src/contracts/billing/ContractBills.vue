@@ -22,7 +22,9 @@ const dialog = ref<InstanceType<typeof NoteReversal> | null>(null);
 
 const payments = computed(() => props.contract.bills.flatMap((bill) =>
   bill.payments.map((payment) => ({ ...payment, key: `${bill.request_id}-${payment.id}`, number: bill.number }))));
-const alerts = computed(() => props.contract.bills.flatMap((bill) => bill.alerts));
+// With those of an invoice that was unlinked since (BIL-3d): a reversed payment stays in sight until noted.
+const alerts = computed(() => [...props.contract.bills.flatMap((bill) => bill.alerts),
+  ...(props.contract.closed_alerts ?? [])]);
 
 function note(alert: Bill["alerts"][number]): void {
   void dialog.value?.open({ id: alert.id, version: alert.version,
@@ -32,7 +34,7 @@ function note(alert: Bill["alerts"][number]): void {
 
 <template>
   <div
-    v-if="contract.money"
+    v-if="contract.money || alerts.length"
     class="grid gap-4"
     data-testid="contract-billing"
   >
@@ -66,7 +68,7 @@ function note(alert: Bill["alerts"][number]): void {
         {{ t("billing.heading") }}
       </h3>
       <MoneyPills
-        v-if="!contract.bills.length"
+        v-if="!contract.bills.length && contract.money"
         :money="contract.money"
       />
       <ul class="divide-y divide-fv-line">
@@ -81,6 +83,12 @@ function note(alert: Bill["alerts"][number]): void {
             <span class="font-normal text-ink-muted"> · <bdi>{{ t("contractPage.billedTo", { name: bill.billed_to_name }) }}</bdi></span>
           </p>
           <MoneyPills :money="bill.money" />
+          <p
+            v-if="bill.link_number && bill.number === null"
+            class="text-sm"
+          >
+            <bdi>{{ t("billing.link.waiting", { number: bill.link_number }) }}</bdi>
+          </p>
           <p
             v-if="bill.total !== null"
             class="text-sm"

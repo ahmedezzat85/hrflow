@@ -14,9 +14,11 @@ import SaveButton from "@/shared/signin/SaveButton.vue";
 import { dateText, moneyText } from "../contract";
 import { sent } from "../dealSteps";
 import { refusedReason, type RefusedRequest, type RefusedTarget } from "./billing";
+import { askToLink, LONGEST_NUMBER, sendableNumber } from "./link";
 
 // `tried`: the server may have changed, whatever it answered. `sentAgain`: the new request is saved.
-const emit = defineEmits<{ tried: []; sentAgain: [target: RefusedTarget] }>();
+// `linkAsked`: these lines were invoiced already, and Finance is asked to link the invoice (BIL-3d).
+const emit = defineEmits<{ tried: []; sentAgain: [target: RefusedTarget]; linkAsked: [target: RefusedTarget] }>();
 
 const id = useId();
 const session = useSession();
@@ -29,7 +31,10 @@ const note = ref("");
 const busy = ref(false);
 const problem = ref("");
 const changed = ref(false); // someone else saved meanwhile: close and look again
+const invoiced = ref(false); // "it is invoiced already"
+const number = ref("");
 let request = "";
+let linkRequest = "";
 let opening = 0;
 
 const about = computed(() => [target.value.client, target.value.number,
@@ -45,8 +50,10 @@ async function open(which: RefusedTarget): Promise<void> {
   const mine = ++opening;
   target.value = which;
   request = crypto.randomUUID();
+  linkRequest = crypto.randomUUID();
+  invoiced.value = false;
   found.value = null;
-  billedTo.value = note.value = problem.value = "";
+  billedTo.value = note.value = number.value = problem.value = "";
   changed.value = busy.value = false;
   await dialog.value?.open();
   const { data } = await api.GET("/api/billing/requests/{request_id}",
@@ -57,7 +64,29 @@ async function open(which: RefusedTarget): Promise<void> {
   if (!data) problem.value = t("billing.again.unread");
 }
 
+async function link(): Promise<void> {
+  const seen = found.value;
+  if (busy.value || changed.value || !sendable.value || !seen || !sendableNumber(number.value)
+    || session.savesBlocked) return;
+  const mine = opening;
+  const which = target.value;
+  busy.value = true;
+  problem.value = "";
+  const done = await askToLink(which.id, seen.version,
+    [{ id: linkRequest, invoice_number: number.value.trim(), line_ids: seen.lines.map((line) => line.line_id) }]);
+  emit("tried");
+  const here = mine === opening;
+  if (here) busy.value = false;
+  if ("ok" in done) {
+    if (here) dialog.value?.close();
+    emit("linkAsked", which);
+  } else if (!here) return;
+  else if ("other" in done) changed.value = true;
+  else problem.value = "refused" in done ? refusedReason(done.refused.detail) : done.problem;
+}
+
 async function submit(): Promise<void> {
+  if (invoiced.value) return link();
   const seen = found.value;
   if (busy.value || changed.value || !sendable.value || !seen || !billedTo.value || session.savesBlocked) return;
   const mine = opening;
@@ -130,7 +159,29 @@ defineExpose({ open });
           {{ t("billing.again.nothing") }}
         </p>
         <template v-else-if="mayAsk">
-          <div>
+          <label class="flex items-center gap-2">
+            <input
+              v-model="invoiced"
+              type="checkbox"
+            >
+            {{ t("billing.link.already") }}
+          </label>
+          <div v-if="invoiced">
+            <label
+              :for="`${id}-number`"
+              class="field-label"
+            >{{ t("billing.link.number") }}
+              <span class="field-note">{{ t("client.required") }}</span></label>
+            <input
+              :id="`${id}-number`"
+              v-model="number"
+              :maxlength="LONGEST_NUMBER"
+              dir="auto"
+              autocomplete="off"
+              class="field"
+            >
+          </div>
+          <div v-if="!invoiced">
             <label
               :for="`${id}-billed`"
               class="field-label"
@@ -143,7 +194,7 @@ defineExpose({ open });
               required
             />
           </div>
-          <div>
+          <div v-if="!invoiced">
             <label
               :for="`${id}-note`"
               class="field-label"
@@ -160,7 +211,7 @@ defineExpose({ open });
             />
           </div>
           <p
-            v-if="found.later"
+            v-if="found.later && !invoiced"
             class="text-sm"
           >
             {{ t("billing.ask.later", { count: String(found.later) }) }}
@@ -184,9 +235,9 @@ defineExpose({ open });
         type="submit"
         :form="`${id}-form`"
         primary
-        :disabled="busy || changed || !billedTo"
+        :disabled="busy || changed || (invoiced ? !sendableNumber(number) : !billedTo)"
       >
-        {{ t("billing.again.button") }}
+        {{ t(invoiced ? "billing.link.button" : "billing.again.button") }}
       </SaveButton>
     </template>
   </AppDialog>

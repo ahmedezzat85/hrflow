@@ -1,11 +1,14 @@
 // ==========================================
-// Sales invoices: completing or refusing a draft made from Contracts (BIL-2a), reissuing a voided one (BIL-5)
+// Sales invoices: completing or refusing a draft made from Contracts (BIL-2a), reissuing a voided one (BIL-5),
+// linking an invoice Finance has to an imported contract (BIL-3d)
 // ==========================================
 // An invoice carries `contract` only with the platform link on. The server locks its customer, currency and lines.
 const FinanceContracts = (() => {
   let draft = null; // the invoice open in the review window
   let target = null; // what the refusal window refuses: { requestId, title }
   let voided = null; // the invoice the reissue window would replace
+  let links = []; // requests that wait to be linked
+  let linking = null; // the one open in the link window, as the server compared it
   let busy = false;
 
   const el = (id) => document.getElementById(id);
@@ -56,7 +59,7 @@ const FinanceContracts = (() => {
     el("contractDraftCancelled").style.display = ref.cancelled ? "" : "none";
     if (ref.cancelled) {
       el("contractDraftCancelledText").textContent =
-        `Contracts cancelled this contract${ref.cancelled.by ? ` (${ref.cancelled.by}, ${day(ref.cancelled.at)})` : ""}: ${ref.cancelled.reason}`;
+        `Contracts cancelled ${ref.cancelled.agreement_number || "this contract"}${ref.cancelled.by ? ` (${ref.cancelled.by}, ${day(ref.cancelled.at)})` : ""}: ${ref.cancelled.reason}`;
     }
     el("contractDraftCancelledRefuse").style.display = write ? "" : "none";
     el("contractDraftNumber").value = isDraftNumber(draft.invoice_number) ? "" : draft.invoice_number;
@@ -115,7 +118,7 @@ const FinanceContracts = (() => {
 
   function setBusy(value) {
     busy = value;
-    ["contractDraftRefuseBtn", "contractDraftSaveBtn", "contractDraftIssueBtn", "contractRefuseSubmitBtn", "contractReissueSubmitBtn"]
+    ["contractDraftRefuseBtn", "contractDraftSaveBtn", "contractDraftIssueBtn", "contractRefuseSubmitBtn", "contractReissueSubmitBtn", "contractLinkSubmitBtn"]
       .forEach((id) => { el(id).disabled = value; });
   }
 
@@ -169,12 +172,28 @@ const FinanceContracts = (() => {
 
   // --- refusing ------------------------------------------------------------------------------------------------------
 
-  function openRefusal(requestId, title, cancelled) {
-    target = { requestId };
+  // `unlink`: a linked invoice that was voided is let go of (BIL-3d); the same call, in other words
+  function openRefusal(requestId, title, cancelled, unlink) {
+    target = { requestId, unlink: !!unlink };
+    el("contractRefuseTitle").textContent = unlink ? "Unlink from the contract" : "Refuse this request";
+    el("contractRefuseSubmitBtn").textContent = unlink ? "Unlink" : "Refuse";
     el("contractRefuseSubtitle").textContent = title;
     el("contractRefuseReason").value = cancelled ? `The contract was cancelled: ${cancelled.reason}`.slice(0, 2000) : "";
     el("contractRefuseError").style.display = "none";
     openModal("contractRefuseModal");
+  }
+
+  async function openUnlink(invoiceId) {
+    try {
+      const invoice = await FinanceApi.getInvoice(invoiceId);
+      const ref = invoice.contract;
+      if (!ref || !ref.linked || invoice.status !== "void") return loadFinanceInvoices(); // it changed
+      // The reason is filled in only when the cancelled contract is the one being unlinked
+      const own = ref.cancelled && (ref.cancelled.agreement_number || ref.agreement_number) === ref.agreement_number;
+      openRefusal(ref.request_id, `${invoice.invoice_number} · ${ref.agreement_number}`, own ? ref.cancelled : null, true);
+    } catch (err) {
+      showToast(err.message || "The invoice could not be opened.", "error");
+    }
   }
 
   // From the review window
@@ -194,7 +213,8 @@ const FinanceContracts = (() => {
       closeModal("contractRefuseModal");
       closeModal("contractDraftModal");
       loadFinanceInvoices();
-      showBanner("Sent back to Contracts with your reason.", "See it in Contracts");
+      closeModal("contractLinkModal");
+      showBanner(target.unlink ? "Unlinked. Contracts can ask to link another invoice." : "Sent back to Contracts with your reason.", "See it in Contracts");
     } catch (err) {
       fail("contractRefuseError", err.message || "The request was not refused.");
     } finally {
@@ -248,6 +268,122 @@ const FinanceContracts = (() => {
     }
   }
 
-  return { review, totals, save, refuse, refuseOpen, openRefusal, openReissue, reissue, clearBanner };
+  // --- linking an imported contract to its invoice (BIL-3d) ----------------------------------------------------------
+
+  const linkOn = () => {
+    const query = window.location.search;
+    const linked = query.includes("mock=")
+      ? new URLSearchParams(query).get("contracts") === "1"
+      : typeof SessionInfo !== "undefined" && SessionInfo.isPlatformLinked();
+    return linked && (typeof SessionInfo === "undefined" || SessionInfo.hasPermission("finance.customer.read"));
+  };
+
+  async function loadLinks() {
+    const template = el("financeLinksTemplate");
+    if (!template) return;
+    if (!linkOn()) {
+      el("financeWaitingLinks")?.remove();
+      return;
+    }
+    if (!el("financeWaitingLinks")) template.before(template.content.cloneNode(true));
+    try {
+      links = (await FinanceApi.getWaitingLinks()) || [];
+    } catch (err) {
+      console.error("Failed to load requests to link:", err);
+      showToast(describeLoadFailure("requests from Contracts", err), "error");
+      return;
+    }
+    el("financeWaitingLinks").style.display = links.length ? "" : "none";
+    el("financeLinksCount").textContent = links.length === 1
+      ? "1 contract from Contracts asks to be linked to an invoice."
+      : `${links.length} contracts from Contracts ask to be linked to an invoice.`;
+    const label = canWrite() ? "Review" : "View";
+    el("financeLinksTableBody").innerHTML = links.map((row) => `
+      <tr data-request-id="${row.request_id}">
+        <td data-label="Payer"><div class="fv-cell-main__text"><span class="fv-strong"><bdi>${esc(row.payer_name)}</bdi></span>${row.cancelled
+          ? `<span class="fv-note fv-note--warn">Contract cancelled: ${esc(row.cancelled.reason)}</span>` : ""}</div></td>
+        <td data-label="Contract">${esc(row.agreement_number)}</td>
+        <td data-label="Asked">${esc([row.asked_by, day(row.asked_at)].filter(Boolean).join(", "))}</td>
+        <td data-label="Invoice number"><bdi>${esc(row.invoice_number)}</bdi></td>
+        <td><button type="button" class="btn ${canWrite() ? "btn-fill" : "btn-outline"} btn-review-link" onclick="FinanceContracts.openLink(${row.request_id})" aria-label="${esc(label)} link of ${esc(row.invoice_number)}, ${esc(row.agreement_number)}">${esc(label)}</button></td>
+      </tr>`).join("");
+  }
+
+  async function openLink(requestId) {
+    try {
+      linking = await FinanceApi.getRequestLink(requestId);
+    } catch (err) {
+      showToast(err.message || "The request could not be opened.", "error");
+      loadFinanceInvoices();
+      return;
+    }
+    const found = linking.invoice;
+    const write = canWrite();
+    el("contractLinkSubtitle").textContent = [
+      linking.agreement_number, linking.client_name, linking.asked_by ? `asked by ${linking.asked_by}` : "",
+    ].filter(Boolean).join(" · ");
+    const STATUS = { draft: "Draft", sent: "Sent", partially_paid: "Partially paid", paid: "Paid", void: "Void" };
+    const warn = (key) => (linking.warnings.includes(key) ? '<span class="fv-note fv-note--warn">Different</span>' : "");
+    const rows = [
+      ["Invoice number", linking.invoice_number, found ? esc(found.number) : "No invoice with this number"],
+      ["Payer", linking.payer_name, found ? `<bdi>${esc(found.customer_name)}</bdi> ${warn("payer")}` : ""],
+      ["Currency", linking.currency, found ? `${esc(found.currency)} ${warn("currency")}` : ""],
+      ["Amount", linking.amount_before_tax === null ? "Not in the import" : `${money(linking.amount_before_tax, linking.currency)} before tax`,
+        found ? esc(`${money(found.total, found.currency)} with tax`) : ""],
+      ["Payment", "", found ? esc(STATUS[found.status] || found.status) : ""],
+    ];
+    el("contractLinkRows").innerHTML = rows.map(([label, said, has]) => `
+      <tr><th scope="row">${esc(label)}</th><td data-label="Contracts says"><bdi>${esc(said)}</bdi></td><td data-label="Finance has">${has}</td></tr>`).join("");
+    const notes = [];
+    if (linking.problem) notes.push(`${linking.problem.message} Refuse the request, so that Contracts can correct it.`);
+    if (linking.cancelled) notes.push(`Contracts cancelled this contract: ${linking.cancelled.reason}`);
+    if (linking.also_linked.length) notes.push(`This invoice is also linked to ${linking.also_linked.join(", ")}.`);
+    el("contractLinkWarning").textContent = notes.join(" ");
+    el("contractLinkWarning").style.display = notes.length ? "" : "none";
+    const remember = write && !linking.problem && !linking.matched_customer && !linking.warnings.includes("payer")
+      && (typeof SessionInfo === "undefined" || SessionInfo.hasPermission("finance.customer.write"));
+    el("contractLinkInfo").textContent = "Linking changes nothing on the invoice. Contracts will see its amounts and payments, and cover starts when it is paid in full."
+      + (remember ? ` HRFlow will remember ${linking.payer_name} as ${found.customer_name}.` : "");
+    el("contractLinkInfo").style.display = linking.problem ? "none" : "";
+    el("contractLinkError").style.display = "none";
+    el("contractLinkRefuseBtn").style.display = write ? "" : "none";
+    el("contractLinkSubmitBtn").style.display = write && !linking.problem ? "" : "none";
+    // A wrong link is undone only by voiding the invoice, so anything that differs is confirmed once more
+    const differs = write && !linking.problem && (linking.warnings.length > 0 || Boolean(linking.cancelled));
+    el("contractLinkConfirm").style.display = differs ? "" : "none";
+    el("contractLinkConfirmBox").checked = false;
+    el("contractLinkSubmitBtn").disabled = differs;
+    openModal("contractLinkModal");
+  }
+
+  function confirmLink() {
+    el("contractLinkSubmitBtn").disabled = !el("contractLinkConfirmBox").checked;
+  }
+
+  function refuseLink() {
+    if (!linking) return;
+    openRefusal(linking.request_id, `${linking.invoice_number} · ${linking.agreement_number}`, linking.cancelled);
+  }
+
+  async function link() {
+    if (busy || !linking || !linking.invoice) return;
+    el("contractLinkError").style.display = "none";
+    setBusy(true);
+    try {
+      const made = await FinanceApi.linkBillingRequest(linking.request_id, linking.invoice.id, linking.warnings);
+      closeModal("contractLinkModal");
+      loadFinanceInvoices();
+      const drafts = made.drafted && made.drafted.length ? ` Drafts made: ${made.drafted.join(", ")}.` : "";
+      showBanner(`${made.invoice_number} linked to ${made.agreement_number}.${drafts}`, "See it in Contracts");
+    } catch (err) {
+      fail("contractLinkError", err.message || "The invoice was not linked.");
+      loadFinanceInvoices(); // it may have changed
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { review, totals, save, refuse, refuseOpen, openRefusal, openReissue, reissue, clearBanner,
+    openUnlink, loadLinks, openLink, confirmLink, refuseLink, link };
 })();
 window.FinanceContracts = FinanceContracts;

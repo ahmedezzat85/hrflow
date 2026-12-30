@@ -3,7 +3,8 @@ be/finance/routers/billing.py
 Billing requests from Contracts, as Finance handles them. Matching a payer (BIL-7):
  - finance.invoice.read and finance.customer.read  (waiting requests, the matching window)
  - finance.customer.write                          (match a payer, correct a match)
-Refusing a request (BIL-2a) and reissuing its voided invoice (BIL-5), on `request_router`: finance.invoice.write.
+Refusing a request (BIL-2a), reissuing its voided invoice (BIL-5) and confirming a link to an invoice Finance has
+(BIL-3d), on `request_router`: finance.invoice.write.
 The daily check (BIL-6), also on `request_router`: finance.invoice.read to see, finance.invoice.write to act.
 Mounted only when PLATFORM_LINK_ENABLED is on (main.py, the link block); off, the routes do not exist.
 """
@@ -13,10 +14,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
-from core.permissions import require_permission
+from core.permissions import get_current_user_permissions, require_permission
 from db import get_db, get_session_factory
 from finance.schemas import CustomerCreate
-from finance.services import billing_requests, payer_matching
+from finance.services import billing_requests, invoice_linking, payer_matching
 from platform_link import billing_check
 
 router = APIRouter(
@@ -86,6 +87,35 @@ def send_difference_again(
 ):
     actor = current_user.get("email") or current_user.get("sub") or "user"
     return billing_check.send_again(db, difference_id, actor=actor)
+
+
+class LinkRequest(BaseModel):
+    invoice_id: int  # the invoice the window showed
+    accepted_warnings: list[str] = Field(default_factory=list, max_length=5)  # what differs, as the person confirmed
+
+
+@router.get("/links")
+def waiting_links(db: Session = Depends(get_db)):
+    return invoice_linking.waiting(db)
+
+
+@router.get("/requests/{request_id}/link")
+def compare_link(request_id: int, db: Session = Depends(get_db)):
+    return invoice_linking.compare(db, request_id)
+
+
+@request_router.post("/requests/{request_id}/link")
+def confirm_link(
+    request_id: int,
+    payload: LinkRequest,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    held: set = Depends(get_current_user_permissions),
+    db: Session = Depends(get_db),
+):
+    actor = current_user.get("email") or current_user.get("sub") or "user"
+    return invoice_linking.confirm(db, request_id, invoice_id=payload.invoice_id, actor=actor,
+                                   may_match="finance.customer.write" in held,
+                                    accepted=payload.accepted_warnings)
 
 
 class PayerMatchRequest(BaseModel):

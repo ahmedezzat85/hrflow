@@ -374,6 +374,7 @@ class Bill(BaseModel):
     previous_numbers: list[str]
     payments: list[PaymentShown]
     alerts: list[AlertShown]  # reversed payments a manager has not noted
+    link_number: str | None  # the invoice Finance was asked to link
 
 
 class ListRow(BaseModel):
@@ -495,6 +496,7 @@ class ContractPage(BaseModel):
     history: list[HistoryEntry]
     money: Money | None
     bills: list[Bill]
+    closed_alerts: list[AlertShown]  # reversed payments of an invoice that was unlinked since
 
 
 @router.get("/{agreement_id}/page", response_model=ContractPage)

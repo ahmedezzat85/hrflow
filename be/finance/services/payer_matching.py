@@ -152,6 +152,17 @@ def match_payer(db: Session, request_row_id: int, *, actor: str, customer_id: in
         match.customer = customer
     db.flush()
 
+    drafted, failed = draft_waiting(db, source, payer_id, customer)
+    if old_customer_id != customer.id or drafted:
+        _record(db, match, actor, old_customer_id, customer.id, drafted)
+    result = {"customer_id": customer.id, "customer_name": customer.name, "drafted": drafted, "failed": failed}
+    db.commit()
+    return result
+
+
+def draft_waiting(db: Session, source: str, payer_id: str, customer) -> tuple[list[str], int]:
+    """The drafts of the payer's waiting requests: (their numbers, how many failed). The caller holds the payer's lock
+    and commits."""
     drafted, failed = [], 0
     waiting_rows = (db.query(BillingRequestDB)
                     .filter(BillingRequestDB.source == source, BillingRequestDB.payer_id == payer_id,
@@ -168,11 +179,7 @@ def match_payer(db: Session, request_row_id: int, *, actor: str, customer_id: in
         except Exception as error:  # one request must not stop the others; it stays in the waiting list
             failed += 1
             log.error("draft of billing request #%s not made: %s", row_id, type(error).__name__)
-    if old_customer_id != customer.id or drafted:
-        _record(db, match, actor, old_customer_id, customer.id, drafted)
-    result = {"customer_id": customer.id, "customer_name": customer.name, "drafted": drafted, "failed": failed}
-    db.commit()
-    return result
+    return drafted, failed
 
 
 def _record(db: Session, match: PayerMatchDB, actor: str, old: int | None, new: int, drafted: list[str]) -> None:
