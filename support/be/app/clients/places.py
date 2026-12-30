@@ -65,3 +65,26 @@ def products_at(db: Session, site_id: str) -> set[str]:
     """The products this site has a line in use for."""
     return set(db.scalars(select(ClientProduct.product_id).where(ClientProduct.site_id == site_id,
                                                                  ClientProduct.archived_at.is_(None))))
+
+
+@dataclass(frozen=True)
+class ListedSite:
+    """A site as a list of another module names it."""
+
+    id: str
+    name: str
+    city: str | None
+    client_id: str
+    client_name: str
+    client_name_ar: str | None
+    client_city: str | None
+
+
+def listed_sites(db: Session, site_ids: Collection[str]) -> dict[str, ListedSite]:
+    """These sites with their client, without archived ones."""
+    found = db.execute(select(ClientSite.id, ClientSite.name, ClientSite.city, Client.id, Client.name, Client.name_ar,
+                              Client.city)
+                       .join(Client, Client.id == ClientSite.client_id)
+                       .where(ClientSite.id.in_(set(site_ids)), ClientSite.archived_at.is_(None),
+                              Client.archived_at.is_(None)))
+    return {row[0]: ListedSite(*row) for row in found}

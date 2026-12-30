@@ -107,6 +107,7 @@ export const MENUS: Record<AppId, MenuItem[]> = {
     { name: "desk-new", path: "new", labelKey: "menu.newTicket", icon: "plus", rule: has("desk.ticket.write"),
       primary: true },
     { name: "desk-home", path: "", labelKey: "menu.tickets", icon: "tickets", rule: has("desk.ticket.read") },
+    { name: "desk-sites", path: "sites", labelKey: "menu.sites", icon: "clients", rule: has("desk.ticket.read") },
     { name: "desk-faults", path: "faults", labelKey: "menu.faults", icon: "faults", rule: has("desk.ticket.read") },
     { name: "desk-decisions", path: "decisions", labelKey: "menu.decisions", icon: "decisions",
       rule: anyOf("contracts.unpaid.read", "contracts.cover.release") },

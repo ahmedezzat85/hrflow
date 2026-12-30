@@ -222,7 +222,7 @@ test("a long product name fits a phone", async ({ page }) => {
   expect(await form(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test("the panel says where the product is installed, and what a new version would do", async ({ page }) => {
+test("the panel says where the product is installed, what a new version would do, and links the sites", async ({ page }) => {
   const state = await open(page, manager, "/contracts/settings", [release("8.1", { current: true, sites: 3 }),
     release("8.0", { sites: 1 })]);
   state.installed = 7;
@@ -232,4 +232,11 @@ test("the panel says where the product is installed, and what a new version woul
   await expect(row(page, "8.0")).toContainText("1 site");
   await panel(page).getByRole("button", { name: "Add a version" }).click();
   await expect(form(page)).toContainText("would then show as behind: 6.");
+});
+
+test("a version's number of sites opens the list filtered to it", async ({ page }) => {
+  await open(page, manager, "/contracts/settings", [release("8.1", { current: true, sites: 3 })]);
+  await openVersions(page);
+  await expect(panel(page).getByRole("link", { name: "3 sites on 8.1: open the list" }))
+    .toHaveAttribute("href", /\/contracts\/clients\?tab=sites&product=1&release=/);
 });

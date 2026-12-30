@@ -2,7 +2,7 @@
 // The Clients page of Contracts: the search box, and under it the clients with a contract or a proposed deal
 // (CON-1c) until something is typed. All others are found by search.
 import { computed, onMounted, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -12,6 +12,7 @@ import { useSession } from "@/shared/session";
 import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
+import SitesList from "@/systems/SitesList.vue";
 
 import { dateText } from "@/contracts/contract";
 
@@ -21,7 +22,15 @@ import ClientSearchBox from "./ClientSearchBox.vue";
 import NewClient from "./NewClient.vue";
 
 const router = useRouter();
+const route = useRoute();
 const session = useSession();
+// The tab is in the address, so that a link can open the list of sites (SYS-5a).
+const maySeeSites = computed(() => session.person?.permissions.has("desk.ticket.read") ?? false);
+const onSites = computed(() => maySeeSites.value && route.query.tab === "sites");
+const TABS = [["clients", "clients.tabClients"], ["sites", "clients.tabSites"]] as const;
+function show(tab: "clients" | "sites"): void {
+  void router.replace({ query: tab === "sites" ? { tab } : {} });
+}
 const mayAdd = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const text = ref("");
 const state = ref<"loading" | "ready" | "error">("loading");
@@ -60,8 +69,37 @@ onMounted(load);
 
 <template>
   <div>
+    <div
+      v-if="maySeeSites"
+      class="mb-3 flex flex-wrap items-start justify-between gap-2"
+    >
+      <div
+        role="group"
+        :aria-label="t('clients.show')"
+        class="flex gap-1 card p-1"
+      >
+        <button
+          v-for="[tab, label] in TABS"
+          :key="tab"
+          type="button"
+          :class="['btn btn-row', onSites === (tab === 'sites') ? 'bg-brand-wash text-brand-ink' : 'btn-quiet']"
+          :aria-pressed="onSites === (tab === 'sites') ? 'true' : 'false'"
+          @click="show(tab)"
+        >
+          {{ t(label) }}
+        </button>
+      </div>
+      <NewClient
+        v-if="mayAdd && onSites"
+        @open="choose"
+      />
+    </div>
+    <SitesList v-if="onSites" />
     <!-- A toolbar over the table, as on HRFlow's pages: the top bar already names the page. -->
-    <div class="flex flex-wrap items-start justify-between gap-2">
+    <div
+      v-if="!onSites"
+      class="flex flex-wrap items-start justify-between gap-2"
+    >
       <ClientSearchBox
         v-model="text"
         :recent="false"
@@ -78,7 +116,7 @@ onMounted(load);
       />
     </div>
     <div
-      v-if="!typing && mayRead"
+      v-if="!onSites && !typing && mayRead"
       class="mt-3.5"
     >
       <LoadingState v-if="state === 'loading'" />

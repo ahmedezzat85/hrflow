@@ -90,7 +90,7 @@ class SystemName(SeenVersion):
     name: str = Field("", max_length=100)
 
 
-def _cover(answer: contracts.CoverAnswer, line: clients.CoverLine, with_contracts: bool) -> SystemCover:
+def cover_of(answer: contracts.CoverAnswer, line: clients.CoverLine, with_contracts: bool) -> SystemCover:
     return SystemCover(
         line_id=line.id, result=answer.result, reason_code=answer.reason_code, kind=answer.kind,
         agreement_id=answer.agreement_id if with_contracts else None,
@@ -131,7 +131,7 @@ def _site(db: Session, site_id: str, who: SignedIn) -> SiteSystems:
             number=release.number if release else None,
             behind=release.id != known[0].id if release else None,
             release_state=release.state if release else None, fault=release.fault if release else None,
-            cover=_cover(covers[line.id], line, "contracts.agreement.read" in who.permissions),
+            cover=cover_of(covers[line.id], line, "contracts.agreement.read" in who.permissions),
             last_change=LastChange(on=last.happened_on, by=people.get(last.recorded_by)) if last else None,
             last_checked=max(checked, default=None), no_longer_in_use_since=system.no_longer_in_use_since,
             version=system.version)

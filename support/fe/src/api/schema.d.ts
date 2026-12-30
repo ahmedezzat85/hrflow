@@ -1161,6 +1161,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sites
+         * @description A fixed number of queries however many sites there are.
+         */
+        get: operations["read_sites_api_desk_sites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/sites/{site_id}/systems": {
         parameters: {
             query?: never;
@@ -3237,6 +3257,49 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * ListedLine
+         * @description One product of a site that has a system in use, and its cover today.
+         */
+        ListedLine: {
+            cover: components["schemas"]["SystemCover"];
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+        };
+        /** ListedProduct */
+        ListedProduct: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Releases */
+            releases: components["schemas"]["ListedRelease"][];
+        };
+        /** ListedRelease */
+        ListedRelease: {
+            /** Fixed In */
+            fixed_in: string | null;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "normal" | "known_fault" | "unsupported";
+        };
+        /** ListedSystem */
+        ListedSystem: {
+            /** Behind */
+            behind: boolean | null;
+            /** Product Id */
+            product_id: string;
+            /** Release Id */
+            release_id: string | null;
+        };
         /** Lost */
         Lost: {
             /** Reason */
@@ -4414,6 +4477,34 @@ export interface components {
             time_zone: string;
             /** Version */
             version: number;
+        };
+        /** SiteList */
+        SiteList: {
+            /** Products */
+            products: components["schemas"]["ListedProduct"][];
+            /** Sites */
+            sites: components["schemas"]["SiteRow"][];
+        };
+        /** SiteRow */
+        SiteRow: {
+            /** City */
+            city: string | null;
+            /** Client City */
+            client_city: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Client Name Ar */
+            client_name_ar: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Products */
+            products: components["schemas"]["ListedLine"][];
+            /** Systems */
+            systems: components["schemas"]["ListedSystem"][];
         };
         /** SiteStamp */
         SiteStamp: {
@@ -7357,6 +7448,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sites_api_desk_sites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteList"];
                 };
             };
         };

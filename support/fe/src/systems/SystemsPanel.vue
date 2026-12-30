@@ -20,7 +20,7 @@ import HistoryView from "./HistoryView.vue";
 import type { SiteOf, SiteSystems, System } from "./systems";
 
 // `changed`: a system was saved; the client may have a new product.
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; close: [] }>();
 
 const id = useId();
 const session = useSession();
@@ -112,7 +112,7 @@ defineExpose({ open });
     :aria-labelledby="`${id}-title`"
     class="m-0 ml-auto h-dvh max-h-none w-[44rem] max-w-full border-0 border-l border-fv-line bg-surface p-0 text-left
       text-text shadow-dialog backdrop:bg-fv-scrim"
-    @close="asked++"
+    @close="asked++; emit('close')"
     @click.self="dialog?.close()"
   >
     <!-- Nothing is drawn, and nothing counts as loading, until a site was opened. -->

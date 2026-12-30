@@ -4481,6 +4481,132 @@
         "title": "ListWanted",
         "type": "object"
       },
+      "ListedLine": {
+        "description": "One product of a site that has a system in use, and its cover today.",
+        "properties": {
+          "cover": {
+            "$ref": "#/components/schemas/SystemCover"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "product_name",
+          "cover"
+        ],
+        "title": "ListedLine",
+        "type": "object"
+      },
+      "ListedProduct": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ListedRelease"
+            },
+            "title": "Releases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "releases"
+        ],
+        "title": "ListedProduct",
+        "type": "object"
+      },
+      "ListedRelease": {
+        "properties": {
+          "fixed_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed In"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "normal",
+              "known_fault",
+              "unsupported"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "state",
+          "fixed_in"
+        ],
+        "title": "ListedRelease",
+        "type": "object"
+      },
+      "ListedSystem": {
+        "properties": {
+          "behind": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behind"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id"
+          }
+        },
+        "required": [
+          "product_id",
+          "release_id",
+          "behind"
+        ],
+        "title": "ListedSystem",
+        "type": "object"
+      },
       "Lost": {
         "properties": {
           "reason": {
@@ -7818,6 +7944,110 @@
           "time_zone"
         ],
         "title": "SiteChange",
+        "type": "object"
+      },
+      "SiteList": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ListedProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteRow"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites",
+          "products"
+        ],
+        "title": "SiteList",
+        "type": "object"
+      },
+      "SiteRow": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "client_city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client City"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "client_name_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name Ar"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ListedLine"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/ListedSystem"
+            },
+            "title": "Systems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "client_id",
+          "client_name",
+          "client_name_ar",
+          "client_city",
+          "systems",
+          "products"
+        ],
+        "title": "SiteRow",
         "type": "object"
       },
       "SiteStamp": {
@@ -12340,6 +12570,25 @@
           }
         },
         "summary": "Remove Release"
+      }
+    },
+    "/api/desk/sites": {
+      "get": {
+        "description": "A fixed number of queries however many sites there are.",
+        "operationId": "read_sites_api_desk_sites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Sites"
       }
     },
     "/api/desk/sites/{site_id}/systems": {
