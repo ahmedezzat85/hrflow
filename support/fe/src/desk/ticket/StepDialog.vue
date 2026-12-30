@@ -122,7 +122,7 @@ function steps(): Omit<Step, "version">[] | TextKey {
     return all;
   }
   const filled = product();
-  if (!filled) return "ticket.needProduct";
+  if (!filled) return "ticketLife.refused.product";  // here there is no "I do not know yet" to offer
   if (askBought.value && (!bought.value || (bought.value === "distributor" && !distributor.value)))
     return "ticketLife.refused.bought";
   const withBought = { ...filled, note: text,
