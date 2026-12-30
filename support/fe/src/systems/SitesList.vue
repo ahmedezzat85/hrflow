@@ -153,7 +153,7 @@ const TONES = {
 } as const;
 
 function open(site: SiteRow): void {
-  panel.value?.open({ id: site.id, name: site.name, clientName: site.client_name, city: site.city ?? site.client_city,
+  panel.value?.open({ id: site.id, name: site.name, clientId: site.client_id, clientName: site.client_name, city: site.city ?? site.client_city,
     archived: false });
 }
 </script>

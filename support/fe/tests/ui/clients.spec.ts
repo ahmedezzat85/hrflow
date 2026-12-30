@@ -324,7 +324,7 @@ test.describe("the client page", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Client");
       await expect(page).toHaveTitle(`Client · ${app === "contracts" ? "Contracts" : "Support Desk"}`);
       const sections = page.getByTestId("client-page").locator("section");
-      await expect(sections).toHaveCount(5); // products of each of the two sites, sites, contacts, details
+      await expect(sections).toHaveCount(6); // products of each of the two sites, tickets, sites, contacts, details
       shown.push((await sections.allInnerTexts()).join("\n"));
     }
     expect(shown[0]).toBe(shown[1]);

@@ -8,6 +8,7 @@ export type ChoosableProduct = components["schemas"]["ChoosableProduct"];
 export interface SiteOf {
   id: string;
   name: string;
+  clientId: string;
   clientName: string;
   city: string | null | undefined;
   archived: boolean; // the client
