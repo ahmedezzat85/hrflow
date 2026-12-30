@@ -18,7 +18,7 @@ from app.clients.moving import (MoveClient, MoveSite, Seen, lines_bought_through
                                 move_records, seen_records)
 from app.clients.payers import Payer, payer
 from app.clients.places import (ListedSite, Place, SiteAt, archived_ids, client_names, counting_sites, listed_sites,
-                                 places, products_at, site_at, site_family, site_names)
+                                places, products_at, site_at, site_family, site_ids_matching, site_names)
 from app.clients.distributors import listed as distributors
 from app.clients.product_lines import line_for, line_now, seen_line, set_bought, set_installed_on
 from app.clients.product_routes import router as product_router
@@ -42,7 +42,8 @@ __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProd
            "line_now", "lines_at", "listed_sites",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
            "move_records", "records_of", "page_stamp", "payer", "places", "product_router", "products_at", "products_named",
-           "record_router", "router", "site_at",
-           "seen_line", "seen_records", "set_bought", "set_guard", "set_installed_on", "site_family", "site_names", "site_time_zones", "site_zone",
+           "record_router", "router", "site_at", "site_ids_matching",
+           "seen_line", "seen_records", "set_bought", "set_guard", "set_installed_on", "site_family", "site_names",
+           "site_time_zones", "site_zone",
            "supported_product", "supported_products",
            "sites_of", "summaries", "time_zones"]

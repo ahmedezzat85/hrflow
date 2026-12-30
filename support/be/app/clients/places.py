@@ -38,6 +38,14 @@ def site_names(db: Session, site_ids: Collection[str]) -> dict[str, str]:
     return dict(db.execute(select(ClientSite.id, ClientSite.name).where(ClientSite.id.in_(set(site_ids)))).all())
 
 
+def site_ids_matching(db: Session, words: list[str]) -> set[str]:
+    """Sites whose name holds every one of these words, cleaned as names are (platform_kit.names.clean_name)."""
+    if not words:
+        return set()
+    return set(db.scalars(select(ClientSite.id).where(
+        *(ClientSite.name_clean.contains(word, autoescape=True) for word in words))))
+
+
 def counting_sites(db: Session, client_id: str) -> dict[str, str]:
     """Each site of the client, to the site it counts at today: itself, or the one it was joined into, directly or
     through another (CON-12). Records kept at a joined site keep naming it."""

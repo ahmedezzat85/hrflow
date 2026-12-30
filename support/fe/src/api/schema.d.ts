@@ -1419,6 +1419,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Tickets */
+        post: operations["search_tickets_api_desk_tickets_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{ticket_id}": {
         parameters: {
             query?: never;
@@ -4752,6 +4769,90 @@ export interface components {
             /** Unrecorded Sites */
             unrecorded_sites: number;
         };
+        /** QueueAsk */
+        QueueAsk: {
+            /**
+             * Descending
+             * @default false
+             */
+            descending: boolean;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /** Priority */
+            priority?: ("critical" | "high" | "normal") | null;
+            /** Sort */
+            sort?: ("number" | "title" | "status" | "priority" | "owner" | "cover" | "start" | "age") | null;
+            /**
+             * Tab
+             * @default open
+             * @enum {string}
+             */
+            tab: "mine" | "unassigned" | "waiting" | "open" | "done";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** QueueCounts */
+        QueueCounts: {
+            /** Done */
+            done: number;
+            /** Mine */
+            mine: number;
+            /** Open */
+            open: number;
+            /** Unassigned */
+            unassigned: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** QueueRow */
+        QueueRow: {
+            /** Client Name */
+            client_name: string | null;
+            /**
+             * Cover
+             * @enum {string}
+             */
+            cover: "covered" | "to_confirm" | "not_covered";
+            /** Id */
+            id: string;
+            /** May Start */
+            may_start: boolean;
+            /** Number */
+            number: string;
+            /** Owned */
+            owned: boolean;
+            /** Owner Name */
+            owner_name: string | null;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "critical" | "high" | "normal";
+            /** Product Name */
+            product_name: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Site Name */
+            site_name: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "open" | "waiting" | "resolved" | "closed";
+            /** Title */
+            title: string;
+            /** Wait Reason */
+            wait_reason: ("client_reply" | "price_or_payment" | "remote_access") | null;
+        };
         /** Refusal */
         Refusal: {
             /** By */
@@ -5567,6 +5668,18 @@ export interface components {
              * @enum {string}
              */
             work_kind: "problem" | "request" | "upgrade" | "installation";
+        };
+        /** TicketQueue */
+        TicketQueue: {
+            counts: components["schemas"]["QueueCounts"];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Rows */
+            rows: components["schemas"]["QueueRow"][];
+            /** Total */
+            total: number;
         };
         /** TicketStep */
         TicketStep: {
@@ -8893,6 +9006,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_tickets_api_desk_tickets_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketQueue"];
                 };
             };
             /** @description Validation Error */

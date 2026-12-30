@@ -133,6 +133,8 @@ def test_logging_a_reply_leaves_a_waiting_ticket_waiting(db, agent, client):  # 
 def test_mentions_are_only_of_people_who_may_work_tickets(db, app, hrflow, agent, client):  # noqa: F811
     colleague = _signed_in(app, hrflow, COLLEAGUE)
     ticket = _open(agent, client)
+    for other in db.scalars(select(StaffRef)):  # earlier tests leave people in the shared database
+        other.may_work_tickets = False
     for person in (AGENT, COLLEAGUE):
         db.merge(StaffRef(id=person["public_id"], name=person["name"], email="someone@example.com", is_active=True,
                           may_work_tickets=True, version=1, received_at=dt.datetime.now(dt.timezone.utc)))

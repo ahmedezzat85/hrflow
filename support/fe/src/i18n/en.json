@@ -2273,6 +2273,58 @@
     "missingTitle": "No such ticket",
     "missingText": "It may have been removed, or the address is wrong."
   },
+  "queue": {
+    "show": "Which tickets",
+    "search": "Search tickets",
+    "priorityFilter": "Priority",
+    "anyPriority": "All priorities",
+    "newTicket": "New ticket",
+    "nobody": "Nobody",
+    "previous": "Previous",
+    "next": "Next",
+    "clear": "Show all",
+    "page": "Page {at} of {pages}",
+    "shown": "Showing {from}–{to} of {count} tickets",
+    "shownOne": "Showing {from}–{to} of {count} ticket",
+    "emptyTitle": "No tickets yet",
+    "emptyText": "Tickets appear here when they are opened.",
+    "noneHere": "No tickets here",
+    "noneHereText": "Choose another tab to see other tickets.",
+    "noneFound": "No ticket matches",
+    "noneFoundText": "Try other words, a number, a client or a site.",
+    "tabs": {
+      "mine": "Mine",
+      "unassigned": "Unassigned",
+      "waiting": "Waiting",
+      "open": "All open",
+      "done": "Done"
+    },
+    "columns": {
+      "number": "ID",
+      "title": "Ticket",
+      "status": "Status",
+      "priority": "Priority",
+      "owner": "Owner",
+      "cover": "Covered?",
+      "start": "Start?",
+      "age": "Age"
+    },
+    "waiting": {
+      "client_reply": "Waiting: client",
+      "price_or_payment": "Waiting: price",
+      "remote_access": "Waiting: access"
+    },
+    "cover": {
+      "covered": "Covered",
+      "to_confirm": "To confirm",
+      "not_covered": "Not covered"
+    },
+    "age": {
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count} d"
+    }
+  },
   "placeTickets": {
     "heading": "Tickets",
     "allOpen": "All open tickets",
