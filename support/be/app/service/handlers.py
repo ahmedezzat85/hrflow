@@ -20,6 +20,7 @@ def store_staff(session, record_id: str, version: int, content: dict) -> None:
         row = StaffRef(id=record_id)
         session.add(row)
     row.name, row.email, row.is_active = content["name"], content["email"], content["active"]
+    row.may_work_tickets = content.get("may_work_tickets", False)  # not offered until HRFlow has said
     row.version, row.received_at = version, dt.datetime.now(dt.timezone.utc)
 
 

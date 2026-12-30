@@ -36,7 +36,8 @@ def test_what_a_message_may_hold_fits_the_table():
     p, s = ProductRef.__table__.c, StaffRef.__table__.c
     assert limits("product.changed.v1") == {"name": size(p.name), "code": size(p.code), "type": size(p.product_type),
                                             "active": None}
-    assert limits("staff.changed.v1") == {"name": size(s.name), "email": size(s.email), "active": None}
+    assert limits("staff.changed.v1") == {"name": size(s.name), "email": size(s.email), "active": None,
+                                          "may_work_tickets": None}
     assert limits("holidays.changed.v1", "holidays")["name"] == size(HolidayRef.__table__.c.name)
 
 

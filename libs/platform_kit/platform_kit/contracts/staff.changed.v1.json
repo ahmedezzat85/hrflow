@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "staff.changed.v1",
-  "title": "A staff member was added, edited, archived or restored in HRFlow (MSG-3b). The record id is users.public_id, the record version users.record_version. The name is empty when HRFlow has none. Roles, the employee link and HR data are never sent.",
+  "title": "A staff member was added, edited, archived or restored in HRFlow (MSG-3b), or their roles changed (TKT-0b). The record id is users.public_id, the record version users.record_version. The name is empty when HRFlow has none. may_work_tickets says only whether they hold desk.ticket.write; without it, they may not. Roles, other permissions, the employee link and HR data are never sent.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "email", "active"],
   "properties": {
     "name": {"type": "string", "maxLength": 255},
     "email": {"type": "string", "minLength": 1, "maxLength": 255},
-    "active": {"type": "boolean"}
+    "active": {"type": "boolean"},
+    "may_work_tickets": {"type": "boolean"}
   }
 }

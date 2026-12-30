@@ -12,6 +12,9 @@ Nothing calls this module: it listens to every database session, because these r
 - **Active** means `users.archived_at` is empty, the same test as for signing in. A deleted user or product is sent
   once more, as not active.
 - **Rollbacks, savepoints and messages that cannot be written:** save_notes.py.
+- **May work tickets** (TKT-0b) is sent with a person: yes when they are active and their roles give
+  `desk.ticket.write`. It is not a column, so whoever changes roles calls `note_people` (core/access_service.py). Roles
+  changed by a migration, a script or the start-up seeding reach Support with "send everything".
 - **Not seen:** bulk statements and direct SQL. tests/test_record_changes.py refuses new ones on these tables.
 
 access_changed.py is separate: it tells Support to check a person's access again and has its own version. Archiving a
@@ -27,6 +30,7 @@ from platform_link import save_notes
 
 SCHEMA_VERSION = 1
 HOLIDAYS = "holidays"
+TICKET_KEY = "desk.ticket.write"  # the one permission Support is told about
 _KIND = "record"
 
 
@@ -92,7 +96,39 @@ def _raise_versions(session: Session, _flush_context, _instances) -> None:
             row = _read(session, type(obj), table, obj.public_id, lock=True)
             if row is not None:
                 version, payload = row
-                _note(session, table, obj.public_id, (version + 1, payload | {"active": False}))
+                gone = {"active": False} | ({"may_work_tickets": False} if table == "users" else {})
+                _note(session, table, obj.public_id, (version + 1, payload | gone))
+
+
+def note_people(session: Session, user_ids) -> None:
+    """Sends these people again because their roles changed: each gets a new version, and the message is written at the
+    commit with what their roles give then. Nothing while the link is off, so "send everything" tells Support later."""
+    wanted = {u for u in user_ids if u is not None}
+    if not Config.PLATFORM_LINK_ENABLED or not wanted:
+        return
+    from models_db import UserDB
+
+    # Always locked in the same order, as access_changed.note_many does.
+    rows = session.execute(select(UserDB.id, UserDB.public_id).where(UserDB.id.in_(wanted)).order_by(UserDB.id)
+                           .with_for_update(key_share=True)).all()
+    session.execute(update(UserDB).where(UserDB.id.in_([r.id for r in rows]))
+                    .values(record_version=UserDB.record_version + 1)
+                    .execution_options(synchronize_session=False))
+    for user_id, public_id in rows:
+        person = session.identity_map.get(session.identity_key(UserDB, user_id))
+        if person is not None:
+            session.expire(person, ["record_version"])
+        _note(session, "users", public_id)
+
+
+def may_work_tickets(session: Session, public_id: str) -> bool:
+    """The same answer as signing in gives (core.permissions). Never for an archived person."""
+    from core.permissions import get_user_permissions
+    from models_db import UserDB
+
+    with session.no_autoflush:
+        row = session.execute(select(UserDB.id, UserDB.archived_at).where(UserDB.public_id == public_id)).first()
+        return row is not None and row.archived_at is None and TICKET_KEY in get_user_permissions(row.id, session)
 
 
 def _note(session: Session, table: str, record_id: str, last_state: tuple | None = None) -> None:
@@ -130,6 +166,8 @@ def _write_messages(session: Session, notes: dict) -> None:
         state = last_state or (_holiday_list(session) if table == HOLIDAYS
                                else _read(session, models[table], table, record_id))
         if state is not None:
+            if table == "users" and last_state is None:
+                state = state[0], state[1] | {"may_work_tickets": may_work_tickets(session, record_id)}
             send(session, type=MESSAGE[table], schema_version=SCHEMA_VERSION, record_id=record_id,
                  record_version=state[0], payload=state[1])
 

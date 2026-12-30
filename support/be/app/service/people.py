@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from app.service.models import HolidayRef, StaffRef
 
 
+_TICKET_WORKER = (StaffRef.is_active.is_(True), StaffRef.may_work_tickets.is_(True))
+
+
 def is_active_staff(db: Session, person_id: str) -> bool:
     """Whether work can be given to this person."""
     return db.scalar(select(StaffRef.is_active).where(StaffRef.id == person_id)) is True
@@ -16,6 +19,17 @@ def is_active_staff(db: Session, person_id: str) -> bool:
 def active_staff(db: Session) -> list[tuple[str, str]]:
     """Id and name of everyone work can be given to, by name."""
     return [tuple(row) for row in db.execute(select(StaffRef.id, StaffRef.name).where(StaffRef.is_active.is_(True))
+                                             .order_by(func.lower(StaffRef.name), StaffRef.id))]
+
+
+def may_work_tickets(db: Session, person_id: str) -> bool:
+    """Whether a ticket can be assigned to this person, or they can be mentioned: active and `desk.ticket.write`."""
+    return db.scalar(select(StaffRef.id).where(StaffRef.id == person_id, *_TICKET_WORKER)) is not None
+
+
+def ticket_workers(db: Session) -> list[tuple[str, str]]:
+    """Id and name of everyone who may be assigned or mentioned on a ticket, by name."""
+    return [tuple(row) for row in db.execute(select(StaffRef.id, StaffRef.name).where(*_TICKET_WORKER)
                                              .order_by(func.lower(StaffRef.name), StaffRef.id))]
 
 

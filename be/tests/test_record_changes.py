@@ -150,7 +150,7 @@ def test_a_person_is_sent_when_added_edited_archived_restored_and_deleted(make):
         ("staff.changed", 1, "", True), ("staff.changed", 2, "Mona Example", True),
         ("staff.changed", 3, "Mona Example", False), ("staff.changed", 4, "Mona Example", True),
         ("staff.changed", 5, "Mona Example", False)]
-    assert all(set(p) == {"name", "email", "active"} for _k, _v, p in sent)
+    assert all(set(p) == {"name", "email", "active", "may_work_tickets"} for _k, _v, p in sent)
 
 
 def test_the_holidays_are_sent_as_one_list(link, make, admin_cookies):
@@ -510,8 +510,9 @@ WRITE_SQL = re.compile(rf"""(?ix)\b(?:insert\s+into|update|delete\s+from|merge\s
                        (?:only\s+)?(?:["'`]?\w+["'`]?\s*\.\s*)?["'`]?(?:{TABLES})\b""")
 WRITES = {"update", "insert", "delete"}
 BULK = {"bulk_save_objects", "bulk_insert_mappings", "bulk_update_mappings"}
-# file -> how many: the access message raises access_version, which is not a sent field.
-KNOWN = {"platform_link/access_changed.py": 1}
+# file -> how many: the access message raises access_version, which is not a sent field. note_people raises the
+# version itself and notes the message (TKT-0b).
+KNOWN = {"platform_link/access_changed.py": 1, "platform_link/record_changes.py": 1}
 
 
 def _names(node) -> set:

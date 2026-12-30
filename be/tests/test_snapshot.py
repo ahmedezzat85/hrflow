@@ -70,7 +70,7 @@ def test_products_come_in_pages_with_only_the_fields_of_their_message(link_on, m
     assert found[saved[0][1]].record_version == 2 and found[saved[1][1]].payload["active"] is False
 
 
-def test_staff_hold_name_email_and_active_and_nothing_else(link_on, make):  # noqa: F811
+def test_staff_hold_name_email_active_the_ticket_answer_and_nothing_else(link_on, make):  # noqa: F811
     from datetime import datetime
 
     here = _saved(make, _user())[1]
@@ -78,7 +78,7 @@ def test_staff_hold_name_email_and_active_and_nothing_else(link_on, make):  # no
     left = _saved(make, _user(archived_at=datetime(2031, 1, 1)))[1]
     found, _not_sent, _sizes = _all(link_on, "staff")
     assert {found[i].type for i in (here, no_name, left)} == {"staff.changed"}
-    assert all(set(sent.payload) == {"name", "email", "active"} for sent in found.values())
+    assert all(set(sent.payload) == {"name", "email", "active", "may_work_tickets"} for sent in found.values())
     assert (found[here].payload["name"], found[no_name].payload["name"]) == ("Mona Example", "")
     assert [found[i].payload["active"] for i in (here, no_name, left)] == [True, True, False]
 
