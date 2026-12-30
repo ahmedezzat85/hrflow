@@ -49,7 +49,7 @@ async function answer(page: Page, role: RoleName = "agent") {
     const name = decodeURIComponent(request.headers()["x-file-name"]!);
     state.uploads.push({ query, name, body: request.postData() ?? "" });
     if (state.refuse) return json(r, { detail: state.refuse.detail }, state.refuse.status);
-    const made = fileEntry(query.id!, "waiting", { direction: query.direction ?? null }, { name });
+    const made = fileEntry(query.id!, "waiting", { direction: query.direction ?? null }, { name, size: request.postDataBuffer()?.length ?? 0 });
     (query.channel === "team" ? state.team : state.client).unshift(made);
     return json(r, thread());
   });
@@ -114,7 +114,7 @@ test("the client tab says which way a file went, and never that it was sent", as
   const state = await answer(page);
   await open(page);
   for (const [mode, direction, label] of [["Reply to client", "out", "For the client"],
-    ["Log what they said", "in", "From the client"]] as const) {
+    ["Log what they said", "in", "From client"]] as const) {
     await page.getByRole("button", { name: mode, exact: true }).click();
     await attachButton(page, "client").click();
     await expect(dialog(page)).toContainText("added to the client conversation");
