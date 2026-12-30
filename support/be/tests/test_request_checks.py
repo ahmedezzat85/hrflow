@@ -252,6 +252,8 @@ SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}/sla": 200,
     "/api/dashboard": 200,
     "/api/dashboard/contracts": 200,
+    "/api/desk/clients/{client_id}/tickets": 200,
+    "/api/desk/sites/{site_id}/tickets": 404,  # no such site here
     "/api/desk/products": 200,
     "/api/desk/ticket-form/{client_id}": 200,
     "/api/desk/tickets/{ticket_id}": 404,  # no such ticket here
