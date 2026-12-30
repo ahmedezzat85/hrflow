@@ -120,6 +120,18 @@ def save_line(db: Session, client_id: str, line_id: str, version: int, **typed) 
         guard.tell("line_added", db, guard.lines_where(db, ClientProduct.id == line.id)[0])
 
 
+def set_bought(db: Session, client_id: str, line_id: str, bought: str, distributor_id: str) -> None:
+    """How a line that says "not set" was bought, asked when a ticket is finished (TKT-4). The caller has locked the
+    client."""
+    line = db.get(ClientProduct, line_id, populate_existing=True)
+    if line.bought != NOT_SET or bought == NOT_SET:
+        return
+    fields = _fields(line.site_id, line.product_id, bought, distributor_id, line.installed_on)
+    _check(db, client_id, line, fields)
+    line.bought, line.distributor_id = fields["bought"], fields["distributor_id"]
+    db.flush()
+
+
 def seen_line(db: Session, client_id: str, line_id: str, version: int) -> None:
     """Raises RecordChanged unless the line is still as the person saw it. The caller has locked the client."""
     read(db, ClientProduct, client_id, line_id, version)
