@@ -165,7 +165,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 6.1 | Planned | | |
 | M6 demo | Planned | | |
 | 8.1 | Good | 2026-12-30 | Accepted: "8.1 is good" (told to the coordinating session) |
-| M8 demo | Planned | | |
+| M8 demo | Ready for you | 2026-12-30 | |
 | 9.1 | Planned | | |
 | 9.2 | Planned | | |
 | M9 demo | Planned | | |
