@@ -224,6 +224,14 @@ class InvoicesService:
         return (self.repo.db.query(BillingRequestDB.id)
                 .filter(BillingRequestDB.invoice_id == invoice_id).first()) is not None
 
+    def _made_for_contracts(self, invoice_ids: List[int]) -> set:
+        """Invoices a Contracts request made: their products come from the request. A linked earlier invoice is not one."""
+        if not invoice_ids:
+            return set()
+        rows = (self.repo.db.query(BillingRequestDB.invoice_id)
+                .filter(BillingRequestDB.invoice_id.in_(invoice_ids), BillingRequestDB.kind != "existing_invoice").all())
+        return {row[0] for row in rows}
+
     @staticmethod
     def _line_amounts_changed(invoice: SalesInvoiceDB, new_lines: List[dict]) -> bool:
         """_lines_changed also compares quantity and price only; a line total can be sent apart from them."""
@@ -513,6 +521,9 @@ class InvoicesService:
             raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
         if invoice.status == inv_status.VOID:
             raise HTTPException(status_code=409, detail={"code": "invoice_void", "message": "Cannot update a voided invoice"})
+        if self._made_for_contracts([invoice_id]):
+            raise HTTPException(status_code=409, detail={
+                "code": "invoice_from_contracts", "message": "The products of an invoice made from Contracts come from the contract"})
         lines = {ln.id: ln for ln in invoice.lines}
         changes = []
         for item in payload.lines:
@@ -546,8 +557,9 @@ class InvoicesService:
             .order_by(SalesInvoiceDB.issue_date, SalesInvoiceDB.id)
             .all()
         )
+        from_contracts = self._made_for_contracts([i.id for i in invoices])
         found, changes = [], []
-        for invoice in invoices:
+        for invoice in (i for i in invoices if i.id not in from_contracts):
             lines = [
                 ln for ln in invoice.lines
                 if ln.product_id != payload.product_id and (ln.product_id is None or not payload.only_untagged)

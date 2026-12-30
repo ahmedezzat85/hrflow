@@ -530,6 +530,10 @@ async function openEditInvoiceModal(invoiceId) {
     (inv.lines || []).forEach((ln) => addInvoiceLine(ln));
     _updateInvoiceTotals();
     _setInvoiceLocked(isIssued);
+    // made from Contracts: the product comes from the contract, so it is not offered for change
+    if (isIssued && inv.contract && !inv.contract.linked) {
+      document.querySelectorAll("#invoiceLinesBody .inv-product").forEach((el) => { el.disabled = true; });
+    }
     openModal("invoiceModal");
   } catch (err) {
     showToast("Failed to load invoice: " + (err.message || err), "error");

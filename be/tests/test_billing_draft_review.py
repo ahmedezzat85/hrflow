@@ -401,3 +401,22 @@ def test_void_and_receipt_at_once(pg, attempt):  # noqa: F811
         status = db.get(SalesInvoiceDB, invoice.id).status
         receipts = db.query(PaymentDB).filter(PaymentDB.related_invoice_id == invoice.id).count()
     assert (status, receipts) in {("void", 0), ("partially_paid", 1)}
+
+
+def test_the_products_of_an_invoice_from_contracts_are_not_retagged(make, api, admin_cookies):  # noqa: F811
+    from finance.models import ProductDB
+
+    _message_sent, _row, invoice = _draft(make)
+    with make() as db:
+        row = ProductDB(name="Made-up product", code="REV-S1-CONTRACTS", product_type="support")
+        db.add(row)
+        db.commit()
+        product = row.id
+    url = f"/api/finance/invoices/{invoice.id}"
+    line = api.get(url, cookies=admin_cookies).json()["lines"][0]
+
+    refused = api.put(f"{url}/products", json={"lines": [{"line_id": line["id"], "product_id": product}]}, cookies=admin_cookies)
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "invoice_from_contracts"
+    bulk = api.post("/api/finance/invoices/bulk-product", cookies=admin_cookies, json={
+        "customer_id": invoice.customer_id, "product_id": product, "only_untagged": False, "apply": True})
+    assert bulk.status_code == 200 and bulk.json()["line_count"] == 0
