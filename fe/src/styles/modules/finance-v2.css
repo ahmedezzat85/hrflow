@@ -1461,7 +1461,7 @@
 .fv .fv-table--subs th:nth-child(5) { width: 11%; }
 .fv .fv-table--subs th:nth-child(6) { width: 9%; }
 .fv .fv-table--subs th:nth-child(7) { width: 11%; }
-.fv .fv-table--subs th:nth-child(8) { width: 225px; }
+.fv .fv-table--subs th:nth-child(8) { width: 175px; }
 
 /* Wide finance registers: below this width the .fv-table-scroll wrapper scrolls sideways instead of the
    percentage columns squeezing buttons and badges over their neighbours. Phones use the card layout. */
@@ -2988,3 +2988,21 @@
 
 .fv .fv-span-all { grid-column: 1 / -1; }
 .fv .fv-modal-narrow { max-width: 480px; }
+
+/* ---------- Subscription page ---------- */
+.fv .fv-sub-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.fv .fv-sub-header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 16px 18px; }
+.fv .fv-sub-header__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.fv .fv-sub-facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; }
+.fv .fv-sub-facts dt { font-size: 12px; color: var(--ink-muted); }
+.fv .fv-sub-facts dd { margin: 0; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+.fv .fv-sub-details { padding: 16px 18px; }
+.fv .fv-sub-details h3 { margin: 0 0 12px; font-size: 14px; color: var(--ink-strong); }
+.fv .fv-name-btn { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; text-align: left; }
+.fv .fv-name-btn:hover { text-decoration: underline; }
+.fv .fv-file-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fv .fv-file-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--fv-line); border-radius: 12px; }
+.fv .fv-file-list .fv-file-list__meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fv .fv-file-list .fv-name-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-strong); font-weight: 600; }
+.fv .fv-sub-details { margin-top: 14px; }
+.fv .fv-table--sub-charges .fv-status { align-self: flex-start; }

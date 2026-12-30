@@ -18,6 +18,7 @@ from finance.schemas import (
     SubscriptionChargeCreate,
     SubscriptionChargeResponse,
     SubscriptionChargeSettle,
+    SubscriptionNextSettle,
     SubscriptionChargeSkip,
     SubscriptionChargeProof,
     GenerateChargesResult,
@@ -334,7 +335,8 @@ class SubscriptionsService:
             return None, None
         # The money has left the account, so the bill is recorded as paid by that same payment
         return self._create_already_paid_bill(
-            sub, data.billing_date, data.currency, amount, account.id, data.billing_date, None, actor, override, expected
+            sub, data.billing_date, data.currency, amount, account.id, data.billing_date, None, actor, override,
+            before_save=lambda: self._claim(expected),
         )
 
     def get_attachment(self, attachment_id: int) -> FinanceAttachmentDB:
@@ -450,11 +452,79 @@ class SubscriptionsService:
             self.repo.db.rollback()  # never leave a claimed charge behind a refused payment
             raise
 
+    def settle_next(self, subscription_id: int, payload: SubscriptionNextSettle, actor=None) -> SubscriptionChargeResponse:
+        """Pay the next renewal before it is due: its charge is created and settled in one transaction, so a refused
+        or unanswered payment leaves no charge behind. `billing_date` names the renewal the user saw."""
+        db = self.repo.db
+        try:
+            sub = self.repo.get_by_id(subscription_id)
+            if not sub:
+                raise HTTPException(status_code=404, detail=f"Subscription with ID {subscription_id} not found")
+            if not sub.is_active:
+                raise HTTPException(status_code=400, detail="This subscription is inactive; it has no next renewal to pay")
+            self._require_next_renewal(sub, payload.billing_date)
+            planned = SubscriptionChargeDB(
+                subscription_id=sub.id, billing_date=payload.billing_date, amount=float(sub.amount),
+                expected_amount=float(sub.amount), currency=(sub.currency or "USD").upper(),
+            )
+            paid = float(payload.amount) if payload.amount is not None else float(sub.amount)
+            return self._settle(planned, sub, payload, actor, True, lambda: self._open_charge_now(subscription_id, payload.billing_date, paid))
+        except Exception:
+            db.rollback()
+            raise
+
+    def _require_next_renewal(self, sub: SubscriptionDB, billing_date: str) -> None:
+        """`billing_date` must still be the next renewal and must have no charge yet."""
+        if billing_date != sub.next_renewal_date:
+            raise HTTPException(status_code=409, detail={
+                "code": "renewal_moved", "message": "That renewal is no longer the next one. Refresh the page.",
+            })
+        if self.repo.charge_exists(sub.id, billing_date):
+            raise HTTPException(status_code=409, detail={
+                "code": "renewal_recorded",
+                "message": "A charge for that renewal date is already recorded. Choose Another charge, or change the next renewal date.",
+            })
+
+    def _open_charge_now(self, subscription_id: int, billing_date: str, amount: float) -> SubscriptionChargeDB:
+        """Claim the next renewal inside the transaction that records its payment: the charge is added as settled and the
+        renewal moves on, so what commits with the bill can be neither skipped nor paid again. The subscription row is
+        locked first, so a second request waits here and then finds the renewal gone."""
+        db = self.repo.db
+        sub = db.query(SubscriptionDB).filter(SubscriptionDB.id == subscription_id).with_for_update().populate_existing().one()
+        self._require_next_renewal(sub, billing_date)
+        charge = SubscriptionChargeDB(
+            subscription_id=sub.id, billing_date=billing_date, amount=amount, expected_amount=float(sub.amount),
+            currency=(sub.currency or "USD").upper(), variance_amount=round(amount - float(sub.amount), 2), note="",
+            status="settled", settled_at=datetime.utcnow(),
+            proof_status="pending" if sub.proof_expected else "unavailable",
+            proof_note=None if sub.proof_expected else "No proof expected for this subscription",
+            created_at=datetime.utcnow(), created_by="system",
+        )
+        db.add(charge)
+        db.flush()
+        self._advance_renewal(charge)
+        return charge
+
     def _settle_charge(self, charge_id: int, payload: SubscriptionChargeSettle, actor, check_recorded: bool) -> SubscriptionChargeResponse:
+        charge = self._require_open_charge(charge_id)
+
+        def take():
+            self._claim(charge)
+            return charge
+
+        return self._settle(charge, charge.subscription, payload, actor, check_recorded, take)
+
+    def _settle(self, planned, sub, payload: SubscriptionChargeSettle, actor, check_recorded: bool, take) -> SubscriptionChargeResponse:
+        """`planned` holds the figures of the charge being settled; `take()` claims it, inside the transaction that
+        records its payment, and returns the row."""
         from finance.models import FinanceBankAccountDB
         db = self.repo.db
-        charge = self._require_open_charge(charge_id)
-        sub = charge.subscription
+        taken = []
+
+        def claim():
+            taken.append(take())
+
+        charge = planned
         expected = float(charge.expected_amount if charge.expected_amount is not None else charge.amount)
 
         if payload.mode == "link_ledger":
@@ -463,7 +533,8 @@ class SubscriptionsService:
             tx = self._lock_payment(payload.ledger_transaction_id)
             bill_id = self._check_linkable_payment(tx, payload.ledger_transaction_id, sub, charge.currency)
             actual = self._payment_total(tx, bill_id)
-            self._claim(charge)
+            claim()
+            charge = taken[-1]
             charge.linked_transaction_id = tx.id
             if bill_id is not None:
                 charge.linked_bill_id = bill_id
@@ -483,9 +554,11 @@ class SubscriptionsService:
                     self._refuse_recorded_payment(sub, account_id, charge.currency, actual, pay_date)
                 override = self._check_same_bill(sub, charge.billing_date, charge.currency, actual, payload.confirm_duplicate)
             billing_date, currency = charge.billing_date, charge.currency
-            charge.linked_bill_id, charge.linked_transaction_id = self._create_already_paid_bill(
-                sub, billing_date, currency, actual, account_id, pay_date, payload.payment_type_id, actor, override, charge
+            bill_id, tx_id = self._create_already_paid_bill(
+                sub, billing_date, currency, actual, account_id, pay_date, payload.payment_type_id, actor, override, before_save=claim
             )
+            charge = taken[-1]
+            charge.linked_bill_id, charge.linked_transaction_id = bill_id, tx_id
         else:
             raise HTTPException(status_code=400, detail="mode must be link_ledger or already_paid_bill")
 
@@ -669,10 +742,10 @@ class SubscriptionsService:
         return f"Separate subscription charge: {sub.name}" if bills else None
 
     def _create_already_paid_bill(self, sub, billing_date: str, currency: str, actual: float, account_id: int, pay_date: str, payment_type_id: Optional[int], actor,
-                                  duplicate_override: Optional[str] = None, claim: Optional[SubscriptionChargeDB] = None):
+                                  duplicate_override: Optional[str] = None, before_save=None):
         """The 'Already paid' bill goes through the bills service, so the draft, duplicate, currency, balance and
         payment-type rules (D-017, D-018, D-020) all apply exactly as they do for any bill.
-        `claim` is the expected charge this payment settles, taken in the same transaction as the payment.
+        `before_save` takes the charge this payment settles, in the same transaction as the payment.
         Returns (bill id, id of its ledger row)."""
         from finance.repositories.bills_repository import BillsRepository
         from finance.services.bills_service import BillsService, SYSTEM_ACTOR
@@ -708,7 +781,7 @@ class SubscriptionsService:
             payment=BillPaymentInline(bank_account_id=account_id, payment_type_id=payment_type_id, payment_date=pay_date, amount=actual),
         )
         try:
-            bill = bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas, require_tax_status=False, before_save=lambda: self._claim(claim))
+            bill = bill_service.create_bill(create, actor or SYSTEM_ACTOR, system_number=overseas, require_tax_status=False, before_save=before_save)
         except BillPaymentError as e:
             self.repo.db.rollback()
             raise HTTPException(status_code=400, detail=e.detail())
@@ -771,3 +844,25 @@ class SubscriptionsService:
         self.repo.db.commit()
         return self.get_charge(charge.id)
 
+    def delete_proof_file(self, charge_id: int, attachment_id: int) -> SubscriptionChargeResponse:
+        """Remove a wrong document from a charge. The audit trail keeps what was removed."""
+        db = self.repo.db
+        charge = self.repo.get_charge_by_id(charge_id)
+        if not charge:
+            raise HTTPException(status_code=404, detail=f"Subscription charge with ID {charge_id} not found")
+        att = next((a for a in charge.attachments if a.id == attachment_id), None)
+        if att is None:
+            raise HTTPException(status_code=404, detail=f"Attachment {attachment_id} is not on this charge")
+        ref = att.storage_ref
+        shared = subscription_docs.ref_taken_by_other(db, att.id)(ref)
+        db.delete(att)  # an explicit delete, which the audit trail records (an orphaned row would not be)
+        db.flush()
+        db.expire(charge, ["attachments"])
+        if not charge.attachments and charge.proof_status == "attached":
+            expected = bool(charge.subscription.proof_expected)
+            charge.proof_status = "pending" if expected else "unavailable"
+            charge.proof_note = None if expected else "No proof expected for this subscription"
+        db.commit()
+        if ref and ref != "pending" and not shared:
+            file_layout.delete_file(ref)  # after the commit: a failure leaves a stray file, never a row without one
+        return self.get_charge(charge.id)
