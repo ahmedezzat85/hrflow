@@ -189,7 +189,9 @@
     "client": "Client",
     "product": "Product",
     "noneBought": "No client has bought through them yet.",
-    "viewClientLabel": "View {name}"
+    "viewClientLabel": "View {name}",
+    "unpaid": "Unpaid on sent invoices",
+    "unpaidFor": "{client} · {number} · invoice {invoice}"
   },
   "clients": {
     "title": "Clients",
@@ -590,7 +592,6 @@
     "invoice": "Invoice",
     "actions": "Actions",
     "theClient": "The client",
-    "none": "None",
     "waitingSince": "Waiting for Finance since {since}",
     "today": "today",
     "open": "Open",
@@ -637,6 +638,51 @@
       "stays": "While the request is out, the contract cannot go back to proposed.",
       "ended": "Cover ended early on {day}. Still billed for the whole period.",
       "later": "One request holds these lines. {count} more wait for a later request."
+    },
+    "payment": "Payment",
+    "openAmount": "Open",
+    "nothing": "Nothing",
+    "reversed": "Payment reversed",
+    "heading": "Invoice and payment",
+    "payments": "Payments",
+    "date": "Date",
+    "amount": "Amount",
+    "recordedBy": "Recorded by",
+    "amounts": "Total {total} · {paid} received · Open: {open}",
+    "withheld": "{amount} tax withheld",
+    "replaced": "Replaces invoice {numbers}",
+    "reversedBanner": "A payment of {amount} was reversed on {day}. Cover continues.",
+    "reversedBy": "Reversed on {day} by {name}",
+    "coverStarted": "Cover started on {day}",
+    "coverStartedToday": "Cover started today",
+    "unpaidOnly": "Unpaid on sent invoices",
+    "showAll": "Show all requests",
+    "noneUnpaid": "Nothing is unpaid",
+    "noneUnpaidText": "Sent invoices that are not paid in full are listed here.",
+    "invoiceState": {
+      "none": "None",
+      "draft": "Draft",
+      "sent": "Sent",
+      "void": "Void"
+    },
+    "paymentState": {
+      "unpaid": "Unpaid",
+      "part_paid": "Part paid",
+      "paid": "Paid"
+    },
+    "paidBy": {
+      "bank_transfer": "Bank transfer",
+      "stripe_link": "Stripe link",
+      "other": "Other"
+    },
+    "note": {
+      "title": "Note a reversed payment",
+      "reason": "Why does cover go on?",
+      "needed": "Write a reason.",
+      "stays": "Cover does not stop. Your reason and name stay in the contract history.",
+      "button": "Note reason",
+      "already": "Someone already noted this. Close this and check the page.",
+      "paidAgain": "The invoice was paid again, so no note is needed."
     }
   },
   "contractList": {
@@ -1023,7 +1069,8 @@
       "cover_not_started_not_agreed": "Paid, but cover did not start: the contract is not agreed",
       "cover_not_started_client_archived": "Paid, but cover did not start: the client is archived",
       "cover_not_started_cover_cancelled": "Paid, but cover did not start: it was cancelled",
-      "other": "Changed"
+      "other": "Changed",
+      "payment_reversal_noted": "Reversed payment noted"
     }
   },
   "newContract": {
@@ -1343,7 +1390,10 @@
       "follow_up": "Follow-up due",
       "released_unpaid": "Released, not paid",
       "import_asked": "Imported cover to answer",
-      "cloud_to_confirm": "Cloud cover to confirm"
+      "cloud_to_confirm": "Cloud cover to confirm",
+      "refused": "Refused by Finance",
+      "no_invoice": "No invoice asked",
+      "payment_reversed": "Payment reversed"
     },
     "endsToday": "A cover line ends today",
     "endsOne": "A cover line ends in 1 day",
@@ -1362,7 +1412,11 @@
     "renew": "Renew",
     "answerBy": "answer by {date}",
     "lateOne": "1 working day late",
-    "lateMany": "{days} working days late"
+    "lateMany": "{days} working days late",
+    "unpaid": "unpaid on sent invoices",
+    "unpaidNote": "Finance records payments",
+    "waitsPayment": "Cover cannot start before payment",
+    "reversedOn": "{amount} reversed on {date}"
   },
   "quickView": {
     "full": "Open full page",
@@ -1370,7 +1424,7 @@
     "period": "Period",
     "mixed": "The cover is not the same on every line. Each line says its own.",
     "agreeThere": "To mark this as agreed, open the full page: not all its terms show here."
-    },
+  },
   "endEarly": {
     "button": "End early",
     "title": "End early",

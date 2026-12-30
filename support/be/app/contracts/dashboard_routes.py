@@ -3,6 +3,7 @@ opens. Everyone who sees contracts may read it; it changes nothing. The rules ar
 """
 import datetime as dt
 from dataclasses import asdict
+from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -23,8 +24,8 @@ def _now() -> dt.datetime:
 
 
 class AttentionItem(BaseModel):
-    kind: Literal["release_asked", "import_asked", "cloud_to_confirm", "follow_up", "ending",
-                  "released_unpaid"]
+    kind: Literal["release_asked", "import_asked", "cloud_to_confirm", "payment_reversed", "follow_up", "ending",
+                  "refused", "no_invoice", "released_unpaid"]
     client_id: str
     client_name: str
     agreement_id: str | None
@@ -34,6 +35,16 @@ class AttentionItem(BaseModel):
     by: str | None
     sites: list[str]
     lines: int
+    note: str | None
+    amount: Decimal | None
+    currency: str | None
+    alert_id: str | None
+    version: int | None
+
+
+class Unpaid(BaseModel):
+    currency: str
+    amount: Decimal
 
 
 class Dashboard(BaseModel):
@@ -41,6 +52,7 @@ class Dashboard(BaseModel):
     covered: int  # contracts covered today
     not_covered: int  # agreed, waiting for release
     ending: int  # covered, and ending within 30 days
+    unpaid: list[Unpaid] | None  # on sent invoices, one for each currency; None: no invoice is known
     attention: list[AttentionItem]
 
 
@@ -53,7 +65,9 @@ class Behind(BaseModel):
 def read_dashboard(request: Request, who: SignedIn = Depends(READ)):
     with request.app.state.sessions() as db:
         at = _now()
+        unpaid = dashboard.unpaid(db)
         return {"today": dashboard.today(at), **listing.numbers(db, at),
+                "unpaid": None if unpaid is None else [asdict(one) for one in unpaid],
                 "attention": [asdict(item) for item in dashboard.attention(db, who.permissions, at)]}
 
 

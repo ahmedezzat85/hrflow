@@ -12,7 +12,9 @@ import { useSession } from "@/shared/session";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { contractFacts, periodText, STATUS_CHIP, type ContractLine, type ContractPage, type ListRow, type Status } from "./contract";
+import { contractFacts, moneyText, periodText, STATUS_CHIP, type ContractLine, type ContractPage, type ListRow, type Status } from "./contract";
+import { openText } from "./billing/money";
+import MoneyPills from "./billing/MoneyPills.vue";
 import ContractHistory from "./ContractHistory.vue";
 import CoverState from "./CoverState.vue";
 import DealStep from "./DealStep.vue";
@@ -176,6 +178,26 @@ defineExpose({ open });
               </dd>
             </template>
           </dl>
+
+          <section
+            v-if="contract.money"
+            class="grid gap-2 card p-3"
+          >
+            <MoneyPills :money="contract.money" />
+            <template
+              v-for="bill in contract.bills"
+              :key="bill.request_id"
+            >
+              <p
+                v-if="bill.total !== null"
+                class="text-sm wrap-anywhere"
+              >
+                <bdi>{{ bill.number }}</bdi> · {{ t("billing.amounts", {
+                  total: moneyText(bill.total, bill.currency), paid: moneyText(bill.paid ?? "0", bill.currency),
+                  open: openText(bill.open, bill.currency) }) }}
+              </p>
+            </template>
+          </section>
 
           <section>
             <h3 class="mb-2 font-semibold text-ink-strong">

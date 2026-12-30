@@ -1,9 +1,12 @@
 """The browser API for billing requests (BIL-1b, BIL-2b). Seeing them needs `contracts.agreement.read`; asking for an
-invoice and sending again also need `contracts.billing.request`. An ask over someone else's change answers 409, a broken rule 422."""
+invoice and sending again also need `contracts.billing.request`;
+noting a reversed payment needs `contracts.cover.release` (BIL-3b).
+A change over someone else's answers 409, a broken rule 422."""
 import datetime as dt
 import uuid
 from dataclasses import asdict
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -11,8 +14,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.clients import api as clients
-from app.contracts import billing, deals
-from app.contracts.deal_routes import ANSWERS, READ, DealRefused, _changed
+from app.contracts import billing, cover, deals, payments
+from app.contracts.numbering import CAIRO
+from app.contracts.deal_routes import ANSWERS, READ, RELEASE, DealRefused, _changed
 from app.service.api import SeenVersion, changed_by_other
 from app.service.sign_in import SignedIn, require_permission
 
@@ -34,6 +38,13 @@ class BillingRow(BaseModel):
     asked_on: dt.date | None
     ended_on: list[dt.date]  # not asked for yet: the days cover of its lines was ended early
     refused: bool  # Finance refused `request_id`, and it was not sent again
+    invoice: Literal["none", "draft", "sent", "void"]
+    invoice_number: str | None
+    payment: Literal["unpaid", "part_paid", "paid"]
+    open: Decimal | None  # with tax; None: nothing is waited for that is known
+    open_currency: str | None
+    reversed: bool
+    cover_started_on: dt.date | None
 
 
 class BillingList(BaseModel):
@@ -107,10 +118,76 @@ def _due(db, agreement_id: str) -> BillingDue:
 
 
 @router.get("", response_model=BillingList)
-def list_requests(request: Request, _who: SignedIn = Depends(READ)):
+def list_requests(request: Request, show: Literal["unpaid"] | None = None, _who: SignedIn = Depends(READ)):
+    """`show=unpaid`: only the sent invoices that are not paid in full."""
     with request.app.state.sessions() as db:
         db.connection(execution_options={"isolation_level": "REPEATABLE READ"})  # one snapshot for all it says
-        return asdict(billing.listed(db))
+        today = cover.today_in(CAIRO.key)
+        return asdict(payments.billing_page(db, today, unpaid_only=show == "unpaid"))
+
+
+class Owed(BaseModel):
+    agreement_id: str
+    number: str
+    client_id: str
+    client_name: str
+    request_id: str
+    invoice_number: str
+    currency: str
+    open: Decimal
+
+
+class Amount(BaseModel):
+    currency: str
+    amount: Decimal
+
+
+class PayerUnpaid(BaseModel):
+    known: bool  # False: Finance has told of no invoice billed to them, so there is nothing to say
+    totals: list[Amount]  # one for each currency
+    rows: list[Owed]  # what the totals add up
+
+
+@router.get("/payers/{client_id}/unpaid", response_model=PayerUnpaid)
+def read_payer_unpaid(client_id: str, request: Request, _who: SignedIn = Depends(READ)):
+    """What is unpaid on sent invoices billed to this client, such as a distributor (CLI-5)."""
+    with request.app.state.sessions() as db:
+        db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        try:
+            if "\0" in client_id:
+                raise clients.UnknownClient
+            known, rows = payments.payer_unpaid(db, client_id)
+        except clients.UnknownClient:
+            raise HTTPException(status_code=404, detail="not found")
+        return {"known": known, "totals": [asdict(one) for one in payments.totals(rows)],
+                "rows": [asdict(one) for one in rows]}
+
+
+class NoteReversal(SeenVersion):
+    reason: str = Field(max_length=2000)
+
+
+class Noted(BaseModel):
+    alert_id: str
+
+
+@router.post("/alerts/{alert_id}/note", response_model=Noted, responses=ANSWERS, dependencies=[Depends(READ)])
+def note_reversal(alert_id: str, new: NoteReversal, request: Request, _who: SignedIn = Depends(RELEASE)):
+    """A manager notes a reversed payment with a reason. The same note again answers as the first did."""
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in alert_id:
+                raise payments.UnknownAlert
+            payments.note_reversal(db, alert_id, new.version, new.reason.replace("\0", ""))
+            db.commit()
+        except payments.UnknownAlert:
+            raise HTTPException(status_code=404, detail="not found")
+        except deals.Refused as refused:
+            return JSONResponse(status_code=422, content=DealRefused(detail=refused.why).model_dump(mode="json"))
+        except StaleDataError:
+            db.rollback()
+            return _changed(db, payments.agreement_of_alert(db, alert_id))
+        return {"alert_id": alert_id}
 
 
 @router.get("/contracts/{agreement_id}", response_model=BillingDue)

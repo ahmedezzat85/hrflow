@@ -333,6 +333,49 @@ class Standing(BaseModel):
     days: int | None
 
 
+class Money(BaseModel):
+    invoice: Literal["none", "draft", "sent", "void"]
+    payment: Literal["unpaid", "part_paid", "paid"]
+    reversed: bool
+
+
+class PaymentShown(BaseModel):
+    id: str
+    date: dt.date
+    amount: Decimal
+    withheld: Decimal
+    currency: str
+    paid_by: Literal["bank_transfer", "stripe_link", "other"]
+    recorded_by: str
+    reversed: bool
+    reversed_on: dt.date | None
+    reversed_by: str | None
+
+
+class AlertShown(BaseModel):
+    id: str
+    version: int
+    amount: Decimal
+    currency: str
+    reversed_on: dt.date | None
+
+
+class Bill(BaseModel):
+    request_id: str
+    money: Money
+    billed_to_name: str
+    asked_on: dt.date
+    number: str | None
+    currency: str
+    total: Decimal | None  # with tax
+    paid: Decimal | None
+    withheld: Decimal | None
+    open: Decimal | None  # None: nothing is waited for that is known
+    previous_numbers: list[str]
+    payments: list[PaymentShown]
+    alerts: list[AlertShown]  # reversed payments a manager has not noted
+
+
 class ListRow(BaseModel):
     id: str
     number: str
@@ -345,6 +388,7 @@ class ListRow(BaseModel):
     end_date: dt.date | None
     total: Decimal | None
     currency: str
+    money: Money | None  # None: nothing is known of an invoice
 
 
 class ContractList(BaseModel):
@@ -449,6 +493,8 @@ class ContractPage(BaseModel):
     closed_on: dt.date | None
     lines: list[ContractLine]
     history: list[HistoryEntry]
+    money: Money | None
+    bills: list[Bill]
 
 
 @router.get("/{agreement_id}/page", response_model=ContractPage)

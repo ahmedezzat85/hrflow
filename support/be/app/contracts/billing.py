@@ -121,6 +121,14 @@ class Row:
     asked_on: dt.date | None
     ended_on: list[dt.date]  # not asked for yet: the days cover of its lines was ended early
     refused: bool = False  # Finance refused `request_id`, and it was not sent again
+    # Filled in by payments.py (BIL-3b); these are what a row without an invoice says.
+    invoice: str = "none"
+    invoice_number: str | None = None
+    payment: str = "unpaid"
+    open: Decimal | None = None  # with tax, in `open_currency`; None: nothing is waited for that is known
+    open_currency: str | None = None
+    reversed: bool = False
+    cover_started_on: dt.date | None = None  # by this request's payment
 
 
 @dataclass(frozen=True)
@@ -139,6 +147,27 @@ def _askable(*where):
     return (select(AgreementLine, Agreement).join(Agreement, Agreement.id == AgreementLine.agreement_id)
             .where(Agreement.status.in_(BILLABLE), Agreement.billed_to_id.is_not(None), AgreementLine.state == "live",
                    AgreementLine.amount > 0, ~asked, ~settled, *where))
+
+
+def askable_contracts(db: Session, agreement_ids: Collection[str]) -> set[str]:
+    """Those of these contracts with a line that waits to be asked for, or to be sent again."""
+    return {agreement.id for _, agreement in db.execute(_askable(Agreement.id.in_(agreement_ids)))}
+
+
+def waiting_to_ask(db: Session) -> tuple[list[tuple[Agreement, list[AgreementLine]]],
+                                         list[tuple[Agreement, BillingRequest, list[AgreementLine]]]]:
+    """Of every contract: the lines "Ask for invoice" offers, and the refused requests that wait to be sent again."""
+    waiting: dict[str, tuple[Agreement, list[AgreementLine]]] = {}
+    for line, agreement in db.execute(_askable()):
+        waiting.setdefault(agreement.id, (agreement, []))[1].append(line)
+    refused_of = _waiting_again(db, list(waiting))
+    fresh, again = [], []
+    for agreement, lines in waiting.values():
+        new, refused_ones = _split(lines, refused_of.get(agreement.id, []))
+        if new:
+            fresh.append((agreement, new))
+        again += [(agreement, request, mine) for request, mine in refused_ones]
+    return fresh, again
 
 
 def _ended(db: Session, line_ids: Collection[str]) -> dict[str, dt.date]:
@@ -406,22 +435,16 @@ def _save(db: Session, request: BillingRequest, agreement: Agreement, lines: lis
                       {"id": person_id, "name": names_of(db, [person_id]).get(person_id, asked_by_name)[:255]}))
 
 
-def listed(db: Session) -> Listed:
+def listed(db: Session, only: Collection[str] | None = None) -> Listed:
     """Refused requests first, the newest refusal first; then contracts not asked for, the newest number first; then
-    the open requests, the newest first. Each group is cut on its own, so that none hides another."""
-    waiting: dict[str, tuple[Agreement, list[AgreementLine]]] = {}
-    for line, agreement in db.execute(_askable()):
-        waiting.setdefault(agreement.id, (agreement, []))[1].append(line)
-    refused_of = _waiting_again(db, list(waiting))
-    fresh, again = [], []
-    for agreement, lines in waiting.values():
-        new, refused_ones = _split(lines, refused_of.get(agreement.id, []))
-        if new:
-            fresh.append((agreement, new))
-        again += [(agreement, request, mine) for request, mine in refused_ones]
+    the open requests, the newest first. Each group is cut on its own, so that none hides another. `only`: just the
+    open requests with these ids."""
+    fresh, again = waiting_to_ask(db) if only is None else ([], [])
     to_ask = sorted(fresh, key=lambda one: one[0].number, reverse=True)[:MOST_SHOWN]
     shown = sorted(again, key=lambda one: (one[1].closed_at, one[1].id), reverse=True)[:MOST_SHOWN]
     is_open = BillingRequest.state == "open"
+    if only is not None:
+        is_open &= BillingRequest.id.in_(only)
     sent = db.execute(
         select(BillingRequest, Agreement).join(Agreement, Agreement.id == BillingRequest.agreement_id)
         .where(is_open).order_by(BillingRequest.asked_at.desc(), BillingRequest.id).limit(MOST_SHOWN)).all()

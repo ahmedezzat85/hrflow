@@ -13,6 +13,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import AddLines from "./AddLines.vue";
 import AskInvoice from "./billing/AskInvoice.vue";
+import ContractBills from "./billing/ContractBills.vue";
 import { useDue } from "./billing/due";
 import SendAgain from "./billing/SendAgain.vue";
 import { contractFacts, dateText, periodText, STATUS_CHIP, type ContractPage, type Status } from "./contract";
@@ -509,6 +510,13 @@ const facts = computed(() => (contract.value ? contractFacts(contract.value) : [
           </dd>
         </div>
       </dl>
+
+      <ContractBills
+        :key="`bills-${contract.id}`"
+        class="mt-4"
+        :contract="contract"
+        @changed="refresh"
+      />
 
       <AddLines
         v-if="mayFillDeals"
