@@ -23,7 +23,7 @@ const PREVIEW = {
   sites: [{ id: "d1", name: "Main site", products: 1, same_name_as: null },
     { id: "d2", name: "East wing", products: 1, same_name_as: "r2" }],
   right_sites: [{ id: "r1", name: "Outpatient clinic" }, { id: "r2", name: "East wing" }],
-  contracts: ["AGR-2026-0335"], right_contracts: 4, bought_through: 0, billed_to: 0, overlaps: [] as unknown[],
+  contracts: ["AGR-2026-0335"], right_contracts: 4, bought_through: 0, billed_to: 0, tickets: 2, overlaps: [] as unknown[],
   seen: [{ kind: "client", id: DUP, version: 1 }], preview_id: "a".repeat(64), done: false,
 };
 const OVERLAP = { site_name: "East wing", product_name: "Example Viewer", covers: [dup, right].map((of, i) => ({
@@ -96,6 +96,7 @@ test("a manager moves a duplicate: sites, the check, a reason, then the right cl
   await button(page, "Next: check").click();
   await expect(window_(page)).toContainText("Added: Main site. Joined: East wing → East wing");
   await expect(window_(page)).toContainText("AGR-2026-0335");
+  await expect(window_(page)).toContainText(/Tickets\s*2/);
   await expect(window_(page)).toContainText("This cannot be undone.");
   await button(page, "Move and archive").click();
   await expect(window_(page).getByRole("alert")).toHaveText("Write why you move it.");

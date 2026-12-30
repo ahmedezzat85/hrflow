@@ -14,7 +14,7 @@ from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app.clients.changing import UnknownClient
-from app.clients.guard import Refused
+from app.clients.guard import Refused, tell
 from app.clients.models import (DIRECT, NOT_SET, THROUGH_DISTRIBUTOR, Client, ClientContact, ClientProduct, ClientSite)
 from app.clients.records import RecordChanged
 
@@ -180,3 +180,4 @@ def move_records(db: Session, duplicate_id: str, right_id: str, joins: dict[str,
         earlier.moved_to_id = right_id
     duplicate.archived_at, duplicate.moved_to_id = now, right_id
     db.flush()
+    tell("client_moved", db, duplicate_id, right_id)  # what other modules hold of the duplicate

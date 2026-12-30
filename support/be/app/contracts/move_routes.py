@@ -101,6 +101,7 @@ class MovePreview(BaseModel):
     right_contracts: int
     bought_through: int
     billed_to: int
+    tickets: int
     overlaps: list[Overlap]
     seen: list[Seen]
     preview_id: str  # empty when done
@@ -150,7 +151,7 @@ def preview_move(move: Move, request: Request):
                    for s in duplicate.sites],
             right_sites=[TargetSite(id=s.id, name=s.name) for s in right.sites],
             contracts=found.contracts, right_contracts=found.right_contracts, bought_through=found.bought_through,
-            billed_to=found.billed_to, overlaps=_overlaps(found.overlaps),
+            billed_to=found.billed_to, tickets=found.tickets, overlaps=_overlaps(found.overlaps),
             seen=[Seen(**vars(s)) for s in found.seen], preview_id=found.preview_id, done=found.done)
 
 

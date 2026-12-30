@@ -912,6 +912,7 @@
     "lines": "Product lines and cover",
     "linesJoined": "{count}; lines at joined sites are joined",
     "contracts": "Contracts",
+    "tickets": "Tickets",
     "none": "none",
     "named": "“Billed to” and “bought through” that name the old client",
     "namedCounts": "Billed to: {billed} · Bought through: {bought}",

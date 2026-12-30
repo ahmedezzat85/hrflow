@@ -4,7 +4,7 @@ from app.clients.cover_lines import (CoverLine, PageStamp, archived_among, bough
                                      gone_among,
                                      line_ids_counting_at, lines_in_use, page_stamp)
 from app.clients.distributor_routes import router as distributor_router
-from app.clients.guard import DayChanged, Line, set_guard, site_time_zones, site_zone
+from app.clients.guard import DayChanged, Line, records_of, set_guard, site_time_zones, site_zone
 from app.clients.import_save import add_client as import_client
 from app.clients.import_save import add_product as import_product
 from app.clients.import_save import add_site as import_site
@@ -38,7 +38,7 @@ __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProd
            "import_client", "import_product", "import_site", "line_clients", "line_for", "line_ids_counting_at",
            "line_now", "lines_at", "listed_sites",
            "lines_bought_through", "lines_in_use", "lock_client", "lock_for_move", "mark_opened", "move_client",
-           "move_records", "page_stamp", "payer", "places", "product_router", "products_at", "products_named",
+           "move_records", "records_of", "page_stamp", "payer", "places", "product_router", "products_at", "products_named",
            "record_router", "router", "site_at",
            "seen_line", "seen_records", "set_guard", "set_installed_on", "site_names", "site_time_zones", "site_zone",
            "supported_product", "supported_products",
