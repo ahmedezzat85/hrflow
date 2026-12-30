@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
-from app.desk import life, thread, tickets
+from app.desk import files, life, thread, tickets
 from app.desk.models_tickets import CLIENT_SIDE, IN, TEAM_SIDE, Ticket
 from app.desk.ticket_routes import READ, WRITE, Named, _answer, _known, _snapshot
 from app.service.api import Storable, names_of, ticket_workers
@@ -16,6 +16,14 @@ from app.service.sign_in import SignedIn
 How = Literal["phone", "email", "chat"]
 
 router = APIRouter(prefix="/api/desk/tickets/{ticket_id}")
+
+
+class ThreadFile(BaseModel):
+    id: str
+    name: str | None  # null: deleted
+    size: int
+    state: Literal["waiting", "ready", "refused", "deleted"]
+    deleted_reason: str | None
 
 
 class ThreadEntry(BaseModel):
@@ -27,6 +35,7 @@ class ThreadEntry(BaseModel):
     author: str | None  # who of us wrote it; null: not in our copy of the staff
     mentions: list[Named]
     mentions_me: bool
+    file: ThreadFile | None  # this entry is a file; of a deleted one, `at` and `author` say when and by whom
 
 
 class Thread(BaseModel):
@@ -78,19 +87,29 @@ def _thread(db: Session, ticket_id: str, who: SignedIn) -> Thread:
     client, team = thread.entries(db, ticket_id)
     how = thread.channels_used(db, ticket_id)
     mentioned = thread.mentions_of(db, [m.id for m in team])
-    names = names_of(db, [m.author_id for m in client + team] + [p for ids in mentioned.values() for p in ids])
+    attached = files.shown(db, ticket_id)
+    names = names_of(db, [m.author_id for m in client + team] + [p for ids in mentioned.values() for p in ids]
+                     + [f.removed_by for f in attached.values() if f.removed_by])
 
     def entry(m) -> ThreadEntry:
         ids = mentioned.get(m.id, [])
-        return ThreadEntry(id=m.id, direction=m.direction, how=how.get(m.id), text=m.text or "", at=m.sent_at,
-                     author=names.get(m.author_id), mentions=[Named(id=p, name=names[p]) for p in ids if p in names],
-                     mentions_me=who.person_id in ids)
+        file = attached.get(m.id)
+        gone = file is not None and file.removed_at is not None
+        return ThreadEntry(
+            id=m.id, direction=m.direction, how=how.get(m.id), text=m.text or "",
+            at=file.removed_at if gone else m.sent_at, author=names.get(file.removed_by if gone else m.author_id),
+            mentions=[Named(id=p, name=names[p]) for p in ids if p in names], mentions_me=who.person_id in ids,
+            file=file and ThreadFile(id=file.id, name=file.name, size=file.size, state=file.state,
+                                     deleted_reason=file.reason))
+
+    def newest_first(found) -> list[ThreadEntry]:  # a deleted file's line stands where it was deleted
+        return sorted((entry(m) for m in found), key=lambda one: one.at, reverse=True)
 
     people = []
     if "desk.ticket.write" in who.permissions:
         people = [Named(id=i, name=name) for i, name in ticket_workers(db) if i != who.person_id]
-    return Thread(status=life.status_now(db, [ticket])[ticket_id].status, client=[entry(m) for m in client], team=[entry(m) for m in team],
-                  people=people)
+    return Thread(status=life.status_now(db, [ticket])[ticket_id].status, client=newest_first(client),
+                  team=newest_first(team), people=people)
 
 
 @router.get("/thread", response_model=Thread)

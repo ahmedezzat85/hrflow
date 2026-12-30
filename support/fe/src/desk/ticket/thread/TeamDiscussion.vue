@@ -4,14 +4,18 @@ import { computed, nextTick, ref, useId } from "vue";
 
 import ClientInitials from "@/clients/ClientInitials.vue";
 import { t } from "@/i18n";
+import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import { moment } from "../ticket";
 import EntryText from "./EntryText.vue";
+import FileLine from "./FileLine.vue";
+import type { Place, ThreadFile } from "./files";
 import { mentionedIn, typing, type Draft, type Entry, type Person } from "./thread";
 
-const props = defineProps<{ entries: Entry[]; people: Person[]; add: (draft: Draft) => Promise<boolean>; busy: boolean }>();
+const emit = defineEmits<{ attach: [place: Place]; purge: [file: ThreadFile] }>();
+const props = defineProps<{ ticketId: string; entries: Entry[]; people: Person[]; add: (draft: Draft) => Promise<boolean>; busy: boolean }>();
 const session = useSession();
 const mayWrite = computed(() => session.person?.permissions.has("desk.ticket.write") ?? false);
 const uid = useId();
@@ -146,6 +150,14 @@ function onKey(event: KeyboardEvent): void {
         >
           {{ t("thread.mention") }}
         </button>
+        <button
+          type="button"
+          class="btn btn-outline"
+          @click="emit('attach', { channel: 'team' })"
+        >
+          <AppIcon name="attach" />
+          {{ t("files.attachButton") }}
+        </button>
         <p class="min-w-0 grow basis-48 text-xs font-semibold text-warning">
           {{ t("thread.teamOnly") }}
         </p>
@@ -189,7 +201,15 @@ function onKey(event: KeyboardEvent): void {
               :datetime="entry.at"
             >{{ moment(entry.at) }}</time>
           </p>
+          <FileLine
+            v-if="entry.file"
+            :file="entry.file"
+            :ticket-id="ticketId"
+            :author="entry.author"
+            @purge="emit('purge', $event)"
+          />
           <EntryText
+            v-else
             :text="entry.text"
             :names="entry.mentions.map((m) => m.name)"
           />

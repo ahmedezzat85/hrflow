@@ -3,12 +3,15 @@
 import { computed, ref } from "vue";
 
 import { t } from "@/i18n";
+import AppIcon from "@/shared/AppIcon.vue";
 import SelectField from "@/shared/SelectField.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import { moment, shown, type TicketPage } from "../ticket";
 import EntryText from "./EntryText.vue";
+import FileLine from "./FileLine.vue";
+import type { Place, ThreadFile } from "./files";
 import type { Draft, Entry, How } from "./thread";
 
 const props = defineProps<{
@@ -19,6 +22,7 @@ const props = defineProps<{
   add: (draft: Draft) => Promise<boolean>;
   busy: boolean;
 }>();
+const emit = defineEmits<{ attach: [place: Place]; purge: [file: ThreadFile] }>();
 const session = useSession();
 const mayWrite = computed(() => session.person?.permissions.has("desk.ticket.write") ?? false);
 
@@ -131,6 +135,14 @@ const MODES = ["reply", "log"] as const;
           {{ t("thread.copyFailed") }}
         </p>
         <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="btn btn-outline"
+            @click="emit('attach', { channel: 'client', direction: 'out' })"
+          >
+            <AppIcon name="attach" />
+            {{ t("files.attachButton") }}
+          </button>
           <p class="min-w-0 grow basis-48 text-xs text-ink-muted">
             {{ t("thread.replyNote") }}
           </p>
@@ -188,6 +200,14 @@ const MODES = ["reply", "log"] as const;
           :placeholder="t('thread.saidHint', { name: contact })"
         />
         <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="btn btn-outline"
+            @click="emit('attach', { channel: 'client', direction: 'in' })"
+          >
+            <AppIcon name="attach" />
+            {{ t("files.attachButton") }}
+          </button>
           <p class="min-w-0 grow basis-48 text-xs text-ink-muted">
             {{ t("thread.logNote") }}
           </p>
@@ -214,10 +234,21 @@ const MODES = ["reply", "log"] as const;
                  entry.direction === 'out' ? 'ml-6 border-accent md:ml-12' : 'mr-6 border-fv-line md:mr-12']"
       >
         <p class="mb-1 flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span :class="['font-semibold', entry.direction === 'out' ? 'text-accent-text' : 'text-ink-strong']">
-            {{ t(entry.direction === "out" ? "thread.sentToClient" : "thread.fromClient") }}
+          <bdi
+            v-if="entry.file?.state === 'deleted'"
+            class="font-semibold text-ink-strong"
+          >{{ entry.author ?? t("ticket.someone") }}</bdi>
+          <span
+            v-if="entry.file?.state !== 'deleted'"
+            :class="['font-semibold', entry.direction === 'out' ? 'text-accent-text' : 'text-ink-strong']"
+          >
+            <!-- A file added with a reply was not sent from here. -->
+            {{ t(entry.direction === "in" ? "thread.fromClient" : entry.file ? "files.forClient" : "thread.sentToClient") }}
           </span>
-          <bdi class="font-semibold text-ink-strong">
+          <bdi
+            v-if="entry.file?.state !== 'deleted'"
+            class="font-semibold text-ink-strong"
+          >
             {{ entry.direction === "out" ? entry.author ?? t("ticket.someone") : contact }}
           </bdi>
           <span
@@ -229,7 +260,17 @@ const MODES = ["reply", "log"] as const;
             :datetime="entry.at"
           >{{ moment(entry.at) }}</time>
         </p>
-        <EntryText :text="entry.text" />
+        <FileLine
+          v-if="entry.file"
+          :file="entry.file"
+          :ticket-id="ticket.id"
+          :author="entry.author"
+          @purge="emit('purge', $event)"
+        />
+        <EntryText
+          v-else
+          :text="entry.text"
+        />
       </li>
       <li
         v-if="ticket.description"

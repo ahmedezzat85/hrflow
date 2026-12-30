@@ -9,9 +9,12 @@ import SaveButton from "@/shared/signin/SaveButton.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import AttachDialog from "./thread/AttachDialog.vue";
 import ClientConversation from "./thread/ClientConversation.vue";
+import PurgeDialog from "./thread/PurgeDialog.vue";
 import TeamDiscussion from "./thread/TeamDiscussion.vue";
 import { send } from "./step";
+import type { Place, ThreadFile } from "./thread/files";
 import type { Draft, Thread } from "./thread/thread";
 import type { TicketPage } from "./ticket";
 
@@ -92,6 +95,32 @@ async function add(draft: Draft): Promise<boolean> {
     busy.value = false;
   }
   return false;
+}
+
+const attachDialog = ref<InstanceType<typeof AttachDialog> | null>(null);
+const purgeDialog = ref<InstanceType<typeof PurgeDialog> | null>(null);
+const attach = (place: Place) => attachDialog.value?.open(place);
+const purge = (file: ThreadFile) => purgeDialog.value?.open(file);
+
+/** The thread as a window answered it. */
+function take(answer: Thread): void {
+  asked?.abort(); // an older read must not replace this answer
+  asked = null;
+  failed.value = false;
+  problem.value = "";
+  thread.value = answer;
+}
+
+function attached(answer: Thread, place: Place): void {
+  take(answer);
+  const said = place.channel === "client" && place.direction === "in"; // may reopen a resolved ticket
+  if (said) offerOpen.value = answer.status === "waiting";
+  if (said || answer.status !== props.ticket.status) emit("changed");
+}
+
+function stale(): void {
+  void load();
+  emit("changed");
 }
 
 async function setOpen(): Promise<void> {
@@ -209,6 +238,8 @@ function onTabKey(event: KeyboardEvent): void {
           :entries="thread.client"
           :add="add"
           :busy="busy"
+          @attach="attach"
+          @purge="purge"
         />
       </div>
       <div
@@ -219,12 +250,31 @@ function onTabKey(event: KeyboardEvent): void {
       >
         <TeamDiscussion
           :key="ticket.id"
+          :ticket-id="ticket.id"
           :entries="thread.team"
           :people="thread.people"
           :add="add"
           :busy="busy"
+          @attach="attach"
+          @purge="purge"
         />
       </div>
     </template>
+    <AttachDialog
+      :key="ticket.id"
+      ref="attachDialog"
+      :ticket-id="ticket.id"
+      :number="ticket.number"
+      @saved="attached"
+      @stale="stale"
+    />
+    <PurgeDialog
+      :key="`purge-${ticket.id}`"
+      ref="purgeDialog"
+      :ticket-id="ticket.id"
+      :number="ticket.number"
+      @saved="take"
+      @stale="stale"
+    />
   </div>
 </template>

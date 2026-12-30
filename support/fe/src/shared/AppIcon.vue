@@ -3,7 +3,7 @@
 import type { IconName } from "./nav";
 
 const PATHS: Record<IconName | "chevron" | "warning" | "lock" | "inbox" | "sun" | "moon" | "signOut" | "devices"
-  | "menu" | "close" | "check" | "search" | "edit" | "box" | "info" | "move" | "clock", string> = {
+  | "menu" | "close" | "check" | "search" | "edit" | "box" | "info" | "move" | "clock" | "attach", string> = {
   contracts: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6",
   desk: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z",
   finance: "M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18",
@@ -37,6 +37,7 @@ const PATHS: Record<IconName | "chevron" | "warning" | "lock" | "inbox" | "sun" 
   box: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8",
   move: "M5 12h14M13 6l6 6-6 6",
   info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5M12 8h.01",
+  attach: "M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2",
 };
 
