@@ -24,6 +24,7 @@ from finance.services.import_service import ImportActor, ImportService
 from finance.services import bills_importer  # noqa: F401  (registers the bills importer)
 from finance.services import cheques_importer  # noqa: F401  (registers the cheques importer)
 from finance.services import invoices_importer  # noqa: F401  (registers the invoices importer)
+from finance.services import stripe_importer  # noqa: F401  (registers the Stripe importer)
 from finance.services import transfers_importer  # noqa: F401  (registers the transfers importer)
 from finance.services import bank_fees_importer  # noqa: F401  (registers the bank_fees importer)
 
@@ -120,12 +121,15 @@ async def dry_run_import(
     kind: str,
     manifest: UploadFile = File(...),
     archive: Optional[UploadFile] = File(None),
+    default_product: Optional[str] = Form(None),
+    payout_account: Optional[str] = Form(None),
     current_user: dict = Depends(require_import_permission),
     access: AccessContext = Depends(get_access_context),
     service: ImportService = Depends(get_import_service),
 ):
     """Validate the package and report per row. Writes nothing."""
-    return await service.run(kind, manifest, archive, _actor(access), commit=False)
+    return await service.run(kind, manifest, archive, _actor(access), commit=False,
+                             options={"default_product": default_product, "payout_account": payout_account})
 
 
 @router.post("/{kind}", response_model=ImportReport)
@@ -134,10 +138,13 @@ async def commit_import(
     manifest: UploadFile = File(...),
     archive: Optional[UploadFile] = File(None),
     confirm_posting: bool = Form(False),
+    default_product: Optional[str] = Form(None),
+    payout_account: Optional[str] = Form(None),
     current_user: dict = Depends(require_import_permission),
     access: AccessContext = Depends(get_access_context),
     service: ImportService = Depends(get_import_service),
 ):
     """Re-validate the same package and create the records, one transaction per row. Bills, cheques and invoices
     are Drafts; rows that pay a bill or move money post to the ledger and need `confirm_posting` (D-052)."""
-    return await service.run(kind, manifest, archive, _actor(access), commit=True, confirm_posting=confirm_posting)
+    return await service.run(kind, manifest, archive, _actor(access), commit=True, confirm_posting=confirm_posting,
+                             options={"default_product": default_product, "payout_account": payout_account})

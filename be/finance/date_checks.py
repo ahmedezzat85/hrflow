@@ -38,6 +38,7 @@ DATE_COLUMNS: Dict[str, Dict[str, bool]] = {
     "finance_sales_commissions": {"earned_date": False},
     "finance_sales_invoices": {"due_date": False, "issue_date": False},
     "finance_statement_lines": {"raw_date": False},
+    "finance_stripe_rows": {"payment_date": False},
     "finance_statutory_obligations": {"due_date": True},
     "finance_subscription_charges": {"billing_date": False},
     "finance_subscriptions": {"contract_end_date": True, "contract_start_date": True, "next_renewal_date": False},

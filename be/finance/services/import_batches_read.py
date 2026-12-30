@@ -17,7 +17,8 @@ from finance.models import AccountTransferDB, BillDB, FinanceChequeDB, ImportBat
 from models_db import AuditLogDB
 
 _ROW_ACTIONS = {"bill.created": "bill", "cheque.created": "cheque", "invoice.created": "invoice",
-                "transfer.created": "transfer", "bank_fee.imported": "bank_fee"}
+                "transfer.created": "transfer", "bank_fee.imported": "bank_fee",
+                "stripe.imported": "ledger_row"}
 _ENTITY = re.compile(r"batch (\d+) row (.*)$", re.S)
 _BANK_FEE = re.compile(r"^(.*)\|(\d+)\|(\d{4}-\d{2}-\d{2})\|([\d.]+) batch (\d+)$", re.S)
 
