@@ -12,6 +12,7 @@ Modules attach files to their own records through this api, never through the fi
 - Every download is recorded in the audit (who, which file), never the content, in its own transaction: the
   bytes have been read, so the record stays even if the caller's transaction is rolled back.
 - Delete removes the bytes and keeps the row, so the audit trail still names the file.
+- Erase is the real deletion of a file that should never have been stored: the bytes go at once and the name too.
 """
 import datetime as dt
 import hashlib
@@ -32,6 +33,7 @@ from app.service.models import StoredFile
 log = logging.getLogger("support.files")
 
 MODULES = {"contracts", "desk", "clients", "service"}
+ERASED_NAME = "deleted file"
 
 __all__ = ["Files", "FileRefused", "UploadRefused", "StoredFile", "PENDING", "CLEAN", "INFECTED"]
 
@@ -136,6 +138,21 @@ class Files:
         if not may_delete(row):
             raise FileRefused("you cannot delete this file", 403)
         row.deleted_at = _now()
+        session.flush()
+        return row
+
+    def erase(self, session, file_id: str, *, may_delete) -> StoredFile:
+        """For a file that should never have been stored: removes the bytes now and forgets its name; the row stays,
+        so who added and removed it is still known. The bytes go before the caller commits: a failed commit leaves
+        a row without bytes, and erasing again finishes it. Erasing twice is harmless."""
+        row = session.get(StoredFile, file_id, with_for_update=True, populate_existing=True)
+        if row is None:
+            raise FileRefused("file not found", 404)
+        if not may_delete(row):
+            raise FileRefused("you cannot delete this file", 403)
+        self.store.delete(row.storage_key)
+        row.deleted_at = row.deleted_at or _now()
+        row.display_name = ERASED_NAME
         session.flush()
         return row
 

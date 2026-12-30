@@ -11,7 +11,7 @@ from app.desk import history, life, releases, systems
 from app.desk.models_tickets import CLOSED, OPEN, WAITING, Ticket, TicketEvent
 from app.service.api import names_of, ticket_workers
 
-NOT_HISTORY = ("opened", "cover_checked", "message_logged")  # the thread and the cover band show these
+NOT_HISTORY = ("opened", "cover_checked", "message_logged", "file_purged")  # the thread and the cover band show these
 EARLIER = 5
 
 
