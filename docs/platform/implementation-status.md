@@ -12,7 +12,7 @@ One row per story of the [implementation plan](implementation-plan.md). From M3,
 | 1 Clients and Contracts | Approved, with the [M5 screens](mocks/round-1/m5-screens.md) (D-087) | December 27 and 28, 2026 |
 | 2 Finance side | Approved, with the [M6 screens](mocks/round-2/m6-screens.md) | December 27 and 29, 2026 |
 | 3 Installed systems | Approved; [some screens not drawn](mocks/round-3/README.md) | December 27, 2026 |
-| 4 Support Desk | Approved; [file purge not drawn](mocks/round-4/README.md) | December 27, 2026 |
+| 4 Support Desk | Approved, with the [M9 screens](mocks/round-4/m9-new-screens.html), file purge included | December 27 and 30, 2026 |
 
 ## Stories
 
@@ -118,14 +118,15 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M8 | SYS-2b The list of sites, with SYS-5a Version report (one story) | M | 3 | Accepted | [#446](https://github.com/ahmedezzat85/hrflow/pull/446) | API tests (300 sites under 2 s, fixed queries, Arabic names, permissions); browser tests of the list and its filters |
 | M8 | SYS-5 Import | M | 3 | Planned: later, before go-live (D-092) | | |
 | M8 | SYS-6 Site follow-ups | M | 3 | Planned: later (D-092) | | |
-| M9 | TKT-1 Open a ticket | M | 4 | Planned | | |
-| M9 | TKT-2 Cover check | M | 4 | Planned | | |
-| M9 | TKT-3 Queue | M | 4 | Planned | | |
-| M9 | TKT-4 Work a ticket | M | 4 | Planned | | |
-| M9 | TKT-5 Messages | M | 4 | Planned | | |
-| M9 | TKT-6 Attachments | L | 4 | Planned | | |
-| M9 | TKT-7 Notices | M | 4 | Planned | | |
-| M9 | TKT-8 Tickets inside Contracts | S | 4 | Planned | | |
+| M9 | TKT-0 Base for M9 | M | - | Merged | [#458](https://github.com/ahmedezzat85/hrflow/pull/458) | Ticket tables, add-only history, numbering, moving a duplicate client with tickets |
+| M9 | TKT-0b Who works tickets | S | - | Merged | [#461](https://github.com/ahmedezzat85/hrflow/pull/461) | HRFlow and Support tests: who may be assigned or mentioned |
+| M9 | TKT-1 Log a ticket, with the cover check (was TKT-1 and TKT-2) | L | 4 | Merged | [#462](https://github.com/ahmedezzat85/hrflow/pull/462) | API and browser tests of the three examples, to confirm, keyboard only |
+| M9 | TKT-3 Queue | M | 4 | Merged | [#468](https://github.com/ahmedezzat85/hrflow/pull/468) | API tests of order, tabs, search and 2,000 tickets; browser tests of the list |
+| M9 | TKT-4 Work a ticket | M | 4 | Merged | [#467](https://github.com/ahmedezzat85/hrflow/pull/467) | API tests of allowed and refused steps and working days; browser tests of the ticket page |
+| M9 | TKT-5 Replies and team discussion | M | 4 | Merged | [#466](https://github.com/ahmedezzat85/hrflow/pull/466) | API and browser tests of the two tabs, mentions and reopening |
+| M9 | TKT-6 Attachments | M | 4 | Merged | [#472](https://github.com/ahmedezzat85/hrflow/pull/472) | API and browser tests of accepted and refused files and deleting for good |
+| M9 | TKT-7 Notices | M | 4 | Merged | [#471](https://github.com/ahmedezzat85/hrflow/pull/471) | API and browser tests of each notice and the waiting reminder |
+| M9 | TKT-8 Tickets inside Contracts | S | 4 | Merged | [#465](https://github.com/ahmedezzat85/hrflow/pull/465) | API and browser tests of the client page box and the site pane |
 | M10 | SLA-1 Clocks | L | 4 | Planned | | |
 | M10 | SLA-2 Pauses | S | 4 | Planned | | |
 | M10 | OPS-1 Remote sessions and time | M | 4 | Planned | | |
@@ -153,7 +154,7 @@ M8 demo (M8 story plans, section 7): rehearsed on the test stack and accepted by
 
 ## Checkpoints
 
-What each one shows is in the [implementation plan](implementation-plan.md), section 2a. States: Planned, Ready for you, Good, Fixes needed.
+What each one shows is in the [implementation plan](implementation-plan.md), section 2a. States: Planned, Ready for you, Good, Fixes needed, Waived.
 
 | Checkpoint | State | Date | The owner's answer |
 |---|---|---|---|
@@ -168,8 +169,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | M6 demo | Good | 2026-12-30 | "Demo accepted" |
 | 8.1 | Good | 2026-12-30 | Accepted: "8.1 is good" (told to the coordinating session) |
 | M8 demo | Good | 2026-12-30 | "Accepted" |
-| 9.1 | Planned | | |
-| 9.2 | Planned | | |
+| 9.1 | Waived | 2026-12-30 | The owner will review the whole of M9 at once |
 | M9 demo | Planned | | |
 | 10.1 | Planned | | |
 | M10 demo | Planned | | |
@@ -217,3 +217,16 @@ Follow-ups:
 - `finance-invoice-refund.spec.js` fails between local and UTC midnight.
 - The Support root address shows "Not Found"; the account button shows "--" after a reload outside Home; the Distributors list still has a "View" button.
 
+## Notes for M9
+
+- All nine stories of the [M9 story plans](m9-story-plans.md) are on `main`. Test evidence is in their pull request descriptions. TKT-2 is part of TKT-1.
+- Checkpoint 9.1 was waived by the owner on 2026-12-30: one review of the whole of M9 at the demo. The checkpoint 9.2 of the implementation plan is part of the demo (M9 story plans, section 2).
+- Owner: a product line that has tickets cannot be edited to another site or product.
+- Owner: a ticket cannot be resolved while its product is unknown.
+- The demo (story plans, section 8) has not been run on a stack for the owner from here: the owner sets it up elsewhere. Acceptance waits for the owner.
+
+Follow-ups:
+
+- The message for resolving without a product offers "I do not know yet", which that dialog does not have ([#474](https://github.com/ahmedezzat85/hrflow/pull/474), open).
+- Finance, Add Company Bank / Cash Account: "Account Number / IBAN" is not marked as required, but saving without it is refused.
+- Finance invoice activity timeline: a payment recorded as Stripe link reads "recorded via bank_transfer".
