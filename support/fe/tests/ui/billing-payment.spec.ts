@@ -126,6 +126,23 @@ for (const theme of THEMES) {
   }
 }
 
+test("a refused note reads the page again", async ({ page }) => {
+  const state = await api(page);
+  await page.route("**/api/billing/alerts/*/note", (r) => {
+    state.page = { ...PAGE, bills: [{ ...bill, alerts: [] }] };
+    return r.fulfill({ status: 422, contentType: "application/json",
+      body: JSON.stringify({ detail: "paid again", missing: [], clashes: [] }) });
+  });
+  await page.goto(`/contracts/contracts/${ID}`);
+  const billing = page.getByTestId("contract-billing");
+  await billing.getByRole("button", { name: "Note reason" }).click();
+  const dialog = page.locator("dialog[open]");
+  await dialog.getByRole("textbox").fill("Made-up reason");
+  await dialog.getByRole("button", { name: "Note reason" }).click();
+  await expect(dialog).toContainText("The invoice was paid again");
+  await expect(billing).not.toContainText("A payment of EGP 500 was reversed");
+});
+
 test("who may not release sees the reversal and cannot note it", async ({ page }) => {
   await api(page, "viewer");
   await page.goto(`/contracts/contracts/${ID}`);

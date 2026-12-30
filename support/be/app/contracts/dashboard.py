@@ -116,19 +116,19 @@ def _ending(db: Session, at: dt.datetime) -> list[Item]:
 def _released_unpaid(db: Session, at: dt.datetime) -> list[Item]:
     earliest = at.astimezone(dt.timezone.utc).date() - dt.timedelta(days=1)  # a site's day is at most one behind
     released = db.execute(
-        select(Entitlement.client_product_id, Entitlement.end_date, Agreement)
+        select(Entitlement.client_product_id, Entitlement.end_date, AgreementLine.id, Agreement)
         .join(AgreementLine, AgreementLine.id == Entitlement.agreement_line_id)
         .join(Agreement, Agreement.id == AgreementLine.agreement_id)
         .where(Entitlement.status == "active", Entitlement.released_early, Entitlement.end_date >= earliest)).all()
-    lines = clients.cover_lines(db, {line_id for line_id, _, _ in released})
-    paid = set(db.execute(
-        select(AgreementLine.agreement_id, AgreementLine.client_product_id)
-        .join(BillingRequestLine, BillingRequestLine.agreement_line_id == AgreementLine.id)
+    lines = clients.cover_lines(db, {product_line for product_line, _, _, _ in released})
+    # By the contract's line, not the client's product: one product can have a paid period and an unpaid one.
+    paid = set(db.scalars(
+        select(BillingRequestLine.agreement_line_id)
         .join(BillingRequest, BillingRequest.id == BillingRequestLine.request_id)
         .join(InvoiceRef, InvoiceRef.request_id == BillingRequest.id)
-        .where(BillingRequest.state == "open", InvoiceRef.status == "paid", InvoiceRef.open_amount == 0)).all())
-    running = {agreement.id: agreement for line_id, end_date, agreement in released
-               if (agreement.id, line_id) not in paid and end_date >= cover.today_in(lines[line_id].time_zone, at)}
+        .where(BillingRequest.state == "open", InvoiceRef.status == "paid", InvoiceRef.open_amount == 0)))
+    running = {agreement.id: agreement for product_line, end_date, line_id, agreement in released
+               if line_id not in paid and end_date >= cover.today_in(lines[product_line].time_zone, at)}
     when = dict(db.execute(select(Event.agreement_id, func.max(Event.at))
                            .where(Event.kind == "released", Event.agreement_id.in_(running))
                            .group_by(Event.agreement_id)).all())

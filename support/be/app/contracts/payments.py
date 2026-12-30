@@ -198,16 +198,15 @@ def of_contract(db: Session, agreement_id: str) -> tuple[Money | None, list[Bill
 def owed(db: Session, payer_id: str | None = None) -> list[Owed]:
     """Sent invoices that are not paid in full, one for each invoice number, the newest request first. `payer_id`: only
     those billed to this client or to a duplicate merged into it."""
-    requests = _open_requests(db, InvoiceRef.invoice_number.is_not(None))
+    where = [InvoiceRef.invoice_number.is_not(None)]
+    if payer_id is not None:  # before the numbers are counted once: another payer's copy must not hide this one's
+        where.append(BillingRequest.billed_to_id.in_({payer_id, *clients.payer(db, payer_id).merged_ids}))
+    requests = _open_requests(db, *where)
     newest: dict[str, tuple[BillingRequest, InvoiceRef]] = {}
     for request, ref in sorted(requests, key=lambda one: (one[1].received_at, one[0].asked_at, one[0].id)):
         newest[ref.invoice_number] = request, ref
-    payers = None
-    if payer_id is not None:
-        payers = {payer_id, *clients.payer(db, payer_id).merged_ids}
     found = [(request, ref) for request, ref in newest.values()
-             if ref.status in ("sent", "partially_paid", "paid") and ref.open_amount > 0
-             and (payers is None or request.billed_to_id in payers)]
+             if ref.status in ("sent", "partially_paid", "paid") and ref.open_amount > 0]
     found.sort(key=lambda one: (one[0].asked_at, one[0].id), reverse=True)
     agreements = {a.id: a for a in db.scalars(select(Agreement).where(
         Agreement.id.in_({request.agreement_id for request, _ in found})))}
@@ -241,7 +240,7 @@ def billing_page(db: Session, today: dt.date, unpaid_only: bool = False) -> bill
     ids = [row.request_id for row in listed.rows if row.request_id and not row.refused]
     refs = {ref.request_id: ref for ref in db.scalars(select(InvoiceRef).where(InvoiceRef.request_id.in_(ids)))}
     reversed_ = reversed_requests(db, ids)
-    started = covers_started(db, ids, today)
+    started = covers_started(db, {row.agreement_id for row in listed.rows}, ids, today)
     rows = []
     for row in listed.rows:
         if row.request_id in ids:
@@ -260,11 +259,13 @@ def any_invoice(db: Session) -> bool:
     return db.scalar(select(InvoiceRef.request_id).where(InvoiceRef.invoice_number.is_not(None)).limit(1)) is not None
 
 
-def covers_started(db: Session, request_ids: Collection[str], today: dt.date) -> dict[str, dt.date]:
+def covers_started(db: Session, agreement_ids: Collection[str], request_ids: Collection[str],
+                   today: dt.date) -> dict[str, dt.date]:
     """Request id to the day its payment started cover, once that day has come."""
     found: dict[str, dt.date] = {}
     wanted = set(request_ids)
-    for detail in db.scalars(select(Event.detail).where(Event.kind == "cover_started").order_by(Event.at, Event.id)):
+    for detail in db.scalars(select(Event.detail).where(Event.agreement_id.in_(agreement_ids),
+                                                        Event.kind == "cover_started").order_by(Event.at, Event.id)):
         request_id = detail.get("request_id")
         days = [day for day in map(dt.date.fromisoformat, detail.get("started_on", ())) if day <= today]
         if request_id in wanted and days:
@@ -288,7 +289,7 @@ def open_alerts(db: Session) -> list[OpenAlert]:
         select(PaymentAlert, Agreement)
         .join(BillingRequest, BillingRequest.id == PaymentAlert.request_id)
         .join(Agreement, Agreement.id == BillingRequest.agreement_id)
-        .where(PaymentAlert.noted_at.is_(None), PaymentAlert.resolved_at.is_(None))
+        .where(BillingRequest.state == "open", PaymentAlert.noted_at.is_(None), PaymentAlert.resolved_at.is_(None))
         .order_by(PaymentAlert.raised_at, PaymentAlert.id)).all()
     return [OpenAlert(Alert(alert.id, alert.version, alert.amount, alert.currency, alert.reversed_on),
                       agreement.id, agreement.number, agreement.client_id, alert.raised_at.astimezone(CAIRO).date())

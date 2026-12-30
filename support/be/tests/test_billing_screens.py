@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from app.clients.models import Client
 from app.contracts import cover, ending
-from app.contracts.models import BillingRequest, Event, PaymentAlert
+from app.service import audit
+from app.contracts.models import AgreementLine, BillingRequest, Entitlement, Event, PaymentAlert
 from tests.test_billing_state import _asked, _paid, _state, deliver  # noqa: F401
 from tests.test_clients_editing import editor  # noqa: F401
 from tests.test_clients_page import staff  # noqa: F401
@@ -254,3 +255,45 @@ def test_a_reversed_payment_is_still_shown_after_a_reissue(db, manager, contract
     assert (item["amount"], item["on"]) == ("1000.00", str(TODAY))
     assert manager.post(f"{LINK}/alerts/{alert['id']}/note",
                         json={"version": alert["version"], "reason": "Reissued"}).status_code == 200
+
+
+def test_a_paid_period_does_not_hide_an_unpaid_one_of_the_same_product(db, biller, manager, contract,  # noqa: F811
+                                                                       deliver):  # noqa: F811
+    deal = contract()
+    request = _asked(db, deal)
+    _ok(_do(manager, deal))
+    _sent(request, deliver, 1, "paid", [_paid()])
+    assert _items(manager, "released_unpaid") == []
+    db.rollback()
+
+    def again(row, **changed):
+        kept = {c.key: getattr(row, c.key) for c in type(row).__table__.columns
+                if c.key not in ("id", "created_at", "version", "updated_at")}
+        return type(row)(id=str(uuid.uuid4()), **(kept | changed))
+
+    line = db.scalar(select(AgreementLine).where(AgreementLine.agreement_id == deal["id"]))
+    cover_ = db.scalar(select(Entitlement).where(Entitlement.agreement_line_id == line.id))
+    start, end = cover_.end_date + dt.timedelta(days=1), cover_.end_date + dt.timedelta(days=200)
+    later = again(line, start_date=start, end_date=end, added_later=True)
+    db.add(later)
+    db.flush()
+    with audit.reason(db, "Made-up reason"):
+        db.add(again(cover_, agreement_line_id=later.id, start_date=start, end_date=end, covered_from=start))
+        db.commit()
+    assert [item["number"] for item in _items(manager, "released_unpaid")] == [deal["number"]]
+
+
+def test_an_older_payer_still_owes_an_invoice_a_newer_one_shares(db, biller, contract, deliver):  # noqa: F811
+    one, two = contract("A"), contract("B")
+    supplier = Client(name="Example Supplies")
+    db.add(supplier)
+    db.commit()
+    supplier_id = supplier.id
+    first, second = _asked(db, one), _asked(db, two)
+    db.get(BillingRequest, first).billed_to_id = supplier_id
+    db.commit()
+    _sent(first, deliver)
+    _sent(second, deliver)  # the same number, billed to the client, and the newer copy
+    found = _ok(biller.get(f"{LINK}/payers/{supplier_id}/unpaid"))
+    assert found["totals"] == [{"currency": "EGP", "amount": "1000.00"}]
+    assert _home(biller)["unpaid"] == [{"currency": "EGP", "amount": "1000.00"}]  # still counted once

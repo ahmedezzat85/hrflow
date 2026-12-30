@@ -159,7 +159,7 @@ function note(alert: Bill["alerts"][number]): void {
     <NoteReversal
       v-if="mayNote"
       ref="dialog"
-      @noted="emit('changed')"
+      @tried="emit('changed')"
     />
   </div>
 </template>
