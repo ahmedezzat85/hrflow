@@ -1450,6 +1450,10 @@ class SubscriptionChargeSettle(BaseModel):
     confirm_duplicate: bool = Field(False, description="Record the payment even though the account already holds one that looks the same")
 
 
+class SubscriptionNextSettle(SubscriptionChargeSettle):
+    billing_date: str = Field(..., description="The next renewal date being paid early (YYYY-MM-DD)")
+
+
 class SubscriptionChargeSkip(BaseModel):
     reason: str = Field(..., min_length=1, max_length=255)
 
