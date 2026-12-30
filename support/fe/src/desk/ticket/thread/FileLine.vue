@@ -42,7 +42,7 @@ async function open(): Promise<void> {
         · {{ sizeText(file.size) }}
         <span
           v-if="file.state !== 'ready'"
-          :class="['pill ml-1', file.state === 'refused' ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning']"
+          :class="['pill ml-1 whitespace-nowrap', file.state === 'refused' ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning']"
         >{{ t(file.state === "refused" ? "files.refused" : "files.waiting") }}</span>
       </p>
       <button
