@@ -1,5 +1,6 @@
 """The browser API for billing requests (BIL-1b, BIL-2b). Seeing them needs `contracts.agreement.read`; asking for an
-invoice and sending again also need `contracts.billing.request`; noting a reversed payment needs `contracts.cover.release` (BIL-3b).
+invoice and sending again also need `contracts.billing.request`;
+noting a reversed payment needs `contracts.cover.release` (BIL-3b).
 A change over someone else's answers 409, a broken rule 422."""
 import datetime as dt
 import uuid
