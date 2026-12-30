@@ -4,6 +4,7 @@ Billing requests from Contracts, as Finance handles them. Matching a payer (BIL-
  - finance.invoice.read and finance.customer.read  (waiting requests, the matching window)
  - finance.customer.write                          (match a payer, correct a match)
 Refusing a request (BIL-2a) and reissuing its voided invoice (BIL-5), on `request_router`: finance.invoice.write.
+The daily check (BIL-6), also on `request_router`: finance.invoice.read to see, finance.invoice.write to act.
 Mounted only when PLATFORM_LINK_ENABLED is on (main.py, the link block); off, the routes do not exist.
 """
 from typing import Optional
@@ -13,9 +14,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from core.permissions import require_permission
-from db import get_db
+from db import get_db, get_session_factory
 from finance.schemas import CustomerCreate
 from finance.services import billing_requests, payer_matching
+from platform_link import billing_check
 
 router = APIRouter(
     prefix="/api/finance/billing", tags=["Finance - Billing from Contracts"],
@@ -63,6 +65,27 @@ def reissue_invoice(
 ):
     actor = current_user.get("email") or current_user.get("sub") or "user"
     return billing_requests.reissue(db, request_id, invoice_id=payload.invoice_id, actor=actor)
+
+
+@request_router.get("/differences", dependencies=[Depends(require_permission("finance.invoice.read"))])
+def differences(db: Session = Depends(get_db)):
+    return billing_check.listed(db)
+
+
+@request_router.post("/differences/check", dependencies=[Depends(require_permission("finance.invoice.write"))])
+def check_now(db: Session = Depends(get_db)):
+    billing_check.run_check(get_session_factory())
+    return billing_check.listed(db)
+
+
+@request_router.post("/differences/{difference_id}/send-again")
+def send_difference_again(
+    difference_id: int,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    db: Session = Depends(get_db),
+):
+    actor = current_user.get("email") or current_user.get("sub") or "user"
+    return billing_check.send_again(db, difference_id, actor=actor)
 
 
 class PayerMatchRequest(BaseModel):

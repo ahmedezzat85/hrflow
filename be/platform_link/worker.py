@@ -1,6 +1,8 @@
 """Delivers HRFlow's outbox messages to the Support service (MSG-1d).
 
-    python -m platform_link.worker --once | --resend ID | --cleanup    (no option: keep running)
+    python -m platform_link.worker --once | --resend ID | --cleanup | --check-billing    (no option: keep running)
+
+Kept running, it also runs the daily check of billing differences (BIL-6) when one is due.
 
 Run from be/ with the same environment as the app. Refuses to start while PLATFORM_LINK_ENABLED is off.
 """
@@ -19,6 +21,7 @@ def main(argv=None, sender=None, session_factory=None) -> int:
     mode.add_argument("--once", action="store_true")
     mode.add_argument("--resend", metavar="MESSAGE_ID")
     mode.add_argument("--cleanup", action="store_true")
+    mode.add_argument("--check-billing", action="store_true")
     parser.add_argument("--interval", type=float, default=5.0)
     args = parser.parse_args(argv)
     if not Config.PLATFORM_LINK_ENABLED:
@@ -48,6 +51,11 @@ def main(argv=None, sender=None, session_factory=None) -> int:
         log.info("deleted %d delivered messages", n)
         return 0
 
+    from platform_link import billing_check
+
+    if args.check_billing:
+        return 0 if billing_check.run_check(session_factory) else 1
+
     if sender is None:
         if not (Config.PLATFORM_SUPPORT_URL and Config.PLATFORM_SIGNING_KEY_FILE and Config.PLATFORM_SIGNING_KEY_ID):
             raise SystemExit("PLATFORM_SUPPORT_URL, PLATFORM_SIGNING_KEY_FILE and PLATFORM_SIGNING_KEY_ID must be set")
@@ -59,6 +67,7 @@ def main(argv=None, sender=None, session_factory=None) -> int:
             log.info("delivered %d, will retry %d, parked %d", report.delivered, report.failed, report.parked)
         if args.once:
             return 0
+        billing_check.run_if_due(session_factory)
         time.sleep(args.interval)
 
 
