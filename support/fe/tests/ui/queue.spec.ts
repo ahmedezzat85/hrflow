@@ -50,7 +50,7 @@ test("the tabs, the columns and the rows", async ({ page }) => {
   await expect(pill(page, "open")).toHaveAttribute("aria-pressed", "true");
   await expect(pill(page, "done")).toHaveText("Done 38");
   await expect(queue(page).getByRole("columnheader")).toHaveText(
-    ["ID", "Ticket", "Status", "Priority ↑", "Owner", "Covered?", "Start?", "Age"]);
+    ["ID", "Ticket", "Status", "Priority↑", "Owner", "Covered?", "Start?", "Age"]);
   const first = queue(page).getByRole("row").nth(1);
   await expect(first).toContainText("2026-0041");
   await expect(first).toContainText("River Example Clinic · Main site · RadView Example");

@@ -3,6 +3,8 @@
 // box, the list's own filters and then its buttons on the right. Lists share it, so filters look and sit the same.
 import { ref } from "vue";
 
+import AppIcon from "./AppIcon.vue";
+
 export interface Pill<V extends string = string> {
   value: V;
   label: string;
@@ -51,17 +53,23 @@ const TONES = { warning: "bg-warning-soft text-warning", info: "bg-info-soft tex
       </button>
     </div>
     <div class="flex flex-wrap items-center gap-2 md:ml-auto max-md:w-full">
-      <input
-        ref="box"
-        v-model="search"
-        type="search"
-        class="field w-full md:w-58"
-        maxlength="200"
-        autocomplete="off"
-        data-list-search
-        :aria-label="searchLabel"
-        :placeholder="searchLabel"
-      >
+      <span class="relative block w-full md:w-58">
+        <AppIcon
+          name="search"
+          class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+        />
+        <input
+          ref="box"
+          v-model="search"
+          type="search"
+          class="field pl-9!"
+          maxlength="200"
+          autocomplete="off"
+          data-list-search
+          :aria-label="searchLabel"
+          :placeholder="searchLabel"
+        >
+      </span>
       <slot name="filters" />
       <slot name="actions" />
     </div>

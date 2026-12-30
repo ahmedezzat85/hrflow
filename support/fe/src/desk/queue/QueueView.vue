@@ -2,7 +2,7 @@
 // The list of tickets (TKT-3): five tabs with counts, search, a priority filter and one row for each ticket. An open
 // list reads itself again, without counting as something the person did. Keys: ↑ ↓ move between tickets, Enter opens
 // one (it is a link), / goes to the search box; N is Support Desk's own (NewTicketKey.vue).
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { api, BACKGROUND } from "@/api/client";
@@ -23,6 +23,9 @@ import {
 } from "./queue";
 
 const WAIT_MS = 250;
+const filterId = useId();
+// The dot the drawing puts in front of the word in a pill; a narrower screen keeps the room for the words.
+const DOT = "xl:before:mr-1.5 xl:before:inline-block xl:before:size-1.5 xl:before:rounded-full xl:before:bg-current xl:before:align-middle";
 const REFRESH_MS = 30_000;
 
 const route = useRoute();
@@ -150,7 +153,8 @@ function sortBy(column: Sort): void {
 }
 
 const WIDTHS: Record<Sort, string> = {
-  number: "w-28", title: "", status: "w-36", priority: "w-28", owner: "w-32", cover: "w-32", start: "w-24", age: "w-20",
+  number: "w-24 xl:w-26", title: "", status: "w-31 xl:w-35", priority: "w-20 xl:w-26", owner: "w-16 xl:w-27",
+  cover: "w-26 xl:w-31", start: "w-19 xl:w-23", age: "w-19",
 };
 
 const summary = computed(() => {
@@ -210,14 +214,19 @@ function clear(): void {
         @update:chosen="go({ tab: $event, sort: undefined, dir: undefined })"
       >
         <template #filters>
-          <SelectField
-            :model-value="priority ?? ''"
-            :options="priorities"
-            :aria-label="t('queue.priorityFilter')"
-            name="priority"
-            class="w-40 max-md:w-full"
-            @update:model-value="go({ priority: String($event) || undefined })"
-          />
+          <div class="w-40 max-md:w-full">
+            <label
+              class="sr-only"
+              :for="filterId"
+            >{{ t("queue.priorityFilter") }}</label>
+            <SelectField
+              :id="filterId"
+              :model-value="priority ?? ''"
+              :options="priorities"
+              name="priority"
+              @update:model-value="go({ priority: String($event) || undefined })"
+            />
+          </div>
         </template>
         <template #actions>
           <RouterLink
@@ -254,7 +263,7 @@ function clear(): void {
               <th
                 v-for="column in COLUMNS"
                 :key="column"
-                :class="['table-head first:pl-4', WIDTHS[column]]"
+                :class="['table-head px-1.5! first:pl-3! xl:px-2! xl:first:pl-4!', WIDTHS[column]]"
                 :aria-sort="shownSort === column ? (descending ? 'descending' : 'ascending') : undefined"
               >
                 <button
@@ -282,7 +291,7 @@ function clear(): void {
               class="cursor-pointer border-b border-fv-line last:border-b-0 hover:bg-brand-wash focus-within:bg-brand-wash max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-2 max-lg:gap-y-1 max-lg:px-4 max-lg:py-3"
               @click="openRow($event, row.id)"
             >
-              <td class="truncate px-3 py-2.5 pl-4 max-lg:p-0">
+              <td class="truncate px-1.5 py-2.5 xl:px-2 pl-3! xl:pl-4! max-lg:p-0!">
                 <RouterLink
                   class="font-semibold text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
                   :to="{ name: 'desk-ticket', params: { id: row.id } }"
@@ -291,7 +300,7 @@ function clear(): void {
                   {{ shortNumber(row.number) }}
                 </RouterLink>
               </td>
-              <td class="min-w-0 px-3 py-2.5 max-lg:order-1 max-lg:w-full max-lg:p-0">
+              <td class="min-w-0 px-1.5 py-2.5 xl:px-2 max-lg:order-1 max-lg:w-full max-lg:p-0">
                 <bdi
                   class="block truncate font-semibold text-ink-strong"
                   :title="row.title"
@@ -302,13 +311,13 @@ function clear(): void {
                   · <bdi>{{ row.product_name ?? t("ticket.productToConfirm") }}</bdi>
                 </span>
               </td>
-              <td class="truncate px-3 py-2.5 max-lg:order-2 max-lg:p-0">
-                <span :class="['pill whitespace-nowrap', statusPill(row).tone]">{{ statusPill(row).text }}</span>
+              <td class="truncate px-1.5 py-2.5 xl:px-2 max-lg:order-2 max-lg:p-0">
+                <span :class="['pill whitespace-nowrap', DOT, statusPill(row).tone]">{{ statusPill(row).text }}</span>
               </td>
-              <td class="truncate px-3 py-2.5 max-lg:order-2 max-lg:p-0">
-                <span :class="['pill whitespace-nowrap', priorityPill(row).tone]">{{ priorityPill(row).text }}</span>
+              <td class="truncate px-1.5 py-2.5 xl:px-2 max-lg:order-2 max-lg:p-0">
+                <span :class="['pill whitespace-nowrap', DOT, priorityPill(row).tone]">{{ priorityPill(row).text }}</span>
               </td>
-              <td class="px-3 py-2.5 max-lg:order-2 max-lg:p-0">
+              <td class="px-1.5 py-2.5 xl:px-2 max-lg:order-2 max-lg:p-0">
                 <span
                   v-if="row.owned"
                   class="flex min-w-0 items-center gap-2"
@@ -317,22 +326,25 @@ function clear(): void {
                     class="grid size-6 shrink-0 place-items-center rounded-full bg-brand-wash text-xs font-semibold text-brand-ink"
                     aria-hidden="true"
                   >{{ initials(row.owner_name ?? "") }}</span>
-                  <bdi class="truncate">{{ row.owner_name ?? t("ticket.someone") }}</bdi>
+                  <bdi
+                    class="truncate max-xl:lg:sr-only"
+                    :title="row.owner_name ?? undefined"
+                  >{{ row.owner_name?.split(" ")[0] ?? t("ticket.someone") }}</bdi>
                 </span>
                 <span
                   v-else
                   class="text-ink-muted"
                 >{{ t("queue.nobody") }}</span>
               </td>
-              <td class="truncate px-3 py-2.5 max-lg:order-3 max-lg:p-0">
+              <td class="truncate px-1.5 py-2.5 xl:px-2 max-lg:order-3 max-lg:p-0">
                 <span class="mr-1 text-xs text-ink-muted lg:hidden">{{ t("queue.columns.cover") }}</span>
-                <span :class="['pill whitespace-nowrap', coverPill(row).tone]">{{ coverPill(row).text }}</span>
+                <span :class="['pill whitespace-nowrap', DOT, coverPill(row).tone]">{{ coverPill(row).text }}</span>
               </td>
-              <td class="truncate px-3 py-2.5 max-lg:order-3 max-lg:p-0">
+              <td class="truncate px-1.5 py-2.5 xl:px-2 max-lg:order-3 max-lg:p-0">
                 <span class="mr-1 text-xs text-ink-muted lg:hidden">{{ t("queue.columns.start") }}</span>
-                <span :class="['pill whitespace-nowrap', startPill(row).tone]">{{ startPill(row).text }}</span>
+                <span :class="['pill whitespace-nowrap', DOT, startPill(row).tone]">{{ startPill(row).text }}</span>
               </td>
-              <td class="truncate px-3 py-2.5 pr-4 whitespace-nowrap max-lg:ml-auto max-lg:p-0">
+              <td class="truncate px-1.5 py-2.5 xl:px-2 pr-4 whitespace-nowrap max-lg:ml-auto max-lg:p-0">
                 {{ age(row.since, now) }}
               </td>
             </tr>
