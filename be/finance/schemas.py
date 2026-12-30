@@ -257,6 +257,8 @@ class LedgerTransactionCreate(LedgerTransactionBase):
 
 
 class LedgerTransactionResponse(LedgerTransactionBase):
+    product_id: Optional[int] = None
+    revenue_source_id: Optional[int] = None
     id: int
     account_id: int
     running_balance: float
@@ -3409,3 +3411,52 @@ class BillNextNumberResponse(BaseModel):
     year: int
     bill_number: str
     prefix: str
+
+
+# ==========================================
+# Product tags on what is already recorded (REV-S1)
+# ==========================================
+class LineProduct(BaseModel):
+    line_id: int
+    product_id: Optional[int] = None
+
+
+class InvoiceProductsUpdate(BaseModel):
+    lines: List[LineProduct] = Field(..., min_length=1, max_length=200)
+
+
+class BulkProductRequest(BaseModel):
+    customer_id: int
+    product_id: int
+    only_untagged: bool = True
+    apply: bool = Field(False, description="false = preview only; nothing is written")
+
+
+class BulkProductInvoice(BaseModel):
+    invoice_id: int
+    invoice_number: str
+    issue_date: str
+    status: str
+    currency: str
+    line_count: int
+    amount: float
+
+
+class BulkProductResponse(BaseModel):
+    applied: bool
+    invoice_count: int
+    line_count: int
+    invoices: List[BulkProductInvoice]
+
+
+class MoneyInProductUpdate(BaseModel):
+    product_id: Optional[int] = None
+    revenue_source_id: Optional[int] = None
+
+
+class MoneyInProductResponse(BaseModel):
+    id: int
+    product_id: Optional[int] = None
+    product_name: Optional[str] = None
+    revenue_source_id: Optional[int] = None
+    revenue_source_name: Optional[str] = None

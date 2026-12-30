@@ -13,6 +13,8 @@ from core.permissions import require_permission
 from db import get_db
 from finance import books
 from finance.schemas import (
+    MoneyInProductResponse,
+    MoneyInProductUpdate,
     RevenueReceiptCreate,
     RevenueReceiptResponse,
     RevenueReceiptReverse,
@@ -62,6 +64,17 @@ def update_revenue_source(
     service: RevenueService = Depends(get_revenue_service),
 ):
     return service.update_source(source_id, payload)
+
+
+@router.put("/money-in/{transaction_id}/product", response_model=MoneyInProductResponse)
+def set_money_in_product(
+    transaction_id: int,
+    payload: MoneyInProductUpdate,
+    current_user: dict = Depends(require_permission("finance.account.write")),
+    service: RevenueService = Depends(get_revenue_service),
+):
+    """Set the product and source of a money-in row that has no invoice."""
+    return service.set_money_in_product(transaction_id, payload, actor=_email(current_user))
 
 
 @router.get("/revenue-receipts", response_model=List[RevenueReceiptResponse])

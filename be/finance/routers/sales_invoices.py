@@ -17,6 +17,9 @@ from finance.schemas import (
     PaymentCreate,
     PaymentResponse,
     InvoiceAttachmentResponse,
+    BulkProductRequest,
+    BulkProductResponse,
+    InvoiceProductsUpdate,
 )
 from finance.services.invoices_service import InvoicesService
 from finance.deps import get_invoices_service, get_idempotency_key, get_idempotency_service
@@ -100,6 +103,27 @@ def update_sales_invoice(
 ):
     """Update an invoice's fields and/or replace its line items."""
     return service.update_invoice(invoice_id, payload, actor=_actor_email(current_user))
+
+
+@router.post("/bulk-product", response_model=BulkProductResponse)
+def bulk_set_invoice_product(
+    payload: BulkProductRequest,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    service: InvoicesService = Depends(get_invoices_service),
+):
+    """Preview (default) or apply one product on a customer's invoice lines."""
+    return service.bulk_set_product(payload, actor=_actor_email(current_user))
+
+
+@router.put("/{invoice_id}/products", response_model=SalesInvoiceResponse)
+def set_invoice_line_products(
+    invoice_id: int,
+    payload: InvoiceProductsUpdate,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    service: InvoicesService = Depends(get_invoices_service),
+):
+    """Set the product of invoice lines, also after the invoice is issued."""
+    return service.set_line_products(invoice_id, payload, actor=_actor_email(current_user))
 
 
 @router.post("/{invoice_id}/send", response_model=SalesInvoiceResponse)
