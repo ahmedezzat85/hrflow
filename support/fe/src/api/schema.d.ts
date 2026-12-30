@@ -1396,6 +1396,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Choices
+         * @description Who may be assigned, and the distributors a product may have been bought through.
+         */
+        get: operations["read_choices_api_desk_tickets__ticket_id__choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/same-client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Same Client */
+        get: operations["read_same_client_api_desk_tickets__ticket_id__same_client_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Step */
+        post: operations["take_step_api_desk_tickets__ticket_id__steps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -1982,6 +2036,30 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** Around */
+        Around: {
+            /** Close Reason */
+            close_reason: string | null;
+            /** Closes At */
+            closes_at: string | null;
+            duplicate_of: components["schemas"]["LinkedTicket"] | null;
+            /** Earlier */
+            earlier: components["schemas"]["LinkedTicket"][];
+            /** History */
+            history: components["schemas"]["HistoryLine"][];
+            linked_to: components["schemas"]["LinkedTicket"] | null;
+            /** Needs Bought */
+            needs_bought: boolean;
+            owner: components["schemas"]["Person"] | null;
+            /** Product Id */
+            product_id: string | null;
+            /** Site Id */
+            site_id: string | null;
+            /** Systems */
+            systems: components["schemas"]["SystemHere"][];
+            /** Wait Reason */
+            wait_reason: string | null;
+        };
         /** AskInvoice */
         AskInvoice: {
             /**
@@ -2022,6 +2100,15 @@ export interface components {
             site_name: string;
             /** Start Date */
             start_date: string | null;
+        };
+        /** Assignee */
+        Assignee: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Open */
+            open: number;
         };
         /** AttentionItem */
         AttentionItem: {
@@ -2936,6 +3023,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** DistributorChoice */
+        DistributorChoice: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** DistributorList */
         DistributorList: {
             /** Distributors */
@@ -3242,6 +3336,28 @@ export interface components {
              */
             on: string;
         };
+        /** HistoryLine */
+        HistoryLine: {
+            /** After */
+            after?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Before */
+            before?: string | null;
+            /** By */
+            by: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Note */
+            note?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
         /** Hours */
         Hours: {
             confirmed: components["schemas"]["Confirmed"] | null;
@@ -3510,6 +3626,24 @@ export interface components {
         Linked: {
             /** Asked */
             asked: number;
+        };
+        /** LinkedTicket */
+        LinkedTicket: {
+            /** Close Reason */
+            close_reason: string | null;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** ListRow */
         ListRow: {
@@ -4093,6 +4227,11 @@ export interface components {
              */
             id: string;
             /**
+             * Linked To Id
+             * @default
+             */
+            linked_to_id: string;
+            /**
              * Priority
              * @enum {string}
              */
@@ -4279,6 +4418,13 @@ export interface components {
             reversed_on: string | null;
             /** Withheld */
             withheld: string;
+        };
+        /** Person */
+        Person: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** Policy */
         Policy: {
@@ -4990,6 +5136,17 @@ export interface components {
              */
             state: "covered" | "ending" | "waiting" | "none";
         };
+        /** StepChoices */
+        StepChoices: {
+            /** Assignees */
+            assignees: components["schemas"]["Assignee"][];
+            /** Distributors */
+            distributors: components["schemas"]["DistributorChoice"][];
+            /** Owner Id */
+            owner_id: string | null;
+            /** Version */
+            version: number;
+        };
         /** System */
         System: {
             /** Behind */
@@ -5044,6 +5201,19 @@ export interface components {
             result: string;
             /** Starts On */
             starts_on: string | null;
+        };
+        /** SystemHere */
+        SystemHere: {
+            /** Behind */
+            behind: boolean | null;
+            /** Current Number */
+            current_number: string | null;
+            /** Name */
+            name: string | null;
+            /** Number */
+            number: string | null;
+            /** Product Name */
+            product_name: string;
         };
         /**
          * SystemHistory
@@ -5185,6 +5355,7 @@ export interface components {
         };
         /** TicketPage */
         TicketPage: {
+            around: components["schemas"]["Around"];
             /** Bought */
             bought: string | null;
             /**
@@ -5234,6 +5405,62 @@ export interface components {
              * @enum {string}
              */
             work_kind: "problem" | "request" | "upgrade" | "installation";
+        };
+        /** TicketStep */
+        TicketStep: {
+            /**
+             * Bought
+             * @default
+             * @enum {string}
+             */
+            bought: "" | "direct" | "distributor";
+            /** Close Reason */
+            close_reason?: ("solved" | "client_declined" | "not_our_work" | "no_answer" | "cancelled") | null;
+            /**
+             * Distributor Id
+             * @default
+             */
+            distributor_id: string;
+            /** First Contact At */
+            first_contact_at?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Of Id
+             * @default
+             */
+            of_id: string;
+            /**
+             * Person Id
+             * @default
+             */
+            person_id: string;
+            /** Priority */
+            priority?: ("critical" | "high" | "normal") | null;
+            /**
+             * Product Id
+             * @default
+             */
+            product_id: string;
+            /**
+             * Site Id
+             * @default
+             */
+            site_id: string;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "take" | "assign" | "wait" | "open" | "resolve" | "reopen" | "close" | "duplicate" | "priority" | "work_kind" | "product" | "first_contact";
+            /** Version */
+            version: number;
+            /** Wait Reason */
+            wait_reason?: ("client_reply" | "price_or_payment" | "remote_access") | null;
+            /** Work Kind */
+            work_kind?: ("problem" | "request" | "upgrade" | "installation") | null;
         };
         /** TimeZone */
         TimeZone: {
@@ -8473,6 +8700,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_choices_api_desk_tickets__ticket_id__choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepChoices"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_same_client_api_desk_tickets__ticket_id__same_client_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedTicket"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_step_api_desk_tickets__ticket_id__steps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketStep"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
             /** @description Validation Error */

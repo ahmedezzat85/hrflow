@@ -20,7 +20,7 @@ class Person(BaseModel):
     name: str
 
 
-class Linked(BaseModel):
+class LinkedTicket(BaseModel):
     id: str
     number: str
     title: str
@@ -56,20 +56,20 @@ class Around(BaseModel):
     closes_at: dt.datetime | None
     owner: Person | None
     needs_bought: bool  # a cloud subscription that does not say who it was bought through
-    linked_to: Linked | None
-    duplicate_of: Linked | None
+    linked_to: LinkedTicket | None
+    duplicate_of: LinkedTicket | None
     history: list[HistoryLine]
     systems: list[SystemHere]
-    earlier: list[Linked]
+    earlier: list[LinkedTicket]
 
 
-def linked(db: Session, found: list[Ticket]) -> list[Linked]:
+def linked(db: Session, found: list[Ticket]) -> list[LinkedTicket]:
     now = life.status_now(db, found)
-    return [Linked(id=t.id, number=t.number, title=t.title, status=now[t.id].status,
+    return [LinkedTicket(id=t.id, number=t.number, title=t.title, status=now[t.id].status,
                    close_reason=now[t.id].close_reason, since=now[t.id].since) for t in found]
 
 
-def of_client(db: Session, ticket: Ticket, typed: str) -> list[Linked]:
+def of_client(db: Session, ticket: Ticket, typed: str) -> list[LinkedTicket]:
     """The client's other tickets, for "mark as duplicate": newest first, by number or title."""
     found = select(Ticket).where(Ticket.client_id == ticket.client_id, Ticket.id != ticket.id)
     if typed := typed.strip().lower():

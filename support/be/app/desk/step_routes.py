@@ -49,7 +49,7 @@ class Assignee(BaseModel):
     open: int
 
 
-class Distributor(BaseModel):
+class DistributorChoice(BaseModel):
     id: str
     name: str
 
@@ -58,7 +58,7 @@ class StepChoices(BaseModel):
     version: int
     owner_id: str | None
     assignees: list[Assignee]
-    distributors: list[Distributor]
+    distributors: list[DistributorChoice]
 
 
 def _ticket(db, ticket_id: str) -> Ticket:
@@ -119,13 +119,13 @@ def read_choices(ticket_id: str, request: Request):
             return StepChoices(
                 version=ticket.version, owner_id=ticket.owner_id,
                 assignees=[Assignee(id=i, name=name, open=count) for i, name, count in around.assignees(db)],
-                distributors=[Distributor(id=d.id, name=d.name) for d in clients.distributors(db)
+                distributors=[DistributorChoice(id=d.id, name=d.name) for d in clients.distributors(db)
                               if d.id != ticket.client_id])
 
         return _answer(work)
 
 
-@router.get("/same-client", response_model=list[around.Linked], dependencies=[Depends(READ)])
+@router.get("/same-client", response_model=list[around.LinkedTicket], dependencies=[Depends(READ)])
 def read_same_client(ticket_id: str, request: Request, q: str = Query("", max_length=100)):
     _known(ticket_id)
     with request.app.state.sessions() as db:
