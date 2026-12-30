@@ -22,6 +22,7 @@ from tests.test_clients_page import staff  # noqa: F401
 from tests.test_clients_products import client, products, seller  # noqa: F401
 from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_contracts_deals import _id, _ok, officer  # noqa: F401
+from tests.test_contracts_release import _covers
 from tests.test_inbox import HR_PUB, hrflow as service
 
 PATH = "/internal/v1/billing/requests"
@@ -180,3 +181,13 @@ def test_a_closed_or_unknown_request_sends_nothing(db, calls, biller, agreed, de
     assert deliver(_state(request_id, 2, "void", state="refused")) == "applied"
     assert _resend(calls, request_id) == []
     assert _resend(calls, str(uuid.uuid4())) == []
+
+
+def test_a_request_contracts_closed_starts_no_cover_whatever_finance_says(db, calls, biller, agreed,  # noqa: F811
+                                                                          deliver):  # noqa: F811
+    deal, request_id = _asked(db, biller, agreed)
+    assert deliver(_state(request_id, 2, "void", state="refused")) == "applied"
+    assert deliver(_state(request_id, 3, "paid", [_paid()])) == "applied"  # Finance restored from a backup
+    db.rollback()
+    assert {cover.status for cover in _covers(db, deal)} == {"waiting"}
+    assert _requests(db, deal)[0].state == "refused"

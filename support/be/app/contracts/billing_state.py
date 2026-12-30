@@ -71,7 +71,8 @@ def apply(db: Session, envelope) -> None:
             note("invoice_voided")
 
     _alerts(db, request, said, note)
-    if _paid_in_full(said) and state not in CLOSED:
+    # A request Contracts already closed starts nothing, whatever Finance says of it: its lines are free again.
+    if _paid_in_full(said) and state not in CLOSED and request.state not in CLOSED:
         _start(db, agreement, request, said, archived, note)
 
 

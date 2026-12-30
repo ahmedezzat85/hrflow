@@ -49,6 +49,7 @@ const FinanceDifferences = (() => {
     if (row.kind === "cover_not_started") return "Cover did not start";
     if (row.kind === "message_parked") return "A message is stopped";
     if (row.what === "payment_not_shown") return "Payment is not shown";
+    if (row.what === "closed_in_contracts") return "Contracts closed this request: refuse it here";
     if (row.what === "cancel_not_received") return "A cancellation did not arrive";
     return "The invoice differs";
   }

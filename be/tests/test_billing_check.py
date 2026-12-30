@@ -26,6 +26,7 @@ class Contracts:
     def __init__(self):
         self.records, self.posted, self.down, self.during = [], [], False, None
         self.page = 500
+        self.sent = ["billing.requested"]
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         if self.down:
@@ -33,7 +34,7 @@ class Contracts:
         assert request.headers["authorization"] == "Bearer made-up"
         if request.method == "POST":
             self.posted.append(request.url.path)
-            return httpx.Response(200, json={"sent": ["billing.requested"]})
+            return httpx.Response(200, json={"sent": self.sent})
         after = request.url.params.get("after")
         rows = sorted((r for r in self.records if after is None or r["id"] > after), key=lambda r: r["id"])
         if self.during:
@@ -280,7 +281,83 @@ def test_closed_on_one_side_only(make, contracts):  # noqa: F811
     contracts.records = [_agreeing(make, message, state="refused")]
     contracts.records.append(_record(state="refused", agreement_number="C-OLD"))  # closed and not held: agreed
     assert _check(make)
-    assert [d["kind"] for d in _list(make)["differences"]] == ["state_differs"]
+    one = _list(make)["differences"][0]
+    assert (one["kind"], one["what"], one["can_send"]) == ("state_differs", "closed_in_contracts", False)
+    assert len(_list(make)["differences"]) == 1
+
+
+def test_closed_in_contracts_is_not_sent_even_with_a_stopped_state(make, api, admin_cookies, contracts):  # noqa: F811
+    from platform_link.models import PlatformOutbox
+
+    message, _row, _invoice = _draft(make)
+    contracts.records = [_agreeing(make, message, state="refused", held_version=0)]
+    with make() as db:
+        db.query(PlatformOutbox).filter(PlatformOutbox.record_id == message["record_id"]).update({"state": "parked"})
+        db.commit()
+    assert _check(make)
+    one = _list(make)["differences"][0]
+    assert not one["can_send"]
+    sent = api.post(f"{BILLING}/differences/{one['id']}/send-again", cookies=admin_cookies)
+    assert (sent.status_code, sent.json()["detail"]["code"]) == (409, "nothing_to_send")
+
+
+def test_a_failure_of_any_kind_is_recorded(make, monkeypatch, contracts):  # noqa: F811
+    from finance.models import BillingDifferenceDB
+    from platform_link import billing_check
+
+    contracts.records = [_record(agreement_number="C-MISSING")]
+    real = billing_check.apply
+
+    def broken(db, records, started):
+        real(db, records, started)
+        raise RuntimeError("made-up detail")
+
+    monkeypatch.setattr(billing_check, "apply", broken)
+    assert _check(make) is False
+    listed = _list(make)
+    assert listed["last_check"]["ok"] is False and "made-up" not in listed["last_check"]["error"]
+    with make() as db:
+        assert db.query(BillingDifferenceDB).count() == 0  # rolled back
+        assert not billing_check.due(db)  # tried again in an hour, not at once
+
+    def no_key():
+        raise FileNotFoundError("made-up")
+
+    monkeypatch.setattr(billing_check, "make_client", no_key)
+    assert _check(make) is False
+
+
+def test_a_save_while_finance_is_compared_is_not_a_difference(make, monkeypatch, contracts):  # noqa: F811
+    from finance.models import SalesInvoiceDB
+    from platform_link import billing_check
+
+    message, _row, invoice = _draft(make)
+    _delivered(make)
+    contracts.records = [_agreeing(make, message)]
+    real = billing_check._outbox
+
+    def saved_after(db, started):
+        found = real(db, started)
+        db.get(SalesInvoiceDB, invoice.id).invoice_number = "INV-EXAMPLE-LATE"
+        db.flush()
+        return found
+
+    monkeypatch.setattr(billing_check, "_outbox", saved_after)
+    assert _check(make)
+    assert _found(make) == {}
+
+
+def test_nothing_sent_is_said_and_not_audited(make, api, admin_cookies, contracts):  # noqa: F811
+    from models_db import AuditLogDB
+
+    contracts.records = [_record(agreement_number="C-MISSING")]
+    assert _check(make)
+    one = _list(make)["differences"][0]["id"]
+    contracts.sent = []
+    answer = api.post(f"{BILLING}/differences/{one}/send-again", cookies=admin_cookies)
+    assert answer.status_code == 409 and answer.json()["detail"]["message"] == "Nothing to send; check again."
+    with make() as db:
+        assert db.query(AuditLogDB).filter(AuditLogDB.action == "billing_check.sent_again").count() == 0
 
 
 def test_a_state_sent_again_is_above_the_version_contracts_holds(make, api, admin_cookies, contracts):  # noqa: F811

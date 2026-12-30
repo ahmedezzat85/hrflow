@@ -158,6 +158,9 @@ def compare(record: dict | None, row: BillingRequestDB | None, held: dict | None
         if messages["requested"] == "parked":
             return "message_parked", None, "contracts"
         return "missing_in_finance", None, "contracts"
+    if record["state"] in CLOSED and held["state"] not in CLOSED:
+        # Nothing to repeat: the accountant refuses the draft. Sending Finance's state could start a closed request's cover.
+        return "state_differs", "closed_in_contracts", None
     cancel_lost = (record["cancel_asked"] and record["state"] == "open" and row.cancelled_at is None
                    and row.state not in CLOSED)
     if cancel_lost:
@@ -196,6 +199,8 @@ def _outbox(db: Session, started: datetime) -> tuple[set[str], dict[str, int]]:
 def apply(db: Session, records: dict[str, dict], started: datetime) -> None:
     """Brings the list of differences up to what was just read. The caller commits."""
     rows = {row.request_id: row for row in db.query(BillingRequestDB).filter(BillingRequestDB.source == SOURCE)}
+    # Finance's states first, the outbox after: a save in between is then seen as on its way, not as a difference.
+    states = {request_id: billing_requests.state_payload(db, row) for request_id, row in rows.items()}
     moving, parked = _outbox(db, started)
     open_now = {one.request_id: one for one in db.query(BillingDifferenceDB).filter(
         BillingDifferenceDB.source == SOURCE, BillingDifferenceDB.resolved_at.is_(None))}
@@ -208,7 +213,7 @@ def apply(db: Session, records: dict[str, dict], started: datetime) -> None:
         if record is None and row is None:
             found = None
         else:
-            held = billing_requests.state_payload(db, row) if row is not None else None
+            held = states.get(request_id)
             found = compare(record, row, held, parked.get(request_id, 0))
         known = open_now.get(request_id)
         if found is None:
@@ -231,18 +236,27 @@ def apply(db: Session, records: dict[str, dict], started: datetime) -> None:
 
 
 def run_check(session_factory) -> bool:
-    """One full check. False when Support could not be read: the failure is recorded and the list is left as it was."""
+    """One full check. False when it could not be done: the failure is recorded and the list is left as it was."""
     started = datetime.utcnow()
     try:
-        client, signer = make_client()
-        with client:
-            records = read_all(client, signer)
+        _check(session_factory, started)
+        return True
     except Unreachable as failed:
-        with session_factory() as db:
-            db.add(BillingCheckDB(source=SOURCE, started_at=started, finished_at=datetime.utcnow(), ok=False,
-                                  error=str(failed)[:200]))
-            db.commit()
-        return False
+        reason = str(failed)
+    except Exception as error:  # a database error's text holds values: only its type is logged
+        log.error("billing check failed: %s", type(error).__name__)
+        reason = "The check could not be completed. Ask a developer."
+    with session_factory() as db:  # a new session: what the failed one did is rolled back
+        db.add(BillingCheckDB(source=SOURCE, started_at=started, finished_at=datetime.utcnow(), ok=False,
+                              error=reason[:200]))
+        db.commit()
+    return False
+
+
+def _check(session_factory, started: datetime) -> None:
+    client, signer = make_client()
+    with client:
+        records = read_all(client, signer)
     with session_factory() as db:
         lock_record_version(db, PlatformRecordVersion, "hrflow", "billing_check", SOURCE)  # one check at a time
         newer = db.query(BillingCheckDB.id).filter(BillingCheckDB.source == SOURCE, BillingCheckDB.ok.is_(True),
@@ -251,7 +265,6 @@ def run_check(session_factory) -> bool:
             apply(db, records, started)
         db.add(BillingCheckDB(source=SOURCE, started_at=started, finished_at=datetime.utcnow(), ok=True))
         db.commit()
-    return True
 
 
 def due(db: Session, now: datetime | None = None) -> bool:
@@ -326,9 +339,11 @@ def send_again(db: Session, difference_id: int, *, actor: str) -> dict:
         try:
             client, signer = make_client()
             with client:
-                _call("POST", f"{PATH}/{request_id}/resend", client, signer)
+                answer = _call("POST", f"{PATH}/{request_id}/resend", client, signer)
         except Unreachable as failed:
             raise refused("contracts_unreachable", str(failed), 503) from None
+        if not answer.get("sent"):
+            raise refused("nothing_to_send", "Nothing to send; check again.")
     else:
         row = (db.query(BillingRequestDB)
                .filter(BillingRequestDB.source == SOURCE, BillingRequestDB.request_id == request_id)
