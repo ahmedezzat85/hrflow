@@ -728,3 +728,65 @@ def test_a_cash_withdrawal_is_not_a_payment_and_a_bill_without_its_ledger_row_is
     r = _settle(app_client, admin_cookies, ch)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "paid_bill_exists", r.text
     assert _settle(app_client, admin_cookies, ch, confirm_duplicate=True).status_code == 200
+
+
+def _early(client, cookies, sub_id, account_id, renewal, **extra):
+    payload = {"mode": "already_paid_bill", "bank_account_id": account_id, "amount": 100.0, "billing_date": renewal,
+               "payment_date": datetime.utcnow().date().isoformat()}
+    payload.update(extra)
+    return client.post(f"{S}/{sub_id}/settle-next", json=payload, cookies=cookies)
+
+
+def test_paying_the_next_renewal_early_is_one_charge_and_moves_the_renewal(app_client, admin_cookies, employee_cookies):
+    account = _account(app_client, admin_cookies, "Card", "USD", opening=1000.0)["id"]
+    sub = _sub(app_client, admin_cookies, account_id=account, months_back=-1)
+    renewal = sub["next_renewal_date"]
+
+    assert _early(app_client, employee_cookies, sub["id"], account, renewal).status_code == 403
+    # a refused payment leaves no charge behind
+    refused = _early(app_client, admin_cookies, sub["id"], 999999, renewal)
+    assert refused.status_code in (400, 404), refused.text
+    assert _charges(app_client, admin_cookies, subscription_id=sub["id"]) == []
+
+    r = _early(app_client, admin_cookies, sub["id"], account, renewal)
+    assert r.status_code == 200, r.text
+    charge = r.json()
+    assert charge["status"] == "settled" and charge["billing_date"] == renewal
+    assert charge["linked_bill_id"] and charge["linked_transaction_id"]
+    after = app_client.get(f"{S}/{sub['id']}", cookies=admin_cookies).json()
+    assert after["next_renewal_date"] > renewal
+
+    # the same answer sent again pays nothing twice
+    again = _early(app_client, admin_cookies, sub["id"], account, renewal)
+    assert again.status_code == 409 and again.json()["detail"]["code"] == "renewal_moved"
+    assert len(_charges(app_client, admin_cookies, subscription_id=sub["id"])) == 1
+
+    off = _sub(app_client, admin_cookies, account_id=account, months_back=-1, is_active=False)
+    assert _early(app_client, admin_cookies, off["id"], account, off["next_renewal_date"]).status_code == 400
+
+
+def test_removing_a_charge_file(app_client, admin_cookies, employee_cookies):
+    sub = _sub(app_client, admin_cookies)
+    app_client.get(S, cookies=admin_cookies)
+    first, second = [c["id"] for c in _charges(app_client, admin_cookies, subscription_id=sub["id"])][:2]
+
+    def upload(cid, name):
+        r = app_client.post(f"{S}/charges/{cid}/proof-file", files={"file": (name, b"%PDF-1.4 x", "application/pdf")}, cookies=admin_cookies)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    upload(first, "wrong.pdf")
+    wrong, right = [a["id"] for a in upload(first, "right.pdf")["attachments"]]
+    url = f"{S}/charges/{first}/attachments/{wrong}"
+
+    assert app_client.delete(url, cookies=employee_cookies).status_code == 403
+    assert app_client.delete(f"{S}/charges/{second}/attachments/{wrong}", cookies=admin_cookies).status_code == 404
+
+    left = app_client.delete(url, cookies=admin_cookies)
+    assert left.status_code == 200, left.text
+    assert [a["id"] for a in left.json()["attachments"]] == [right] and left.json()["proof_status"] == "attached"
+    assert app_client.get(f"/api/finance/attachments/{wrong}/download", cookies=admin_cookies).status_code == 404
+    assert app_client.get(f"/api/finance/attachments/{right}/download", cookies=admin_cookies).status_code == 200
+
+    gone = app_client.delete(f"{S}/charges/{first}/attachments/{right}", cookies=admin_cookies).json()
+    assert gone["attachments"] == [] and gone["proof_status"] == "pending"

@@ -4159,6 +4159,39 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     }
     return apiRequest("POST", `/api/finance/subscriptions/charges/${id}/settle`, payload, true, (root._intentHeaders ? root._intentHeaders(`/api/finance/subscriptions/charges/${id}/settle`, payload) : {}));
   },
+  // The next renewal paid before it is due: its charge is made and settled together
+  async settleNextSubscriptionCharge(subscriptionId, payload) {
+    if (_isMock()) {
+      const sub = (FinanceMockState.subscriptions || []).find((s) => s.id === parseInt(subscriptionId, 10));
+      if (!sub) throw new Error("Subscription not found");
+      if (!sub.is_active) throw new Error("This subscription is inactive; it has no next renewal to pay");
+      const list = FinanceMockState.subscriptionCharges;
+      if (payload.billing_date !== sub.next_renewal_date || list.some((c) => c.subscription_id === sub.id && c.billing_date === payload.billing_date)) {
+        throw new Error("That renewal is no longer the next one. Refresh the page.");
+      }
+      const charge = { id: Math.max(0, ...list.map((c) => c.id)) + 1, subscription_id: sub.id, billing_date: payload.billing_date, amount: Number(sub.amount), expected_amount: Number(sub.amount), currency: sub.currency, attachments: [], status: "expected", proof_status: sub.proof_expected ? "pending" : "unavailable" };
+      list.push(charge);
+      try {
+        return await this.settleSubscriptionCharge(charge.id, payload);
+      } catch (err) {
+        list.splice(list.indexOf(charge), 1);
+        throw err;
+      }
+    }
+    const url = `/api/finance/subscriptions/${subscriptionId}/settle-next`;
+    return apiRequest("POST", url, payload, true, (root._intentHeaders ? root._intentHeaders(url, payload) : {}));
+  },
+  async deleteSubscriptionAttachment(chargeId, attachmentId) {
+    if (_isMock()) {
+      const c = (FinanceMockState.subscriptionCharges || []).find((x) => x.id === parseInt(chargeId, 10));
+      if (!c || !(c.attachments || []).some((a) => a.id === attachmentId)) throw new Error("That file is not on this charge");
+      c.attachments = c.attachments.filter((a) => a.id !== attachmentId);
+      const sub = (FinanceMockState.subscriptions || []).find((s) => s.id === c.subscription_id);
+      if (!c.attachments.length && c.proof_status === "attached") c.proof_status = sub && sub.proof_expected ? "pending" : "unavailable";
+      return _chargeView(c);
+    }
+    return apiRequest("DELETE", `/api/finance/subscriptions/charges/${chargeId}/attachments/${attachmentId}`);
+  },
   async skipSubscriptionCharge(id, payload) {
     if (_isMock()) {
       const c = (FinanceMockState.subscriptionCharges || []).find((x) => x.id === parseInt(id, 10));
@@ -4187,7 +4220,7 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       const c = (FinanceMockState.subscriptionCharges || []).find((x) => x.id === parseInt(id, 10));
       if (!c) throw new Error("Subscription charge not found");
       c.attachments = c.attachments || [];
-      c.attachments.push({ id: Date.now(), file_name: (file && file.name) || "proof.pdf", file_size: (file && file.size) || 0, mime_type: (file && file.type) || "application/pdf" });
+      c.attachments.push({ id: Date.now() + c.attachments.length, uploaded_at: new Date().toISOString(), file_name: (file && file.name) || "proof.pdf", file_size: (file && file.size) || 0, mime_type: (file && file.type) || "application/pdf" });
       Object.assign(c, { proof_status: "attached", proof_note: null });
       return _chargeView(c);
     }

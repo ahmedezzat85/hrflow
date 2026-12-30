@@ -198,26 +198,24 @@ test.describe('Finance restyle v2: Bills and Vendors (S2)', () => {
 
 // ---------- S3: Subscriptions and Statutory ----------
 test.describe('Finance restyle v2: Subscriptions and Statutory (S3)', () => {
-  test('Subscriptions: white header, pills with counts, Notice due only, row actions, run rate', async ({ page }) => {
+  test('Subscriptions: white header, pills with counts, row actions, run rate', async ({ page }) => {
     await openAdmin(page);
     await openAdminPage(page, 'a-finance-subscriptions');
     await expect(page.locator('#financeSubscriptionsTableBody tr').first()).toBeVisible();
     expect(await css(page, '#financeSubscriptionsTable thead th', 'backgroundColor')).toBe(await rgb(page, 'var(--fv-surface)'));
     expect(await css(page, '#financeSubscriptionsTable thead th', 'textTransform')).toBe('none');
     expect(await css(page, '#financeAddSubscriptionBtn', 'height')).toBe('32px');
-    expect(await css(page, '#financeSubscriptionsTableBody .btn-log-charge', 'height')).toBe('28px');
+    expect(await css(page, '#financeSubscriptionsTableBody .btn-charge-settle', 'height')).toBe('28px');
     await expect(page.locator('#financeAddSubscriptionBtn .fa-solid')).toHaveCount(0);
     await expect(page.locator('#financeSpendSubNavSubscriptions .fa-solid')).toHaveCount(0);
     expect(await css(page, '#financeSubscriptionStatusPills .active', 'backgroundColor')).toBe(await rgb(page, 'var(--brand)'));
     await expect(page.locator('#subPillCountAll')).toHaveText('2');
     await expect(page.locator('#financeSubscriptionsFooter')).toContainText('monthly run rate');
-    // History is an icon, not a text button; no uppercase cycle chips
-    await expect(page.locator('#financeSubscriptionsTableBody .btn-sub-history').first()).toHaveClass(/fv-icon-btn/);
+    // one Settle button per waiting charge, icons for the rest; no uppercase cycle chips
+    await expect(page.locator('#financeSubscriptionsTableBody .btn-sub-edit').first()).toHaveClass(/fv-icon-btn/);
     await expect(page.locator('#financeSubscriptionsTableBody .badge')).toHaveCount(0);
-    // Notice due only narrows the list
-    const noticeCount = Number(await page.locator('#financeSubNoticeCount').innerText());
-    await page.locator('#financeSubNoticeOnly').check();
-    await expect(page.locator('#financeSubscriptionsTableBody tr')).toHaveCount(noticeCount);
+    await page.locator('#financeSubscriptionStatusPills [data-filter="to_settle"]').click();
+    await expect(page.locator('#financeSubscriptionsTableBody tr')).toHaveCount(Number(await page.locator('#subPillCountToSettle').innerText()));
   });
 
   test('Statutory: cards with currency prefix, period select, no variance currency bug, nowrap amounts', async ({ page }) => {

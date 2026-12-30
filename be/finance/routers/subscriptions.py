@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse
 from core.permissions import AccessContext, get_access_context, require_permission
 from finance.schemas import (
     SubscriptionChargeSettle,
+    SubscriptionNextSettle,
     SubscriptionChargeSkip,
     SubscriptionChargeProof,
     GenerateChargesResult,
@@ -131,6 +132,38 @@ async def upload_subscription_charge_proof(
 ):
     user_email = current_user.get("email") or current_user.get("name") or "system"
     return await service.add_proof_file(charge_id, file, uploaded_by=user_email)
+
+
+@router.delete("/subscriptions/charges/{charge_id}/attachments/{attachment_id}", response_model=SubscriptionChargeResponse)
+def delete_subscription_charge_attachment(
+    charge_id: int,
+    attachment_id: int,
+    current_user: dict = Depends(require_permission("finance.subscription.write")),
+    service: SubscriptionsService = Depends(get_subscriptions_service),
+):
+    """Removes one document from a charge."""
+    return service.delete_proof_file(charge_id, attachment_id)
+
+
+@router.post("/subscriptions/{subscription_id}/settle-next", response_model=SubscriptionChargeResponse)
+def settle_next_subscription_charge(
+    subscription_id: int,
+    payload: SubscriptionNextSettle,
+    current_user: dict = Depends(require_permission("finance.subscription.write")),
+    access: AccessContext = Depends(get_access_context),
+    service: SubscriptionsService = Depends(get_subscriptions_service),
+    idempotency_key: Optional[str] = Depends(get_idempotency_key),
+    idempotency: IdempotencyService = Depends(get_idempotency_service),
+):
+    """Pays the next renewal before it is due and moves the renewal on one cycle."""
+    from finance.services.bills_service import BillActor
+    actor = BillActor(email=access.email, is_super_admin=access.is_super_admin, permissions=frozenset(access.permissions))
+    return idempotency.execute_idempotent(
+        idempotency_key=idempotency_key,
+        user_email=current_user.get("email") or "user",
+        endpoint_path=f"/api/finance/subscriptions/{subscription_id}/settle-next",
+        operation_fn=lambda: service.settle_next(subscription_id, payload, actor=actor),
+    )
 
 
 @router.post("/subscriptions", response_model=SubscriptionResponse, status_code=status.HTTP_201_CREATED)
