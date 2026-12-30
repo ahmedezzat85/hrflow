@@ -70,8 +70,10 @@ def linked(db: Session, found: list[Ticket]) -> list[LinkedTicket]:
 
 
 def of_client(db: Session, ticket: Ticket, typed: str) -> list[LinkedTicket]:
-    """The client's other tickets, for "mark as duplicate": newest first, by number or title."""
-    found = select(Ticket).where(Ticket.client_id == ticket.client_id, Ticket.id != ticket.id)
+    """The client's other tickets, for "mark as duplicate": newest first, by number or title. A ticket that is itself
+    a duplicate is not offered."""
+    found = select(Ticket).where(Ticket.client_id == ticket.client_id, Ticket.id != ticket.id,
+                                 Ticket.duplicate_of_id.is_(None))
     if typed := typed.strip().lower():
         found = found.where(or_(func.lower(Ticket.title).contains(typed, autoescape=True),
                                 func.lower(Ticket.number).contains(typed, autoescape=True)))

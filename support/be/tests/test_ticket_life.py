@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
 
-from app.clients.models import ClientProduct, ClientSite
+from app.clients.models import Client, ClientProduct, ClientSite
 from app.contracts import api as contracts
 from app.contracts.models import BusinessCalendar, CoverageDecision
 from app.desk.models_tickets import Ticket, TicketEvent
@@ -183,6 +183,55 @@ def test_a_duplicate_is_of_the_same_client(db, agent, me, client, pacs):  # noqa
     second = _done(agent, second, "duplicate", of_id=first["id"])
     assert (second["status"], second["around"]["close_reason"]) == ("closed", "duplicate")
     assert second["around"]["duplicate_of"]["number"] == first["number"]
+
+
+def test_duplicates_never_point_at_each_other(db, agent, me, client, pacs):  # noqa: F811
+    a, b, c = (_ticket(db, agent, client, pacs) for _ in range(3))
+    _done(agent, a, "duplicate", of_id=b["id"])
+    b = _read(agent, b)
+    _refused(agent, b, "duplicate", "ticket is a duplicate", of_id=a["id"])
+    assert [o["id"] for o in agent.get(f"/api/desk/tickets/{c['id']}/same-client").json()] == [b["id"]]
+    start, answers = threading.Barrier(2), []
+
+    def press(ticket, of):
+        start.wait()
+        answers.append(_step(agent, ticket, "duplicate", of_id=of["id"]))
+
+    both = [threading.Thread(target=press, args=pair) for pair in ((b, c), (c, b))]
+    for one in both:
+        one.start()
+    for one in both:
+        one.join()
+    assert sorted(a.status_code for a in answers) == [200, 422]
+
+
+def test_a_site_of_another_client_is_refused(db, agent, me, client, pacs):  # noqa: F811
+    ticket = _ticket(db, agent, client, pacs)
+    elsewhere = _new_client(db, "Another Made Up Clinic")
+    _has(db, elsewhere, pacs)
+    _refused(agent, ticket, "product", "unknown site", site_id=elsewhere.main_site, product_id=pacs)
+    ticket = _done(agent, ticket, "take")
+    _refused(agent, ticket, "resolve", "unknown site", note="Fixed", site_id=str(uuid.uuid4()), product_id=pacs)
+    _refused(agent, ticket, "resolve", "unknown site", note="Fixed", site_id=elsewhere.main_site, product_id=pacs)
+
+
+def test_a_client_with_unfinished_tickets_is_not_archived(db, agent, me, client, pacs):  # noqa: F811
+    ticket = _done(agent, _ticket(db, agent, client, pacs), "take")
+
+    def archive():
+        db.expire_all()
+        return agent.post(f"/api/clients/{client.id}/archive", json={"version": db.get(Client, client.id).version})
+
+    def refused():
+        answer = archive()
+        assert (answer.status_code, answer.json()["detail"]) == (422, "client has open tickets"), answer.text
+
+    refused()
+    ticket = _done(agent, ticket, "resolve", note="Fixed")
+    refused()
+    db.get(Ticket, ticket["id"]).status_since = NOW - dt.timedelta(days=30)  # closed by itself, and nothing stored it
+    db.commit()
+    assert archive().status_code == 200
 
 
 def test_nothing_is_finished_without_product_and_bought_through(db, agent, me, client, pacs):  # noqa: F811

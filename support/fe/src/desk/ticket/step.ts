@@ -25,6 +25,7 @@ const REFUSED: Record<string, TextKey> = {
   "product is needed": "ticketLife.refused.product",
   "bought through is needed": "ticketLife.refused.bought",
   "not a ticket of this client": "ticketLife.refused.otherClient",
+  "ticket is a duplicate": "ticketLife.refused.isDuplicate",
   "client is archived": "ticket.archived",
   "site is needed": "ticket.needSite",
   "may not change the client": "ticket.mayNotChange",

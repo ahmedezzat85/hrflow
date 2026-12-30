@@ -362,6 +362,7 @@
     "distributorNotChoice": "This distributor cannot be chosen.",
     "coverStands": "Cover or a contract hangs on this, so it cannot be archived or moved.",
     "lineHasCover": "This line has cover, so its site and product cannot change.",
+    "hasOpenTickets": "This client has tickets that are not closed, so it cannot be archived.",
     "systemStays": "A system is recorded here. Mark it \"no longer in use\" first.",
     "lineHasSystem": "A system is recorded on this line, so its site and product cannot change.",
     "lineHasTicket": "This line has tickets, so its site and product cannot change.",
@@ -2064,6 +2065,7 @@
       "product": "Choose the product first.",
       "bought": "Say who the product was bought through.",
       "otherClient": "Choose another ticket of the same client.",
+      "isDuplicate": "That ticket is itself a duplicate. Choose the first one.",
       "failed": "It could not be saved. Try again."
     },
     "historyTitle": "History",

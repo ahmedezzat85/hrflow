@@ -17,6 +17,7 @@ NOTE_NEEDED = "a note is needed"
 PRODUCT_NEEDED = "product is needed"
 BOUGHT_NEEDED = "bought through is needed"
 NOT_SAME_CLIENT = "not a ticket of this client"
+FIRST_IS_DUPLICATE = "ticket is a duplicate"
 
 
 def _only(ticket: Ticket, *statuses: str) -> None:
@@ -89,6 +90,8 @@ def set_product(db: Session, ticket: Ticket, person_id: str, *, site_id: str, pr
     if ticket.client_id is None or not product_id:
         raise life.Refused(PRODUCT_NEEDED)
     before = ticket.client_product_id
+    if site_id and ((site := clients.site_at(db, site_id)) is None or site.client_id != ticket.client_id):
+        raise life.Refused(tickets.UNKNOWN_SITE)
     at, found = site_id or ticket.site_id, None
     if at:
         at, _ = clients.site_family(db, at)  # a site joined into another: the one that counts today
@@ -140,6 +143,8 @@ def duplicate(db: Session, ticket: Ticket, person_id: str, of_id: str, note: str
     first = db.get(Ticket, of_id)
     if first is None or first.id == ticket.id or first.client_id != ticket.client_id:
         raise life.Refused(NOT_SAME_CLIENT)
+    if first.duplicate_of_id is not None:  # link to the first one; this also keeps two from naming each other
+        raise life.Refused(FIRST_IS_DUPLICATE)
     _finish(db, ticket, person_id, **product)
     ticket.duplicate_of_id = first.id
     life.move(db, ticket, CLOSED, life.CLOSED_EVENT, person_id, close_reason=DUPLICATE,
