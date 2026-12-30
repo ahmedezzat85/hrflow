@@ -256,6 +256,37 @@
     }
     return apiRequest("PUT", `/api/finance/invoices/${id}`, payload);
   },
+  async setInvoiceProducts(id, lines) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      if (inv.status === "void") throw new Error("Cannot update a voided invoice");
+      lines.forEach((item) => {
+        const line = (inv.lines || []).find((l) => l.id === item.line_id);
+        if (!line) throw new Error("Line is not on this invoice");
+        line.product_id = item.product_id;
+        line.product_name = _mockProductName(item.product_id);
+      });
+      return inv;
+    }
+    return apiRequest("PUT", `/api/finance/invoices/${id}/products`, { lines });
+  },
+  async bulkSetInvoiceProduct(payload) {
+    if (_isMock()) {
+      const found = [];
+      (FinanceMockState.invoices || [])
+        .filter((i) => i.customer_id === payload.customer_id && i.status !== "void")
+        .forEach((inv) => {
+          const lines = (inv.lines || []).filter((l) => l.product_id !== payload.product_id && (!l.product_id || !payload.only_untagged));
+          if (!lines.length) return;
+          found.push({ invoice_id: inv.id, invoice_number: inv.invoice_number, issue_date: inv.issue_date, status: inv.status, currency: inv.currency,
+            line_count: lines.length, amount: lines.reduce((s, l) => s + Number(l.line_total || 0), 0) });
+          if (payload.apply) lines.forEach((l) => { l.product_id = payload.product_id; l.product_name = _mockProductName(payload.product_id); });
+        });
+      return { applied: !!payload.apply, invoice_count: found.length, line_count: found.reduce((s, i) => s + i.line_count, 0), invoices: found };
+    }
+    return apiRequest("POST", "/api/finance/invoices/bulk-product", payload);
+  },
   async sendInvoice(id) {
     if (_isMock()) {
       const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));

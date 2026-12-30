@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 
 from config import Config
 from finance import invoice_status as inv_status
+from finance import revenue
 from finance.contract_ref import cancellation, contract_ref
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import (
@@ -17,8 +18,12 @@ from finance.schemas import (
     InvoiceAttachmentResponse,
     PaymentCreate,
     PaymentResponse,
+    BulkProductInvoice,
+    BulkProductRequest,
+    BulkProductResponse,
+    InvoiceProductsUpdate,
 )
-from finance.models import SalesInvoiceDB, PaymentDB, FinanceBankAccountDB, BillingRequestDB
+from finance.models import CustomerDB, SalesInvoiceDB, PaymentDB, FinanceBankAccountDB, BillingRequestDB
 from finance.services.vat_statutory_sync import sync_vat_obligation_safely
 from models_db import UserDB
 
@@ -218,6 +223,14 @@ class InvoicesService:
         """Whether a Contracts request made this invoice. A property of the data, so it holds with the link off too."""
         return (self.repo.db.query(BillingRequestDB.id)
                 .filter(BillingRequestDB.invoice_id == invoice_id).first()) is not None
+
+    def _made_for_contracts(self, invoice_ids: List[int]) -> set:
+        """Invoices a Contracts request made: their products come from the request. A linked earlier invoice is not one."""
+        if not invoice_ids:
+            return set()
+        rows = (self.repo.db.query(BillingRequestDB.invoice_id)
+                .filter(BillingRequestDB.invoice_id.in_(invoice_ids), BillingRequestDB.kind != "existing_invoice").all())
+        return {row[0] for row in rows}
 
     @staticmethod
     def _line_amounts_changed(invoice: SalesInvoiceDB, new_lines: List[dict]) -> bool:
@@ -498,6 +511,80 @@ class InvoicesService:
         edited = sorted(data.keys()) + (["lines"] if lines_data is not None else [])
         self._audit("invoice.updated", actor, invoice_id, "fields: " + ", ".join(edited) if edited else "no field changed")
         return self._add_contracts([self._invoice_to_response(updated)])[0]
+
+    # ------------------------------------------------------------------
+    # Product tags (REV-S1): a label for reports, so it may change after issue. Nothing else does (D-022).
+    # ------------------------------------------------------------------
+    def set_line_products(self, invoice_id: int, payload: InvoiceProductsUpdate, actor: Optional[str] = None) -> SalesInvoiceResponse:
+        invoice = self.repo.get_by_id(invoice_id)
+        if not invoice:
+            raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
+        if invoice.status == inv_status.VOID:
+            raise HTTPException(status_code=409, detail={"code": "invoice_void", "message": "Cannot update a voided invoice"})
+        if self._made_for_contracts([invoice_id]):
+            raise HTTPException(status_code=409, detail={
+                "code": "invoice_from_contracts", "message": "The products of an invoice made from Contracts come from the contract"})
+        lines = {ln.id: ln for ln in invoice.lines}
+        changes = []
+        for item in payload.lines:
+            line = lines.get(item.line_id)
+            if not line:
+                raise HTTPException(status_code=404, detail=f"Line {item.line_id} is not on invoice {invoice_id}")
+            if item.product_id == line.product_id:
+                continue
+            if item.product_id is not None:
+                revenue.taggable_product(self.repo.db, item.product_id)
+            changes.append((line, item.product_id))
+        notes = []
+        for line, product_id in changes:
+            notes.append(f"line #{line.id}: product {line.product_id or 'none'} -> {product_id or 'none'}")
+            line.product_id = product_id
+        if changes:
+            self.repo.db.commit()
+            self.repo.db.refresh(invoice)
+            self._audit("invoice.products_set", actor, invoice_id, "; ".join(notes))
+        return self._invoice_to_response(invoice)
+
+    def bulk_set_product(self, payload: BulkProductRequest, actor: Optional[str] = None) -> BulkProductResponse:
+        """One product on the lines of a customer's invoices (void ones excluded). Previews unless `apply`."""
+        db = self.repo.db
+        revenue.taggable_product(db, payload.product_id)
+        if not db.query(CustomerDB.id).filter(CustomerDB.id == payload.customer_id).first():
+            raise HTTPException(status_code=404, detail=f"Customer {payload.customer_id} not found")
+        invoices = (
+            db.query(SalesInvoiceDB)
+            .filter(SalesInvoiceDB.customer_id == payload.customer_id, SalesInvoiceDB.status != inv_status.VOID)
+            .order_by(SalesInvoiceDB.issue_date, SalesInvoiceDB.id)
+            .all()
+        )
+        from_contracts = self._made_for_contracts([i.id for i in invoices])
+        found, changes = [], []
+        for invoice in (i for i in invoices if i.id not in from_contracts):
+            lines = [
+                ln for ln in invoice.lines
+                if ln.product_id != payload.product_id and (ln.product_id is None or not payload.only_untagged)
+            ]
+            if not lines:
+                continue
+            changes.append((invoice, lines))
+            found.append(BulkProductInvoice(
+                invoice_id=invoice.id, invoice_number=invoice.invoice_number, issue_date=invoice.issue_date,
+                status=invoice.status, currency=invoice.currency, line_count=len(lines),
+                amount=round(sum(float(ln.line_total or 0.0) for ln in lines), 2),
+            ))
+        if payload.apply and changes:
+            notes = []
+            for invoice, lines in changes:
+                notes.append((invoice.id, "; ".join(
+                    f"line #{ln.id}: product {ln.product_id or 'none'} -> {payload.product_id}" for ln in lines)))
+                for line in lines:
+                    line.product_id = payload.product_id
+            db.commit()
+            for invoice_id, details in notes:
+                self._audit("invoice.products_set", actor, invoice_id, details)
+        return BulkProductResponse(
+            applied=payload.apply, invoice_count=len(found), line_count=sum(i.line_count for i in found), invoices=found,
+        )
 
     def send_invoice(self, invoice_id: int, actor: Optional[str] = None) -> SalesInvoiceResponse:
         self.repo.lock(invoice_id)  # a refusal or a void of the same invoice waits, then sees what this saved
