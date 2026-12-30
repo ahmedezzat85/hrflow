@@ -10,6 +10,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import { readTicket } from "../notices/notices";
 import CoverBand from "./CoverBand.vue";
 import TicketActions from "./TicketActions.vue";
 import TicketAround from "./TicketAround.vue";
@@ -34,6 +35,7 @@ async function load(): Promise<void> {
     if (asked !== mine) return;
     ticket.value = data ?? null;
     state.value = data ? "ready" : response.status === 404 ? "missing" : "failed";
+    if (data) void readTicket(data.id);
   } catch {
     if (asked === mine) state.value = "failed";
   }

@@ -6,7 +6,7 @@ export type AppId = "contracts" | "desk";
 export type HrflowArea = "finance" | "payroll" | "hr" | "system";
 export type IconName =
   | "contracts" | "desk" | "finance" | "payroll" | "hr" | "system" | "dashboard" | "renewals" | "billing"
-  | "clients" | "distributors" | "import" | "settings" | "plus" | "tickets" | "faults" | "decisions" | "clock";
+  | "clients" | "distributors" | "import" | "settings" | "plus" | "tickets" | "faults" | "decisions" | "clock" | "bell";
 
 /** A permission rule: true when the person may open the item. */
 export type Rule = (perms: ReadonlySet<string>) => boolean;
@@ -129,6 +129,8 @@ export const PAGES: Record<AppId, (MenuItem & { menu?: string })[]> = {
   desk: [
     { name: "desk-ticket", path: "tickets/:id", labelKey: "ticket.page", icon: "tickets",
       rule: has("desk.ticket.read"), menu: "desk-home" },
+    { name: "desk-notices", path: "notifications", labelKey: "notices.page", icon: "bell",
+      rule: has("desk.ticket.read") },
     { name: "desk-client", path: "clients/:id", labelKey: "client.title", icon: "clients",
       rule: has("contracts.client.read") },
   ],

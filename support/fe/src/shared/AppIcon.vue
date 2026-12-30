@@ -19,6 +19,7 @@ const PATHS: Record<IconName | "chevron" | "warning" | "lock" | "inbox" | "sun" 
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
   plus: "M12 5v14M5 12h14",
   tickets: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z",
+  bell: "M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 20a2 2 0 0 0 4 0",
   faults: "M13 2 4 14h7l-1 8 9-12h-7z",
   decisions: "M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",
   chevron: "M15 6l-6 6 6 6",

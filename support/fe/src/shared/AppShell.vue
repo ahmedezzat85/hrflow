@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterView, useRoute } from "vue-router";
 
 import FindClient from "@/clients/FindClient.vue";
+import NoticeBell from "@/desk/notices/NoticeBell.vue";
 import NewTicketKey from "@/desk/ticket/NewTicketKey.vue";
 import { t } from "@/i18n";
 
@@ -195,6 +196,7 @@ onBeforeUnmount(() => {
             <span class="grow" />
             <FindClient v-if="app === 'desk' && mayOpenApp && perms.has('contracts.client.read')" />
             <NewTicketKey v-if="app === 'desk' && perms.has('desk.ticket.write')" />
+            <NoticeBell v-if="app === 'desk' && perms.has('desk.ticket.read')" />
             <AccountMenu :name="session.person.name" />
           </header>
           <main
