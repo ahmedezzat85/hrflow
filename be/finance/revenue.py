@@ -4,9 +4,10 @@ Revenue sources (D-029): the editable list and the seed. Invoice receipts always
 """
 from typing import Dict
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from finance.models import RevenueSourceDB
+from finance.models import ProductDB, RevenueSourceDB
 
 INVOICE = "invoice"
 SEED_SOURCES = (
@@ -34,3 +35,13 @@ def ensure_sources(db: Session) -> Dict[str, RevenueSourceDB]:
 
 def invoice_source_id(db: Session) -> int:
     return ensure_sources(db)[INVOICE].id
+
+
+def taggable_product(db: Session, product_id: int):
+    """The product a user may put on something: it exists and is active."""
+    product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail=f"Product {product_id} not found")
+    if not product.is_active:
+        raise HTTPException(status_code=400, detail=f"Product '{product.name}' is inactive")
+    return product

@@ -86,6 +86,17 @@
       }
       return _getAllPages("/api/finance/revenue-receipts", params, 500);
     },
+    async setMoneyInProduct(transactionId, payload) {
+      if (_isMock()) {
+        const id = parseInt(transactionId, 10);
+        const rows = [].concat(FinanceMockState.transactions || [], FinanceMockState.revenueReceipts || []).filter((t) => t.id === id);
+        if (!rows.length) throw new Error("Transaction not found");
+        const product = (FinanceMockState.products || []).find((p) => p.id === payload.product_id);
+        rows.forEach((t) => Object.assign(t, payload, { product_name: product ? product.name : null }));
+        return { id, ...payload };
+      }
+      return apiRequest("PUT", `/api/finance/money-in/${transactionId}/product`, payload);
+    },
     async createRevenueReceipt(payload) {
       if (_isMock()) {
         const acc = (FinanceMockState.accounts || []).find((a) => a.id === Number(payload.account_id));

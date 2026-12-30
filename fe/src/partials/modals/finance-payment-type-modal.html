@@ -197,3 +197,76 @@
       </div>
     </div>
   </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-slate" id="financeTagInvoicesModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="financeTagInvoicesTitle">
+      <div class="modal-head">
+        <span class="modal-head-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></span>
+        <div class="modal-head-text">
+          <h3 id="financeTagInvoicesTitle">Tag invoices</h3>
+          <p>Put one product on a customer's invoice lines. Amounts and status do not change.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('financeTagInvoicesModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-section">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="fTagCustomer">Customer <span class="req">*</span></label>
+              <select id="fTagCustomer" onchange="previewTagInvoices()"></select>
+            </div>
+            <div class="form-field">
+              <label for="fTagProduct">Product <span class="req">*</span></label>
+              <select id="fTagProduct" onchange="previewTagInvoices()"></select>
+            </div>
+            <div class="form-field full">
+              <label><input type="checkbox" id="fTagOnlyUntagged" checked onchange="previewTagInvoices()"> Only lines that have no product</label>
+            </div>
+          </div>
+          <p id="financeTagSummary" class="fv-muted" role="status"></p>
+          <div class="fv-table-scroll">
+            <table class="fv-table" id="financeTagTable">
+              <thead><tr><th>Invoice</th><th>Issued</th><th>Lines</th><th class="cell-money fv-num">Amount</th></tr></thead>
+              <tbody id="financeTagTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('financeTagInvoicesModal')">Cancel</button>
+        <button class="btn btn-fill" id="financeTagApplyBtn" onclick="applyTagInvoices()" disabled>Apply product</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-slate" id="financeMoneyInProductModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="financeMoneyInProductTitle">
+      <div class="modal-head">
+        <span class="modal-head-icon"><i class="fa-solid fa-tag" aria-hidden="true"></i></span>
+        <div class="modal-head-text">
+          <h3 id="financeMoneyInProductTitle">Set product</h3>
+          <p id="financeMoneyInProductSub">For money received without an invoice.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('financeMoneyInProductModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="fMoneyInTxId">
+        <div class="form-section">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="fMoneyInProduct">Product</label>
+              <select id="fMoneyInProduct"></select>
+            </div>
+            <div class="form-field">
+              <label for="fMoneyInSource">Revenue source</label>
+              <select id="fMoneyInSource"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('financeMoneyInProductModal')">Cancel</button>
+        <button class="btn btn-fill" id="financeMoneyInProductSaveBtn" onclick="saveMoneyInProduct()">Save</button>
+      </div>
+    </div>
+  </div>
