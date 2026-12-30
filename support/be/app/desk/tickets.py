@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk import life
+from app.desk import life, notices
 from app.desk.models_tickets import CLOSED, INSTALLATION, Ticket, TicketEvent
 from app.desk.numbering import next_number
 
@@ -199,7 +199,7 @@ def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, 
     db.add(TicketEvent(ticket_id=ticket.id, kind=OPENED, actor_id=person_id,
                        detail={"came_by": came_by, "work_kind": work_kind, "priority": priority, "asked": asked}))
     check_cover_again(db, ticket, person_id)
-    db.flush()
+    notices.new_ticket(db, ticket)
 
 
 def _same_caller(db: Session, ticket: Ticket, contact_id: str, contact_name: str) -> bool:

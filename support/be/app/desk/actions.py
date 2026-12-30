@@ -5,7 +5,7 @@ import datetime as dt
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import life, tickets
+from app.desk import life, notices, tickets
 from app.desk.models_tickets import CLOSED, DUPLICATE, NEW, OPEN, RESOLVED, WAITING, Ticket, TicketEvent
 from app.service.api import may_work_tickets
 
@@ -52,6 +52,7 @@ def assign(db: Session, ticket: Ticket, person_id: str, to_id: str, note: str) -
         life.move(db, ticket, OPEN, "assigned", person_id, detail=detail, note=note or None)
     else:
         _event(db, ticket, "assigned", person_id, detail, note)
+    notices.assigned(db, ticket, person_id, to_id)
 
 
 def wait(db: Session, ticket: Ticket, person_id: str, reason: str, note: str) -> None:
