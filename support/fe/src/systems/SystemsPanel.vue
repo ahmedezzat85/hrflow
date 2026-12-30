@@ -7,6 +7,9 @@ import { RouterLink, useRouter } from "vue-router";
 import { api } from "@/api/client";
 import { longDate } from "@/clients/client";
 import CoverStatus from "@/clients/CoverStatus.vue";
+import { isDone, type PlaceTicket } from "@/desk/placeTickets";
+import SiteTickets from "@/desk/SiteTickets.vue";
+import SegmentedChoice from "@/desk/ticket/SegmentedChoice.vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
 import { useSession } from "@/shared/session";
@@ -30,9 +33,13 @@ const site = ref<SiteOf | null>(null);
 const data = ref<SiteSystems | null>(null);
 const historyOf = ref(""); // the system whose history is shown in place of the list
 const failed = ref(false);
+const tab = ref<"systems" | "support" | "">("systems");
+const tickets = ref<PlaceTicket[] | null>(null);
+const ticketsFailed = ref(false);
 const adding = ref<InstanceType<typeof AddSystemForm> | null>(null);
 const editing = ref<InstanceType<typeof EditSystemForm> | null>(null);
 let asked = 0;
+let ticketsAsked = 0;
 
 // An archived client is restored first.
 const mayWrite = computed(() => !site.value?.archived && (session.person?.permissions.has("desk.ticket.write") ?? false));
@@ -46,6 +53,28 @@ const versions = computed(() => {
   if (!known.length || known.length < inUse.value.length) return { text: t("systems.notRecorded"), tone: "text-ink-label" };
   return { text: t("systems.upToDate"), tone: "text-success" };
 });
+
+const openTickets = computed(() => tickets.value?.filter((one) => !isDone(one)).length);
+const tabs = computed(() => [
+  { value: "systems" as const, label: `${t("placeTickets.systemsTab")} ${data.value ? inUse.value.length : ""}` },
+  { value: "support" as const, label: `${t("placeTickets.supportTab")} ${tickets.value?.length ?? ""}` },
+]);
+// The client and the site go along as ids; "New ticket" is filled in from them.
+const newTicket = computed(() => (mayWrite.value && site.value
+  ? `/new?${new URLSearchParams({ client: site.value.clientId, site: site.value.id }).toString()}` : ""));
+
+async function readTickets(): Promise<void> {
+  const mine = ++ticketsAsked;
+  const of = site.value;
+  if (!of) return;
+  ticketsFailed.value = false;
+  tickets.value = null;
+  const answer = await api.GET("/api/desk/sites/{site_id}/tickets", { params: { path: { site_id: of.id } } })
+    .catch(() => ({ data: undefined }));
+  if (mine !== ticketsAsked) return;
+  tickets.value = answer.data?.tickets ?? null;
+  ticketsFailed.value = !answer.data;
+}
 
 function lastLine(system: System): string {
   const change = system.last_change;
@@ -72,8 +101,10 @@ async function read(blank: boolean): Promise<void> {
 function open(of: SiteOf): void {
   site.value = of;
   historyOf.value = "";
+  tab.value = "systems";
   dialog.value?.showModal();
   void read(true);
+  void readTickets();
 }
 
 /** The "Edit" button of a system taken out of use goes away: the focus moves to "Add a system". */
@@ -112,7 +143,7 @@ defineExpose({ open });
     :aria-labelledby="`${id}-title`"
     class="m-0 ml-auto h-dvh max-h-none w-[44rem] max-w-full border-0 border-l border-fv-line bg-surface p-0 text-left
       text-text shadow-dialog backdrop:bg-fv-scrim"
-    @close="asked++; emit('close')"
+    @close="asked++; ticketsAsked++; emit('close')"
     @click.self="dialog?.close()"
   >
     <!-- Nothing is drawn, and nothing counts as loading, until a site was opened. -->
@@ -164,15 +195,42 @@ defineExpose({ open });
         />
         <LoadingState v-else-if="!data" />
         <template v-else>
-          <p
-            v-if="inUse.length"
-            class="mb-4 card w-fit min-w-40 px-3 py-2"
-            data-testid="versions-tile"
+          <div class="mb-4 flex flex-wrap gap-2">
+            <p
+              v-if="inUse.length"
+              class="card min-w-40 px-3 py-2"
+              data-testid="versions-tile"
+            >
+              <span class="block text-sm text-ink-muted">{{ t("systems.versions") }}</span>
+              <span :class="['font-semibold', versions.tone]">{{ versions.text }}</span>
+            </p>
+            <p
+              v-if="tickets"
+              class="card min-w-40 px-3 py-2"
+              data-testid="open-tickets-tile"
+            >
+              <span class="block text-sm text-ink-muted">{{ t("placeTickets.openTile") }}</span>
+              <span class="font-semibold text-ink-strong">{{ openTickets }}</span>
+            </p>
+          </div>
+          <SegmentedChoice
+            v-model="tab"
+            class="mb-4"
+            :label="t('placeTickets.tabs')"
+            label-hidden
+            :options="tabs"
+          />
+          <SiteTickets
+            v-if="tab === 'support'"
+            :tickets="tickets"
+            :failed="ticketsFailed"
+            :new-ticket="newTicket"
+            @retry="readTickets"
+          />
+          <div
+            v-if="tab === 'systems'"
+            class="mb-3 flex flex-wrap items-center justify-between gap-2"
           >
-            <span class="block text-sm text-ink-muted">{{ t("systems.versions") }}</span>
-            <span :class="['font-semibold', versions.tone]">{{ versions.text }}</span>
-          </p>
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-semibold text-ink-strong">
               {{ t("systems.heading") }}
             </h3>
@@ -187,7 +245,7 @@ defineExpose({ open });
             </SaveButton>
           </div>
           <div
-            v-if="!data.systems.length"
+            v-if="tab === 'systems' && !data.systems.length"
             class="card p-4"
           >
             <p class="font-semibold text-ink-strong">
@@ -198,7 +256,7 @@ defineExpose({ open });
             </p>
           </div>
           <ul
-            v-else
+            v-else-if="tab === 'systems'"
             class="grid gap-2"
           >
             <li

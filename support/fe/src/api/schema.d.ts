@@ -1149,6 +1149,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/clients/{client_id}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Tickets
+         * @description The client's tickets that are not done.
+         */
+        get: operations["client_tickets_api_desk_clients__client_id__tickets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/products": {
         parameters: {
             query?: never;
@@ -1259,6 +1279,26 @@ export interface paths {
          * @description The same id again answers with the system already added.
          */
         post: operations["add_system_api_desk_sites__site_id__systems_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/sites/{site_id}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site Tickets
+         * @description Every ticket of the site, done ones too, with those of the sites joined into it.
+         */
+        get: operations["site_tickets_api_desk_sites__site_id__tickets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4425,6 +4465,35 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PlaceTicket */
+        PlaceTicket: {
+            /** Close Reason */
+            close_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Priority */
+            priority: string;
+            /** Product Name */
+            product_name: string | null;
+            /** Site Name */
+            site_name: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** PlaceTickets */
+        PlaceTickets: {
+            /** Tickets */
+            tickets: components["schemas"]["PlaceTicket"][];
         };
         /** Policy */
         Policy: {
@@ -8200,6 +8269,37 @@ export interface operations {
             };
         };
     };
+    client_tickets_api_desk_clients__client_id__tickets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceTickets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_version_products_api_desk_products_get: {
         parameters: {
             query?: never;
@@ -8447,6 +8547,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSystems"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    site_tickets_api_desk_sites__site_id__tickets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceTickets"];
                 };
             };
             /** @description Validation Error */

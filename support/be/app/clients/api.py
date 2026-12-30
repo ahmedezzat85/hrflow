@@ -17,8 +17,8 @@ from app.clients.moving import MODELS as MOVE_MODELS
 from app.clients.moving import (MoveClient, MoveSite, Seen, lines_bought_through, lock_for_move, move_client,
                                 move_records, seen_records)
 from app.clients.payers import Payer, payer
-from app.clients.places import (ListedSite, Place, SiteAt, archived_ids, client_names, listed_sites, places,
-                                products_at, site_at, site_family, site_names)
+from app.clients.places import (ListedSite, Place, SiteAt, archived_ids, client_names, counting_sites, listed_sites,
+                                 places, products_at, site_at, site_family, site_names)
 from app.clients.distributors import listed as distributors
 from app.clients.product_lines import line_for, line_now, seen_line, set_bought, set_installed_on
 from app.clients.product_routes import router as product_router
@@ -36,7 +36,7 @@ __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProd
            "SupportedProduct",
            "UnknownClient",
            "active_sites", "add_named_contact", "same_name", "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
-           "clients_named", "contact_by_id", "contacts_of", "cover_lines", "distributor_router", "distributors", "distributors_of", "find_clients", "find_similar",
+           "clients_named", "contact_by_id", "contacts_of", "counting_sites", "cover_lines", "distributor_router", "distributors", "distributors_of", "find_clients", "find_similar",
            "find_similar_names", "gone_among", "ids_matching",
            "import_client", "import_product", "import_site", "line_clients", "line_for", "line_ids_counting_at",
            "line_now", "lines_at", "listed_sites",

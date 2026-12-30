@@ -2216,5 +2216,25 @@
     "someone": "a colleague",
     "missingTitle": "No such ticket",
     "missingText": "It may have been removed, or the address is wrong."
+  },
+  "placeTickets": {
+    "heading": "Tickets",
+    "allOpen": "All open tickets",
+    "ticket": "Ticket",
+    "what": "What happened",
+    "site": "Site",
+    "status": "Status",
+    "none": "No open tickets",
+    "failed": "The tickets could not be loaded.",
+    "solved": "Solved",
+    "siteHeading": "Tickets for this site",
+    "openTile": "Open tickets",
+    "tabs": "What to show",
+    "systemsTab": "Systems",
+    "supportTab": "Support",
+    "openedOn": "opened {date}",
+    "emptyTitle": "No tickets yet",
+    "emptyText": "Tickets opened for this site in Support Desk show here.",
+    "readOnly": "Read only here. The work is done in Support Desk."
   }
 }

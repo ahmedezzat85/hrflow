@@ -38,6 +38,20 @@ def site_names(db: Session, site_ids: Collection[str]) -> dict[str, str]:
     return dict(db.execute(select(ClientSite.id, ClientSite.name).where(ClientSite.id.in_(set(site_ids)))).all())
 
 
+def counting_sites(db: Session, client_id: str) -> dict[str, str]:
+    """Each site of the client, to the site it counts at today: itself, or the one it was joined into, directly or
+    through another (CON-12). Records kept at a joined site keep naming it."""
+    into = dict(db.execute(select(ClientSite.id, ClientSite.merged_into_id)
+                           .where(ClientSite.client_id == client_id)).all())
+
+    def today(site_id: str) -> str:
+        while into.get(site_id):
+            site_id = into[site_id]
+        return site_id
+
+    return {site_id: today(site_id) for site_id in into}
+
+
 def client_names(db: Session, client_ids: Collection[str | None]) -> dict[str, str]:
     wanted = {c for c in client_ids if c}
     return dict(db.execute(select(Client.id, Client.name).where(Client.id.in_(wanted))).all())

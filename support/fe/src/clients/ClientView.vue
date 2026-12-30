@@ -7,6 +7,7 @@ import { sameDecision, useGrace, type Given } from "@/contracts/grace";
 import GraceDialog from "@/contracts/GraceDialog.vue";
 import { t } from "@/i18n";
 import AppIcon from "@/shared/AppIcon.vue";
+import ClientTickets from "@/desk/ClientTickets.vue";
 import { useSession } from "@/shared/session";
 import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
@@ -29,6 +30,8 @@ import { useCover } from "./useCover";
 
 const route = useRoute();
 const session = useSession();
+// Tickets are Support's to show: contract permissions alone see no box.
+const maySeeTickets = computed(() => session.person?.permissions.has("desk.ticket.read") ?? false);
 const mayChange = computed(() => session.person?.permissions.has("contracts.client.write") ?? false);
 const mayChangeNow = computed(() => mayChange.value && !client.value?.archived_at); // an archived client is restored first
 const sites = ref<InstanceType<typeof ClientSites> | null>(null);
@@ -324,6 +327,10 @@ const headLine = computed(() => [
       :longest-days="grace.found.value?.longest_days ?? 0"
       @tried="readCover()"
       @given="graceGiven"
+    />
+    <ClientTickets
+      v-if="maySeeTickets"
+      :client-id="client.id"
     />
     <ClientContracts
       v-if="cover"
