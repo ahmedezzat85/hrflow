@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Set, Any, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func
+from sqlalchemy import or_, func, select
 
 from core.permission_catalog import (
     CATALOG,
@@ -30,6 +30,7 @@ from core.rbac_models import (
 from models_db import UserDB, EmployeeDB
 from deps import audit_log
 from config import Config
+from platform_link.record_changes import TICKET_KEY
 
 
 def _note_access_change(db: Session, *user_ids) -> None:
@@ -38,6 +39,13 @@ def _note_access_change(db: Session, *user_ids) -> None:
     if Config.PLATFORM_LINK_ENABLED:
         from platform_link import access_changed
         access_changed.note_many(db, user_ids)
+
+
+def _note_staff_change(db: Session, user_ids) -> None:
+    """TKT-0b: tells Support again who may work tickets, in the same transaction. Nothing while the link is off."""
+    if Config.PLATFORM_LINK_ENABLED:
+        from platform_link import record_changes
+        record_changes.note_people(db, user_ids)
 
 
 def _role_holder_ids(db: Session, role: RoleDB) -> list:
@@ -292,11 +300,17 @@ class AccessService:
             implied_added = sorted(list(full_closure - requested_set))
 
             if Config.PLATFORM_LINK_ENABLED:
+                # Held until the commit. Someone being given this role at the same moment is then either among its
+                # holders below, or reads its new permissions.
+                self.db.execute(select(RoleDB.id).where(RoleDB.id == role.id).with_for_update())
                 before = {k for (k,) in self.db.query(PermissionDB.key)
                           .join(RolePermissionDB, RolePermissionDB.permission_id == PermissionDB.id)
                           .filter(RolePermissionDB.role_id == role.id).all()}
                 if before != full_closure:
-                    _note_access_change(self.db, *_role_holder_ids(self.db, role))
+                    holders = _role_holder_ids(self.db, role)
+                    _note_access_change(self.db, *holders)
+                    if TICKET_KEY in before ^ full_closure:
+                        _note_staff_change(self.db, holders)
 
             # Delete existing role permissions
             self.db.query(RolePermissionDB).filter(RolePermissionDB.role_id == role.id).delete()
@@ -612,6 +626,7 @@ class AccessService:
         current = _assigned_role(user, slot)
         if (current.id if current else None) != (new_role.id if new_role else None):
             _note_access_change(self.db, user.id)
+            _note_staff_change(self.db, [user.id])
         # Replace only the rows of this area (including any legacy Employee row in the HRFlow area)
         self.db.query(UserRoleDB).filter(UserRoleDB.user_id == user.id, UserRoleDB.area == slot).delete(
             synchronize_session=False
@@ -721,6 +736,7 @@ class AccessService:
                 )
             if existing.employee_id is None:
                 _note_access_change(self.db, existing.id)  # gains the derived Employee baseline
+                _note_staff_change(self.db, [existing.id])
             existing.employee_id = employee_id
             if name and not existing.name:
                 existing.name = name

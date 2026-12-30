@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from platform_kit.messages import ContractError, Envelope
 
-from platform_link.record_changes import HOLIDAYS, MESSAGE, SCHEMA_VERSION, SENT, _holiday_list
+from platform_link.record_changes import HOLIDAYS, MESSAGE, SCHEMA_VERSION, SENT, _holiday_list, may_work_tickets
 
 log = logging.getLogger("hrflow.platform_link")
 
@@ -37,6 +37,8 @@ def read_page(session, kind: str, after: str | None, producer: str) -> dict:
     else:
         rows = _records(session, table, after)
         rows, more = rows[:PAGE], len(rows) > PAGE
+        if table == "users":  # read after the version, so never older than it
+            rows = [(i, v, payload | {"may_work_tickets": may_work_tickets(session, i)}) for i, v, payload in rows]
     records, not_sent = [], []
     for record_id, version, payload in rows:
         try:
