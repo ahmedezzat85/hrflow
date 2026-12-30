@@ -1,4 +1,5 @@
         <section class="page-section fv" id="a-finance-subscriptions">
+          <div id="subListView">
           <div class="fv-head">
             <div class="filter-tabs fv-subnav" id="financeSpendSubNavSubscriptions" role="tablist" aria-label="Spend sub navigation">
               <!-- rendered by SpendTabs (finance-nav.js) -->
@@ -14,40 +15,13 @@
           </div>
 
           <div class="fv-pills-row">
-            <div class="fv-pills" id="financeSubscriptionStatusPills" role="group" aria-label="Subscription status">
-              <button type="button" class="filter-tab fv-pill" data-filter="all" aria-pressed="false" onclick="filterFinanceSubscriptionsStatus('all', this)">All <span class="fv-pill__count" id="subPillCountAll">0</span></button>
-              <button type="button" class="filter-tab fv-pill fv-pill--settled active" data-filter="active" aria-pressed="true" onclick="filterFinanceSubscriptionsStatus('active', this)"><span class="fv-pill__dot" aria-hidden="true"></span>Active <span class="fv-pill__count" id="subPillCountActive">0</span></button>
-              <button type="button" class="filter-tab fv-pill fv-pill--closed" data-filter="inactive" aria-pressed="false" onclick="filterFinanceSubscriptionsStatus('inactive', this)"><span class="fv-pill__dot" aria-hidden="true"></span>Inactive <span class="fv-pill__count" id="subPillCountInactive">0</span></button>
+            <div class="fv-pills" id="financeSubscriptionStatusPills" role="group" aria-label="Subscriptions shown">
+              <button type="button" class="filter-tab fv-pill" data-filter="all" aria-pressed="false" onclick="filterFinanceSubscriptionsStatus('all')">All <span class="fv-pill__count" id="subPillCountAll">0</span></button>
+              <button type="button" class="filter-tab fv-pill fv-pill--settled active" data-filter="active" aria-pressed="true" onclick="filterFinanceSubscriptionsStatus('active')"><span class="fv-pill__dot" aria-hidden="true"></span>Active <span class="fv-pill__count" id="subPillCountActive">0</span></button>
+              <button type="button" class="filter-tab fv-pill fv-pill--closed" data-filter="inactive" aria-pressed="false" onclick="filterFinanceSubscriptionsStatus('inactive')"><span class="fv-pill__dot" aria-hidden="true"></span>Inactive <span class="fv-pill__count" id="subPillCountInactive">0</span></button>
+              <button type="button" class="filter-tab fv-pill fv-pill--waiting" data-filter="to_settle" aria-pressed="false" onclick="filterFinanceSubscriptionsStatus('to_settle')"><span class="fv-pill__dot" aria-hidden="true"></span>To settle <span class="fv-pill__count" id="subPillCountToSettle">0</span></button>
+              <button type="button" class="filter-tab fv-pill fv-pill--problem" data-filter="proofs_missing" aria-pressed="false" onclick="filterFinanceSubscriptionsStatus('proofs_missing')"><span class="fv-pill__dot" aria-hidden="true"></span>Proofs missing <span class="fv-pill__count" id="subPillCountProofs">0</span></button>
             </div>
-            <label for="financeSubNoticeOnly" class="fv-toggle">
-              <input type="checkbox" id="financeSubNoticeOnly" onchange="onSubscriptionNoticeOnlyChange(this.checked)"> Notice due only <span class="fv-toggle__count fv-toggle__count--warn" id="financeSubNoticeCount">0</span>
-            </label>
-          </div>
-
-          <!-- Charges to settle and proofs missing (X5, D-031). In-app only: nothing is emailed. -->
-          <div class="fv-table-card" id="financeSubChargesCard">
-            <div class="fv-pills-row">
-              <div class="fv-pills" id="financeSubChargePills" role="group" aria-label="Charges">
-                <button type="button" class="filter-tab fv-pill active" data-filter="expected" aria-pressed="true" onclick="filterSubscriptionCharges('expected')">To settle <span class="fv-pill__count" id="subChgCountExpected">0</span></button>
-                <button type="button" class="filter-tab fv-pill" data-filter="proofs_missing" aria-pressed="false" onclick="filterSubscriptionCharges('proofs_missing')">Proofs missing <span class="fv-pill__count" id="subChgCountProofs">0</span></button>
-              </div>
-            </div>
-            <div class="fv-table-scroll">
-              <table class="fv-table fv-table--sub-charges responsive-card-table" id="financeSubChargesTable">
-                <thead>
-                  <tr>
-                    <th>Subscription</th>
-                    <th>Billing date</th>
-                    <th>Paid from</th>
-                    <th>Proof</th>
-                    <th class="cell-money fv-num">Amount</th>
-                    <th class="col-actions"><span class="fv-sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody id="financeSubChargesBody"></tbody>
-              </table>
-            </div>
-            <div class="empty-state fv-empty" id="financeSubChargesEmpty" style="display:none;"><p>Nothing to settle right now.</p></div>
           </div>
 
           <div class="fv-table-card">
@@ -69,10 +43,69 @@
                 <tbody id="financeSubscriptionsTableBody"></tbody>
               </table>
             </div>
-            <div class="empty-state fv-empty" id="financeSubscriptionsEmpty" style="display: none;">
+            <div class="empty-state fv-empty" id="financeSubscriptionsEmpty" style="display:none;">
               <p>No recurring subscriptions found.</p>
             </div>
             <div class="fv-foot" id="financeSubscriptionsFooter"></div>
+          </div>
+          </div>
+
+          <!-- One subscription: its charges and files (route #/finance/subscriptions/<id>) -->
+          <div id="subDetailView" style="display:none;">
+            <button type="button" class="fv-link fv-sub-back" id="subBackBtn" onclick="closeSubscriptionPage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All subscriptions</button>
+            <div class="fv-table-card fv-sub-header">
+              <div class="fv-cell-main" id="subDetailTitle"></div>
+              <dl class="fv-sub-facts" id="subDetailFacts"></dl>
+              <div class="fv-sub-header__actions" id="subDetailActions"></div>
+            </div>
+            <div class="fv-callout fv-callout--warn fv-callout--row" id="subContractNotice" style="display:none;">
+              <span id="subContractNoticeText"></span>
+              <div class="fv-callout__actions"><button type="button" class="btn btn-outline" id="subContractClearBtn" onclick="clearSubscriptionEndDate()">Keep expecting charges</button></div>
+            </div>
+            <div class="fv-cards fv-cards--spaced" id="subDetailKpis"></div>
+            <div class="fv-pills-row">
+              <div class="fv-pills" id="subYearPills" role="group" aria-label="Year"></div>
+              <div class="fv-head-actions">
+                <select id="subChargeStatus" class="filter-select" aria-label="Status filter" onchange="setSubscriptionChargeStatus(this.value)">
+                  <option value="all">All statuses</option>
+                  <option value="expected">Expected</option>
+                  <option value="settled">Settled</option>
+                  <option value="skipped">Skipped</option>
+                  <option value="missing">Proof missing</option>
+                  <option value="unavailable">Proof unavailable</option>
+                </select>
+                <div class="fv-search">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input id="subChargeSearch" placeholder="Search charges..." aria-label="Search charges" oninput="searchSubscriptionCharges(this.value)">
+                </div>
+              </div>
+            </div>
+            <div class="fv-table-card">
+              <div class="fv-table-scroll">
+                <table class="fv-table fv-table--sub-charges responsive-card-table" id="subChargesTable">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th class="cell-money fv-num">Amount</th>
+                      <th>Status</th>
+                      <th>Recorded as</th>
+                      <th>Files</th>
+                      <th class="col-actions"><span class="fv-sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="subChargesBody"></tbody>
+                </table>
+              </div>
+              <div class="empty-state fv-empty" id="subChargesEmpty" style="display:none;">
+                <p id="subChargesEmptyText">No charges match.</p>
+                <button type="button" class="btn btn-outline" id="subShowAllBtn" onclick="showAllSubscriptionCharges()">Show all charges</button>
+              </div>
+              <div class="fv-foot" id="subChargesFooter"></div>
+            </div>
+            <div class="fv-table-card fv-sub-details">
+              <h3>Details</h3>
+              <dl class="fv-sub-facts" id="subDetailInfo"></dl>
+            </div>
           </div>
 
           <!-- Add / Edit Subscription Modal -->
@@ -126,7 +159,7 @@
                       <input type="date" id="subNextRenewal" required>
                     </div>
                     <div class="form-field">
-                      <label for="subOwner">Contract Owner / DRI</label>
+                      <label for="subOwner">Owner</label>
                       <input type="text" id="subOwner" placeholder="e.g. Sarah Connor, Tech Lead">
                     </div>
                     <div class="form-field">
@@ -140,20 +173,8 @@
                       </select>
                     </div>
                     <div class="form-field">
-                      <label for="subNoticeDays">Notice Period (Days)</label>
-                      <input type="number" id="subNoticeDays" value="30" min="0" placeholder="30">
-                    </div>
-                    <div class="form-field">
                       <label for="subSeats">Seats / Licenses</label>
                       <input type="number" id="subSeats" min="1" placeholder="e.g. 40">
-                    </div>
-                    <div class="form-field">
-                      <label for="subContractStart">Contract Start Date</label>
-                      <input type="date" id="subContractStart">
-                    </div>
-                    <div class="form-field">
-                      <label for="subContractEnd">Contract End Date</label>
-                      <input type="date" id="subContractEnd">
                     </div>
                     <div class="form-field">
                       <label for="subPaymentAccount">Paid from</label>
@@ -177,18 +198,6 @@
                         <input type="checkbox" id="subProofExpected" checked> Expect a proof for each charge
                       </label>
                     </div>
-                    <div class="form-field full">
-                      <div class="toggle-row">
-                        <div>
-                          <div class="t-label">Auto-generate Vendor Bill</div>
-                          <div class="t-sub">Not yet available: bills are not created automatically on renewal yet</div>
-                        </div>
-                        <label class="switch">
-                          <input type="checkbox" id="subAutoBill">
-                          <span class="slider"></span>
-                        </label>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -199,142 +208,7 @@
             </div>
           </div>
 
-          <!-- Log Subscription Charge Modal -->
-          <div id="subscriptionChargeModal" class="modal-overlay fv fv-dialog fv-area-orange">
-            <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="chargeModalTitle" style="max-width: 640px;">
-              <div class="modal-head">
-                <div class="modal-head-icon"><i class="fa-solid fa-credit-card"></i></div>
-                <div class="modal-head-text">
-                  <h3 id="chargeModalTitle">Log Subscription Charge</h3>
-                  <p id="chargeModalSub">Record an actual charge or usage-based invoice with receipt files.</p>
-                </div>
-                <button class="modal-close" onclick="closeModal('subscriptionChargeModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
-              </div>
-              <div class="modal-body">
-                <input type="hidden" id="chargeSubId">
-                <div class="form-section">
-                  <div class="form-grid">
-                    <div class="form-field">
-                      <label for="chargeAmount">Charged Amount <span class="req">*</span></label>
-                      <input type="number" id="chargeAmount" step="0.01" min="0.01" placeholder="0.00" required oninput="onChargeAmountInput()">
-                    </div>
-                    <div class="form-field">
-                      <label for="chargeCurrency">Currency</label>
-                      <select id="chargeCurrency" class="filter-select" onchange="fillChargeAccounts()">
-                        <option value="USD">USD ($)</option>
-                        <option value="EGP">EGP</option>
-                        <option value="EUR">EUR (€)</option>
-                        <option value="GBP">GBP</option>
-                      </select>
-                    </div>
-                    <div class="form-field">
-                      <label for="chargeDate">Billing Date <span class="req">*</span></label>
-                      <input type="date" id="chargeDate" required onchange="clearSubDuplicate()">
-                    </div>
-                    <div class="form-field">
-                      <label for="chargeBankAccountId">Paid from</label>
-                      <select id="chargeBankAccountId" class="filter-select" onchange="clearSubDuplicate()">
-                        <option value="">Not paid yet</option>
-                      </select>
-                    </div>
-                    <div class="form-field full">
-                      <div class="toggle-row">
-                        <div>
-                          <div class="t-label">Create a vendor bill</div>
-                          <div class="t-sub">Recorded as paid when an account is chosen; otherwise it waits in Bills to be paid</div>
-                        </div>
-                        <label class="switch">
-                          <input type="checkbox" id="chargeCreateBill" checked>
-                          <span class="slider"></span>
-                        </label>
-                      </div>
-                    </div>
-                    <div class="form-field full" id="chargeExpectedGroup" style="display:none;">
-                      <div class="toggle-row">
-                        <div>
-                          <div class="t-label" id="chargeExpectedLabel"></div>
-                          <div class="t-sub">Turn off if this is an extra charge and the expected one is still to be paid</div>
-                        </div>
-                        <label class="switch">
-                          <input type="checkbox" id="chargeSettlesExpected" aria-labelledby="chargeExpectedLabel">
-                          <span class="slider"></span>
-                        </label>
-                      </div>
-                    </div>
-                    <div class="form-field full" id="chargeVarianceGroup" style="display:none;">
-                      <div class="alert alert-warning" style="margin-bottom:8px; padding:8px 12px; font-size:0.85rem" id="chargeVarianceAlert">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Amount differs from base expected rate.
-                      </div>
-                      <label for="chargeVarianceReason">Variance Explanation</label>
-                      <input type="text" id="chargeVarianceReason" placeholder="e.g. Extra compute overage, addition of 5 seats">
-                    </div>
-                    <div class="form-field full">
-                      <label for="chargeFile">Receipt / Invoice File <span class="opt">(Private Accounting Storage)</span></label>
-                      <input type="file" id="chargeFile" data-hv-file accept=".pdf,.png,.jpg,.jpeg,.csv">
-                    </div>
-                    <div class="form-field full">
-                      <label for="chargeNote">Memo / Usage Notes</label>
-                      <input type="text" id="chargeNote" placeholder="e.g. Extra compute overage, 40 seats renewal">
-                    </div>
-                    <div class="form-field full" id="chargeDuplicate" role="alert" style="display:none;">
-                      <div class="fv-callout fv-callout--warn fv-callout--row">
-                        <span id="chargeDuplicateText"></span>
-                        <div class="fv-callout__actions">
-                          <button type="button" class="btn btn-outline" id="chargeUseRecordedBtn" onclick="saveSubscriptionCharge('use_recorded')">Use that payment</button>
-                          <button type="button" class="btn btn-outline" id="chargeRecordAnywayBtn" onclick="saveSubscriptionCharge('record_anyway')">Record a second payment</button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="modal-foot">
-                <button type="button" class="btn" onclick="closeModal('subscriptionChargeModal')">Cancel</button>
-                <button type="button" class="btn btn-fill" id="btnSaveSubscriptionCharge" onclick="saveSubscriptionCharge()"><i class="fa-solid fa-file-arrow-up"></i> Log Charge</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Subscription Charge History Modal -->
-          <div id="subscriptionHistoryModal" class="modal-overlay fv fv-dialog fv-area-orange">
-            <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="subHistoryTitle" style="max-width: 780px;">
-              <div class="modal-head">
-                <div class="modal-head-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                <div class="modal-head-text">
-                  <h3 id="subHistoryTitle">Subscription Charge History</h3>
-                  <p id="subHistorySubtitle">All recorded charges, ledger links, and invoice attachments.</p>
-                </div>
-                <button class="modal-close" onclick="closeModal('subscriptionHistoryModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
-              </div>
-              <div class="modal-body">
-                <div style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
-                  <div id="subHistorySummary" style="font-weight:600; font-size:14px; color:var(--text2);"></div>
-                  <button class="btn btn-sm btn-fill" onclick="openLogChargeFromHistory()"><i class="fa-solid fa-plus"></i> New Charge</button>
-                </div>
-                <table class="responsive-card-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Amount</th>
-                      <th>Status</th>
-                      <th>Recorded as</th>
-                      <th>Proof</th>
-                    </tr>
-                  </thead>
-                  <tbody id="subHistoryTableBody"></tbody>
-                </table>
-                <div class="empty-state" id="subHistoryEmpty" style="display: none; padding:2rem 1rem;">
-                  <i class="fa-solid fa-receipt"></i>
-                  <p>No charges logged for this subscription yet.</p>
-                </div>
-              </div>
-              <div class="modal-foot">
-                <button type="button" class="btn" onclick="closeModal('subscriptionHistoryModal')">Close</button>
-              </div>
-            </div>
-          </div>
-        
-          <!-- Settle an expected charge -->
+          <!-- Settle: a waiting charge, the next renewal paid early, or another charge -->
           <div id="subSettleModal" class="modal-overlay fv fv-dialog fv-area-orange">
             <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="subSettleTitle" style="max-width: 560px;">
               <div class="modal-head">
@@ -346,14 +220,18 @@
                 <button class="modal-close" onclick="closeModal('subSettleModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
               </div>
               <div class="modal-body">
-                <input type="hidden" id="subSettleChargeId">
+                <input type="hidden" id="subSettleSubId">
                 <div class="form-grid">
+                  <div class="form-field full">
+                    <label for="subSettleTarget">Charge for</label>
+                    <select id="subSettleTarget" onchange="onSubSettleTargetChange()"></select>
+                  </div>
                   <div class="form-field full" id="subSettleAccountGroup">
                     <label for="subSettleAccount">Paid from <span class="req">*</span></label>
                     <select id="subSettleAccount" onchange="clearSubDuplicate()"></select>
                   </div>
                   <div class="form-field" id="subSettleAmountGroup">
-                    <label for="subSettleAmount">Amount charged <span class="req">*</span></label>
+                    <label for="subSettleAmount" id="subSettleAmountLabel">Full amount charged</label>
                     <input type="number" id="subSettleAmount" min="0.01" step="0.01" oninput="onSubSettleAmountInput()">
                   </div>
                   <div class="form-field">
@@ -361,13 +239,12 @@
                     <input type="date" id="subSettleDate" onchange="clearSubDuplicate()">
                   </div>
                   <div class="form-field full" id="subSettleVarianceGroup" style="display:none;">
-                    <label for="subSettleVarianceReason">Reason for the different amount <span class="opt">(Optional)</span></label>
-                    <input id="subSettleVarianceReason" placeholder="e.g. Two extra seats">
+                    <label for="subSettleVarianceReason">Reason for a different amount</label>
+                    <input id="subSettleVarianceReason" placeholder="Optional">
                   </div>
                   <div class="form-field full">
                     <label for="subSettleFile">Receipt or invoice <span class="opt">(Optional)</span></label>
-                    <input type="file" id="subSettleFile" data-hv-file data-hv-size="compact" data-hv-max-mb="15" accept="application/pdf,image/*">
-                    <span class="fv-sub" id="subSettleFileNote" style="display:none;"></span>
+                    <input type="file" id="subSettleFile" multiple data-hv-file data-hv-size="compact" data-hv-max-mb="15" accept="application/pdf,image/*">
                   </div>
                   <div class="form-field full" id="subSettleDuplicate" role="alert" style="display:none;">
                     <div class="fv-callout fv-callout--warn fv-callout--row">
@@ -375,46 +252,42 @@
                       <div class="fv-callout__actions">
                         <button type="button" class="btn btn-outline" id="subSettleUseRecordedBtn" onclick="saveSubscriptionSettle('use_recorded')">Use that payment</button>
                         <button type="button" class="btn btn-outline" id="subSettleRecordAnywayBtn" onclick="saveSubscriptionSettle('record_anyway')">Record a second payment</button>
+                        <button type="button" class="btn btn-outline" id="subSettleDoNotRecordBtn" onclick="closeModal('subSettleModal')">Do not record</button>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
               <div class="modal-foot">
-                <button class="btn" onclick="closeModal('subSettleModal')">Cancel</button>
-                <button class="btn btn-fill" id="subSettleSaveBtn" onclick="saveSubscriptionSettle()">Settle charge</button>
+                <button type="button" class="btn" onclick="closeModal('subSettleModal')">Cancel</button>
+                <button type="button" class="btn btn-fill" id="subSettleSaveBtn" onclick="saveSubscriptionSettle()">Settle charge</button>
               </div>
             </div>
           </div>
 
-          <!-- Proof of payment -->
-          <div id="subProofModal" class="modal-overlay fv fv-dialog fv-area-orange">
-            <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="subProofTitle" style="max-width: 520px;">
+          <!-- Files of one charge -->
+          <div id="subFilesModal" class="modal-overlay fv fv-dialog fv-area-orange">
+            <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="subFilesTitle" style="max-width: 560px;">
               <div class="modal-head">
                 <div class="modal-head-icon"><i class="fa-solid fa-paperclip"></i></div>
                 <div class="modal-head-text">
-                  <h3 id="subProofTitle">Proof of payment</h3>
-                  <p><strong id="subProofFor"></strong> Attach the receipt, or say why there is none.</p>
+                  <h3 id="subFilesTitle">Files</h3>
+                  <p id="subFilesSub">Receipts and invoices of this charge.</p>
                 </div>
-                <button class="modal-close" onclick="closeModal('subProofModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
+                <button class="modal-close" onclick="closeModal('subFilesModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark"></i></button>
               </div>
               <div class="modal-body">
-                <input type="hidden" id="subProofChargeId">
-                <div class="form-grid">
-                  <div class="form-field full">
-                    <label for="subProofFile">Upload proof</label>
-                    <input type="file" id="subProofFile" data-hv-file accept="application/pdf,image/*">
-                  </div>
-                  <div class="form-field full">
-                    <label for="subProofReason">Or mark it unavailable, with a reason</label>
-                    <input id="subProofReason" placeholder="e.g. The vendor portal is down">
-                  </div>
+                <input type="hidden" id="subFilesChargeId">
+                <ul class="fv-file-list" id="subFilesList"></ul>
+                <p class="fv-sub" id="subFilesState"></p>
+                <div class="form-field full">
+                  <label for="subFilesInput">Add files</label>
+                  <input type="file" id="subFilesInput" multiple onchange="addSubscriptionFiles()" data-hv-file data-hv-card="off" data-hv-max-mb="15" accept="application/pdf,image/*">
                 </div>
               </div>
               <div class="modal-foot">
-                <button class="btn" onclick="closeModal('subProofModal')">Cancel</button>
-                <button class="btn btn-outline" id="subProofUnavailableBtn" onclick="saveSubscriptionProof('unavailable')">Mark unavailable</button>
-                <button class="btn btn-fill" id="subProofUploadBtn" onclick="saveSubscriptionProof('attached')">Attach file</button>
+                <button type="button" class="btn" onclick="closeModal('subFilesModal')">Close</button>
+                <button type="button" class="btn btn-outline" id="subFilesUnavailableBtn" onclick="markSubscriptionProofUnavailable()">Mark unavailable</button>
               </div>
             </div>
           </div>

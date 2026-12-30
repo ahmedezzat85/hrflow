@@ -19,8 +19,8 @@ test('no partial has backslash-escaped quotes inside an inline handler', () => {
 
 const CASES = [
   ['a-finance-subscriptions', 'subscriptionModal'],
-  ['a-finance-subscriptions', 'subscriptionChargeModal'],
-  ['a-finance-subscriptions', 'subscriptionHistoryModal'],
+  ['a-finance-subscriptions', 'subSettleModal'],
+  ['a-finance-subscriptions', 'subFilesModal'],
   ['a-finance-statutory', 'statutoryConfirmModal'],
   ['a-finance-statutory', 'statutorySettleModal'],
   ['a-finance-statutory', 'statutoryRecordModal'],
