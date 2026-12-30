@@ -1473,6 +1473,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach File
+         * @description The same id again adds nothing.
+         */
+        post: operations["attach_file_api_desk_tickets__ticket_id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/files/{file_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open File */
+        post: operations["open_file_api_desk_tickets__ticket_id__files__file_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/files/{file_id}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge File */
+        post: operations["purge_file_api_desk_tickets__ticket_id__files__file_id__purge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{ticket_id}/messages": {
         parameters: {
             query?: never;
@@ -4769,6 +4823,11 @@ export interface components {
             /** Unrecorded Sites */
             unrecorded_sites: number;
         };
+        /** PurgeFile */
+        PurgeFile: {
+            /** Reason */
+            reason: string;
+        };
         /** QueueAsk */
         QueueAsk: {
             /**
@@ -5561,6 +5620,7 @@ export interface components {
             author: string | null;
             /** Direction */
             direction: ("in" | "out") | null;
+            file: components["schemas"]["ThreadFile"] | null;
             /** How */
             how: ("phone" | "email" | "chat") | null;
             /** Id */
@@ -5571,6 +5631,22 @@ export interface components {
             mentions_me: boolean;
             /** Text */
             text: string;
+        };
+        /** ThreadFile */
+        ThreadFile: {
+            /** Deleted Reason */
+            deleted_reason: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Size */
+            size: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "ready" | "refused" | "deleted";
         };
         /** TicketContact */
         TicketContact: {
@@ -9101,6 +9177,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepChoices"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_file_api_desk_tickets__ticket_id__files_post: {
+        parameters: {
+            query: {
+                id: string;
+                channel: "client" | "team";
+                direction?: ("in" | "out") | null;
+                no_patient_details?: boolean;
+            };
+            header?: {
+                "x-file-name"?: string;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_file_api_desk_tickets__ticket_id__files__file_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_file_api_desk_tickets__ticket_id__files__file_id__purge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
                 };
             };
             /** @description Validation Error */
