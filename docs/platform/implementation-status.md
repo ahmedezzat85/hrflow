@@ -95,14 +95,14 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M5 | CON-11 Free first year | S | 1 | Accepted | [#368](https://github.com/ahmedezzat85/hrflow/pull/368), [#402](https://github.com/ahmedezzat85/hrflow/pull/402) | In the pull request descriptions |
 | M5 | CON-12 Move a duplicate client | M | 1 | Accepted | [#371](https://github.com/ahmedezzat85/hrflow/pull/371), [#375](https://github.com/ahmedezzat85/hrflow/pull/375), [#378](https://github.com/ahmedezzat85/hrflow/pull/378), [#383](https://github.com/ahmedezzat85/hrflow/pull/383) | In the pull request descriptions |
 | M5 | CON-13 Cover without a contract | M | 1 | Accepted | [#360](https://github.com/ahmedezzat85/hrflow/pull/360), [#381](https://github.com/ahmedezzat85/hrflow/pull/381), [#387](https://github.com/ahmedezzat85/hrflow/pull/387) | In the pull request descriptions |
-| M6 | BIL-1 Request an invoice | L | 1, 2 | Merged | [#429](https://github.com/ahmedezzat85/hrflow/pull/429), [#434](https://github.com/ahmedezzat85/hrflow/pull/434), [#435](https://github.com/ahmedezzat85/hrflow/pull/435) | In the pull request descriptions |
-| M6 | BIL-2 Finance completes the draft | M | 2 | Merged | [#443](https://github.com/ahmedezzat85/hrflow/pull/443), [#444](https://github.com/ahmedezzat85/hrflow/pull/444) | In the pull request descriptions |
-| M6 | BIL-3 Payment status | M | 1 | Merged | [#432](https://github.com/ahmedezzat85/hrflow/pull/432), [#437](https://github.com/ahmedezzat85/hrflow/pull/437), [#447](https://github.com/ahmedezzat85/hrflow/pull/447), [#451](https://github.com/ahmedezzat85/hrflow/pull/451) | In the pull request descriptions |
+| M6 | BIL-1 Request an invoice | L | 1, 2 | Accepted | [#429](https://github.com/ahmedezzat85/hrflow/pull/429), [#434](https://github.com/ahmedezzat85/hrflow/pull/434), [#435](https://github.com/ahmedezzat85/hrflow/pull/435) | In the pull request descriptions |
+| M6 | BIL-2 Finance completes the draft | M | 2 | Accepted | [#443](https://github.com/ahmedezzat85/hrflow/pull/443), [#444](https://github.com/ahmedezzat85/hrflow/pull/444) | In the pull request descriptions |
+| M6 | BIL-3 Payment status | M | 1 | Accepted | [#432](https://github.com/ahmedezzat85/hrflow/pull/432), [#437](https://github.com/ahmedezzat85/hrflow/pull/437), [#447](https://github.com/ahmedezzat85/hrflow/pull/447), [#451](https://github.com/ahmedezzat85/hrflow/pull/451) | In the pull request descriptions |
 | M6 | BIL-4 Instalments | - | - | Removed (D-091) | | |
-| M6 | BIL-5 Reissue | S | 2 | Merged | [#445](https://github.com/ahmedezzat85/hrflow/pull/445) | In the pull request descriptions |
-| M6 | BIL-6 Daily check | M | 2 | Merged | [#449](https://github.com/ahmedezzat85/hrflow/pull/449) | In the pull request descriptions |
-| M6 | BIL-7 Match the payer | M | 2 | Merged | [#436](https://github.com/ahmedezzat85/hrflow/pull/436) | In the pull request descriptions |
-| M6 | BIL-8 Choose a customer quickly | S | 2 | Merged | [#407](https://github.com/ahmedezzat85/hrflow/pull/407) | In the pull request description |
+| M6 | BIL-5 Reissue | S | 2 | Accepted | [#445](https://github.com/ahmedezzat85/hrflow/pull/445) | In the pull request descriptions |
+| M6 | BIL-6 Daily check | M | 2 | Accepted | [#449](https://github.com/ahmedezzat85/hrflow/pull/449) | In the pull request descriptions |
+| M6 | BIL-7 Match the payer | M | 2 | Accepted | [#436](https://github.com/ahmedezzat85/hrflow/pull/436) | In the pull request descriptions |
+| M6 | BIL-8 Choose a customer quickly | S | 2 | Accepted | [#407](https://github.com/ahmedezzat85/hrflow/pull/407) | In the pull request description |
 | M7 | CLD-1 Cloud base | L | - | Planned | | |
 | M7 | CLD-2 Release pipeline | M | - | Planned | | |
 | M7 | CLD-3 Sign-in fixes 2 to 5 | L | - | Planned | | |
@@ -162,8 +162,8 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 5.1 | Good | 2026-12-29 | "I tested and accepted it for now." A closer look at some text and a few small things comes later; none block |
 | 5.2 | Good | 2026-12-29 | Covered by the M5 demo |
 | M5 demo | Good | 2026-12-29 | "I accept it." Comments on the contracts list and tables can wait for a later phase |
-| 6.1 | Ready for you | 2026-12-30 | Not waited for, on your instruction of 2026-12-29 |
-| M6 demo | Ready for you | 2026-12-30 | |
+| 6.1 | Good | 2026-12-30 | Covered by the M6 demo |
+| M6 demo | Good | 2026-12-30 | "Demo accepted" |
 | 8.1 | Good | 2026-12-30 | Accepted: "8.1 is good" (told to the coordinating session) |
 | M8 demo | Ready for you | 2026-12-30 | |
 | 9.1 | Planned | | |
@@ -200,7 +200,7 @@ Screen follow-ups for later (none blocks the demo):
 
 ## Notes for M6
 
-- All stories are on `main`; test evidence is in their pull request descriptions, with the assumptions made under "Assumptions for the owner". BIL-4 is removed and TEST-1 waits for you (D-091).
+- The owner accepted M6 on 2026-12-30 after the demo. All stories are on `main`; test evidence is in their pull request descriptions, with the assumptions made under "Assumptions for the owner". BIL-4 is removed and TEST-1 waits for you (D-091).
 - The demo ([story plan](m6-story-plans.md), section 8) was rehearsed on 2026-12-30 on a separate test stack with made-up data: all 12 steps passed. Not checked in step 12: the M3 "send everything" repair, the M5 cloud confirmation, dark mode and phone width.
 
 Open for you to decide:
@@ -209,7 +209,7 @@ Open for you to decide:
 - A wrongly confirmed link to an imported invoice can only be undone by voiding that invoice.
 - A refund returns the Stripe fee in the accounts, as the plan says, although Stripe keeps it.
 
-Follow-ups (none blocks the demo):
+Follow-ups:
 
 - CI does not set `HRFLOW_TEST_PG_ADMIN_URL`, so the PostgreSQL race tests of HRFlow run only locally.
 - `finance-invoice-refund.spec.js` fails between local and UTC midnight.
