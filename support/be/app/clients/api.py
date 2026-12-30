@@ -1,6 +1,6 @@
 """What the clients module offers. Other modules import only this (tools/check_boundaries.py)."""
 from app.clients.callers import (NamedSite, Person, active_sites, add_named_contact, contact_by_id,
-                                  contacts_of)
+                                  contacts_of, same_name)
 from app.clients.changing import UnknownClient
 from app.clients.cover_lines import (CoverLine, PageStamp, archived_among, bought_through, cover_lines, distributors_of,
                                      gone_among,
@@ -34,7 +34,7 @@ __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProd
            "MoveSite", "NamedClient", "NamedSite", "PageStamp", "Payer", "Person", "Place", "ProductRefused", "RecordChanged", "Seen", "SiteAt",
            "SupportedProduct",
            "UnknownClient",
-           "active_sites", "add_named_contact", "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
+           "active_sites", "add_named_contact", "same_name", "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
            "clients_named", "contact_by_id", "contacts_of", "cover_lines", "distributor_router", "distributors_of", "find_clients", "find_similar",
            "find_similar_names", "gone_among", "ids_matching",
            "import_client", "import_product", "import_site", "line_clients", "line_for", "line_ids_counting_at",

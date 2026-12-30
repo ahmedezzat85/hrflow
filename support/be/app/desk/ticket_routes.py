@@ -30,7 +30,7 @@ class TicketCover(BaseModel):
     result: str
     reason_code: str
     kind: str | None
-    agreement_id: str | None  # only for a person who may read contracts: the number is then a link
+    agreement_id: str | None  # this and the number only for a person who may read contracts
     agreement_number: str | None
     covered_until: dt.date | None
     starts_on: dt.date | None
@@ -135,11 +135,11 @@ class TicketPage(BaseModel):
 def _cover(cover: tickets.Cover, who: SignedIn) -> TicketCover:
     shown = TicketCover(**asdict(cover))
     if "contracts.agreement.read" not in who.permissions:
-        shown.agreement_id = None
+        shown.agreement_id = shown.agreement_number = None
     return shown
 
 
-def _form(db: Session, client_id: str, work_kind: str, first_contact_at: dt.datetime | None,
+def _form(db: Session, client_id: str, work_kind: str, first_contact_at: dt.datetime | None, site_id: str,
           who: SignedIn) -> TicketForm:
     names = clients.client_names(db, [client_id])
     if client_id not in names:
@@ -154,8 +154,14 @@ def _form(db: Session, client_id: str, work_kind: str, first_contact_at: dt.date
     covers = tickets.covers_for(db, line_ids, first_contact, work_kind)
     bought = clients.bought_through(db, line_ids)
     everywhere = {s.id for s in sites}
-    zone = sites[0].time_zone if sites else "Africa/Cairo"
+    # A product the client does not have is previewed at the chosen site; the screen asks for one where there are several.
+    at = next((s for s in sites if s.id == site_id), sites[0] if sites else None)
+    zone = at.time_zone if at else "Africa/Cairo"
     day, today = tickets.day_at(first_contact, zone), tickets.day_at(now, zone)
+    removed = tickets.removed_lines(db, at.id) if at else {}
+
+    def if_added(product: clients.SupportedProduct) -> tickets.Cover:
+        return tickets.cover_if_added(db, product, removed.get(product.id), work_kind, day, today)
 
     def missing_somewhere(product_id: str) -> bool:
         return not everywhere <= {p.site_id for p in places.values() if p.product_id == product_id}
@@ -170,7 +176,7 @@ def _form(db: Session, client_id: str, work_kind: str, first_contact_at: dt.date
         sites=[Named(id=s.id, name=s.name) for s in sites],
         lines=sorted(lines, key=lambda line: (line.product_name.casefold(), line.site_id)),
         products=[FormProduct(id=p.id, name=p.name,
-                              cover=_cover(tickets.cover_if_added(p, work_kind, day, today), who))
+                              cover=_cover(if_added(p), who))
                   for p in clients.supported_products(db)
                   if p.is_active and p.is_supported and missing_somewhere(p.id)],
         contacts=[Caller(id=c.id, name=c.name, distributor_name=owner_names.get(c.client_id))
@@ -227,12 +233,13 @@ def _snapshot(db: Session) -> None:
 
 @router.get("/ticket-form/{client_id}", response_model=TicketForm, dependencies=[Depends(CLIENTS)])
 def read_form(client_id: str, request: Request, work_kind: WorkKind = "problem",
-              first_contact_at: AwareDatetime | None = Query(None), who: SignedIn = Depends(WRITE)):
+              first_contact_at: AwareDatetime | None = Query(None), site_id: str = "",
+              who: SignedIn = Depends(WRITE)):
     """The client's sites, products with their cover for that day and kind of work, and people."""
-    _known(client_id)
+    _known(client_id, site_id)
     with request.app.state.sessions() as db:
         _snapshot(db)
-        return _answer(lambda: _form(db, client_id, work_kind, first_contact_at, who))
+        return _answer(lambda: _form(db, client_id, work_kind, first_contact_at, site_id, who))
 
 
 @router.post("/tickets", response_model=TicketPage)

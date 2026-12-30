@@ -89,9 +89,20 @@ def covers_for(db: Session, line_ids: list[str], first_contact: dt.datetime, wor
     return {line_id: cover_of(answer) for line_id, answer in answers.items()}
 
 
-def cover_if_added(product: clients.SupportedProduct, work_kind: str, day: dt.date, today: dt.date) -> Cover:
-    """What a product the client does not have yet will answer once the ticket adds it: a product whose support comes
-    with the subscription waits for a manager to confirm it, from today; any other has no cover."""
+def removed_lines(db: Session, site_id: str) -> dict[str, str]:
+    """For each product, a line that counted at this site and was removed: its cover is that of a line added again."""
+    ids = list(clients.line_ids_counting_at(db, [site_id]))
+    gone = clients.archived_among(db, ids)
+    return {place.product_id: line_id for line_id, place in clients.places(db, gone).items()}
+
+
+def cover_if_added(db: Session, product: clients.SupportedProduct, removed: str | None, work_kind: str,
+                   day: dt.date, today: dt.date) -> Cover:
+    """What a product the client does not have at the site will answer once the ticket adds it. With a `removed` line
+    of it there, `contracts` says so. Otherwise a product whose support comes with the subscription waits for a manager
+    to confirm it, from today; any other has no cover."""
+    if removed:
+        return cover_of(contracts.check_cover_added_again(db, removed, day, work_kind))
     if not product.included_in_subscription:
         return Cover("not_covered", "no_cover")
     if day < today:
@@ -147,11 +158,17 @@ def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, 
         raise Refused(ARCHIVED)
     values = {"client_id": client_id, "title": title.strip(), "description": description.strip() or None,
               "came_by": came_by, "work_kind": work_kind, "priority": priority, "created_by": person_id}
+    # Kept with the opening, because the ticket holds what these became: a site or a time filled in.
+    asked = {"site_id": site_id,
+             "first_contact_at": first_contact_at.isoformat() if first_contact_at else None}
     already = db.get(Ticket, ticket_id)
     if already is not None:
         line_id = already.client_product_id
         product = clients.places(db, [line_id])[line_id].product_id if line_id else ""
-        if any(getattr(already, k) != v for k, v in values.items()) or product != product_id:
+        opened = db.scalar(select(TicketEvent.detail).where(TicketEvent.ticket_id == ticket_id,
+                                                            TicketEvent.kind == OPENED))
+        if (any(getattr(already, k) != v for k, v in values.items()) or product != product_id
+                or opened.get("asked") != asked or not _same_caller(db, already, contact_id, contact_name)):
             raise Refused(ALREADY_ADDED)  # no repeat: nothing typed may be dropped silently
         return
     now = dt.datetime.now(dt.timezone.utc)
@@ -172,9 +189,18 @@ def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, 
     db.add(ticket)
     db.flush()
     db.add(TicketEvent(ticket_id=ticket.id, kind=OPENED, actor_id=person_id,
-                       detail={"came_by": came_by, "work_kind": work_kind, "priority": priority}))
+                       detail={"came_by": came_by, "work_kind": work_kind, "priority": priority, "asked": asked}))
     check_cover_again(db, ticket, person_id)
     db.flush()
+
+
+def _same_caller(db: Session, ticket: Ticket, contact_id: str, contact_name: str) -> bool:
+    if contact_id:
+        return contact_id == ticket.contact_id
+    if not contact_name.strip():
+        return ticket.contact_id is None
+    stored = clients.contact_by_id(db, ticket.contact_id) if ticket.contact_id else None
+    return stored is not None and clients.same_name(stored.name, contact_name)
 
 
 def _place(db: Session, client_id: str, site_id: str, product_id: str,

@@ -189,7 +189,7 @@ def test_who_may_open_and_read(db, app, hrflow, agent, client, products):  # noq
 
     _covered(db, _has(db, client, product))
     page = _open(narrow, client, product)
-    assert page["cover"]["agreement_number"] and page["cover"]["agreement_id"] is None
+    assert page["cover"]["agreement_number"] is None and page["cover"]["agreement_id"] is None
     assert looker.get(f"/api/desk/tickets/{page['id']}").status_code == 200
     assert outsider.get(f"/api/desk/tickets/{page['id']}").status_code == 403
     assert looker.get(f"/api/desk/tickets/{uuid.uuid4()}").status_code == 404
@@ -256,3 +256,54 @@ def test_typed_text_stays_out_of_the_audit(db, agent, client):  # noqa: F811
     db.rollback()
     kept = str([row.changes for row in db.scalars(select(AuditLog).where(AuditLog.entity.like("desk.%")))])
     assert "Marker" not in kept
+
+def test_the_same_id_with_other_details_is_refused(db, agent, client, seller, products):  # noqa: F811
+    product = products()
+    _has(db, client, product, bought="distributor", distributor_id=seller.id)
+    theirs = ClientContact(client_id=seller.id, name="Sara Example")
+    db.add(theirs)
+    db.commit()
+    post = lambda body: agent.post("/api/desk/tickets", json=body)  # noqa: E731
+    when = _noon(TODAY - DAY)
+
+    plain = _body(client, product)
+    assert post(plain).status_code == post(plain).status_code == 200
+    for changed in ({"site_id": client.main_site}, {"contact_id": theirs.id}, {"contact_name": "Mona Caller"},
+                    {"first_contact_at": when}):
+        _refused(post(plain | changed), "already added")
+
+    full = _body(client, product, site_id=client.main_site, contact_name="Mona Caller", first_contact_at=when)
+    assert post(full).status_code == 200
+    assert post(full | {"contact_name": " mona  CALLER "}).status_code == 200
+    for changed in ({"site_id": ""}, {"contact_name": "Omar Caller"}, {"contact_name": ""},
+                    {"first_contact_at": _noon(TODAY - DAY * 2)}, {"first_contact_at": None}):
+        _refused(post(full | changed), "already added")
+
+    picked = _body(client, product, contact_id=theirs.id)
+    assert post(picked).status_code == post(picked).status_code == 200
+    _refused(post(picked | {"contact_id": ""}), "already added")
+    assert _tickets(db) == 3
+
+
+@pytest.mark.parametrize("cloud", [False, True])
+def test_a_product_removed_from_a_site_is_previewed_as_it_will_be_saved(db, agent, client, products, cloud):  # noqa: F811
+    product = products()
+    if cloud:
+        _cloud(db, product)
+    branch = ClientSite(id=str(uuid.uuid4()), client_id=client.id, name="Zoo Branch")
+    db.add(branch)
+    db.commit()
+    gone = _has(db, client, product, site_id=branch.id, installed_on=TODAY - YEAR * 3)
+    _covered(db, gone, start=TODAY - YEAR, end=TODAY - DAY)
+    gone.archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+
+    def offered(**query) -> dict:
+        return next(p["cover"] for p in _form(agent, client, **query)["products"] if p["id"] == product)
+
+    expected = ("to_confirm", "cloud") if cloud else ("not_covered", "annual")
+    preview = offered(site_id=branch.id)
+    assert (preview["result"], preview["kind"]) == expected
+    assert offered(site_id=client.main_site)["kind"] == ("cloud" if cloud else None)
+    saved = _open(agent, client, product, site_id=branch.id)["cover"]
+    assert saved == preview

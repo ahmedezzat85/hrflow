@@ -261,7 +261,7 @@ test("a refused save is said, and the next try keeps the same ticket id", async 
   await openWindow(page);
   await page.getByLabel("Short title").fill("Images do not open");
   await openButton(page).click();
-  await expect(page.getByTestId("not-saved")).toContainText("already opened, with other text");
+  await expect(page.getByTestId("not-saved")).toContainText("already opened, with other details");
   await expect(page.getByRole("link", { name: "Open that ticket" })).toBeVisible();
   state.detail = "client is archived";
   await openButton(page).click();

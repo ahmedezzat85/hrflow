@@ -2108,7 +2108,7 @@
     "tooOld": "The first contact is too long ago.",
     "archived": "This client is archived.",
     "mayNotChange": "You may not add to this client.",
-    "alreadyOpened": "This ticket was already opened, with other text.",
+    "alreadyOpened": "This ticket was already opened, with other details.",
     "openIt": "Open that ticket",
     "back": "‹ Tickets",
     "kindCame": "{kind} · came by {came}",

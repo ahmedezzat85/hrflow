@@ -51,14 +51,19 @@ def contact_by_id(db: Session, contact_id: str) -> Person | None:
     return _person(contact) if contact else None
 
 
-def add_named_contact(db: Session, client_id: str, name: str) -> str:
-    """The id of the client's contact with this name, adding one with only the name when there is none. The caller has
-    locked the client and checked that the person may change clients."""
+def same_name(one: str, other: str) -> bool:
+    """Whether two typed names are one contact's: capitals and extra spaces do not count."""
     def key(text: str) -> str:
         return " ".join(text.split()).casefold()
 
+    return key(one) == key(other)
+
+
+def add_named_contact(db: Session, client_id: str, name: str) -> str:
+    """The id of the client's contact with this name, adding one with only the name when there is none. The caller has
+    locked the client and checked that the person may change clients."""
     for known in contacts_of(db, [client_id]):
-        if key(known.name) == key(name):
+        if same_name(known.name, name):
             return known.id
     contact = ClientContact(id=str(uuid.uuid4()), client_id=client_id, name=name.strip(),
                             is_main=main_contact(db, client_id) is None)

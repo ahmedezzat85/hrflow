@@ -8392,6 +8392,7 @@ export interface operations {
             query?: {
                 work_kind?: "problem" | "request" | "upgrade" | "installation";
                 first_contact_at?: string | null;
+                site_id?: string;
             };
             header?: never;
             path: {

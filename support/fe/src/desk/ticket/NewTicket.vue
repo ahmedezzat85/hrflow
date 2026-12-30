@@ -70,6 +70,7 @@ async function ask(): Promise<void> {
   try {
     found = (await api.GET("/api/desk/ticket-form/{client_id}", {
       params: { path: { client_id: client.value.id }, query: { work_kind: workKind.value || "problem",
+        ...(picked.value.siteId ? { site_id: picked.value.siteId } : {}),
         ...(firstContact.value && !later.value ? { first_contact_at: firstContact.value } : {}) } },
       signal: mine.signal })).data;
   } catch {
@@ -79,7 +80,7 @@ async function ask(): Promise<void> {
   form.value = found ?? null;
   formState.value = found ? "ready" : "failed";
 }
-watch([() => client.value?.id, workKind, firstContact], () => void ask());
+watch([() => client.value?.id, () => picked.value.siteId, workKind, firstContact], () => void ask());
 onBeforeUnmount(() => asked?.abort());
 
 function choose(found: Pick<Chosen, "id" | "name">, added = false): void {
