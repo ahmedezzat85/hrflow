@@ -104,7 +104,7 @@ class NewTicket(Storable):
         return self
 
 
-class Contact(BaseModel):
+class TicketContact(BaseModel):
     name: str
     phone: str | None
     distributor_name: str | None
@@ -124,7 +124,7 @@ class TicketPage(BaseModel):
     product_name: str | None
     bought: str | None
     distributor_name: str | None
-    contact: Contact | None
+    contact: TicketContact | None
     first_contact_at: dt.datetime
     created_at: dt.datetime
     created_by: str | None  # null: the person is not in our copy of the staff
@@ -193,7 +193,7 @@ def _page(db: Session, ticket_id: str, who: SignedIn) -> TicketPage:
         of = None
         if person.client_id != ticket.client_id:
             of = clients.client_names(db, [person.client_id]).get(person.client_id)
-        contact = Contact(name=person.name, phone=person.phone, distributor_name=of)
+        contact = TicketContact(name=person.name, phone=person.phone, distributor_name=of)
     return TicketPage(
         id=ticket.id, number=ticket.number, title=ticket.title, description=ticket.description, status=ticket.status,
         priority=ticket.priority, came_by=ticket.came_by, work_kind=ticket.work_kind,

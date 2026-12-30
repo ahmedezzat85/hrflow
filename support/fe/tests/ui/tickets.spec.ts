@@ -302,7 +302,7 @@ for (const theme of THEMES) {
 test("on a phone nothing is wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await answer(page);
-  const wider = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll("dialog[open] *")]
+  const wider = () => page.evaluate(() => [document.documentElement, ...Array.from(document.querySelectorAll("dialog[open] *"))]
     .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length);
   await openWindow(page);
   expect(await wider()).toBe(0);
