@@ -1,6 +1,6 @@
 # M8 story plans: installed systems
 
-**Status:** Written December 29, 2026. The owner accepted the seven decisions in section 1 the same day (D-092). The new mock-ups in section 5 were approved that day too. No M8 code is written. Coding starts after the owner accepts the M5 demo, and gives the go-ahead.
+**Status:** Written December 29, 2026. The owner accepted the seven decisions in section 1 the same day (D-092). The new mock-ups in section 5 were approved that day too. Progress is in [implementation-status.md](implementation-status.md).
 **Read first:** [architecture-plan.md](architecture-plan.md) ("Service records for every site" and section 6), [implementation-plan.md](implementation-plan.md) (M8), [round 3 screens](mocks/round-3/README.md) (approved December 27, 2026).
 
 M8 is now **6 small stories**, one pull request each. The working rules are in `AGENTS.md`, "Delivery rules for milestones".
