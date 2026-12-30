@@ -96,6 +96,8 @@ class LedgerService:
             fx_equivalent=fx_eq,
             source=tx.source,
             linked_invoice_id=tx.linked_invoice_id,
+            product_id=tx.product_id,
+            revenue_source_id=tx.revenue_source_id,
             linked_bill_id=tx.linked_bill_id,
             linked_transfer_id=tx.linked_transfer_id,
             linked_cheque_id=tx.linked_cheque_id,

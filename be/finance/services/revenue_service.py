@@ -15,7 +15,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
-from finance import books, revenue
+from finance import books, cash_basis, revenue
 from finance.models import (
     CustomerDB,
     FinanceAttachmentDB,
@@ -27,6 +27,8 @@ from finance.models import (
 )
 from finance.repositories.ledger_repository import LedgerRepository
 from finance.schemas import (
+    MoneyInProductResponse,
+    MoneyInProductUpdate,
     RevenueReceiptCreate,
     RevenueReceiptResponse,
     RevenueReceiptReverse,
@@ -35,6 +37,7 @@ from finance.schemas import (
     RevenueSourceUpdate,
 )
 from finance.services.subscriptions_service import FINANCE_UPLOADS_DIR
+from repositories.sql.audit import SqlAuditRepository
 import file_layout
 
 RECEIPT_SOURCE = "revenue_receipt"
@@ -294,6 +297,58 @@ class RevenueService:
         self.db.commit()
         self.db.refresh(rev)
         return self._to_response(rev)
+
+    # ---------------- product tag on money already recorded (REV-S1)
+    def set_money_in_product(self, tx_id: int, payload: MoneyInProductUpdate, actor: Optional[str] = None) -> MoneyInProductResponse:
+        """Product (and optionally source) of a money-in row that has no invoice. Amounts and balances never change."""
+        tx = self.db.query(LedgerTransactionDB).filter(LedgerTransactionDB.id == tx_id).first()
+        if not tx:
+            raise HTTPException(status_code=404, detail=f"Transaction {tx_id} not found")
+        if tx.linked_invoice_id:
+            raise HTTPException(status_code=409, detail="This money pays an invoice: set the product on the invoice's lines")
+        kind = None
+        if tx.category_id:
+            row = self.db.query(TransactionCategoryDB.kind).filter(TransactionCategoryDB.id == tx.category_id).first()
+            kind = row[0] if row else None
+        side = cash_basis.classify(tx, kind, has_category=tx.category_id is not None)
+        if tx.direction != "in" or tx.source in cash_basis.REVERSAL_SOURCES or not side or side[0] != cash_basis.REVENUE:
+            raise HTTPException(status_code=409, detail="Only money received as revenue can carry a product")
+
+        sent = payload.model_fields_set
+        before = (tx.product_id, tx.revenue_source_id)
+        if "product_id" in sent and payload.product_id != tx.product_id:
+            if payload.product_id is not None:
+                revenue.taggable_product(self.db, payload.product_id)
+            tx.product_id = payload.product_id
+        if "revenue_source_id" in sent and payload.revenue_source_id != tx.revenue_source_id:
+            if payload.revenue_source_id is not None:
+                src = self.db.query(RevenueSourceDB).filter(RevenueSourceDB.id == payload.revenue_source_id).first()
+                if not src:
+                    raise HTTPException(status_code=404, detail=f"Revenue source {payload.revenue_source_id} not found")
+                if not src.is_active or src.code == revenue.INVOICE:
+                    raise HTTPException(status_code=400, detail=f"Revenue source '{src.name}' cannot be used here")
+            tx.revenue_source_id = payload.revenue_source_id
+        changed = before != (tx.product_id, tx.revenue_source_id)
+        if changed:
+            # A reversed receipt: its reversing row carries the same tags, so the two still net to nothing per product
+            if tx.source == RECEIPT_SOURCE:
+                for rev in self.db.query(LedgerTransactionDB).filter(
+                        LedgerTransactionDB.source == REVERSAL_SOURCE, LedgerTransactionDB.reference == f"REV-{tx.id}"):
+                    rev.product_id, rev.revenue_source_id = tx.product_id, tx.revenue_source_id
+            self.db.commit()
+            try:
+                SqlAuditRepository().log(
+                    "ledger.product_set", actor or "user", "ledger_transaction", tx.id,
+                    f"product {before[0] or 'none'} -> {tx.product_id or 'none'}; source {before[1] or 'none'} -> {tx.revenue_source_id or 'none'}",
+                )
+            except Exception:
+                pass
+        product = self.db.query(ProductDB).filter(ProductDB.id == tx.product_id).first() if tx.product_id else None
+        source = self.db.query(RevenueSourceDB).filter(RevenueSourceDB.id == tx.revenue_source_id).first() if tx.revenue_source_id else None
+        return MoneyInProductResponse(
+            id=tx.id, product_id=tx.product_id, product_name=product.name if product else None,
+            revenue_source_id=tx.revenue_source_id, revenue_source_name=source.name if source else None,
+        )
 
     # ---------------- attachment (the existing ledger attachment link)
     async def upload_attachment(self, receipt_id: int, file: UploadFile, uploaded_by: Optional[str] = None) -> RevenueReceiptResponse:

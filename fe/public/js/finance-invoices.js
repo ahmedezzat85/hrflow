@@ -530,6 +530,10 @@ async function openEditInvoiceModal(invoiceId) {
     (inv.lines || []).forEach((ln) => addInvoiceLine(ln));
     _updateInvoiceTotals();
     _setInvoiceLocked(isIssued);
+    // made from Contracts: the product comes from the contract, so it is not offered for change
+    if (isIssued && inv.contract && !inv.contract.linked) {
+      document.querySelectorAll("#invoiceLinesBody .inv-product").forEach((el) => { el.disabled = true; });
+    }
     openModal("invoiceModal");
   } catch (err) {
     showToast("Failed to load invoice: " + (err.message || err), "error");
@@ -545,7 +549,8 @@ function _setInvoiceLocked(locked) {
   });
   const body = document.getElementById("invoiceLinesBody");
   if (body) {
-    body.querySelectorAll("input, button, select").forEach((el) => { el.disabled = !!locked; });
+    // the product is a report label, not money: it stays editable after issue
+    body.querySelectorAll("input, button, select").forEach((el) => { el.disabled = !!locked && !el.classList.contains("inv-product"); });
     body.dataset.locked = locked ? "1" : "";
   }
   const addLine = document.querySelector("#invoiceModal button[onclick='addInvoiceLine()']");
@@ -583,6 +588,7 @@ function _productOptionsHtml(line) {
 // Picking a product prefills description, price and (when the invoice is still empty of currency choice) the currency while Draft
 function onInvoiceLineProductChanged(select) {
   const row = select.closest("tr");
+  if (row.parentElement.dataset.locked) return; // issued: choosing a product changes no amount or description
   const p = (_invoiceProducts || []).find((x) => x.id === Number(select.value));
   if (!p) return;
   const desc = row.querySelector("input[type='text']");
@@ -606,6 +612,10 @@ function onInvoiceLineProductChanged(select) {
 function addInvoiceLine(data) {
   const tbody = document.getElementById("invoiceLinesBody");
   const tr = document.createElement("tr");
+  if (data && data.id) {
+    tr.dataset.lineId = data.id;
+    tr.dataset.productId = data.product_id || "";
+  }
   tr.innerHTML = `
     <td><select class="form-control inv-product" style="font-size:0.85rem;" aria-label="Product" onchange="onInvoiceLineProductChanged(this)">${_productOptionsHtml(data)}</select></td>
     <td><input type="text" class="form-control" style="font-size:0.85rem;" aria-label="Description" placeholder="Description" value="${escapeHtml((data && data.description) || "")}" oninput="_updateInvoiceTotals()"></td>
@@ -814,6 +824,15 @@ async function saveInvoiceModal(targetStatus) {
 
   try {
     if (invoiceId) {
+      const body = document.getElementById("invoiceLinesBody");
+      if (body.dataset.locked) {
+        // issued: the lines are locked, so they are not resent; changed products go to their own route
+        delete payload.lines;
+        const changed = [...body.querySelectorAll("tr[data-line-id]")]
+          .filter((r) => r.querySelector(".inv-product").value !== r.dataset.productId)
+          .map((r) => ({ line_id: Number(r.dataset.lineId), product_id: Number(r.querySelector(".inv-product").value) || null }));
+        if (changed.length) await FinanceApi.setInvoiceProducts(invoiceId, changed);
+      }
       const updated = await FinanceApi.updateInvoice(invoiceId, payload);
       if (sendAfterSave && updated && updated.status === "draft") {
         _toastVatObligationNotice(await FinanceApi.sendInvoice(invoiceId));
