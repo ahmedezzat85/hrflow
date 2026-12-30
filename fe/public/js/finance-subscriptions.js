@@ -196,9 +196,16 @@ async function openSubscriptionPage(id, options) {
     pushed: !o.restored, // opened from the list, so Back is the browser's back and keeps the list as it was
   };
   document.getElementById("subChargeSearch").value = "";
+  _clearSubscriptionPage();
   if (window.Router) Router.setParams([id], [SUB_PAGE], true);
   _showSubscriptionView(true);
   await loadSubscriptionPage();
+}
+
+function _clearSubscriptionPage() {
+  ["subDetailTitle", "subDetailFacts", "subDetailActions", "subDetailKpis", "subDetailInfo", "subYearPills", "subChargesBody", "subChargesFooter"]
+    .forEach((id) => { document.getElementById(id).innerHTML = ""; });
+  ["subContractNotice", "subChargesEmpty"].forEach((id) => { document.getElementById(id).style.display = "none"; });
 }
 
 function closeSubscriptionPage() {
@@ -272,9 +279,9 @@ function renderSubscriptionPage() {
       : `<button type="button" class="btn btn-outline" id="subReactivateBtn" onclick="reactivateSubscription(${sub.id})">Reactivate</button>`}`;
 
   // An end date saved earlier stops the expected charges, and the form no longer shows it
-  const ended = sub.is_active && sub.contract_end_date && sub.contract_end_date < sub.next_renewal_date;
+  const ended = _contractEnded(sub);
   document.getElementById("subContractNotice").style.display = ended ? "" : "none";
-  if (ended) document.getElementById("subContractNoticeText").textContent = `No more charges are expected after ${FinanceUI.formatDate(sub.contract_end_date)}, an end date saved earlier.`;
+  if (ended) document.getElementById("subContractNoticeText").textContent = `No more charges are expected after ${FinanceUI.formatDate(sub.contract_end_date)}, an end date saved earlier. Keeping them starts again from ${FinanceUI.formatDate(_nextRenewalFrom(sub, charges))}.`;
 
   const missingCount = charges.filter(_proofMissing).length;
   const card = (label, value, id) => `<div class="fv-card"><div class="fv-card__top"><span>${esc(label)}</span></div><div class="fv-card__value" id="${id}">${value}</div></div>`;
@@ -400,8 +407,14 @@ async function _updateSubscription(id, payload, done) {
   }
 }
 
+function _contractEnded(sub) {
+  return !!(sub.is_active && sub.contract_end_date && sub.contract_end_date < sub.next_renewal_date);
+}
+
+// Starts again after today, so the months since the end date are not all expected at once
 function clearSubscriptionEndDate() {
-  if (_subPage) _updateSubscription(_subPage.id, { contract_end_date: null }, "Charges will be expected again.");
+  const sub = _subPage && _findSubscription(_subPage.id);
+  if (sub) _updateSubscription(sub.id, { contract_end_date: null, next_renewal_date: _nextRenewalFrom(sub, _subPage.charges) }, "Charges will be expected again.");
 }
 
 async function cancelSubscription(id) {
@@ -419,16 +432,31 @@ async function cancelSubscription(id) {
   if (result.confirmed) await _updateSubscription(id, { is_active: false }, `${sub.name} cancelled. It is now inactive.`);
 }
 
+// The real billing day, as the server finds it: a date on a short month's last day may stand for a later one (31 on 30 April)
+function _anchorDay(date, charges) {
+  const isMonthEnd = (iso) => new Date(Date.parse(iso) + 86400000).getUTCDate() === 1;
+  let day = Number(date.slice(8, 10));
+  if (!isMonthEnd(date)) return day;
+  const recent = charges.filter((c) => c.expected_amount != null && c.billing_date <= date).map((c) => c.billing_date).sort().reverse().slice(0, 4);
+  for (const past of recent) {
+    day = Math.max(day, Number(past.slice(8, 10)));
+    if (!isMonthEnd(past)) break;
+  }
+  return day;
+}
+
 // The first renewal after today, on the same day of the month, so reactivating expects nothing for the months it was off
-function _nextRenewalFrom(date, cycle) {
+function _nextRenewalFrom(sub, charges) {
+  const date = sub.next_renewal_date;
   const [y, m, d] = date.split("-").map(Number);
-  const step = { monthly: 1, quarterly: 3, yearly: 12 }[cycle] || 1;
+  const step = { monthly: 1, quarterly: 3, yearly: 12 }[sub.billing_cycle] || 1;
   const today = _todayIso();
+  const day = _anchorDay(date, charges || []);
   let next = date;
   for (let n = 1; next <= today; n += 1) {
     const month = m - 1 + step * n;
     const last = new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
-    next = new Date(Date.UTC(y, month, Math.min(d, last))).toISOString().slice(0, 10);
+    next = new Date(Date.UTC(y, month, Math.min(day, last))).toISOString().slice(0, 10);
   }
   return next;
 }
@@ -436,7 +464,7 @@ function _nextRenewalFrom(date, cycle) {
 async function reactivateSubscription(id) {
   const sub = _findSubscription(id);
   if (!sub) return;
-  const next = _nextRenewalFrom(sub.next_renewal_date, sub.billing_cycle);
+  const next = _nextRenewalFrom(sub, _subPage && _subPage.id === sub.id ? _subPage.charges : []);
   const result = await FinanceCommand.confirmAction({
     title: "Reactivate subscription",
     summary: `<strong>${FinanceUI.esc(sub.name)}</strong>`,
@@ -616,14 +644,22 @@ async function openSubscriptionSettleModal(subId, chargeId) {
   const sub = _findSubscription(subId);
   if (!sub) return;
   FinanceForm.clearErrors("subSettleModal");
-  const waiting = _waitingCharges(sub.id);
+  let charges;
+  try {
+    charges = (await FinanceApi.getSubscriptionChargesV2({ subscription_id: sub.id })) || [];
+  } catch (err) {
+    toast(err.message || "Could not load the charges", "fa-solid fa-triangle-exclamation");
+    return;
+  }
+  const waiting = charges.filter((c) => c.status === "expected").sort((a, b) => a.billing_date.localeCompare(b.billing_date));
   _subSettle = { sub, waiting };
   document.getElementById("subSettleSubId").value = sub.id;
   document.getElementById("subSettleTitle").textContent = `Settle: ${sub.name}`;
   document.getElementById("subSettleSub").textContent = `${sub.vendor_name || ""} \u00b7 usual amount ${FinanceFormat.formatMoney(sub.amount, sub.currency)}`;
   const early = sub.next_renewal_date > _todayIso();
   const options = waiting.map((c) => [String(c.id), `Charge waiting since ${FinanceUI.formatDate(c.billing_date)}`]);
-  if (sub.is_active) options.push(["next", early ? `Next renewal, ${FinanceUI.formatDate(sub.next_renewal_date)} (paid early)` : `Renewal due ${FinanceUI.formatDate(sub.next_renewal_date)}`]);
+  // no next renewal once an end date stopped the charges, or when that date already has one
+  if (sub.is_active && !_contractEnded(sub) && !charges.some((c) => c.billing_date === sub.next_renewal_date)) options.push(["next", early ? `Next renewal, ${FinanceUI.formatDate(sub.next_renewal_date)} (paid early)` : `Renewal due ${FinanceUI.formatDate(sub.next_renewal_date)}`]);
   options.push(["other", "Another charge (renewal date stays)"]);
   const target = document.getElementById("subSettleTarget");
   target.innerHTML = options.map(([v, label]) => `<option value="${v}">${FinanceUI.esc(label)}</option>`).join("");
@@ -859,7 +895,7 @@ async function removeSubscriptionProof(attId) {
   const result = await FinanceCommand.confirmAction({
     title: "Remove file",
     summary: `<strong>${FinanceUI.esc(att.file_name)}</strong>`,
-    consequence: "The file is deleted from this charge. This cannot be undone." + (last ? ' It is the last file, so the charge goes back to "Proof missing".' : ""),
+    consequence: `The file is deleted from this charge${c.linked_bill_id ? " and its bill" : ""}. This cannot be undone.` + (last ? ' It is the last file, so the charge goes back to "Proof missing".' : ""),
     actionLabel: "Remove file",
     severity: "warning",
   });

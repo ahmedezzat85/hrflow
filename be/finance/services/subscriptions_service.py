@@ -462,37 +462,47 @@ class SubscriptionsService:
                 raise HTTPException(status_code=404, detail=f"Subscription with ID {subscription_id} not found")
             if not sub.is_active:
                 raise HTTPException(status_code=400, detail="This subscription is inactive; it has no next renewal to pay")
-            if payload.billing_date != sub.next_renewal_date or self.repo.charge_exists(sub.id, payload.billing_date):
-                raise HTTPException(status_code=409, detail={
-                    "code": "renewal_moved", "message": "That renewal is no longer the next one. Refresh the page.",
-                })
+            self._require_next_renewal(sub, payload.billing_date)
             planned = SubscriptionChargeDB(
                 subscription_id=sub.id, billing_date=payload.billing_date, amount=float(sub.amount),
                 expected_amount=float(sub.amount), currency=(sub.currency or "USD").upper(),
             )
-            return self._settle(planned, sub, payload, actor, True, lambda: self._open_charge_now(sub, payload.billing_date))
+            paid = float(payload.amount) if payload.amount is not None else float(sub.amount)
+            return self._settle(planned, sub, payload, actor, True, lambda: self._open_charge_now(subscription_id, payload.billing_date, paid))
         except Exception:
             db.rollback()
             raise
 
-    def _open_charge_now(self, sub: SubscriptionDB, billing_date: str) -> SubscriptionChargeDB:
-        """Add the charge being paid to the current transaction. The unique index refuses a second one."""
-        from sqlalchemy.exc import IntegrityError
+    def _require_next_renewal(self, sub: SubscriptionDB, billing_date: str) -> None:
+        """`billing_date` must still be the next renewal and must have no charge yet."""
+        if billing_date != sub.next_renewal_date:
+            raise HTTPException(status_code=409, detail={
+                "code": "renewal_moved", "message": "That renewal is no longer the next one. Refresh the page.",
+            })
+        if self.repo.charge_exists(sub.id, billing_date):
+            raise HTTPException(status_code=409, detail={
+                "code": "renewal_recorded",
+                "message": "A charge for that renewal date is already recorded. Choose Another charge, or change the next renewal date.",
+            })
+
+    def _open_charge_now(self, subscription_id: int, billing_date: str, amount: float) -> SubscriptionChargeDB:
+        """Claim the next renewal inside the transaction that records its payment: the charge is added as settled and the
+        renewal moves on, so what commits with the bill can be neither skipped nor paid again. The subscription row is
+        locked first, so a second request waits here and then finds the renewal gone."""
+        db = self.repo.db
+        sub = db.query(SubscriptionDB).filter(SubscriptionDB.id == subscription_id).with_for_update().populate_existing().one()
+        self._require_next_renewal(sub, billing_date)
         charge = SubscriptionChargeDB(
-            subscription_id=sub.id, billing_date=billing_date, amount=float(sub.amount), expected_amount=float(sub.amount),
-            currency=(sub.currency or "USD").upper(), variance_amount=0.0, note="", status="expected",
+            subscription_id=sub.id, billing_date=billing_date, amount=amount, expected_amount=float(sub.amount),
+            currency=(sub.currency or "USD").upper(), variance_amount=round(amount - float(sub.amount), 2), note="",
+            status="settled", settled_at=datetime.utcnow(),
             proof_status="pending" if sub.proof_expected else "unavailable",
             proof_note=None if sub.proof_expected else "No proof expected for this subscription",
             created_at=datetime.utcnow(), created_by="system",
         )
-        self.repo.db.add(charge)
-        try:
-            self.repo.db.flush()
-        except IntegrityError:
-            self.repo.db.rollback()
-            raise HTTPException(status_code=409, detail={
-                "code": "renewal_moved", "message": "That renewal is no longer the next one. Refresh the page.",
-            })
+        db.add(charge)
+        db.flush()
+        self._advance_renewal(charge)
         return charge
 
     def _settle_charge(self, charge_id: int, payload: SubscriptionChargeSettle, actor, check_recorded: bool) -> SubscriptionChargeResponse:
@@ -845,7 +855,9 @@ class SubscriptionsService:
             raise HTTPException(status_code=404, detail=f"Attachment {attachment_id} is not on this charge")
         ref = att.storage_ref
         shared = subscription_docs.ref_taken_by_other(db, att.id)(ref)
-        charge.attachments.remove(att)  # delete-orphan drops the row
+        db.delete(att)  # an explicit delete, which the audit trail records (an orphaned row would not be)
+        db.flush()
+        db.expire(charge, ["attachments"])
         if not charge.attachments and charge.proof_status == "attached":
             expected = bool(charge.subscription.proof_expected)
             charge.proof_status = "pending" if expected else "unavailable"

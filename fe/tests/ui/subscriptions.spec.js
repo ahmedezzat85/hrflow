@@ -117,8 +117,14 @@ test.describe('Subscriptions: list and subscription page', () => {
     await page.evaluate(() => { Object.assign(FinanceMockState.subscriptions.find((s) => s.id === 2), { contract_end_date: '2026-01-01' }); return loadFinanceSubscriptions(); });
     await openSub(page, 'Slack Business+');
     await expect(page.locator('#subContractNotice')).toContainText('1 Jan 2026');
+    // an ended contract offers no next renewal
+    await page.click('#subDetailSettleBtn');
+    await expect(page.locator('#subSettleTarget option[value="next"]')).toHaveCount(0);
+    await page.click('#subSettleModal button:has-text("Cancel")');
     await page.click('#subContractClearBtn');
     await expect(page.locator('#subContractNotice')).toBeHidden();
-    expect(await page.evaluate(() => FinanceMockState.subscriptions.find((s) => s.id === 2).contract_end_date)).toBeNull();
+    const sub = await page.evaluate(() => FinanceMockState.subscriptions.find((s) => s.id === 2));
+    expect(sub.contract_end_date).toBeNull();
+    expect(sub.next_renewal_date > new Date().toISOString().slice(0, 10)).toBe(true);
   });
 });

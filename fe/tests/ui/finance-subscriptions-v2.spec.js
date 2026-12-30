@@ -82,7 +82,7 @@ test.describe('X5: Subscriptions v2 (D-031)', () => {
 
   test('the next renewal can be paid early, and changing the form drops the question', async ({ page }) => {
     await page.evaluate(() => {
-      Object.assign(FinanceMockState.subscriptions.find((s) => s.id === 1), { next_renewal_date: '2027-06-01' });
+      Object.assign(FinanceMockState.subscriptions.find((s) => s.id === 1), { next_renewal_date: '2027-06-01', contract_end_date: null });
       FinanceMockState.transactions.push({ id: 90003, account_id: 1, date: new Date().toLocaleDateString('en-CA'), amount: 4200, currency: 'USD', direction: 'out', description: 'AWS' });
       return loadFinanceSubscriptions();
     });
