@@ -6962,6 +6962,97 @@
         "title": "PaymentShown",
         "type": "object"
       },
+      "PlaceTicket": {
+        "properties": {
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "status",
+          "priority",
+          "close_reason",
+          "site_name",
+          "product_name",
+          "created_at"
+        ],
+        "title": "PlaceTicket",
+        "type": "object"
+      },
+      "PlaceTickets": {
+        "properties": {
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceTicket"
+            },
+            "title": "Tickets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tickets"
+        ],
+        "title": "PlaceTickets",
+        "type": "object"
+      },
       "Policy": {
         "properties": {
           "confirmed": {
@@ -13982,6 +14073,46 @@
         "summary": "Read Behind"
       }
     },
+    "/api/desk/clients/{client_id}/tickets": {
+      "get": {
+        "description": "The client's tickets that are not done.",
+        "operationId": "client_tickets_api_desk_clients__client_id__tickets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceTickets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Tickets"
+      }
+    },
     "/api/desk/products": {
       "get": {
         "description": "The products that have versions, or may get them: not those whose support is in the subscription.",
@@ -14310,6 +14441,46 @@
           }
         },
         "summary": "Add System"
+      }
+    },
+    "/api/desk/sites/{site_id}/tickets": {
+      "get": {
+        "description": "Every ticket of the site, done ones too, with those of the sites joined into it.",
+        "operationId": "site_tickets_api_desk_sites__site_id__tickets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceTickets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Site Tickets"
       }
     },
     "/api/desk/systems/{system_id}": {

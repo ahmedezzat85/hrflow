@@ -21,6 +21,8 @@ export async function answerCover(page: Page, cover: () => unknown = () => EMPTY
     const before = shown;
     shown = response.json().then((body: Partial<Shown>) => (body.sites && body.products ? (body as Shown) : before), () => before);
   });
+  // The page's "Tickets" box asks too (TKT-8); specs of it answer for themselves.
+  await page.route("**/api/desk/clients/*/tickets", (route) => route.fulfill({ json: { tickets: [] } }));
   await page.route("**/api/contracts/clients/*/cover", async (route) => {
     const client = await shown;
     await route.fulfill({ json: { ...(client && { of: coverOf(client) }), ...(cover() as object) } });
