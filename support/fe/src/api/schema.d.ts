@@ -1339,6 +1339,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/ticket-form/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Form
+         * @description The client's sites, products with their cover for that day and kind of work, and people.
+         */
+        get: operations["read_form_api_desk_ticket_form__client_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Ticket
+         * @description The same id again answers with the ticket already opened.
+         */
+        post: operations["open_ticket_api_desk_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Ticket */
+        get: operations["read_ticket_api_desk_tickets__ticket_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/distributors": {
         parameters: {
             query?: never;
@@ -2149,6 +2206,15 @@ export interface components {
             clients: number;
             /** Lines */
             lines: components["schemas"]["BoughtLine"][];
+        };
+        /** Caller */
+        Caller: {
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** CancelContract */
         CancelContract: {
@@ -3035,6 +3101,33 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FormLine */
+        FormLine: {
+            /** Bought */
+            bought: string;
+            cover: components["schemas"]["TicketCover"];
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Id */
+            id: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Site Id */
+            site_id: string;
+        };
+        /**
+         * FormProduct
+         * @description A supported product the client does not have at every site: choosing it there adds it to the client.
+         */
+        FormProduct: {
+            cover: components["schemas"]["TicketCover"];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** FreeYear */
         FreeYear: {
             /**
@@ -3628,6 +3721,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Named */
+        Named: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * NewClient
          * @description What is typed so far; every field may be empty. As long as the columns of the client.
@@ -3960,6 +4060,60 @@ export interface components {
              * @default
              */
             release_id: string;
+        };
+        /** NewTicket */
+        NewTicket: {
+            /**
+             * Came By
+             * @enum {string}
+             */
+            came_by: "phone" | "email" | "chat" | "internal";
+            /** Client Id */
+            client_id: string;
+            /**
+             * Contact Id
+             * @default
+             */
+            contact_id: string;
+            /**
+             * Contact Name
+             * @default
+             */
+            contact_name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** First Contact At */
+            first_contact_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "critical" | "high" | "normal";
+            /**
+             * Product Id
+             * @default
+             */
+            product_id: string;
+            /**
+             * Site Id
+             * @default
+             */
+            site_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Work Kind
+             * @enum {string}
+             */
+            work_kind: "problem" | "request" | "upgrade" | "installation";
         };
         /** NotRenewing */
         NotRenewing: {
@@ -4984,6 +5138,102 @@ export interface components {
              * Format: date
              */
             start_date: string;
+        };
+        /** TicketContact */
+        TicketContact: {
+            /** Distributor Name */
+            distributor_name: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /** TicketCover */
+        TicketCover: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Covered Until */
+            covered_until: string | null;
+            /** Ended On */
+            ended_on: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Reason Code */
+            reason_code: string;
+            /** Refused On */
+            refused_on: string | null;
+            /** Result */
+            result: string;
+            /** Starts On */
+            starts_on: string | null;
+        };
+        /** TicketForm */
+        TicketForm: {
+            client: components["schemas"]["Named"];
+            /** Contacts */
+            contacts: components["schemas"]["Caller"][];
+            /** Lines */
+            lines: components["schemas"]["FormLine"][];
+            /** May Add */
+            may_add: boolean;
+            /** Products */
+            products: components["schemas"]["FormProduct"][];
+            /** Sites */
+            sites: components["schemas"]["Named"][];
+        };
+        /** TicketPage */
+        TicketPage: {
+            /** Bought */
+            bought: string | null;
+            /**
+             * Came By
+             * @enum {string}
+             */
+            came_by: "phone" | "email" | "chat" | "internal";
+            client: components["schemas"]["Named"] | null;
+            contact: components["schemas"]["TicketContact"] | null;
+            cover: components["schemas"]["TicketCover"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Description */
+            description: string | null;
+            /** Distributor Name */
+            distributor_name: string | null;
+            /**
+             * First Contact At
+             * Format: date-time
+             */
+            first_contact_at: string;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "critical" | "high" | "normal";
+            /** Product Name */
+            product_name: string | null;
+            site: components["schemas"]["Named"] | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Work Kind
+             * @enum {string}
+             */
+            work_kind: "problem" | "request" | "upgrade" | "installation";
         };
         /** TimeZone */
         TimeZone: {
@@ -8124,6 +8374,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_form_api_desk_ticket_form__client_id__get: {
+        parameters: {
+            query?: {
+                work_kind?: "problem" | "request" | "upgrade" | "installation";
+                first_contact_at?: string | null;
+                site_id?: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketForm"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_ticket_api_desk_tickets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTicket"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ticket_api_desk_tickets__ticket_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPage"];
                 };
             };
             /** @description Validation Error */

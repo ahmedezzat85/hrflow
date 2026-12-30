@@ -7,6 +7,8 @@ caller commits.
 """
 import datetime as dt
 from collections.abc import Callable
+from dataclasses import replace
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -17,7 +19,7 @@ from platform_kit import context
 
 from app.clients import api as clients
 from app.contracts import events
-from app.contracts.cover import today_in
+from app.contracts.cover import Cover, CoverAnswer, covers, judge, refusals, today_in
 from app.contracts.deals import Clash, clashes_of, guard_of
 from app.contracts.models import BusinessCalendar, Entitlement, Event
 from app.contracts.starting import cap_graces
@@ -65,6 +67,21 @@ def ask_for_confirmation(db: Session, line_id: str) -> None:
                        status="to_confirm", created_by=context.current_actor().person_id))
     db.flush()
     _same_day(line, today)
+
+
+def check_cover_added_again(db: Session, removed_line_id: str, day: dt.date, work_kind: str) -> CoverAnswer:
+    """What a product removed from a site will answer once it is added there again (TKT-1): the cover of the earlier
+    lines counts for the new one, and the cloud cover that adding it asks for is put beside them. Changes nothing."""
+    line = clients.cover_lines(db, [removed_line_id])[removed_line_id]
+    today = today_in(line.time_zone)
+    found = covers(db, line.family)
+    new = replace(line, installed_on=None)  # the line added again has no installation date
+    if line.in_subscription and not clashes_of(db, line, today, dt.date.max):  # as ask_for_confirmation
+        asked = SimpleNamespace(id="", client_product_id=line.id, site_id=line.site_id, kind="cloud",
+                                status="to_confirm", start_date=today, end_date=None, covered_from=None,
+                                capped_on=None, cancel_kind=None)
+        found.append(Cover(asked, None, None, False))
+    return judge(new, found, day, work_kind, refusals(db, [c for c in found if c.row.id]))
 
 
 def _reason(reason: str) -> str:

@@ -176,7 +176,7 @@ def judge(line: clients.CoverLine, found: list[Cover], day: dt.date, work_kind: 
     return CoverAnswer(NOT_COVERED, FREE_YEAR_OVER if free_year_over else NO_COVER)
 
 
-def _refusals(db: Session, found: list[Cover]) -> dict[str, dt.datetime]:
+def refusals(db: Session, found: list[Cover]) -> dict[str, dt.datetime]:
     """When each refused cloud or free cover was refused."""
     ids = [c.row.id for c in found if c.row.cancel_kind == "refused"]
     if not ids:
@@ -205,7 +205,7 @@ def _answers(db: Session, client_product_ids, day: dt.date | None, work_kind: st
     if lines.keys() != ids:
         raise UnknownLine
     found = covers(db, {member for line in lines.values() for member in line.family})
-    refused = _refusals(db, found)
+    refused = refusals(db, found)
     by_line: dict[str, list[Cover]] = {}
     for cover in found:
         by_line.setdefault(cover.row.client_product_id, []).append(cover)

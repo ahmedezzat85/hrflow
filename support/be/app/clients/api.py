@@ -1,4 +1,6 @@
 """What the clients module offers. Other modules import only this (tools/check_boundaries.py)."""
+from app.clients.callers import (NamedSite, Person, active_sites, add_named_contact, contact_by_id,
+                                  contacts_of, same_name)
 from app.clients.changing import UnknownClient
 from app.clients.cover_lines import (CoverLine, PageStamp, archived_among, bought_through, cover_lines, distributors_of,
                                      gone_among,
@@ -29,11 +31,11 @@ from app.clients.search import ClientSummary, find_clients, ids_matching, mark_o
 from app.clients.similar import find_similar, find_similar_names
 
 __all__ = ["ClientSummary", "CoverLine", "DayChanged", "ImportLine", "ImportProduct", "ImportSite", "Line", "ListedSite", "MOVE_MODELS", "MoveClient",
-           "MoveSite", "NamedClient", "PageStamp", "Payer", "Place", "ProductRefused", "RecordChanged", "Seen", "SiteAt",
+           "MoveSite", "NamedClient", "NamedSite", "PageStamp", "Payer", "Person", "Place", "ProductRefused", "RecordChanged", "Seen", "SiteAt",
            "SupportedProduct",
            "UnknownClient",
-           "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
-           "clients_named", "cover_lines", "distributor_router", "distributors_of", "find_clients", "find_similar",
+           "active_sites", "add_named_contact", "same_name", "archived_among", "archived_ids", "bought_through", "client_hints", "client_names", "clients_by_id",
+           "clients_named", "contact_by_id", "contacts_of", "cover_lines", "distributor_router", "distributors_of", "find_clients", "find_similar",
            "find_similar_names", "gone_among", "ids_matching",
            "import_client", "import_product", "import_site", "line_clients", "line_for", "line_ids_counting_at",
            "line_now", "lines_at", "listed_sites",

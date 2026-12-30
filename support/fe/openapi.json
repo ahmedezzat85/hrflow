@@ -1081,6 +1081,36 @@
         "title": "BoughtThrough",
         "type": "object"
       },
+      "Caller": {
+        "properties": {
+          "distributor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "distributor_name"
+        ],
+        "title": "Caller",
+        "type": "object"
+      },
       "CancelContract": {
         "properties": {
           "reason": {
@@ -3834,6 +3864,78 @@
         "title": "FollowUp",
         "type": "object"
       },
+      "FormLine": {
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "string"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/TicketCover"
+          },
+          "distributor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "product_id",
+          "product_name",
+          "bought",
+          "distributor_name",
+          "cover"
+        ],
+        "title": "FormLine",
+        "type": "object"
+      },
+      "FormProduct": {
+        "description": "A supported product the client does not have at every site: choosing it there adds it to the client.",
+        "properties": {
+          "cover": {
+            "$ref": "#/components/schemas/TicketCover"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cover"
+        ],
+        "title": "FormProduct",
+        "type": "object"
+      },
       "FreeYear": {
         "properties": {
           "end_date": {
@@ -5513,6 +5615,24 @@
         "title": "MovedTo",
         "type": "object"
       },
+      "Named": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Named",
+        "type": "object"
+      },
       "NewClient": {
         "description": "What is typed so far; every field may be empty. As long as the columns of the client.",
         "properties": {
@@ -6241,6 +6361,107 @@
           "product_id"
         ],
         "title": "NewSystem",
+        "type": "object"
+      },
+      "NewTicket": {
+        "properties": {
+          "came_by": {
+            "enum": [
+              "phone",
+              "email",
+              "chat",
+              "internal"
+            ],
+            "title": "Came By",
+            "type": "string"
+          },
+          "client_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "contact_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "contact_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Contact Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Description",
+            "type": "string"
+          },
+          "first_contact_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Contact At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "product_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "site_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Site Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "work_kind": {
+            "enum": [
+              "problem",
+              "request",
+              "upgrade",
+              "installation"
+            ],
+            "title": "Work Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "title",
+          "came_by",
+          "work_kind",
+          "priority"
+        ],
+        "title": "NewTicket",
         "type": "object"
       },
       "NotRenewing": {
@@ -9481,6 +9702,372 @@
           "if_refused"
         ],
         "title": "Term",
+        "type": "object"
+      },
+      "TicketContact": {
+        "properties": {
+          "distributor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "distributor_name"
+        ],
+        "title": "TicketContact",
+        "type": "object"
+      },
+      "TicketCover": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "covered_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered Until"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "refused_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused On"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          }
+        },
+        "required": [
+          "result",
+          "reason_code",
+          "kind",
+          "agreement_id",
+          "agreement_number",
+          "covered_until",
+          "starts_on",
+          "ended_on",
+          "refused_on"
+        ],
+        "title": "TicketCover",
+        "type": "object"
+      },
+      "TicketForm": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Named"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/Caller"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/FormLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "may_add": {
+            "title": "May Add",
+            "type": "boolean"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/FormProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client",
+          "sites",
+          "lines",
+          "products",
+          "contacts",
+          "may_add"
+        ],
+        "title": "TicketForm",
+        "type": "object"
+      },
+      "TicketPage": {
+        "properties": {
+          "bought": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bought"
+          },
+          "came_by": {
+            "enum": [
+              "phone",
+              "email",
+              "chat",
+              "internal"
+            ],
+            "title": "Came By",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Named"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover": {
+            "$ref": "#/components/schemas/TicketCover"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "distributor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distributor Name"
+          },
+          "first_contact_at": {
+            "format": "date-time",
+            "title": "First Contact At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Named"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_kind": {
+            "enum": [
+              "problem",
+              "request",
+              "upgrade",
+              "installation"
+            ],
+            "title": "Work Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "came_by",
+          "work_kind",
+          "client",
+          "site",
+          "product_name",
+          "bought",
+          "distributor_name",
+          "contact",
+          "first_contact_at",
+          "created_at",
+          "created_by",
+          "cover",
+          "version"
+        ],
+        "title": "TicketPage",
         "type": "object"
       },
       "TimeZone": {
@@ -13931,6 +14518,167 @@
           }
         },
         "summary": "Retire System"
+      }
+    },
+    "/api/desk/ticket-form/{client_id}": {
+      "get": {
+        "description": "The client's sites, products with their cover for that day and kind of work, and people.",
+        "operationId": "read_form_api_desk_ticket_form__client_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "work_kind",
+            "required": false,
+            "schema": {
+              "default": "problem",
+              "enum": [
+                "problem",
+                "request",
+                "upgrade",
+                "installation"
+              ],
+              "title": "Work Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first_contact_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Contact At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketForm"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Form"
+      }
+    },
+    "/api/desk/tickets": {
+      "post": {
+        "description": "The same id again answers with the ticket already opened.",
+        "operationId": "open_ticket_api_desk_tickets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTicket"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Ticket"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}": {
+      "get": {
+        "operationId": "read_ticket_api_desk_tickets__ticket_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Ticket"
       }
     },
     "/api/distributors": {
