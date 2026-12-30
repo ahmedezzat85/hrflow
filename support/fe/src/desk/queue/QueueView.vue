@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The list of tickets (TKT-3): five tabs with counts, search, a priority filter and one row for each ticket. An open
 // list reads itself again, without counting as something the person did. Keys: ↑ ↓ move between tickets, Enter opens
-// one (it is a link), / goes to the search box; N is Support Desk's own (NewTicketKey.vue).
+// one (it is a link), / goes to the search box, A assigns the ticket the keyboard is on; N is Support Desk's own (NewTicketKey.vue).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
@@ -16,6 +16,8 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
+import AssignDialog from "../ticket/AssignDialog.vue";
+import { rememberList } from "../ticket/list";
 import { shortNumber } from "../ticket/number";
 import {
   age, COLUMNS, coverPill, PRIORITIES, priorityPill, startPill, statusPill, TABS,
@@ -56,6 +58,19 @@ const toolbar = ref<{ focusSearch: () => void } | null>(null);
 let asked = 0;
 let waiting: ReturnType<typeof setTimeout> | undefined;
 let refresh: ReturnType<typeof setInterval> | undefined;
+
+// "Assign" from the list: the A key on a ticket, and a button where nobody has it in the Unassigned tab.
+const assigning = ref("");
+const assignDialog = ref<InstanceType<typeof AssignDialog> | null>(null);
+const mayAssign = computed(() => mayOpen.value && tab.value !== "done");
+async function assign(id: string): Promise<void> {
+  assigning.value = id;
+  await nextTick();
+  await assignDialog.value?.open();
+}
+
+// "Previous" and "Next" on the ticket page walk the rows shown here.
+const remember = (): void => rememberList(listed.value?.rows.map((row) => row.id) ?? [], t(`queue.tabs.${tab.value}`));
 
 const links = (): HTMLAnchorElement[] => [...(body.value?.querySelectorAll<HTMLAnchorElement>("a[data-ticket]") ?? [])];
 
@@ -107,6 +122,13 @@ function onKey(event: KeyboardEvent): void {
     if (at?.closest("input, textarea, select, [contenteditable]")) return;
     event.preventDefault();
     toolbar.value?.focusSearch();
+    return;
+  }
+  if (event.code === "KeyA" && !event.shiftKey && !event.repeat) {
+    const id = at?.closest<HTMLElement>("tr")?.querySelector<HTMLElement>("a[data-ticket]")?.dataset.ticket;
+    if (!id || !mayAssign.value || !body.value?.contains(at)) return;
+    event.preventDefault();
+    void assign(id);
     return;
   }
   if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.shiftKey) return;
@@ -172,6 +194,7 @@ const summary = computed(() => {
 function openRow(event: MouseEvent, id: string): void {
   const at = event.target instanceof Element ? event.target : null;
   if (at?.closest("a, button") || window.getSelection()?.toString()) return;
+  remember();
   void router.push({ name: "desk-ticket", params: { id } });
 }
 
@@ -204,6 +227,14 @@ function clear(): void {
       </RouterLink>
     </EmptyState>
     <template v-else>
+      <AssignDialog
+        v-if="assigning"
+        ref="assignDialog"
+        :key="assigning"
+        :ticket-id="assigning"
+        @assigned="load(true)"
+        @changed="load(true)"
+      />
       <ListToolbar
         ref="toolbar"
         v-model:search="text"
@@ -263,7 +294,7 @@ function clear(): void {
               <th
                 v-for="column in COLUMNS"
                 :key="column"
-                :class="['table-head px-1.5! first:pl-3! xl:px-2! xl:first:pl-4!', WIDTHS[column]]"
+                :class="['table-head px-1.5! first:pl-3! xl:px-2! xl:first:pl-4!', column === 'owner' && tab === 'unassigned' ? 'w-20 xl:w-27' : WIDTHS[column]]"
                 :aria-sort="shownSort === column ? (descending ? 'descending' : 'ascending') : undefined"
               >
                 <button
@@ -296,6 +327,7 @@ function clear(): void {
                   class="font-semibold text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
                   :to="{ name: 'desk-ticket', params: { id: row.id } }"
                   :data-ticket="row.id"
+                  @click="remember"
                 >
                   {{ shortNumber(row.number) }}
                 </RouterLink>
@@ -331,6 +363,15 @@ function clear(): void {
                     :title="row.owner_name ?? undefined"
                   >{{ row.owner_name?.split(" ")[0] ?? t("ticket.someone") }}</bdi>
                 </span>
+                <button
+                  v-else-if="mayAssign && tab === 'unassigned'"
+                  type="button"
+                  class="btn btn-outline btn-row"
+                  data-assign
+                  @click="assign(row.id)"
+                >
+                  {{ t("ticketLife.assign") }}
+                </button>
                 <span
                   v-else
                   class="text-ink-muted"

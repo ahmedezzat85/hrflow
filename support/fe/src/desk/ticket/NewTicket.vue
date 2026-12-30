@@ -2,7 +2,7 @@
 // "New ticket" (TKT-1): a window to fill in while the caller talks. The cover answer is the backend's, asked again
 // when the client, the kind of work or the first contact changes. Nothing typed goes into an address or storage.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
 import type { Chosen, ClientPage } from "@/clients/client";
@@ -21,6 +21,7 @@ import { mayStart, shown, TONES, type CameBy, type NewTicketBody, type Priority,
   type WorkKind } from "./ticket";
 
 const router = useRouter();
+const route = useRoute();
 const session = useSession();
 const uid = useId();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
@@ -77,6 +78,12 @@ async function ask(): Promise<void> {
     // Shown as failed below.
   }
   if (asked !== mine) return;
+  // Filled in from a link: the name comes with the answer. A client it cannot answer for is searched instead.
+  if (!client.value.name) {
+    if (!found) return change();
+    client.value.name = found.client.name;
+  }
+  if (found && picked.value.siteId && !found.sites.some((s) => s.id === picked.value.siteId)) picked.value.siteId = "";
   form.value = found ?? null;
   formState.value = found ? "ready" : "failed";
 }
@@ -153,6 +160,7 @@ async function save(): Promise<void> {
     product_id: chosen?.product_id ?? (picked.value.choice === "other" ? picked.value.otherId : ""),
     title: title.value.trim(), description: description.value.trim(), came_by: cameBy.value as CameBy,
     work_kind: workKind.value as WorkKind, priority: priority.value as Priority, first_contact_at: firstContact.value,
+    linked_to_id: typeof route.query.linked === "string" ? route.query.linked : "",
     contact_id: known.value?.id ?? "", contact_name: known.value ? "" : caller.value.trim(),
   };
   saving.value = true;
@@ -182,7 +190,17 @@ function leave(): void {
   if (window.history.state?.back) router.back();
   else void router.push({ name: "desk-home" });
 }
-onMounted(() => void dialog.value?.open());
+/** /desk/new?client=…&site=… (from a client's or a site's page): ids only, nothing typed. */
+function filledIn(): void {
+  const { client: of, site } = route.query;
+  if (!mayRead.value || typeof of !== "string" || !of) return;
+  choose({ id: of, name: "" });
+  if (typeof site === "string") picked.value.siteId = site;
+}
+onMounted(() => {
+  void dialog.value?.open();
+  filledIn();
+});
 </script>
 
 <template>

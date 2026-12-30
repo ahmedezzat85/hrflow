@@ -150,6 +150,47 @@ test("nothing found, no tickets at all, and a failure", async ({ page }) => {
   await expect(queue(page).locator("[data-state='error']")).toBeVisible();
 });
 
+test("assign from the list: the A key on a ticket, and a button where nobody has it", async ({ page }) => {
+  const state = await answer(page);
+  const steps: Record<string, unknown>[] = [];
+  await page.route("**/api/desk/tickets/*/choices", (r) => r.fulfill({ json: { version: 3, owner_id: null,
+    distributors: [], assignees: [{ id: "p1", name: "Omar Example", open: 3 }] } }));
+  await page.route("**/api/desk/tickets/*/steps", (r) => {
+    steps.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill({ json: {} });
+  });
+  await page.goto("/desk/");
+  await link(page, "t41").focus();
+  await page.keyboard.press("a");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /Omar Example/ }).check();
+  const before = state.asked.length;
+  await dialog.getByRole("button", { name: "Assign", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => state.asked.length).toBeGreaterThan(before); // the list is read again
+  expect(steps).toEqual([{ step: "assign", version: 3, person_id: "p1", note: "" }]);
+  await expect(queue(page).locator("[data-assign]")).toHaveCount(0); // only the Unassigned tab has the button
+  await pill(page, "unassigned").click();
+  await queue(page).locator("[data-assign]").click();
+  await expect(dialog).toBeVisible();
+});
+
+test("a ticket opened from the list knows the next one", async ({ page }) => {
+  await answer(page);
+  await page.route("**/api/desk/tickets/t41", (r) => r.fulfill({ json: {
+    id: "t41", number: "SUP-2026-0041", title: "Made-up ticket", description: "", status: "open", priority: "normal",
+    came_by: "phone", work_kind: "problem", client: null, site: null, product_name: null, bought: null,
+    distributor_name: null, contact: null, first_contact_at: hoursAgo(2), created_at: hoursAgo(2),
+    created_by: "Mona Example", cover: { result: "covered", reason_code: "active", kind: "annual" }, version: 1,
+    around: { site_id: null, product_id: null, wait_reason: null, close_reason: null, closes_at: null, owner: null,
+      needs_bought: false, linked_to: null, duplicate_of: null, history: [], systems: [], earlier: [] },
+  } }));
+  await page.goto("/desk/");
+  await link(page, "t41").click();
+  await expect(page.getByTestId("ticket-place")).toContainText("1 of 4 in All open");
+  await expect(page.getByTestId("ticket-place").getByRole("link", { name: "Next" })).toHaveAttribute("href", /t46$/);
+});
+
 for (const theme of THEMES) {
   for (const width of [1440, 1100, 390]) {
     test(`readable and as HRFlow looks, ${theme}, ${width}`, async ({ page }) => {

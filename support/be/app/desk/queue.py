@@ -4,6 +4,8 @@
   the page only. Search and priority count in the tabs too, so each tab holds as many rows as it says.
 - **Order** (M9, decision 1): critical, high, normal, then the one open or waiting longest. Done: the newest first.
 - **The cover shown is the kept answer** of the ticket, from its history, as on the ticket page.
+- **A resolved ticket closes by itself** (`life.status_now`): the row and the status sort say Closed. It stays in Done,
+  and keeps its place there: age and order count from when it was resolved.
 - **Words** are found in the title and the description, compared cleaned as names are (platform_kit.names). The typed
   text is never logged.
 """
@@ -18,6 +20,7 @@ from sqlalchemy.orm import Session
 from platform_kit.names import clean_name
 
 from app.clients import api as clients
+from app.desk import life
 from app.desk.models_tickets import (CLOSED, CRITICAL, HIGH, NEW, NORMAL_PRIORITY, OPEN, RESOLVED, WAITING, Ticket,
                                      TicketEvent)
 from app.desk.tickets import COVER_CHECKED, UNKNOWN_PRODUCT
@@ -142,8 +145,14 @@ def _order(db: Session, sort: str | None, descending: bool, tab: str, where, cov
         by_name = sorted(ids, key=lambda i: (names.get(i, "").casefold(), i))
         keys = [_ranked(Ticket.owner_id, by_name) if by_name else Ticket.owner_id]  # nobody last
     else:
+        status = Ticket.status
+        if sort == "status" and tab == DONE:
+            resolved = db.execute(select(Ticket.id, Ticket.status, Ticket.status_since, Ticket.close_reason)
+                                  .where(*where, Ticket.status == RESOLVED)).all()
+            closed = [i for i, now in life.status_now(db, resolved).items() if now.status == CLOSED]
+            status = case((Ticket.id.in_(closed), CLOSED), else_=Ticket.status)
         keys = {"number": number, "title": [func.lower(Ticket.title)],
-                "status": [_ranked(Ticket.status, (NEW, OPEN, WAITING, RESOLVED, CLOSED))], "priority": [priority],
+                "status": [_ranked(status, (NEW, OPEN, WAITING, RESOLVED, CLOSED))], "priority": [priority],
                 "cover": [_ranked(cover, ("covered", "to_confirm", "not_covered"))], "start": [waits]}[sort]
     if descending:
         keys = [key.desc() for key in keys]
@@ -168,7 +177,7 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     in_tab = [*where, tabs[tab]]
     found = db.execute(
         select(Ticket.id, Ticket.number, Ticket.title, Ticket.client_id, Ticket.site_id, Ticket.client_product_id,
-               Ticket.status, Ticket.wait_reason, Ticket.priority, Ticket.owner_id, Ticket.status_since,
+               Ticket.status, Ticket.close_reason, Ticket.wait_reason, Ticket.priority, Ticket.owner_id, Ticket.status_since,
                cover.label("cover"), waits.label("waits"))
         .where(*in_tab)
         .order_by(*_order(db, sort, descending, tab, in_tab, cover, waits))
@@ -178,10 +187,11 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     site_names = clients.site_names(db, [t.site_id for t in found if t.site_id])
     lines = clients.places(db, [t.client_product_id for t in found if t.client_product_id])
     owners = names_of(db, [t.owner_id for t in found])
+    now = life.status_now(db, found)
     rows = [Row(id=t.id, number=t.number, title=t.title, client_name=client_names.get(t.client_id),
                 site_name=site_names.get(t.site_id),
                 product_name=lines[t.client_product_id].product_name if t.client_product_id else None,
-                status=t.status, wait_reason=t.wait_reason, priority=t.priority, owned=t.owner_id is not None,
+                status=now[t.id].status, wait_reason=t.wait_reason, priority=t.priority, owned=t.owner_id is not None,
                 owner_name=owners.get(t.owner_id), cover=t.cover, may_start=not t.waits, since=t.status_since)
             for t in found]
     return Queue(rows, counts, total, page)

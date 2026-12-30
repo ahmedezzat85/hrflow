@@ -1,16 +1,19 @@
 """The tickets of a duplicate client go to the right one (CON-12). app/main.py hands this to the clients module beside
-the other checks (app.clients.api.set_guard), so neither clients nor contracts calls desk.
+the other checks (app.clients.api.set_guard), so neither clients nor contracts calls desk. A client with a ticket that
+is not closed cannot be archived.
 
 A product line with tickets keeps its product and site, as one with cover or a system does: a ticket names the line
-and its site together. Nothing else is stopped, and a move leaves both as logged: a joined site keeps its tickets.
+and its site together. A move leaves both as logged: a joined site keeps its tickets.
 `line.family` also counts tickets of joined sites.
 """
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.desk.models_tickets import Ticket
+from app.desk import life
+from app.desk.models_tickets import CLOSED, Ticket
 
-LINE_HAS_TICKET = "line has ticket"  # a fixed text the screens know
+LINE_HAS_TICKET = "line has ticket"  # fixed texts the screens know
+CLIENT_HAS_OPEN_TICKET = "client has open tickets"
 
 
 class TicketGuard:
@@ -25,8 +28,11 @@ class TicketGuard:
     def site_archive(self, db: Session, site_id: str, time_zone: str, lines: list) -> None:
         return None
 
-    def client_archive(self, db: Session, client_id: str, lines: list) -> None:
-        return None
+    def client_archive(self, db: Session, client_id: str, lines: list) -> str | None:
+        """A resolved ticket still counts until its 3 working days have passed. The caller holds the client's lock."""
+        unfinished = list(db.scalars(select(Ticket).where(Ticket.client_id == client_id, Ticket.status != CLOSED)))
+        now = life.status_now(db, unfinished)
+        return CLIENT_HAS_OPEN_TICKET if any(one.status != CLOSED for one in now.values()) else None
 
     def client_records(self, db: Session, client_id: str) -> dict[str, int]:
         return {"tickets": db.scalar(select(func.count()).select_from(Ticket).where(Ticket.client_id == client_id))}

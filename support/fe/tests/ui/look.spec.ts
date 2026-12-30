@@ -151,7 +151,7 @@ for (const theme of THEMES) {
       await arabic(main.getByText(ARABIC));
       await arabic(main.getByText("د. منى المثال"));
       expect(await font(main.locator("h2 > bdi"))).toBe("Sora 17px 700");
-      expect(await main.locator("section").count()).toBe(6);
+      expect(await main.locator("section").count()).toBe(7);
       for (const section of await main.locator("section").all()) await card(section);
       for (const title of await main.locator("h3, h4").all()) expect(await font(title)).toBe("Sora 16px 700");
       expect(await font(main.locator("li > span").nth(1))).toMatch(/^Inter 13.5px /);

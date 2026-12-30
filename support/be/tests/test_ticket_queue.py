@@ -125,6 +125,16 @@ def test_search_by_number_client_site_and_words(db, agent, client):  # noqa: F81
     assert set(nothing["counts"].values()) == {0} and nothing["total"] == 0
 
 
+def test_a_resolved_ticket_past_its_days_shows_closed(db, agent, client):  # noqa: F811
+    _desk(db, agent, client)
+    early = _ask(agent, tab="done", text="done early")["rows"][0]
+    _set(db, early, status_since=dt.datetime.now(dt.timezone.utc))  # just resolved; the other one long ago
+    done = _ask(agent, tab="done")
+    assert {row["title"]: row["status"] for row in done["rows"]} == {"done early": "resolved", "done late": "closed"}
+    assert done["counts"]["done"] == 2 and done["counts"]["open"] == 4
+    assert _titles(agent, tab="done", sort="status", descending=True) == ["done late", "done early"]
+
+
 def test_reading_needs_the_permission(db, app, hrflow, client):  # noqa: F811
     outsider = _signed_in(app, hrflow, OUTSIDER)
     assert outsider.post("/api/desk/tickets/search", json={}).status_code == 403

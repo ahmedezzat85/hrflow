@@ -1,6 +1,7 @@
 """What the contracts module offers. Other modules and app/main.py import only this (tools/check_boundaries.py)."""
 from app.contracts import billing_check_routes as _billing_check  # noqa: F401  (adds /internal/v1/billing, BIL-6)
 from app.contracts.answering_routes import router as answering_router
+from app.contracts.closing import end_of_working_day_after
 from app.contracts.billing_routes import router as billing_router
 from app.contracts.cover import CoverAnswer, UnknownLine, check_cover, check_cover_many, decide_cover, explain
 from app.contracts.cover_routes import router as cover_router
@@ -22,6 +23,6 @@ from app.contracts.starting import CannotStart, Started, start_cover
 __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", "UnknownLine", "answering_router",
            "billing_router",
            "check_cover", "check_cover_added_again", "check_cover_many", "cover_router", "dashboard_router", "decide_cover", "direct_router",
-           "document_router", "ending_soon",
+           "document_router", "end_of_working_day_after", "ending_soon",
            "explain", "free_year_router", "grace_router", "import_router", "move_router", "renewal_router", "router",
            "sla_router", "start_cover"]

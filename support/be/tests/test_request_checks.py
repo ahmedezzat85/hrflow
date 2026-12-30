@@ -252,9 +252,12 @@ SIGNED_IN_ANSWERS = {
     "/api/agreements/{agreement_id}/sla": 200,
     "/api/dashboard": 200,
     "/api/dashboard/contracts": 200,
+    "/api/desk/clients/{client_id}/tickets": 200,
+    "/api/desk/sites/{site_id}/tickets": 404,  # no such site here
     "/api/desk/products": 200,
     "/api/desk/ticket-form/{client_id}": 200,
     "/api/desk/tickets/{ticket_id}": 404,  # no such ticket here
+    "/api/desk/tickets/{ticket_id}/choices": 404, "/api/desk/tickets/{ticket_id}/same-client": 404,  # the same
     "/api/desk/products/{product_id}/releases": 404,  # no such product here
     "/api/desk/sites/{site_id}/systems": 404,  # no such site here
     "/api/desk/sites": 200, "/api/desk/systems/{system_id}/history": 404,  # no such system here
