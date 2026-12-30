@@ -61,6 +61,8 @@ _INVOICE_AUDIT_LABELS = {
     "invoice.updated": "Invoice edited",
     "invoice.reissued": "Reissued as a new draft",  # on the voided invoice (BIL-5)
     "invoice.reissue_of": "Made by reissue",  # on the new draft
+    "invoice.linked": "Linked to a contract",  # BIL-3d
+    "invoice.unlinked": "Unlinked from a contract",
 }
 
 # Audit actions the invoice timeline already derives from the stored columns (no second line for them)

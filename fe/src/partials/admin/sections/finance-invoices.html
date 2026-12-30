@@ -37,6 +37,22 @@
               </div>
             </div>
             </template>
+            <!-- Imported contracts that ask to be linked to an invoice (BIL-3d). Only with the platform link on. -->
+            <template id="financeLinksTemplate">
+            <div class="fv-waiting" id="financeWaitingLinks" style="display:none;">
+              <div class="fv-callout fv-callout--warn" role="status"><span class="fv-strong" id="financeLinksCount"></span> Nothing is linked until you confirm it.</div>
+              <div class="fv-table-card">
+                <div class="fv-table-scroll">
+                  <table class="fv-table responsive-card-table sticky-actions" id="financeLinksTable">
+                    <thead>
+                      <tr><th>Payer</th><th>Contract</th><th>Asked</th><th>Invoice number</th><th class="col-actions"><span class="fv-sr-only">Actions</span></th></tr>
+                    </thead>
+                    <tbody id="financeLinksTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            </template>
             <div class="fv-callout fv-callout--ok" id="financeContractBanner" role="status" style="display:none;"></div>
             <div class="fv-pills-row">
               <div class="fv-pills" id="financeInvoiceWorkQueueTabs" role="tablist" aria-label="Invoice status">

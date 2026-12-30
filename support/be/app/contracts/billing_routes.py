@@ -1,5 +1,5 @@
 """The browser API for billing requests (BIL-1b, BIL-2b). Seeing them needs `contracts.agreement.read`; asking for an
-invoice and sending again also need `contracts.billing.request`;
+invoice, sending again and asking to link also need `contracts.billing.request`;
 noting a reversed payment needs `contracts.cover.release` (BIL-3b).
 A change over someone else's answers 409, a broken rule 422."""
 import datetime as dt
@@ -33,7 +33,7 @@ class BillingRow(BaseModel):
     billed_to_id: str
     billed_to_name: str
     currency: str
-    total: Decimal  # before tax
+    total: Decimal | None  # before tax; None: a link whose amounts the import did not give
     request_id: str | None  # None: not asked for yet
     asked_on: dt.date | None
     ended_on: list[dt.date]  # not asked for yet: the days cover of its lines was ended early
@@ -45,11 +45,35 @@ class BillingRow(BaseModel):
     open_currency: str | None
     reversed: bool
     cover_started_on: dt.date | None
+    link_number: str | None  # an open request to link this invoice
+
+
+class LinkRefusal(BaseModel):
+    request_id: str
+    by: str | None
+    on: dt.date
+    reason: str | None
+
+
+class ToLink(BaseModel):
+    agreement_id: str
+    number: str
+    client_id: str
+    client_name: str
+    billed_to_id: str
+    billed_to_name: str
+    version: int
+    currency: str
+    invoice_number: str | None
+    line_ids: list[str]
+    total: Decimal | None  # before tax
+    refusal: LinkRefusal | None
 
 
 class BillingList(BaseModel):
     total: int  # `rows` holds only the first ones
     rows: list[BillingRow]
+    to_link: list[ToLink]  # imported invoices that Finance can be asked to link
 
 
 class AskableLine(BaseModel):
@@ -106,6 +130,20 @@ class AskInvoice(SeenVersion):
 class SendAgain(AskInvoice):
     billed_to_id: uuid.UUID
     note: str | None = Field(None, max_length=2000)
+
+
+class LinkOne(BaseModel):
+    id: uuid.UUID  # made by the browser
+    invoice_number: str = Field(min_length=1, max_length=billing.MAX_NUMBER)
+    line_ids: list[uuid.UUID] = Field(min_length=1, max_length=billing.MOST_ASKED)
+
+
+class AskLink(SeenVersion):
+    requests: list[LinkOne] = Field(min_length=1, max_length=50)
+
+
+class Linked(BaseModel):
+    asked: int
 
 
 def _due(db, agreement_id: str) -> BillingDue:
@@ -219,6 +257,31 @@ def ask_for_invoice(agreement_id: str, new: AskInvoice, request: Request, who: S
             db.rollback()
             return _changed(db, agreement_id)
         return _due(db, agreement_id)
+
+
+@router.post("/contracts/{agreement_id}/link", response_model=Linked, responses=ANSWERS,
+             dependencies=[Depends(READ)])
+def ask_to_link(agreement_id: str, new: AskLink, request: Request, who: SignedIn = Depends(ASK)):
+    """Asks Finance to link lines of the contract to invoices it has. The same ids again answer as the first time."""
+    links = [billing.Link(str(one.id), one.invoice_number.replace("\0", ""), [str(line) for line in one.line_ids])
+             for one in new.requests]
+    with request.app.state.sessions() as db:
+        try:
+            if "\0" in agreement_id:
+                raise deals.UnknownAgreement
+            billing.ask_link(db, agreement_id, new.version, links, who.name)
+            db.commit()
+        except (deals.UnknownAgreement, clients.UnknownClient):
+            raise HTTPException(status_code=404, detail="not found")
+        except deals.Refused as refused:
+            return JSONResponse(status_code=422, content=DealRefused(detail=refused.why).model_dump(mode="json"))
+        except clients.RecordChanged as changed:
+            db.rollback()
+            return changed_by_other(db, changed.model, changed.record_id)
+        except (StaleDataError, deals.SavedOtherwise):
+            db.rollback()
+            return _changed(db, agreement_id)
+        return {"asked": len(links)}
 
 
 def _refused(db, request_id: str) -> RefusedRequest:

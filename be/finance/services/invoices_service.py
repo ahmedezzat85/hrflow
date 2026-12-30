@@ -187,8 +187,17 @@ class InvoicesService:
         """The "From Contracts" mark (BIL-2a). With the platform link off Finance shows nothing of Contracts."""
         if Config.PLATFORM_LINK_ENABLED and responses:
             rows = (self.repo.db.query(BillingRequestDB)
-                    .filter(BillingRequestDB.invoice_id.in_([r.id for r in responses])).all())
-            refs = {row.invoice_id: contract_ref(row) for row in rows}
+                    .filter(BillingRequestDB.invoice_id.in_([r.id for r in responses]))
+                    .order_by(BillingRequestDB.id).all())
+            # Several contracts may share a linked invoice (BIL-3d): one that still holds it speaks for it, and the
+            # others are named beside it.
+            refs = {}
+            for row in sorted(rows, key=lambda row: row.state != "drafted"):
+                if row.invoice_id not in refs:
+                    refs[row.invoice_id] = contract_ref(row) | {"also": []}
+                elif row.state == "drafted" and row.agreement_number not in (
+                        refs[row.invoice_id]["agreement_number"], *refs[row.invoice_id]["also"]):
+                    refs[row.invoice_id]["also"].append(row.agreement_number)
             voiders = {r.voided_by for r in responses if r.id in refs and r.voided_by}
             names = dict(self.repo.db.query(UserDB.email, UserDB.name).filter(UserDB.email.in_(voiders)).all()) if voiders else {}
             for response in responses:

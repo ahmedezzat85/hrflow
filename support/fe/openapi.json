@@ -283,6 +283,31 @@
         "title": "AskInvoice",
         "type": "object"
       },
+      "AskLink": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOne"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Requests",
+            "type": "array"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "requests"
+        ],
+        "title": "AskLink",
+        "type": "object"
+      },
       "AskRelease": {
         "properties": {
           "reason": {
@@ -582,6 +607,17 @@
             "title": "Currency",
             "type": "string"
           },
+          "link_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Number"
+          },
           "money": {
             "$ref": "#/components/schemas/Money"
           },
@@ -672,7 +708,8 @@
           "open",
           "previous_numbers",
           "payments",
-          "alerts"
+          "alerts",
+          "link_number"
         ],
         "title": "Bill",
         "type": "object"
@@ -742,6 +779,13 @@
             "title": "Rows",
             "type": "array"
           },
+          "to_link": {
+            "items": {
+              "$ref": "#/components/schemas/ToLink"
+            },
+            "title": "To Link",
+            "type": "array"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -749,7 +793,8 @@
         },
         "required": [
           "total",
-          "rows"
+          "rows",
+          "to_link"
         ],
         "title": "BillingList",
         "type": "object"
@@ -833,6 +878,17 @@
             ],
             "title": "Invoice Number"
           },
+          "link_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Number"
+          },
           "number": {
             "title": "Number",
             "type": "string"
@@ -888,8 +944,15 @@
             "type": "boolean"
           },
           "total": {
-            "title": "Total",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           }
         },
         "required": [
@@ -911,7 +974,8 @@
           "open",
           "open_currency",
           "reversed",
-          "cover_started_on"
+          "cover_started_on",
+          "link_number"
         ],
         "title": "BillingRow",
         "type": "object"
@@ -2130,6 +2194,13 @@
             "title": "Client Name",
             "type": "string"
           },
+          "closed_alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertShown"
+            },
+            "title": "Closed Alerts",
+            "type": "array"
+          },
           "closed_by_name": {
             "anyOf": [
               {
@@ -2321,7 +2392,8 @@
           "lines",
           "history",
           "money",
-          "bills"
+          "bills",
+          "closed_alerts"
         ],
         "title": "ContractPage",
         "type": "object"
@@ -4713,6 +4785,94 @@
           "product_id"
         ],
         "title": "LineTyped",
+        "type": "object"
+      },
+      "LinkOne": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "line_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Line Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number",
+          "line_ids"
+        ],
+        "title": "LinkOne",
+        "type": "object"
+      },
+      "LinkRefusal": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "by",
+          "on",
+          "reason"
+        ],
+        "title": "LinkRefusal",
+        "type": "object"
+      },
+      "Linked": {
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asked"
+        ],
+        "title": "Linked",
         "type": "object"
       },
       "ListRow": {
@@ -9336,6 +9496,97 @@
         "title": "TimeZone",
         "type": "object"
       },
+      "ToLink": {
+        "properties": {
+          "agreement_id": {
+            "title": "Agreement Id",
+            "type": "string"
+          },
+          "billed_to_id": {
+            "title": "Billed To Id",
+            "type": "string"
+          },
+          "billed_to_name": {
+            "title": "Billed To Name",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "line_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Line Ids",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkRefusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agreement_id",
+          "number",
+          "client_id",
+          "client_name",
+          "billed_to_id",
+          "billed_to_name",
+          "version",
+          "currency",
+          "invoice_number",
+          "line_ids",
+          "total",
+          "refusal"
+        ],
+        "title": "ToLink",
+        "type": "object"
+      },
       "Unpaid": {
         "properties": {
           "amount": {
@@ -11223,6 +11474,66 @@
           }
         },
         "summary": "Ask For Invoice"
+      }
+    },
+    "/api/billing/contracts/{agreement_id}/link": {
+      "post": {
+        "description": "Asks Finance to link lines of the contract to invoices it has. The same ids again answer as the first time.",
+        "operationId": "ask_to_link_api_billing_contracts__agreement_id__link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agreement_id",
+            "required": true,
+            "schema": {
+              "title": "Agreement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Linked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealRefused"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Ask To Link"
       }
     },
     "/api/billing/payers/{client_id}/unpaid": {

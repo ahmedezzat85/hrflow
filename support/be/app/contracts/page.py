@@ -71,6 +71,7 @@ class Page:
     history: list[Past]  # newest first
     money: payments.Money | None  # None: nothing is known of an invoice (BIL-3b)
     bills: list[payments.Bill]  # the open requests, the oldest first
+    closed_alerts: list[payments.Alert]  # reversed payments of an invoice that was unlinked since (BIL-3d)
 
 
 def _kind(event: Event) -> str:
@@ -152,7 +153,7 @@ def contract_page(db: Session, agreement_id: str) -> Page:
     people = names_of(db, [agreement.owner_id, agreement.closed_by])
     money, bills = payments.of_contract(db, agreement.id)
     return Page(
-        money=money, bills=bills,
+        money=money, bills=bills, closed_alerts=payments.alerts_of_closed(db, agreement.id),
         id=agreement.id, number=agreement.number, version=agreement.version,
         status=listing.shown_status(agreement, stands),
         client_id=agreement.client_id, client_name=names[agreement.client_id],

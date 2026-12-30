@@ -79,7 +79,7 @@ def test_the_draft_names_its_contract(make, api, admin_cookies):  # noqa: F811
     assert listed["contract"] == {
         "request_id": row.id, "agreement_number": payload["agreement_number"], "client_name": payload["client_name"],
         "asked_by": payload["asked_by"]["name"], "asked_at": payload["asked_at"], "state": "drafted", "cancelled": None,
-        "reissuable": True, "voided_by_name": "",
+        "reissuable": True, "linked": False, "also": [], "voided_by_name": "",
     }
     in_list = [i for i in api.get(INVOICES, cookies=admin_cookies, params={"limit": 100}).json() if i["id"] == invoice.id]
     assert in_list[0]["contract"]["agreement_number"] == payload["agreement_number"]

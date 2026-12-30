@@ -17,7 +17,7 @@ const row = (n: number, more: object = {}) => ({
   currency: "EGP", total: "54000.00", request_id: null as string | null, asked_on: null as string | null,
   ended_on: [] as string[], refused: false, invoice: "none", invoice_number: null as string | null, payment: "unpaid",
   open: null as string | null, open_currency: null as string | null, reversed: false,
-  cover_started_on: null as string | null, ...more,
+  cover_started_on: null as string | null, link_number: null, ...more,
 });
 const ROWS = [row(1, { billed_to_id: "client-9", billed_to_name: "Example Medical Supplies" }),
   row(2, { request_id: "request-2", asked_on: "2026-01-05", currency: "USD", total: "900.50" })];
@@ -35,7 +35,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 async function api(page: Page, role: RoleName = "officer") {
   const state = { due: DUE as object, rows: ROWS, reply: { status: 200, body: {} as unknown }, sent: [] as object[] };
   await page.route("**/api/session", (r) => json(r, sessionFor(role)));
-  await page.route("**/api/billing", (r) => json(r, { total: state.rows.length, rows: state.rows }));
+  await page.route("**/api/billing", (r) => json(r, { total: state.rows.length, rows: state.rows, to_link: [] }));
   await page.route("**/api/billing/contracts/*", (r) => {
     if (r.request().method() === "GET") return json(r, state.due);
     state.sent.push(r.request().postDataJSON());

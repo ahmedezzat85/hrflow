@@ -1,4 +1,5 @@
-"""Asking Finance for an invoice (BIL-1b, BIL-2b). **What can be asked for is decided here.**
+"""Asking Finance for an invoice (BIL-1b, BIL-2b) or to link one it has (BIL-3d). **What can be asked for is decided
+here.**
 
 - An agreed or active contract. A line is asked for once: not while it is in an open request. The first request is
   the contract's; a later one holds added lines.
@@ -12,6 +13,11 @@
   invoiced yet: one with an invoice in HRFlow is linked instead (BIL-3d), one settled outside is never offered. That
   holds too when a later import of the same row says so, although the import changes nothing else.
 - A line whose cover was ended early keeps its amount and period (CON-5b keeps the total): it is offered, and says so.
+- **Linking (BIL-3d).** An imported line whose invoice is in HRFlow is not invoiced again: Finance is asked to link
+  it, and the accountant confirms. One request names one invoice number; lines of a contract with the same number go
+  together. The number is sent as typed, so a wrong one from the spreadsheet is corrected here: after a refusal the
+  line is offered again with what was last sent. Lines of a refused request can be linked too, when they turn out to be
+  invoiced already. Linking states no amount where the import had none.
 - One request holds at most `MOST_ASKED` lines, as the message allows. The rest go in a later one.
 - The request, its lines and the message to HRFlow are saved in one transaction, so it works while HRFlow is down.
 
@@ -19,7 +25,7 @@ The caller commits; a refusal leaves nothing behind.
 """
 import datetime as dt
 from collections.abc import Collection
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 
 from sqlalchemy import exists, func, or_, select
@@ -39,6 +45,8 @@ BILLABLE = ("agreed", "active")
 MOST_SHOWN = 200  # of each of the two groups of the page
 MOST_ASKED = 500  # `lines.maxItems` of billing.requested.v1
 NOTHING = "nothing to invoice"  # fixed text the screens know
+LINK = "existing_invoice"  # the kind of a request to link
+MAX_NUMBER = 50  # `existing_invoice_number` of billing.requested.v1
 SENT_ALREADY = "already sent again"
 
 
@@ -116,7 +124,7 @@ class Row:
     billed_to_id: str
     billed_to_name: str
     currency: str
-    total: Decimal
+    total: Decimal | None  # None: a link to an invoice, whose amounts the import did not give
     request_id: str | None  # None: not asked for yet
     asked_on: dt.date | None
     ended_on: list[dt.date]  # not asked for yet: the days cover of its lines was ended early
@@ -129,12 +137,32 @@ class Row:
     open_currency: str | None = None
     reversed: bool = False
     cover_started_on: dt.date | None = None  # by this request's payment
+    link_number: str | None = None  # an open request to link this invoice
+
+
+@dataclass(frozen=True)
+class ToLink:
+    """Lines of one contract that wait for Finance to be asked to link them to one invoice."""
+
+    agreement_id: str
+    number: str  # of the contract
+    client_id: str
+    client_name: str
+    billed_to_id: str
+    billed_to_name: str
+    version: int  # of the contract: sent back with the request
+    currency: str
+    invoice_number: str | None  # what the import said, or what was last sent
+    line_ids: list[str]
+    total: Decimal | None  # before tax; None: the import gave no price
+    refusal: Refusal | None  # Finance refused to link these
 
 
 @dataclass(frozen=True)
 class Listed:
     total: int  # `rows` holds only the first ones
     rows: list[Row]
+    to_link: list[ToLink] = field(default_factory=list)
 
 
 def _askable(*where):
@@ -147,6 +175,52 @@ def _askable(*where):
     return (select(AgreementLine, Agreement).join(Agreement, Agreement.id == AgreementLine.agreement_id)
             .where(Agreement.status.in_(BILLABLE), Agreement.billed_to_id.is_not(None), AgreementLine.state == "live",
                    AgreementLine.amount > 0, ~asked, ~settled, *where))
+
+
+def _linkable(*where):
+    """Lines that can be asked to be linked to an invoice, with their contracts: an imported line whose invoice is in
+    HRFlow, and one whose link Finance refused."""
+    asked = exists().where(BillingRequestLine.agreement_line_id == AgreementLine.id,
+                           BillingRequest.id == BillingRequestLine.request_id, BillingRequest.state == "open")
+    outside = exists().where(ImportRow.agreement_line_id == AgreementLine.id, ImportRow.settlement == "outside")
+    imported = exists().where(ImportRow.agreement_line_id == AgreementLine.id, or_(
+        ImportRow.settlement == "hrflow_unmatched",
+        ImportRow.result.in_(("created", "waiting", "changed")) & (ImportRow.situation == "hrflow_invoice")))
+    refused_link = exists().where(BillingRequestLine.agreement_line_id == AgreementLine.id,
+                                  BillingRequest.id == BillingRequestLine.request_id,
+                                  BillingRequest.state == "refused", BillingRequest.kind == LINK)
+    return (select(AgreementLine, Agreement).join(Agreement, Agreement.id == AgreementLine.agreement_id)
+            .where(Agreement.status.in_(BILLABLE), Agreement.billed_to_id.is_not(None), AgreementLine.state == "live",
+                   ~asked, or_(refused_link, imported & ~outside), *where)
+            .order_by(Agreement.number.desc(), AgreementLine.id))
+
+
+def _to_link(db: Session) -> list[ToLink]:
+    found = db.execute(_linkable()).all()
+    if not found:
+        return []
+    line_ids = [line.id for line, _ in found]
+    imported = dict(db.execute(select(ImportRow.agreement_line_id, ImportRow.external_ref).where(
+        ImportRow.agreement_line_id.in_(line_ids), ImportRow.settlement == "hrflow_unmatched")).all())
+    refused: dict[str, BillingRequest] = {}  # the latest refused link of each line
+    for line_id, request in db.execute(
+            select(BillingRequestLine.agreement_line_id, BillingRequest)
+            .join(BillingRequest, BillingRequest.id == BillingRequestLine.request_id)
+            .where(BillingRequestLine.agreement_line_id.in_(line_ids), BillingRequest.state == "refused",
+                   BillingRequest.kind == LINK).order_by(BillingRequest.asked_at, BillingRequest.id)):
+        refused[line_id] = request
+    groups: dict[tuple, tuple[Agreement, BillingRequest | None, list[AgreementLine]]] = {}
+    for line, agreement in found:
+        before = refused.get(line.id)
+        number = before.existing_invoice_number if before else imported.get(line.id)
+        key = (agreement.id, number, before and before.id)
+        groups.setdefault(key, (agreement, before, []))[2].append(line)
+    shown = list(groups.items())[:MOST_SHOWN]
+    names = clients.client_names(db, [who for _, (a, _, _) in shown for who in (a.client_id, a.billed_to_id)])
+    return [ToLink(a.id, a.number, a.client_id, names[a.client_id], a.billed_to_id, names[a.billed_to_id], a.version,
+                   a.currency, number, [line.id for line in lines[:MOST_ASKED]],
+                   _known_total([line.amount for line in lines[:MOST_ASKED]]), before and _refusal(before))
+            for (_, number, _), (a, before, lines) in shown]
 
 
 def askable_contracts(db: Session, agreement_ids: Collection[str]) -> set[str]:
@@ -230,6 +304,11 @@ def _lines(db: Session, agreement: Agreement, found: list[AgreementLine] | None 
 
 def _total(amounts: Collection[Decimal]) -> Decimal:
     return sum(amounts, Decimal("0.00"))
+
+
+def _known_total(amounts: Collection[Decimal | None]) -> Decimal | None:
+    """None when a price is missing: a part of the sum would mislead."""
+    return None if not amounts or None in amounts else _total(amounts)
 
 
 def due(db: Session, agreement_id: str) -> Due:
@@ -336,7 +415,8 @@ def ask(db: Session, request_id: str, agreement_id: str, version: int, asked_by_
     if not lines:
         raise deals.Refused(NOTHING)
     earlier = db.scalar(select(BillingRequest.id).where(
-        BillingRequest.agreement_id == agreement_id, BillingRequest.state != "withdrawn").limit(1))
+        BillingRequest.agreement_id == agreement_id, BillingRequest.state != "withdrawn",
+        BillingRequest.kind != LINK).limit(1))  # a link to an old invoice is not the contract's first request
     request = BillingRequest(
         id=request_id, agreement_id=agreement.id,
         kind="added_lines" if earlier or all(line.added_later for line in lines) else "contract",
@@ -385,6 +465,62 @@ def send_again(db: Session, request_id: str, replaced_id: str, version: int, bil
     return request
 
 
+@dataclass(frozen=True)
+class Link:
+    """One request to link, as the officer sends it."""
+
+    request_id: str  # made by the browser, so a second press finds the first one
+    invoice_number: str
+    line_ids: list[str]
+
+
+def ask_link(db: Session, agreement_id: str, version: int, links: list[Link], asked_by_name: str) -> None:
+    """Asks Finance to link lines of one contract to invoices it has, one request for each."""
+    found = db.execute(select(Agreement.client_id, Agreement.billed_to_id)
+                       .where(Agreement.id == agreement_id)).first()
+    if found is None:
+        raise deals.UnknownAgreement
+    deals.lock_clients(db, *found)
+    person_id = context.current_actor().person_id
+    saved = [db.get(BillingRequest, one.request_id) for one in links]
+    if any(saved):  # before the version: the first press moved the contract on
+        if not all(one is not None and (one.agreement_id, one.asked_by, one.existing_invoice_number)
+                   == (agreement_id, person_id, link.invoice_number.strip()) for one, link in zip(saved, links)):
+            raise deals.SavedOtherwise
+        return
+    agreement = changes.touch_agreement(db, agreement_id, version)
+    if agreement.status not in BILLABLE:
+        raise deals.Refused("wrong status")
+    # Lines that wait to be linked, and lines of a refused request that turn out to be invoiced already
+    may = {line.id: line for line, _ in db.execute(_linkable(Agreement.id == agreement_id))}
+    again = _parted(db, agreement)[1]
+    may |= {line.id: line for _, lines in again for line in lines}
+    waiting_again = [request.id for request, _ in again]
+    taken: set[str] = set()
+    replaced: set[str] = set()
+    for link in links:
+        number = link.invoice_number.strip()
+        ids = set(link.line_ids)
+        if not number or len(number) > MAX_NUMBER:
+            raise deals.Refused("invoice number is needed")
+        if not ids or len(ids) > MOST_ASKED or ids & taken or not ids <= may.keys():
+            raise deals.Refused(NOTHING)
+        taken |= ids
+        held = db.scalars(
+            select(BillingRequest.id).join(BillingRequestLine, BillingRequestLine.request_id == BillingRequest.id)
+            .where(BillingRequestLine.agreement_line_id.in_(ids), BillingRequest.state == "refused")
+            .order_by(BillingRequest.asked_at.desc(), BillingRequest.id)).all()
+        later = set(db.scalars(select(BillingRequest.replaces_id).where(BillingRequest.replaces_id.in_(held))))
+        replaces = next((one for one in held if one not in later | replaced
+                         and (one in waiting_again or db.get(BillingRequest, one).kind == LINK)), None)
+        replaced.add(replaces)
+        request = BillingRequest(
+            id=link.request_id, agreement_id=agreement.id, kind=LINK, billed_to_id=agreement.billed_to_id,
+            currency=agreement.currency, existing_invoice_number=number, replaces_id=replaces, asked_by=person_id,
+            asked_at=dt.datetime.now(dt.timezone.utc))
+        _save(db, request, agreement, _lines(db, agreement, [may[one] for one in ids]), asked_by_name)
+
+
 def tell_cancelled(db: Session, agreement: Agreement, reason: str, by_name: str = "") -> None:
     """The whole contract was ended or cancelled: Finance is told of each request that is still out, once. The request
     stays open until Finance answers. The caller holds the contract's lock and commits."""
@@ -421,10 +557,13 @@ def _save(db: Session, request: BillingRequest, agreement: Agreement, lines: lis
         description=description, period_start=line.start_date, period_end=line.end_date, amount=line.amount)
         for line, description in rows)
     db.flush()
-    events.record(db, "billing_asked", client_id=agreement.client_id, agreement_id=agreement.id, detail={
+    linking = request.kind == LINK
+    events.record(db, "billing_link_asked" if linking else "billing_asked", client_id=agreement.client_id,
+                  agreement_id=agreement.id, detail={
         "number": agreement.number, "request_id": request.id, "kind": request.kind, "currency": request.currency,
-        "total": _total([line.amount for line in lines]), "billed_to_id": request.billed_to_id,
+        "total": _known_total([line.amount for line in lines]), "billed_to_id": request.billed_to_id,
         "billed_to_name": names[request.billed_to_id], "client_name": client_name,
+        **({"invoice_number": request.existing_invoice_number} if linking else {}),
         **({"replaces": request.replaces_id, "note": request.note,
             "other_payer": request.billed_to_id != agreement.billed_to_id} if request.replaces_id else {}),
         "lines": [{"line_id": line.line_id, "site_name": line.site_name, "product_name": line.product_name,
@@ -448,9 +587,10 @@ def listed(db: Session, only: Collection[str] | None = None) -> Listed:
     sent = db.execute(
         select(BillingRequest, Agreement).join(Agreement, Agreement.id == BillingRequest.agreement_id)
         .where(is_open).order_by(BillingRequest.asked_at.desc(), BillingRequest.id).limit(MOST_SHOWN)).all()
+    to_link = _to_link(db) if only is None else []
     total = len(again) + len(fresh) + db.scalar(select(func.count()).select_from(BillingRequest).where(is_open))
     ended = _ended(db, [line.id for _, lines in to_ask for line in lines])
-    asked: dict[str, list[Decimal]] = {}
+    asked: dict[str, list[Decimal | None]] = {}
     for request_id, amount in db.execute(select(BillingRequestLine.request_id, BillingRequestLine.amount).where(
             BillingRequestLine.request_id.in_([request.id for request, _ in sent]))):
         asked.setdefault(request_id, []).append(amount)
@@ -459,10 +599,12 @@ def listed(db: Session, only: Collection[str] | None = None) -> Listed:
     found += [(agreement, None, agreement.billed_to_id, agreement.currency, [line.amount for line in lines],
                sorted({ended[line.id] for line in lines if line.id in ended}), False) for agreement, lines in to_ask]
     found += [(agreement, request, request.billed_to_id, request.currency,
-               [a for a in asked.get(request.id, ()) if a is not None], [], False) for request, agreement in sent]
+               asked.get(request.id, []), [], False) for request, agreement in sent]
     names = clients.client_names(db, [who for agreement, _, payer, *_ in found for who in (agreement.client_id, payer)])
     return Listed(total, [Row(
         agreement.id, agreement.number, agreement.client_id, names[agreement.client_id], payer, names[payer], currency,
-        _total(amounts), request and request.id,
-        None if request is None or was_refused else request.asked_at.astimezone(CAIRO).date(), days, was_refused)
-        for agreement, request, payer, currency, amounts, days, was_refused in found])
+        _known_total(amounts) if request and request.kind == LINK else _total([a for a in amounts if a is not None]),
+        request and request.id,
+        None if request is None or was_refused else request.asked_at.astimezone(CAIRO).date(), days, was_refused,
+        link_number=None if request is None or was_refused else request.existing_invoice_number)
+        for agreement, request, payer, currency, amounts, days, was_refused in found], to_link)
