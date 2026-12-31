@@ -538,6 +538,7 @@
     "saveAgain": "Save again"
   },
   "cover": {
+    "paidJob": "Paid job",
     "today": "Cover today",
     "on": "Cover on {date}",
     "onShort": "cover on {date}",
@@ -714,7 +715,7 @@
       "active": "Active",
       "ended": "Ended",
       "lost": "Lost",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled", "paid_jobs": "Paid jobs"
     },
     "statusLabel": "Status",
     "search": "Search by contract number or client",
@@ -2465,6 +2466,7 @@
       "open": "All open",
       "done": "Done"
     },
+    "paid": {"not_priced": "Not priced", "price_sent": "Price sent", "unpaid": "Unpaid", "paid": "Paid"},
     "columns": {
     "due": "Due",
       "number": "ID",
@@ -2473,7 +2475,7 @@
       "priority": "Priority",
       "owner": "Owner",
       "cover": "Covered?",
-      "start": "Start?"
+      "paid": "Paid?", "start": "Start?"
     },
     "waiting": {
       "client_reply": "Waiting: client",
@@ -2538,6 +2540,25 @@
     }
   },
   "price": {
+    "paid": {
+      "q": "Paid?",
+      "notPriced": "Not priced",
+      "nothingAsked": "Nothing asked yet.",
+      "untilAccepted": "Nothing to pay until accepted.",
+      "unpaid": "Unpaid"
+    },
+    "hoursCard": {
+      "title": "Paid hours",
+      "text": "The price of one hour of work that no contract covers, before tax.",
+      "currency": "Currency",
+      "rate": "Price of one hour",
+      "setBy": "Set by",
+      "notSet": "Not set",
+      "change": "Change",
+      "save": "Save",
+      "failed": "Not saved. Read the page again and retry.",
+      "note": "It fills in when a ticket is priced and can be changed there. Prices already sent do not change."
+    },
     "title": "Price",
     "set": "Set price",
     "askHours": "Ask for more hours",
@@ -2620,7 +2641,7 @@
       "paid": "Paid.",
       "paidText": "You can start."
     },
-    "startPaid": "Paid.",
+    "whyPaid": "No contract covers this work. The client has paid for it.", "startPaid": "Paid.",
     "startNotAccepted": "Price not accepted.",
     "startUnpaid": "Waiting for payment.",
     "used": "Used {used} of {bought} h paid.",

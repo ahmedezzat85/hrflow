@@ -3096,6 +3096,11 @@ export interface components {
             never_released_on: string | null;
             /** Number */
             number: string;
+            /**
+             * Paid Job
+             * @default false
+             */
+            paid_job: boolean;
             /** Sites */
             sites: string[];
             /** Start Date */
@@ -4100,7 +4105,7 @@ export interface components {
         /** ListWanted */
         ListWanted: {
             /** Tab */
-            tab?: ("proposed" | "agreed" | "active" | "ended" | "lost" | "cancelled") | null;
+            tab?: ("proposed" | "agreed" | "active" | "ended" | "lost" | "cancelled" | "paid_jobs") | null;
             /**
              * Text
              * @default

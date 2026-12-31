@@ -70,7 +70,7 @@ test("tabs and search from the keyboard; the typed name stays out of the address
   await page.goto("/contracts/contracts");
   const tabs = page.getByTestId("contract-tabs");
   await expect(tabs.getByRole("button")).toHaveText(
-    ["All 7", "Proposed 1", "Agreed 1", "Active 2", "Ended 1", "Lost 1", "Cancelled 1"]);
+    ["All 7", "Proposed 1", "Agreed 1", "Active 2", "Ended 1", "Lost 1", "Cancelled 1", "Paid jobs 0"]);
   await tabs.getByRole("button", { name: "Active" }).focus();
   await page.keyboard.press("Enter");
   await expect(lines(page)).toHaveCount(2);

@@ -203,7 +203,10 @@ defineExpose({ open });
             v-model="payer"
             :options="(choices?.payers ?? []).map((p) => ({ value: p.id, label: p.name }))"
           />
-          <p class="text-xs text-ink-muted">
+          <p
+            v-if="choices?.payers.some((p) => p.distributor)"
+            class="text-xs text-ink-muted"
+          >
             {{ t("price.payerHint") }}
           </p>
         </div>

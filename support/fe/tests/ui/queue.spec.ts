@@ -23,7 +23,7 @@ const ROWS = [
   row(39, "الصور بطيئة في محطات القراءة", { status: "waiting", wait_reason: "client_reply", cover: "to_confirm",
     product_name: null, due: due("paused") }),
   row(43, "Reports print without the header, and the line under this long title is cut on a narrower screen", {
-    status: "waiting", wait_reason: "price_or_payment", cover: "not_covered", may_start: false,
+    status: "waiting", wait_reason: "price_or_payment", cover: "not_covered", may_start: false, paid: "unpaid",
     due: due("not_started") }),
 ];
 const COUNTS = { mine: 3, unassigned: 1, waiting: 2, open: 4, overdue: 1, done: 38 };
@@ -56,8 +56,9 @@ test("the tabs, the columns and the rows", async ({ page }) => {
   await expect(pill(page, "open")).toHaveAttribute("aria-pressed", "true");
   await expect(pill(page, "done")).toHaveText("Done 38");
   await expect(queue(page).getByRole("columnheader")).toHaveText(
-    ["ID", "Ticket", "Status", "Priority", "Owner", "Covered?", "Start?", "Due↑"]);
+    ["ID", "Ticket", "Status", "Priority", "Owner", "Covered?", "Start?", "Paid?", "Due↑"]);
   await expect(pill(page, "overdue")).toHaveText("Overdue 1");
+  await expect(queue(page).getByRole("row").filter({ hasText: "Unpaid" })).toHaveCount(1);
   const first = queue(page).getByRole("row").nth(1);
   await expect(first).toContainText("2026-0041");
   await expect(first).toContainText("River Example Clinic · Main site · RadView Example");

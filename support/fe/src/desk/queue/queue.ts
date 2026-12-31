@@ -45,6 +45,12 @@ export const coverPill = (row: QueueRow): Pill => ({
 export const startPill = (row: QueueRow): Pill =>
   row.may_start ? { text: t("ticket.yes"), tone: GREEN } : { text: t("ticket.notYet"), tone: AMBER };
 
+/** "Paid?" (PAY-1), of work no contract covers. No amounts in the list. */
+export const paidPill = (paid: NonNullable<QueueRow["paid"]>): Pill => ({
+  text: t(`queue.paid.${paid}`),
+  tone: { not_priced: AMBER, price_sent: AMBER, unpaid: AMBER, paid: GREEN }[paid],
+});
+
 const SOON = 120; // minutes: a deadline this close is shown as the time left, a later one as when it is
 
 /** The "Due" column: the deadline that comes first, or why there is none, and the clock it belongs to. */

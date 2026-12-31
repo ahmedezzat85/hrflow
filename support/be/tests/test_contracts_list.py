@@ -81,7 +81,8 @@ def test_each_status_has_its_tab_and_cover_words(db, officer, client, products):
     cloud_only = _new_client(db, "Cloud Only Sample")  # no contract: in no tab, and no number to find
 
     found = _search(officer)
-    assert found["counts"] == {"proposed": 2, "agreed": 1, "active": 2, "ended": 1, "lost": 1, "cancelled": 1}
+    assert found["counts"] == {"proposed": 2, "agreed": 1, "active": 2, "ended": 1, "lost": 1, "cancelled": 1,
+                              "paid_jobs": 0}
     assert found["total"] == 8
     assert cloud_only.id not in {row["client_id"] for row in found["rows"]}
     assert _search(officer, text="Cloud Only")["rows"] == []

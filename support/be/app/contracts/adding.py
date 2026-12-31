@@ -21,7 +21,7 @@ from platform_kit import context
 from app.clients import api as clients
 from app.contracts import changes, deals, prices
 from app.contracts.cover import DayChanged, today_in
-from app.contracts.models import Agreement, AgreementLine, Entitlement, Event
+from app.contracts.models import Agreement, AgreementLine, Entitlement, Event, PAID_JOB
 
 
 @dataclass(frozen=True)
@@ -114,6 +114,8 @@ def add_lines(db: Session, agreement_id: str, version: int, added: Sequence[NewL
                           .execution_options(populate_existing=True))
     if len({new.id for new in added}) != len(added):
         raise deals.Refused("line twice")
+    if db.scalar(select(Agreement.kind).where(Agreement.id == agreement_id)) == PAID_JOB:
+        raise deals.Refused("a paid job takes no more products")
     typed = _typed(added, new_site)
     if _saved_before(db, agreement_id, typed):
         return

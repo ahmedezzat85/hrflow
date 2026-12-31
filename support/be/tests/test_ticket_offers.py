@@ -7,10 +7,12 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import ProgrammingError
 
+from app.contracts import adding, deals
 from app.contracts.models import Agreement, BillingRequest, Entitlement
 from app.desk.models_offers import TicketOffer
 from app.desk.models_tickets import Notice, Ticket, TicketEvent
 from app.registry import load_message_handlers
+from app.service.models import Outbox
 from tests.test_billing_state import _paid, _payment, _state, deliver  # noqa: F401
 from tests.test_clients_products import client, products, seller  # noqa: F401
 from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
@@ -251,3 +253,35 @@ def test_the_app_login_cannot_delete(app_engine):
     for table in ("desk.ticket_offer", "contracts.hourly_rate"):
         with app_engine.connect() as c, pytest.raises(ProgrammingError, match="permission denied"):
             c.execute(text(f"DELETE FROM {table}"))
+
+
+def test_the_request_waits_while_hrflow_is_down(db, charger, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)  # no HRFlow answers here
+    waiting = db.scalars(select(Outbox).where(Outbox.record_id == offer_id)).all()
+    assert [m.state for m in waiting] == ["pending"]
+    assert [r.id for r in _requests(db)] == [offer_id] and _row(db, ticket).authorised_at is None
+
+
+def test_the_distributor_is_asked_to_pay_first(db, charger, client, products, seller):  # noqa: F811
+    product = products()
+    _has(db, client, product, bought="distributor", distributor_id=seller.id)
+    ticket = _ticket(db, charger, client, product)
+    payers = _ok(charger.get(_url(ticket)))["choices"]["payers"]
+    assert [(p["id"], p["distributor"]) for p in payers] == [(seller.id, True), (client.id, False)]
+
+
+def test_a_paid_job_is_listed_apart_and_takes_no_more_products(db, app, hrflow, charger, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    db.rollback()
+    agreement_id = db.get(TicketOffer, offer_id).agreement_id
+    reader = _signed_in(app, hrflow, dict(HEAD, public_id="5f0c1d2e-0000-4000-8000-00000000d107", permissions=[
+        "contracts.client.read", "contracts.agreement.read", "contracts.agreement.write"]))
+    listed = _ok(reader.post("/api/agreements/search", json={"tab": "paid_jobs"}))
+    assert [r["id"] for r in listed["rows"]] == [agreement_id] and listed["counts"]["paid_jobs"] == 1
+    assert listed["counts"]["agreed"] == 0
+    cover = _ok(reader.get(f"/api/contracts/clients/{client.id}/cover"))
+    assert [(c["id"], c["paid_job"]) for c in cover["contracts"]] == [(agreement_id, True)]
+    with pytest.raises(deals.Refused, match="a paid job takes no more products"):
+        adding.add_lines(db, agreement_id, 1, [])

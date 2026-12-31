@@ -6,7 +6,7 @@ import type { Shown } from "@/clients/cover";
 import { t } from "@/i18n";
 
 import CoverMark from "./CoverMark.vue";
-import { standing, type Offers } from "./offers";
+import { money, standing, type Offers } from "./offers";
 import { mayStart, shown, TONES, why, type TicketPage } from "./ticket";
 
 const props = defineProps<{ ticket: TicketPage; offers?: Offers | null }>();
@@ -25,11 +25,29 @@ const start = computed<Shown>(() => {
   return { label: t("ticket.yes"), detail: t(may === "critical" ? "ticket.noteCritical" : "ticket.noteNow"),
     tone: "success", icon: "check" };
 });
+/** "Paid?", only of work that needs a price. */
+const paid = computed<Shown | null>(() => {
+  if (!props.offers || mayStart(props.ticket.cover, props.ticket.priority) !== "price") return null;
+  const price = standing(props.offers);
+  if (price === null) {
+    return { label: t("price.paid.notPriced"), detail: t("price.paid.nothingAsked"), tone: "warning", icon: "clock" };
+  }
+  if (price.state === "sent") {
+    return { label: t("ticket.notYet"), detail: t("price.paid.untilAccepted"), tone: "warning", icon: "clock" };
+  }
+  if (price.started || price.money === "paid") {
+    return { label: t("price.money.paid"), detail: price.amount && price.currency
+      ? money(price.amount, price.currency) : "", tone: "success", icon: "check" };
+  }
+  const amount = price.amount && price.currency ? `${money(price.amount, price.currency)} · ` : "";
+  return { label: t("price.paid.unpaid"), detail: amount + t(`price.money.${price.money ?? "not_asked"}`),
+    tone: "warning", icon: "clock" };
+});
 </script>
 
 <template>
   <section
-    class="card grid overflow-hidden md:grid-cols-[1fr_1fr_2fr]"
+    :class="['card grid overflow-hidden', paid ? 'md:grid-cols-[1fr_1fr_1fr_2fr]' : 'md:grid-cols-[1fr_1fr_2fr]']"
     data-testid="cover-band"
   >
     <div :class="['p-4', TONES[cover.tone]]">
@@ -55,12 +73,25 @@ const start = computed<Shown>(() => {
         detail
       />
     </div>
+    <div
+      v-if="paid"
+      :class="['p-4', TONES[paid.tone]]"
+      data-testid="paid"
+    >
+      <h3 class="mb-1 text-sm">
+        {{ t("price.paid.q") }}
+      </h3>
+      <CoverMark
+        :cover="paid"
+        detail
+      />
+    </div>
     <div class="p-4">
       <h3 class="mb-1 text-sm">
         {{ t("ticket.whyQ") }}
       </h3>
       <p class="text-md">
-        {{ why(ticket.cover, ticket.priority) }}
+        {{ paid?.tone === "success" ? t("price.whyPaid") : why(ticket.cover, ticket.priority) }}
       </p>
     </div>
   </section>

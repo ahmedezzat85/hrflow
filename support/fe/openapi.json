@@ -2652,6 +2652,11 @@
             "title": "Number",
             "type": "string"
           },
+          "paid_job": {
+            "default": false,
+            "title": "Paid Job",
+            "type": "boolean"
+          },
           "sites": {
             "items": {
               "type": "string"
@@ -5615,7 +5620,8 @@
                   "active",
                   "ended",
                   "lost",
-                  "cancelled"
+                  "cancelled",
+                  "paid_jobs"
                 ],
                 "type": "string"
               },

@@ -79,7 +79,7 @@ def test_a_row_holds_what_the_list_shows(db, agent, client, products):  # noqa: 
         "id": page["id"], "number": page["number"], "title": "Images are slow", "client_name": client.name,
         "site_name": "Main site", "product_name": "RadView Example", "status": "new", "wait_reason": None,
         "priority": "normal", "owned": False, "owner_name": None, "cover": "not_covered", "may_start": False,
-        "since": row["since"], "due": row["due"]}
+        "paid": "not_priced", "since": row["since"], "due": row["due"]}
     _set(db, page, priority="critical")  # a critical one starts whatever its cover
     assert _ask(agent)["rows"][0]["may_start"] is True
     _open(agent, client, title="No product")
