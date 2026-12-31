@@ -38,6 +38,8 @@ class Calendar:
         self.zone = ZoneInfo(time_zone)
         self.holidays = list(holidays)
         self._spans: dict[dt.date, tuple | None] = {}
+        self._totals: dict[dt.date, dt.timedelta] = {}  # support time before each day, from the first one asked
+        self._lowest = self._highest = dt.date.min
 
     @classmethod
     def read(cls, db: Session, first: dt.datetime) -> "Calendar":
@@ -68,17 +70,31 @@ class Calendar:
                 yield max(span[0], since), span[1]
             day += dt.timedelta(days=1)
 
+    def _length(self, day: dt.date) -> dt.timedelta:
+        span = self._span(day)
+        return span[1] - span[0] if span else ZERO
+
+    def _upto(self, moment: dt.datetime) -> dt.timedelta:
+        """Support time up to `moment`, from a fixed day. A running total, so that a long-open ticket costs no more
+        than a new one: the list works out the clocks of every open ticket."""
+        day = moment.astimezone(self.zone).date()
+        one = dt.timedelta(days=1)
+        if not self._totals:
+            self._totals[day], self._lowest, self._highest = ZERO, day, day
+        while self._highest < day:
+            self._totals[self._highest + one] = self._totals[self._highest] + self._length(self._highest)
+            self._highest += one
+        while self._lowest > day:
+            self._totals[self._lowest - one] = self._totals[self._lowest] - self._length(self._lowest - one)
+            self._lowest -= one
+        span = self._span(day)
+        return self._totals[day] + (min(max(moment - span[0], ZERO), span[1] - span[0]) if span else ZERO)
+
     def between(self, first: dt.datetime, last: dt.datetime, always: bool) -> dt.timedelta:
         """The counted time from `first` to `last`."""
         if always:
             return max(last - first, ZERO)
-        total = ZERO
-        for start, end in self.stretches(first, False):
-            if start >= last:
-                break
-            total += min(end, last) - start
-        return total
-
+        return max(self._upto(last) - self._upto(first), ZERO)
 
 @dataclass(frozen=True)
 class Pause:
