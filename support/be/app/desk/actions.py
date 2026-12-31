@@ -85,7 +85,8 @@ def _bought(db: Session, ticket: Ticket, bought: str, distributor_id: str, may_w
 
 
 def set_product(db: Session, ticket: Ticket, person_id: str, *, site_id: str, product_id: str, note: str,
-                may_write_clients: bool, bought: str = "", distributor_id: str = "") -> None:
+                may_write_clients: bool, bought: str = "", distributor_id: str = "",
+                finishing: bool = False) -> None:
     """The cover is checked again and both answers are kept. `site_id` empty: the ticket's site, or the only one."""
     _only(ticket)
     if ticket.client_id is None or not product_id:
@@ -108,7 +109,7 @@ def set_product(db: Session, ticket: Ticket, person_id: str, *, site_id: str, pr
     if ticket.client_product_id != before:
         _event(db, ticket, "product", person_id, {"from": before, "to": ticket.client_product_id}, note)
         tickets.check_cover_again(db, ticket, person_id)
-        db.flush()
+        tickets.sync_clocks(db, ticket, person_id, may_withdraw=not finishing)
     if ticket.status == RESOLVED or bought:
         _bought(db, ticket, bought, distributor_id, may_write_clients)
 
@@ -118,7 +119,7 @@ def _finish(db: Session, ticket: Ticket, person_id: str, *, site_id: str, produc
     """A ticket is not finished without a client and a product, filled in here if missing."""
     if product_id:
         set_product(db, ticket, person_id, site_id=site_id, product_id=product_id, note="",
-                    may_write_clients=may_write_clients)
+                    may_write_clients=may_write_clients, finishing=True)
     if ticket.client_id is None or ticket.client_product_id is None:
         raise life.Refused(PRODUCT_NEEDED)
     _bought(db, ticket, bought, distributor_id, may_write_clients)
@@ -158,6 +159,7 @@ def set_priority(db: Session, ticket: Ticket, person_id: str, priority: str) -> 
         detail = {"from": ticket.priority, "to": priority}
         ticket.priority = priority
         _event(db, ticket, "priority", person_id, detail)
+        tickets.sync_clocks(db, ticket, person_id, priority_before=detail["from"])
 
 
 def set_work_kind(db: Session, ticket: Ticket, person_id: str, work_kind: str) -> None:
@@ -167,7 +169,7 @@ def set_work_kind(db: Session, ticket: Ticket, person_id: str, work_kind: str) -
         ticket.work_kind = work_kind
         _event(db, ticket, "work_kind", person_id, detail)
         tickets.check_cover_again(db, ticket, person_id)
-        db.flush()
+        tickets.sync_clocks(db, ticket, person_id)
 
 
 def set_first_contact(db: Session, ticket: Ticket, person_id: str, typed: dt.datetime) -> None:
@@ -178,4 +180,4 @@ def set_first_contact(db: Session, ticket: Ticket, person_id: str, typed: dt.dat
         ticket.first_contact_at = moment
         _event(db, ticket, "first_contact", person_id, detail)
         tickets.check_cover_again(db, ticket, person_id)
-        db.flush()
+        tickets.sync_clocks(db, ticket, person_id)

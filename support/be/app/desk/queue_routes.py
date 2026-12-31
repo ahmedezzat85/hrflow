@@ -15,12 +15,19 @@ router = APIRouter(prefix="/api/desk")
 
 
 class QueueAsk(BaseModel):
-    tab: Literal["mine", "unassigned", "waiting", "open", "done"] = "open"
+    tab: Literal["mine", "unassigned", "waiting", "open", "overdue", "done"] = "open"
     text: str = Field("", max_length=queue.LONGEST_SEARCH)
     priority: Literal["critical", "high", "normal"] | None = None
-    sort: Literal["number", "title", "status", "priority", "owner", "cover", "start", "age"] | None = None
+    sort: Literal["number", "title", "status", "priority", "owner", "cover", "start", "due"] | None = None
     descending: bool = False
     page: int = Field(1, ge=1, le=1_000_000)
+
+
+class QueueDue(BaseModel):
+    state: Literal["late", "near", "due", "paused", "not_started", "met", "missed", "none"]
+    clock: Literal["first_reply", "solution"] | None
+    due_at: dt.datetime | None
+    minutes: int | None  # counted minutes left, or late
 
 
 class QueueRow(BaseModel):
@@ -38,6 +45,7 @@ class QueueRow(BaseModel):
     cover: Literal["covered", "to_confirm", "not_covered"]
     may_start: bool
     since: dt.datetime  # open or waiting from
+    due: QueueDue
 
 
 class QueueCounts(BaseModel):
@@ -45,6 +53,7 @@ class QueueCounts(BaseModel):
     unassigned: int
     waiting: int
     open: int
+    overdue: int
     done: int
 
 

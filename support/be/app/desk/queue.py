@@ -1,8 +1,11 @@
-"""The list of tickets (TKT-3): the five tabs with their counts, the search, the priority filter and the order.
+"""The list of tickets (TKT-3): the six tabs with their counts, the search, the priority filter and the order.
 
 - **One statement for the counts and one for the page**, however many tickets there are; the names are then read for
   the page only. Search and priority count in the tabs too, so each tab holds as many rows as it says.
-- **Order** (M9, decision 1): critical, high, normal, then the one open or waiting longest. Done: the newest first.
+- **Order** (M10, proposal A): by the next deadline, overdue first. Tickets with no running clock follow by priority,
+  then the one open or waiting longest. Done: the newest first.
+- **The deadlines are worked out, not stored** (app/desk/clocks.py), so the clocks of every open ticket found are read,
+  in a fixed number of queries, to order them and to count the overdue ones.
 - **The cover shown is the kept answer** of the ticket, from its history, as on the ticket page.
 - **A resolved ticket closes by itself** (`life.status_now`): the row and the status sort say Closed. It stays in Done,
   and keeps its place there: age and order count from when it was resolved.
@@ -20,14 +23,14 @@ from sqlalchemy.orm import Session
 from platform_kit.names import clean_name
 
 from app.clients import api as clients
-from app.desk import life
+from app.desk import clocks, life
 from app.desk.models_tickets import (CLOSED, CRITICAL, HIGH, NEW, NORMAL_PRIORITY, OPEN, RESOLVED, WAITING, Ticket,
                                      TicketEvent)
 from app.desk.tickets import COVER_CHECKED, UNKNOWN_PRODUCT
 from app.service.api import names_of
 
-MINE, UNASSIGNED, WAITING_TAB, ALL_OPEN, DONE = "mine", "unassigned", "waiting", "open", "done"
-TABS = (MINE, UNASSIGNED, WAITING_TAB, ALL_OPEN, DONE)
+MINE, UNASSIGNED, WAITING_TAB, ALL_OPEN, OVERDUE, DONE = "mine", "unassigned", "waiting", "open", "overdue", "done"
+TABS = (MINE, UNASSIGNED, WAITING_TAB, ALL_OPEN, OVERDUE, DONE)
 PAGE_SIZE = 50
 LONGEST_SEARCH = 200
 MOST_WORDS = 10
@@ -50,6 +53,16 @@ _DROPPED = "".join((_span(0x0610, 0x061A), _span(0x064B, 0x065F), _span(0x06D6, 
 
 
 @dataclass(frozen=True)
+class Due:
+    """The "Due" column: the deadline that comes first, or why there is none."""
+
+    state: str  # late, near, due, paused, not_started, met, missed, none
+    clock: str | None = None
+    due_at: dt.datetime | None = None
+    minutes: int | None = None  # counted minutes left, or late
+
+
+@dataclass(frozen=True)
 class Row:
     id: str
     number: str
@@ -65,6 +78,7 @@ class Row:
     cover: str
     may_start: bool
     since: dt.datetime
+    due: Due
 
 
 @dataclass(frozen=True)
@@ -117,10 +131,36 @@ def _found(db: Session, typed: str) -> ColumnElement[bool]:
     return or_(*ways)
 
 
+def _due(found: tuple | None, now: dt.datetime) -> Due:
+    if found is None:
+        return Due("none")
+    nearest = clocks.next_due(found)
+    if nearest is not None:
+        state = "late" if nearest.state == clocks.OVERDUE else "near" if nearest.near(now) else "due"
+        return Due(state, nearest.name, nearest.due_at, nearest.minutes)
+    solution = found[1]
+    if solution.state in (clocks.MET, clocks.MISSED, clocks.PAUSED) or not solution.stopped:
+        return Due(solution.state, solution.name, minutes=solution.minutes)
+    return Due("none")
+
+
+def _by_deadline(open_tickets: list, read: dict, descending: bool) -> list[str]:
+    ranks = {CRITICAL: 0, HIGH: 1, NORMAL_PRIORITY: 2}
+
+    def key(ticket):
+        rest = (ranks[ticket.priority], ticket.status_since, len(ticket.number), ticket.number)
+        nearest = clocks.next_due(read.get(ticket.id, ()))
+        return (1, *rest) if nearest is None else (0, nearest.due_at, *rest)
+
+    return [t.id for t in sorted(open_tickets, key=key, reverse=descending)]
+
+
 def _in_tab(person_id: str) -> dict[str, ColumnElement[bool]]:
     not_done = Ticket.status.in_((NEW, OPEN, WAITING))
     return {MINE: and_(not_done, Ticket.owner_id == person_id), UNASSIGNED: and_(not_done, Ticket.owner_id.is_(None)),
-            WAITING_TAB: Ticket.status == WAITING, ALL_OPEN: not_done, DONE: Ticket.status.in_((RESOLVED, CLOSED))}
+            WAITING_TAB: Ticket.status == WAITING, ALL_OPEN: not_done,
+            OVERDUE: false(),  # which ones, only the clocks say
+            DONE: Ticket.status.in_((RESOLVED, CLOSED))}
 
 
 def _cover() -> ColumnElement[str]:
@@ -136,13 +176,13 @@ def _ranked(column, values) -> ColumnElement[int]:
 
 
 def _order(db: Session, sort: str | None, descending: bool, tab: str, where, cover, waits) -> list:
-    """Without a `sort`, the order of the tab. With one, that column, then the order of an open tab."""
+    """Without a `sort`, the order of Done. With one, that column, then priority and the time open or waiting."""
     priority = _ranked(Ticket.priority, (CRITICAL, HIGH, NORMAL_PRIORITY))
     longest = Ticket.status_since.asc()
     number = [func.length(Ticket.number), Ticket.number]  # the counter may outgrow its four digits
     if sort is None:
-        return [Ticket.status_since.desc(), *number] if tab == DONE else [priority, longest, *number]
-    if sort == "age":  # ascending age: the youngest first
+        return [Ticket.status_since.desc(), *number]
+    if sort == "due":  # of the Done tab, where no deadline is left: the newest first
         return [Ticket.status_since.asc() if descending else Ticket.status_since.desc(), *number]
     if sort == "owner":
         ids = db.scalars(select(Ticket.owner_id).where(*where, Ticket.owner_id.is_not(None)).distinct()).all()
@@ -170,6 +210,13 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     if priority:
         where.append(Ticket.priority == priority)
     tabs = _in_tab(person_id)
+    open_tickets = db.execute(select(Ticket.id, Ticket.number, Ticket.priority, Ticket.status_since,
+                                     Ticket.first_contact_at, Ticket.authorised_at)
+                              .where(*where, tabs[ALL_OPEN])).all()
+    now_at = dt.datetime.now(dt.timezone.utc)
+    deadlines = clocks.read(db, open_tickets, now_at)
+    late = [ticket_id for ticket_id, both in deadlines.items() if clocks.overdue(both)]
+    tabs[OVERDUE] = Ticket.id.in_(late)
     counted = db.execute(select(*(func.count().filter(tabs[name]).label(name) for name in TABS))
                          .select_from(Ticket).where(*where)).one()
     counts = {name: getattr(counted, name) for name in TABS}
@@ -180,13 +227,28 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     # "May work start?" by proposal A: not covered waits for a price, unless it is critical.
     waits = case((and_(cover == "not_covered", Ticket.priority != CRITICAL), 1), else_=0)
     in_tab = [*where, tabs[tab]]
-    found = db.execute(
+    by_deadline = tab != DONE and sort in (None, "due")
+    shown = []
+    if by_deadline:
+        chosen = {ALL_OPEN: None, OVERDUE: set(late)}
+        ids = set(db.scalars(select(Ticket.id).where(*in_tab))) if tab not in chosen else chosen[tab]
+        ordered = _by_deadline([t for t in open_tickets if ids is None or t.id in ids], deadlines, descending)
+        shown = ordered[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]
+    statement = (
         select(Ticket.id, Ticket.number, Ticket.title, Ticket.client_id, Ticket.site_id, Ticket.client_product_id,
                Ticket.status, Ticket.close_reason, Ticket.wait_reason, Ticket.priority, Ticket.owner_id, Ticket.status_since,
                cover.label("cover"), waits.label("waits"))
-        .where(*in_tab)
-        .order_by(*_order(db, sort, descending, tab, in_tab, cover, waits))
-        .limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
+        .where(*in_tab))
+    if by_deadline:
+        by_id = {t.id: t for t in db.execute(statement.where(Ticket.id.in_(shown)))}
+        found = [by_id[i] for i in shown]
+    else:
+        found = db.execute(statement.order_by(*_order(db, sort, descending, tab, in_tab, cover, waits))
+                           .limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
+        if tab == DONE:  # their clocks have stopped; read for the page only
+            deadlines = clocks.read(db, db.execute(
+                select(Ticket.id, Ticket.priority, Ticket.first_contact_at, Ticket.authorised_at)
+                .where(Ticket.id.in_([t.id for t in found]))).all(), now_at)
 
     client_names = clients.client_names(db, [t.client_id for t in found])
     site_names = clients.site_names(db, [t.site_id for t in found if t.site_id])
@@ -197,6 +259,6 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
                 site_name=site_names.get(t.site_id),
                 product_name=lines[t.client_product_id].product_name if t.client_product_id else None,
                 status=now[t.id].status, wait_reason=t.wait_reason, priority=t.priority, owned=t.owner_id is not None,
-                owner_name=owners.get(t.owner_id), cover=t.cover, may_start=not t.waits, since=t.status_since)
+                owner_name=owners.get(t.owner_id), cover=t.cover, may_start=not t.waits, since=t.status_since, due=_due(deadlines.get(t.id), now_at))
             for t in found]
     return Queue(rows, counts, total, page)

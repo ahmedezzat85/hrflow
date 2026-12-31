@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk import life, notices
+from app.desk import deadlines, life, notices
 from app.desk.models_tickets import CLOSED, INSTALLATION, Ticket, TicketEvent
 from app.desk.numbering import next_number
 
@@ -142,6 +142,13 @@ def kept_cover(db: Session, ticket: Ticket) -> Cover:
                     for name, value in detail.items() if name in Cover.__dataclass_fields__})
 
 
+def sync_clocks(db: Session, ticket: Ticket, person_id: str, **how) -> None:
+    """The clocks follow the cover answer as it is kept now (app/desk/deadlines.py)."""
+    db.flush()
+    cover = kept_cover(db, ticket)
+    deadlines.sync(db, ticket, person_id, cover.result, cover.agreement_id, **how)
+
+
 def contact_owners(db: Session, client_id: str) -> set[str]:
     """Whose people may have contacted us: the client and the distributors of its products."""
     return {client_id} | clients.distributors_of(db, clients.lines_in_use(db, client_id))
@@ -199,6 +206,7 @@ def open_ticket(db: Session, ticket_id: str, person_id: str, *, client_id: str, 
     db.add(TicketEvent(ticket_id=ticket.id, kind=OPENED, actor_id=person_id,
                        detail={"came_by": came_by, "work_kind": work_kind, "priority": priority, "asked": asked}))
     check_cover_again(db, ticket, person_id)
+    sync_clocks(db, ticket, person_id)
     notices.new_ticket(db, ticket)
 
 

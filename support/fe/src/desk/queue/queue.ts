@@ -2,6 +2,8 @@
 import type { components } from "@/api/schema";
 import { t } from "@/i18n";
 
+import { moment, span } from "../deadline";
+
 export type TicketQueue = components["schemas"]["TicketQueue"];
 export type QueueRow = components["schemas"]["QueueRow"];
 export type QueueAsk = components["schemas"]["QueueAsk"];
@@ -9,9 +11,9 @@ export type Tab = NonNullable<QueueAsk["tab"]>;
 export type Sort = NonNullable<QueueAsk["sort"]>;
 export type Priority = NonNullable<QueueAsk["priority"]>;
 
-export const TABS: readonly Tab[] = ["mine", "unassigned", "waiting", "open", "done"];
+export const TABS: readonly Tab[] = ["mine", "unassigned", "waiting", "open", "overdue", "done"];
 export const PRIORITIES: readonly Priority[] = ["critical", "high", "normal"];
-export const COLUMNS: readonly Sort[] = ["number", "title", "status", "priority", "owner", "cover", "start", "age"];
+export const COLUMNS: readonly Sort[] = ["number", "title", "status", "priority", "owner", "cover", "start", "due"];
 
 const BLUE = "bg-info-soft text-info";
 const AMBER = "bg-warning-soft text-warning";
@@ -43,10 +45,23 @@ export const coverPill = (row: QueueRow): Pill => ({
 export const startPill = (row: QueueRow): Pill =>
   row.may_start ? { text: t("ticket.yes"), tone: GREEN } : { text: t("ticket.notYet"), tone: AMBER };
 
-/** How long the ticket has been open or waiting: minutes, then hours, then days. */
-export function age(since: string, now: number): string {
-  const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
-  if (minutes < 60) return t("queue.age.minutes", { count: String(minutes) });
-  if (minutes < 1440) return t("queue.age.hours", { count: String(Math.floor(minutes / 60)) });
-  return t("queue.age.days", { count: String(Math.floor(minutes / 1440)) });
+const SOON = 120; // minutes: a deadline this close is shown as the time left, a later one as when it is
+
+/** The "Due" column: the deadline that comes first, or why there is none, and the clock it belongs to. */
+export function duePill(row: QueueRow, now: number): Pill & { note: string } {
+  const { state, clock, due_at: at, minutes } = row.due;
+  const note = clock ? t(`deadline.clocks.${clock}`) : "";
+  if (state === "late") return { text: t("deadline.late", { time: span(minutes!) }), tone: RED, note };
+  if (state === "near") return { text: t("deadline.left", { time: span(minutes!) }), tone: AMBER, note };
+  if (state === "due") {
+    const text = minutes! < SOON ? t("deadline.left", { time: span(minutes!) }) : moment(at!, now);
+    return { text, tone: BLUE, note };
+  }
+  if (state === "paused") {
+    return { text: t("deadline.paused"), tone: GREY, note: row.wait_reason ? t(`deadline.waitingFor.${row.wait_reason}`) : note };
+  }
+  if (state === "not_started") return { text: t("deadline.notStarted"), tone: GREY, note: t("deadline.noWorkShort") };
+  if (state === "met") return { text: t("deadline.met"), tone: GREEN, note };
+  if (state === "missed") return { text: t("deadline.missed"), tone: RED, note };
+  return { text: "—", tone: GREY, note: "" };
 }

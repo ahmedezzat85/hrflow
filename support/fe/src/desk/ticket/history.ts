@@ -1,6 +1,7 @@
 // The lines a ticket's history says, oldest first.
 import { t, type TextKey } from "@/i18n";
 
+import { span } from "../deadline";
 import type { TicketPage } from "./ticket";
 
 export interface Line {
@@ -27,6 +28,14 @@ export function historyLines(ticket: TicketPage): Line[] {
     if (line.kind === "closed") {
       reason = t(`ticketLife.reasons.${line.reason}` as TextKey);
       if (!line.by) key = "ticketLife.history.closedItself";
+    }
+    if (line.kind === "targets") { // "first reply/solution", in minutes
+      const times = (value: string) => {
+        const [first, solution] = value.split("/").map((minutes) => span(Number(minutes)));
+        return t("deadline.times", { first: first!, solution: solution! });
+      };
+      values.from = times(line.before!);
+      values.to = times(line.after!);
     }
     if (line.kind === "first_contact") {
       values.from = new Date(line.before!).toLocaleString("en-GB");

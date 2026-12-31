@@ -11,8 +11,8 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.desk import life, notices, tickets
-from app.desk.models_tickets import CLIENT_SIDE, CLOSED, IN, TEAM_SIDE, Mention, Ticket, TicketEvent, TicketMessage
+from app.desk import deadlines, life, notices, tickets
+from app.desk.models_tickets import CLIENT_SIDE, CLOSED, IN, OUT, TEAM_SIDE, Mention, Ticket, TicketEvent, TicketMessage
 from app.service.api import may_work_tickets
 
 LOGGED = "message_logged"
@@ -96,6 +96,8 @@ def add(db: Session, ticket_id: str, message_id: str, person_id: str, *, channel
     db.flush()
     db.add_all(Mention(message_id=message_id, person_id=mentioned) for mentioned in mentions)
     notices.mentioned(db, ticket_id, person_id, mentions)
+    if direction == OUT:
+        deadlines.replied(db, ticket)
     if direction == IN:
         db.add(TicketEvent(ticket_id=ticket_id, kind=LOGGED, actor_id=person_id,
                            detail=logged))

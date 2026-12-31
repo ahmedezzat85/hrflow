@@ -4,6 +4,8 @@ A policy has a first reply and a solution time for each priority, in minutes of 
 contract that names no other. A change to times or hours takes the "confirmed" mark away until a manager confirms
 again. A policy is never deleted, only archived; contracts that use it keep it.
 
+What a ticket's clocks (SLA-1, app/desk/clocks.py) read is at the end.
+
 Every change is a manager's decision with a written reason. A record changed since the person read it raises
 StaleDataError. The caller commits.
 """
@@ -343,3 +345,15 @@ def choose(db: Session, agreement_id: str, version: int, policy_id: str, policy_
     with events.decision(db, "contract_policy_changed", why, detail=detail, client_id=client_id,
                          agreement_id=agreement_id):
         agreement.sla_policy_id = None if policy.is_default else policy.id
+
+
+# ---- What the clocks of a ticket read (SLA-1) ------------------------------------------------------------------------
+
+def targets_for(db: Session, agreement_id: str | None) -> Targets:
+    """The times of the policy the contract uses today; without a contract, those of the default policy."""
+    agreement = db.get(Agreement, agreement_id) if agreement_id else None
+    if agreement is None:
+        policy_id = db.scalar(select(SlaPolicy.id).where(SlaPolicy.is_default))
+    else:
+        policy_id = policy_of(db, agreement).id
+    return _targets(db, [policy_id])[policy_id]

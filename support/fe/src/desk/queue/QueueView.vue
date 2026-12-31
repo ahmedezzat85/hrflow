@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The list of tickets (TKT-3): five tabs with counts, search, a priority filter and one row for each ticket. An open
+// The list of tickets (TKT-3): six tabs with counts, search, a priority filter and one row for each ticket. An open
 // list reads itself again, without counting as something the person did. Keys: ↑ ↓ move between tickets, Enter opens
 // one (it is a link), / goes to the search box, A assigns the ticket the keyboard is on; N is Support Desk's own (NewTicketKey.vue).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
@@ -20,7 +20,7 @@ import AssignDialog from "../ticket/AssignDialog.vue";
 import { rememberList } from "../ticket/list";
 import { shortNumber } from "../ticket/number";
 import {
-  age, COLUMNS, coverPill, PRIORITIES, priorityPill, startPill, statusPill, TABS,
+  COLUMNS, coverPill, duePill, PRIORITIES, priorityPill, startPill, statusPill, TABS,
   type Priority, type Sort, type Tab, type TicketQueue,
 } from "./queue";
 
@@ -160,15 +160,15 @@ const tabs = computed<Tabbed<Tab>[]>(() => TABS.map((value) => ({
   value,
   label: t(`queue.tabs.${value}`),
   count: listed.value?.counts[value] ?? 0,
-  tone: value === "unassigned" ? "warning" : value === "waiting" ? "info" : undefined,
+  tone: value === "unassigned" ? "warning" : value === "waiting" ? "info" : value === "overdue" ? "danger" : undefined,
 })));
 const priorities = computed(() => [
   { value: "", label: t("queue.anyPriority") },
   ...PRIORITIES.map((value) => ({ value: value as string, label: t(`ticket.priorities.${value}`) })),
 ]);
 
-// The column the rows are in order of: without a choice, priority, or for done tickets their age.
-const shownSort = computed<Sort>(() => sort.value ?? (tab.value === "done" ? "age" : "priority"));
+// The column the rows are in order of: without a choice, the next deadline.
+const shownSort = computed<Sort>(() => sort.value ?? "due");
 function sortBy(column: Sort): void {
   const turned = column === shownSort.value && !descending.value;
   go({ sort: column, dir: turned ? "desc" : undefined });
@@ -176,7 +176,7 @@ function sortBy(column: Sort): void {
 
 const WIDTHS: Record<Sort, string> = {
   number: "w-24 xl:w-26", title: "", status: "w-31 xl:w-35", priority: "w-20 xl:w-26", owner: "w-16 xl:w-27",
-  cover: "w-26 xl:w-31", start: "w-19 xl:w-23", age: "w-19",
+  cover: "w-26 xl:w-31", start: "w-19 xl:w-23", due: "w-28 xl:w-34",
 };
 
 const summary = computed(() => {
@@ -385,8 +385,9 @@ function clear(): void {
                 <span class="mr-1 text-xs text-ink-muted lg:hidden">{{ t("queue.columns.start") }}</span>
                 <span :class="['pill whitespace-nowrap', DOT, startPill(row).tone]">{{ startPill(row).text }}</span>
               </td>
-              <td class="truncate px-1.5 py-2.5 xl:px-2 pr-4 whitespace-nowrap max-lg:ml-auto max-lg:p-0">
-                {{ age(row.since, now) }}
+              <td class="px-1.5 py-2.5 xl:px-2 pr-4 max-lg:order-3 max-lg:ml-auto max-lg:p-0">
+                <span :class="['pill whitespace-nowrap', duePill(row, now).tone]">{{ duePill(row, now).text }}</span>
+                <span class="block truncate text-sm text-ink-muted max-lg:hidden">{{ duePill(row, now).note }}</span>
               </td>
             </tr>
           </tbody>

@@ -10,8 +10,8 @@ from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_val
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import around, life, tickets
-from app.desk.models_tickets import Ticket
+from app.desk import around, clocks, life, tickets
+from app.desk.models_tickets import Ticket, TicketClock as ClockRow
 from app.service.api import Storable, names_of
 from app.service.sign_in import SignedIn, require_permission
 
@@ -111,6 +111,25 @@ class TicketContact(BaseModel):
     distributor_name: str | None
 
 
+class TicketClock(BaseModel):
+    state: Literal["met", "missed", "running", "overdue", "paused", "not_started"]
+    due_at: dt.datetime | None  # none: paused or not started
+    done_at: dt.datetime | None
+    minutes: int  # counted minutes left, or late
+    percent: int  # of the time used; 100 once stopped
+    near: bool  # running, in its last quarter
+
+
+class FirstReplyClock(TicketClock):
+    replied: bool  # stopped by a reply, not by finishing the ticket
+
+
+class TicketClocks(BaseModel):
+    around_the_clock: bool  # critical counts every hour, the others support hours only
+    first_reply: FirstReplyClock
+    solution: TicketClock
+
+
 class TicketPage(BaseModel):
     id: str
     number: str
@@ -131,6 +150,7 @@ class TicketPage(BaseModel):
     created_by: str | None  # null: the person is not in our copy of the staff
     cover: TicketCover
     version: int
+    clocks: TicketClocks | None
     around: around.Around
 
 
@@ -139,6 +159,23 @@ def _cover(cover: tickets.Cover, who: SignedIn) -> TicketCover:
     if "contracts.agreement.read" not in who.permissions:
         shown.agreement_id = shown.agreement_number = None
     return shown
+
+
+def _clocks(db: Session, ticket: Ticket) -> TicketClocks | None:
+    now = dt.datetime.now(dt.timezone.utc)
+    found = clocks.read(db, [ticket], now).get(ticket.id)
+    if found is None:
+        return None
+
+    def shown(clock: clocks.Clock) -> dict:
+        return dict(state=clock.state, due_at=clock.due_at, done_at=clock.done_at, minutes=clock.minutes,
+                    percent=clock.percent, near=clock.near(now))
+
+    first, solution = found
+    replied = db.get(ClockRow, ticket.id).replied
+    return TicketClocks(around_the_clock=ticket.priority == "critical",
+                        first_reply=FirstReplyClock(**shown(first), replied=replied),
+                        solution=TicketClock(**shown(solution)))
 
 
 def _form(db: Session, client_id: str, work_kind: str, first_contact_at: dt.datetime | None, site_id: str,
@@ -211,7 +248,7 @@ def _page(db: Session, ticket_id: str, who: SignedIn) -> TicketPage:
         product_name=product, bought=bought, distributor_name=distributor, contact=contact,
         first_contact_at=ticket.first_contact_at, created_at=ticket.created_at,
         created_by=names_of(db, [ticket.created_by]).get(ticket.created_by),
-        cover=_cover(tickets.kept_cover(db, ticket), who), version=ticket.version)
+        cover=_cover(tickets.kept_cover(db, ticket), who), version=ticket.version, clocks=_clocks(db, ticket))
 
 
 def _known(*ids: str) -> None:
