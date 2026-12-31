@@ -304,6 +304,20 @@
             "title": "Earlier",
             "type": "array"
           },
+          "fault": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaultHere"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_report": {
+            "title": "Has Report",
+            "type": "boolean"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/HistoryLine"
@@ -364,6 +378,10 @@
             "title": "Systems",
             "type": "array"
           },
+          "takes_report": {
+            "title": "Takes Report",
+            "type": "boolean"
+          },
           "wait_reason": {
             "anyOf": [
               {
@@ -388,7 +406,10 @@
           "duplicate_of",
           "history",
           "systems",
-          "earlier"
+          "earlier",
+          "fault",
+          "takes_report",
+          "has_report"
         ],
         "title": "Around",
         "type": "object"
@@ -1284,6 +1305,104 @@
           "reason"
         ],
         "title": "CancelContract",
+        "type": "object"
+      },
+      "CandidateTicket": {
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "client",
+          "site",
+          "product_id"
+        ],
+        "title": "CandidateTicket",
+        "type": "object"
+      },
+      "CauseReportSaved": {
+        "properties": {
+          "actions": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Actions",
+            "type": "string"
+          },
+          "cause": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Cause",
+            "type": "string"
+          },
+          "fix": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Fix",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Summary",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "CauseReportSaved",
         "type": "object"
       },
       "ChangedByOther": {
@@ -4016,6 +4135,422 @@
         "title": "Entry",
         "type": "object"
       },
+      "FaultChoices": {
+        "properties": {
+          "fault": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaultRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "faults": {
+            "items": {
+              "$ref": "#/components/schemas/OpenFault"
+            },
+            "title": "Faults",
+            "type": "array"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateTicket"
+            },
+            "title": "Tickets",
+            "type": "array"
+          },
+          "workers": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Workers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fault",
+          "product_id",
+          "products",
+          "workers",
+          "faults",
+          "tickets"
+        ],
+        "title": "FaultChoices",
+        "type": "object"
+      },
+      "FaultHere": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "tickets": {
+            "title": "Tickets",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "tickets"
+        ],
+        "title": "FaultHere",
+        "type": "object"
+      },
+      "FaultPage": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "string"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "first_fix_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Fix At"
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lead": {
+            "title": "Lead",
+            "type": "string"
+          },
+          "names_client": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names Client",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/TeamNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "ticket_list": {
+            "items": {
+              "$ref": "#/components/schemas/FaultTicket"
+            },
+            "title": "Ticket List",
+            "type": "array"
+          },
+          "tickets": {
+            "title": "Tickets",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "working": {
+            "title": "Working",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "product_name",
+          "lead",
+          "tickets",
+          "open",
+          "since",
+          "ended",
+          "version",
+          "clients",
+          "working",
+          "first_fix_at",
+          "summary",
+          "cause",
+          "fix",
+          "actions",
+          "ticket_list",
+          "notes",
+          "names_client"
+        ],
+        "title": "FaultPage",
+        "type": "object"
+      },
+      "FaultRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title"
+        ],
+        "title": "FaultRef",
+        "type": "object"
+      },
+      "FaultRow": {
+        "properties": {
+          "ended": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lead": {
+            "title": "Lead",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "tickets": {
+            "title": "Tickets",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "product_name",
+          "lead",
+          "tickets",
+          "open",
+          "since",
+          "ended"
+        ],
+        "title": "FaultRow",
+        "type": "object"
+      },
+      "FaultTicket": {
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_reply_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reply At"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "client",
+          "site",
+          "contact",
+          "status",
+          "last_reply_at"
+        ],
+        "title": "FaultTicket",
+        "type": "object"
+      },
+      "FaultTicketAdded": {
+        "properties": {
+          "ticket_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ],
+        "title": "FaultTicketAdded",
+        "type": "object"
+      },
       "FirstContact": {
         "description": "The whole of both fields, not only what changed.",
         "properties": {
@@ -6451,6 +6986,50 @@
         "title": "NewEntry",
         "type": "object"
       },
+      "NewFault": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "product_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "ticket_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ticket Ids",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "product_id",
+          "lead_id",
+          "ticket_ids"
+        ],
+        "title": "NewFault",
+        "type": "object"
+      },
       "NewFreeYear": {
         "properties": {
           "id": {
@@ -7229,6 +7808,34 @@
           "at"
         ],
         "title": "NoticeRow",
+        "type": "object"
+      },
+      "OpenFault": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "product_id"
+        ],
+        "title": "OpenFault",
         "type": "object"
       },
       "Option": {
@@ -9526,6 +10133,205 @@
         "title": "Reopen",
         "type": "object"
       },
+      "ReportPage": {
+        "properties": {
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "fault": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaultRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "fixed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed At"
+          },
+          "follow_up": {
+            "title": "Follow Up",
+            "type": "string"
+          },
+          "impact": {
+            "title": "Impact",
+            "type": "string"
+          },
+          "names_other_client": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names Other Client",
+            "type": "array"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "takes": {
+            "title": "Takes",
+            "type": "boolean"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "timeline": {
+            "title": "Timeline",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "number",
+          "title",
+          "client",
+          "site",
+          "needed",
+          "takes",
+          "complete",
+          "version",
+          "impact",
+          "timeline",
+          "cause",
+          "fix",
+          "follow_up",
+          "started_at",
+          "fixed_at",
+          "fault",
+          "names_other_client"
+        ],
+        "title": "ReportPage",
+        "type": "object"
+      },
+      "ReportSaved": {
+        "properties": {
+          "cause": {
+            "maxLength": 10000,
+            "title": "Cause",
+            "type": "string"
+          },
+          "fix": {
+            "maxLength": 10000,
+            "title": "Fix",
+            "type": "string"
+          },
+          "fixed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed At"
+          },
+          "follow_up": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Follow Up",
+            "type": "string"
+          },
+          "impact": {
+            "maxLength": 10000,
+            "title": "Impact",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "timeline": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Timeline",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "impact",
+          "cause",
+          "fix"
+        ],
+        "title": "ReportSaved",
+        "type": "object"
+      },
       "Row": {
         "properties": {
           "amount": {
@@ -11139,6 +11945,40 @@
         "title": "Targets",
         "type": "object"
       },
+      "TeamNote": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "ticket_number": {
+            "title": "Ticket Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_number",
+          "by",
+          "at",
+          "text"
+        ],
+        "title": "TeamNote",
+        "type": "object"
+      },
       "Term": {
         "properties": {
           "end_date": {
@@ -12292,6 +13132,39 @@
           "amount"
         ],
         "title": "Unpaid",
+        "type": "object"
+      },
+      "UpdateAll": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "UpdateAll",
+        "type": "object"
+      },
+      "UpdatedAll": {
+        "properties": {
+          "tickets": {
+            "title": "Tickets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tickets"
+        ],
+        "title": "UpdatedAll",
         "type": "object"
       },
       "ValidationError": {
@@ -16195,6 +17068,311 @@
         "summary": "Client Tickets"
       }
     },
+    "/api/desk/faults": {
+      "get": {
+        "description": "The newest first, those still open before the others.",
+        "operationId": "read_faults_api_desk_faults_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FaultRow"
+                  },
+                  "title": "Response Read Faults Api Desk Faults Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Faults"
+      },
+      "post": {
+        "description": "The same id again answers with the fault already started.",
+        "operationId": "start_fault_api_desk_faults_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFault"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Fault"
+      }
+    },
+    "/api/desk/faults/{fault_id}": {
+      "get": {
+        "operationId": "read_fault_api_desk_faults__fault_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fault_id",
+            "required": true,
+            "schema": {
+              "title": "Fault Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Fault"
+      }
+    },
+    "/api/desk/faults/{fault_id}/report": {
+      "put": {
+        "operationId": "save_cause_report_api_desk_faults__fault_id__report_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fault_id",
+            "required": true,
+            "schema": {
+              "title": "Fault Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CauseReportSaved"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Cause Report"
+      }
+    },
+    "/api/desk/faults/{fault_id}/tickets": {
+      "post": {
+        "operationId": "add_fault_ticket_api_desk_faults__fault_id__tickets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fault_id",
+            "required": true,
+            "schema": {
+              "title": "Fault Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaultTicketAdded"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Fault Ticket"
+      }
+    },
+    "/api/desk/faults/{fault_id}/tickets/{ticket_id}/remove": {
+      "post": {
+        "operationId": "remove_fault_ticket_api_desk_faults__fault_id__tickets__ticket_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fault_id",
+            "required": true,
+            "schema": {
+              "title": "Fault Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Fault Ticket"
+      }
+    },
+    "/api/desk/faults/{fault_id}/update": {
+      "post": {
+        "description": "Records the one message as sent on each ticket. The same id again adds nothing.",
+        "operationId": "update_all_clients_api_desk_faults__fault_id__update_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fault_id",
+            "required": true,
+            "schema": {
+              "title": "Fault Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatedAll"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update All Clients"
+      }
+    },
     "/api/desk/notices/count": {
       "post": {
         "operationId": "count_notices_api_desk_notices_count_post",
@@ -17107,6 +18285,45 @@
         "summary": "Read Choices"
       }
     },
+    "/api/desk/tickets/{ticket_id}/fault-choices": {
+      "get": {
+        "operationId": "read_fault_choices_api_desk_tickets__ticket_id__fault_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Fault Choices"
+      }
+    },
     "/api/desk/tickets/{ticket_id}/files": {
       "post": {
         "description": "The same id again adds nothing.",
@@ -17372,6 +18589,103 @@
           }
         },
         "summary": "Add Entry"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/report": {
+      "get": {
+        "operationId": "read_report_api_desk_tickets__ticket_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Report"
+      },
+      "put": {
+        "description": "The same content again changes nothing.",
+        "operationId": "save_report_api_desk_tickets__ticket_id__report_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSaved"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Report"
       }
     },
     "/api/desk/tickets/{ticket_id}/same-client": {

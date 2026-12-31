@@ -259,6 +259,8 @@ SIGNED_IN_ANSWERS = {
     "/api/desk/tickets/{ticket_id}": 404,  # no such ticket here
     "/api/desk/tickets/{ticket_id}/thread": 404,  # no such ticket here
     "/api/desk/tickets/{ticket_id}/sessions": 404,  # the same
+    "/api/desk/tickets/{ticket_id}/report": 404, "/api/desk/tickets/{ticket_id}/fault-choices": 404,  # the same
+    "/api/desk/faults": 200, "/api/desk/faults/{fault_id}": 404,  # no such fault here
     "/api/desk/tickets/{ticket_id}/choices": 404, "/api/desk/tickets/{ticket_id}/same-client": 404,  # the same
     "/api/desk/products/{product_id}/releases": 404,  # no such product here
     "/api/desk/sites/{site_id}/systems": 404,  # no such site here

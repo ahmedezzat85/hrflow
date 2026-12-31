@@ -91,6 +91,7 @@ def create_app(
     app.include_router(desk.file_router)
     app.include_router(desk.queue_router)
     app.include_router(desk.notice_router)
+    app.include_router(desk.fault_router)
     app.include_router(contracts.billing_router)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     expected = head_revision()

@@ -2112,6 +2112,116 @@
     "alreadySaved": "An earlier try was saved. Check the conversation before saving again."
   },
 
+  "faults": {
+    "about": "One fault that hits several clients.",
+    "emptyTitle": "No shared faults",
+    "emptyText": "Start one from a ticket: More, then Add to shared fault.",
+    "missingTitle": "No such shared fault",
+    "missingText": "The address may be wrong.",
+    "openSince": "Open since {at}",
+    "closedOn": "Closed {at}",
+    "closed": "Closed",
+    "fault": "Shared fault",
+    "link": "{number} · {count} tickets",
+    "linkOne": "{number} · 1 ticket",
+    "product": "Product",
+    "lead": "Lead",
+    "leadIs": "lead {name}",
+    "close": "Close",
+    "copied": "Copied",
+    "noClientNames": "Do not name any client.",
+    "remove": "Remove",
+    "removeSure": "Remove it?",
+    "removeOf": "Remove ticket {number} from this fault",
+    "removeSureOf": "Press again to remove ticket {number} from this fault",
+    "notReplied": "Not replied",
+    "noTickets": "No tickets are in this fault. Add one from its ticket.",
+    "notes": "Team notes",
+    "notesAbout": "Written in the team discussion of each ticket.",
+    "internal": "Internal note · staff only",
+    "noNotes": "Nothing written yet.",
+    "columns": {
+      "number": "Shared fault",
+      "fault": "Fault",
+      "state": "State",
+      "tickets": "Tickets",
+      "lead": "Lead"
+    },
+    "ticketColumns": {
+      "ticket": "Ticket",
+      "client": "Client and site",
+      "state": "State",
+      "last": "Last message"
+    },
+    "cards": {
+      "clients": "Clients affected",
+      "working": "Working again",
+      "of": "{count} of {total}",
+      "openFor": "Open for",
+      "noFix": "Not written yet"
+    },
+    "refused": {
+      "names": "The text names another client. Take the name out.",
+      "times": "It cannot be fixed before it started.",
+      "noReport": "This ticket takes no incident report.",
+      "another": "The ticket is already in another shared fault.",
+      "failed": "It could not be saved. Try again."
+    },
+    "add": {
+      "title": "Add to shared fault",
+      "startTitle": "Start a shared fault",
+      "text": "Each client keeps their own ticket. They never see each other.",
+      "new": "Start a new shared fault",
+      "titleLabel": "Title",
+      "tickets": "Tickets with this fault",
+      "ownTicket": "Tickets of this product that are not closed.",
+      "needed": "A title, a product and a lead are needed.",
+      "save": "Add ticket",
+      "start": "Start shared fault"
+    },
+    "report": {
+      "title": "Incident report",
+      "text": "What happened on this ticket.",
+      "open": "Write report",
+      "about": "Impact, cause and fix are needed. The client gets the text you copy.",
+      "started": "Started",
+      "fixed": "Fixed",
+      "impact": "Impact",
+      "timeline": "Timeline",
+      "cause": "Cause",
+      "fix": "Fix",
+      "followUp": "Follow-up actions",
+      "needed": "Write the impact, the cause and the fix.",
+      "names": "It names another client: {names}. Take the name out before you copy it.",
+      "save": "Save report",
+      "copy": "Copy report",
+      "copyTitle": "Incident report, ticket {number}",
+      "copyStarted": "Started: {at}",
+      "copyFixed": "Fixed: {at}"
+    },
+    "update": {
+      "title": "Update all clients",
+      "text": "One message, {count} copies to send",
+      "message": "Message to clients",
+      "each": "Each contact receives only this, about their own ticket",
+      "needed": "Write the message.",
+      "copy": "Copy message",
+      "mark": "Mark as sent on {count} tickets"
+    },
+    "cause": {
+      "title": "Cause report",
+      "write": "Write report",
+      "read": "Cause report",
+      "summary": "Summary",
+      "why": "Why it happened",
+      "actions": "What stops it next time",
+      "about": "Cause and fix go into the report of every ticket.",
+      "copy": "Copy for clients",
+      "copyTitle": "Cause report",
+      "timeline": "Timeline, filled from the tickets: started {start}",
+      "timelineFixed": "Timeline, filled from the tickets: {start}, first fix {fix}"
+    }
+  },
   "ticketLife": {
     "take": "Take it",
     "assign": "Assign",
@@ -2153,6 +2263,7 @@
     "waits": { "client_reply": "Client reply", "price_or_payment": "Price or payment", "remote_access": "Remote access" },
     "reasons": { "solved": "Solved", "duplicate": "Duplicate", "client_declined": "Client declined", "not_our_work": "Not our work", "no_answer": "No answer", "cancelled": "Cancelled" },
     "refused": {
+      "report": "A critical ticket needs its incident report before it is solved. Write it, then try again.",
       "closed": "The ticket is closed.",
       "notNow": "The ticket has moved on; this is not possible any more.",
       "notAWorker": "This person may not work tickets.",
@@ -2166,6 +2277,9 @@
     "historyTitle": "History",
     "someone": "Someone",
     "history": {
+      "report": "{name} saved the incident report.",
+      "fault_added": "{name} added it to shared fault {to}.",
+      "fault_removed": "{name} removed it from shared fault {from}.",
     "targets": "Deadlines changed: {to} (before: {from}).",
       "taken": "{name} took the ticket.",
       "session_started": "{name} started a session.",
@@ -2280,6 +2394,8 @@
     "title": "Before you close",
     "missing": "One thing is missing",
     "stays": "The ticket stays open until it is saved.",
+    "missingTwo": "Two things are missing",
+    "reportText": "Every critical ticket has one before it closes.",
     "version": "Version record",
     "versionText": "An install or upgrade must say what is installed now.",
     "recorded": "Saved."

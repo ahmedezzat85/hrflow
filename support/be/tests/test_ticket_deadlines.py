@@ -134,8 +134,16 @@ def test_a_change_of_priority_gives_new_targets_and_keeps_the_old_in_history(db,
         assert ticket["clocks"]["around_the_clock"] is around
 
 
+def _report(browser, ticket) -> None:
+    """A critical ticket is not resolved without its incident report (OPS-3)."""
+    saved = browser.put(f"/api/desk/tickets/{ticket['id']}/report",
+                        json={"version": 0, "impact": "Down", "cause": "Disk", "fix": "Restart"})
+    assert saved.status_code == 200, saved.text
+
+
 def test_a_reopened_ticket_keeps_its_first_reply_and_goes_on_from_the_time_used(db, agent, me, client, products):  # noqa: F811
     ticket = _done(agent, _ticket(db, agent, client, products(), priority="critical"), "take")
+    _report(agent, ticket)
     ticket = _done(agent, ticket, "resolve", note="Restarted the service")
     assert (ticket["clocks"]["solution"]["state"], ticket["clocks"]["first_reply"]["state"]) == ("met", "met")
     assert ticket["clocks"]["first_reply"]["replied"] is False
@@ -217,6 +225,7 @@ def test_tickets_already_open_get_their_clocks_from_their_history(db, agent, me,
     ticket = _done(agent, ticket, "open")
     assert _say(agent, ticket, "Done soon", channel="client", direction="out", came_by="phone").status_code == 200
     ticket = _page(agent, ticket)
+    _report(agent, ticket)
     ticket = _done(agent, _done(agent, ticket, "resolve", note="Fixed"), "reopen")
     ticket = _done(agent, ticket, "wait", wait_reason="remote_access", note="Asked for access")
 

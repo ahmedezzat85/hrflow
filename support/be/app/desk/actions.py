@@ -5,7 +5,7 @@ import datetime as dt
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import life, notices, ticket_versions, tickets
+from app.desk import life, notices, reports, ticket_versions, tickets
 from app.desk.models_tickets import CLOSED, DUPLICATE, NEW, OPEN, RESOLVED, WAITING, Ticket, TicketEvent
 from app.service.api import may_work_tickets
 
@@ -138,6 +138,7 @@ def resolve(db: Session, ticket: Ticket, person_id: str, note: str, **product) -
     if not note:
         raise life.Refused(NOTE_NEEDED)
     _finish(db, ticket, person_id, **product)
+    reports.required(db, ticket)
     _versioned(db, ticket)
     life.move(db, ticket, RESOLVED, "resolved", person_id, note=note)
 
@@ -146,6 +147,7 @@ def close(db: Session, ticket: Ticket, person_id: str, reason: str, note: str, *
     _only(ticket)
     _finish(db, ticket, person_id, **product)
     if reason == life.SOLVED:
+        reports.required(db, ticket)
         _versioned(db, ticket)
     life.move(db, ticket, CLOSED, life.CLOSED_EVENT, person_id, close_reason=reason, detail={"reason": reason},
               note=note or None)

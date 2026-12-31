@@ -165,10 +165,10 @@ test.describe("common states", () => {
   });
 
   test("a page not planned yet shows the empty state", async ({ page }) => {
-    await open(page, "/desk/faults", sessionFor("agent"));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shared faults");
+    await open(page, "/desk/decisions", sessionFor("manager"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Decisions and unpaid");
     await expect(page.locator("[data-state='empty']")).toBeVisible();
-    await expect(page.locator("[data-menu='desk-faults']")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("[data-menu='desk-decisions']")).toHaveAttribute("aria-current", "page");
   });
 
   test("unknown address: not found", async ({ page }) => {
