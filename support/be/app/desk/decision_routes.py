@@ -170,6 +170,8 @@ class NewLimit(Storable):
 
 def _trusted(db: Session, who: SignedIn) -> TrustedClients:
     limits = list(db.scalars(select(TrustedLimit)))
+    archived = clients.archived_ids(db, [one.client_id for one in limits])
+    limits = [one for one in limits if one.client_id not in archived]
     names = clients.client_names(db, [one.client_id for one in limits])
     people = names_of(db, [one.set_by for one in limits])
     used: dict[tuple, Decimal] = {}

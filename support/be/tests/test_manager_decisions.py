@@ -1,5 +1,6 @@
 """PAY-2: work before the money (trusted, released, critical), what stays owed, and the manager decisions about it,
 through the browser API and HRFlow's billing messages. Made-up data only."""
+import datetime as dt
 import threading
 import uuid
 
@@ -7,15 +8,21 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import ProgrammingError
 
+from app.clients.models import Client
 from app.contracts.models import BillingRequest, Event
+from app.desk import offers
+from app.desk.models_charges import Charge
+from app.desk.models_offers import TicketOffer
+from app.desk.models_tickets import Ticket
 from app.registry import load_message_handlers
 from tests.test_billing_state import _paid, _payment, _state, deliver  # noqa: F401
-from tests.test_clients_products import client, products, seller  # noqa: F401
+from tests.test_clients_products import _new_client, client, products, seller  # noqa: F401
 from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_contracts_move import _move
 from tests.test_contracts_tables import pinned_today  # noqa: F401
 from tests.test_ticket_life import _done, _read, _ticket, _worker, me  # noqa: F401
-from tests.test_ticket_offers import (CHARGER, HEAD, MESSAGE, _accepted, _new_ticket, _no, _ok, _row, _send, _url,
-                                      charger)  # noqa: F401
+from tests.test_ticket_offers import (CHARGER, HEAD, MESSAGE, _accepted, _events, _new_ticket, _no, _ok, _row, _send,
+                                      _url, charger)  # noqa: F401
 from tests.test_ticket_deadlines import _report
 from tests.test_tickets import AGENT, agent  # noqa: F401
 
@@ -74,7 +81,6 @@ def _resolve(browser, ticket):
 
 
 def _past(browser, ticket, minutes=30):
-    import datetime as dt
     ended = dt.datetime.now(dt.timezone.utc)
     return browser.post(f"/api/desk/tickets/{ticket['id']}/sessions/past", json={
         "id": str(uuid.uuid4()), "tool": "phone_only", "summary": "Talked it through",
@@ -278,3 +284,172 @@ def test_the_app_login_cannot_delete(app_engine):
     for table in ("desk.charge", "desk.trusted_limit"):
         with app_engine.connect() as c, pytest.raises(ProgrammingError, match="permission denied"):
             c.execute(text(f"DELETE FROM {table}"))
+
+
+# --- after review ----------------------------------------------------------------------------------------------------
+
+def _priority(browser, ticket, priority):
+    return _done(browser, _read(browser, ticket), "priority", priority=priority)
+
+
+def _unpaid(manager) -> list[tuple]:
+    return [(r["why"], r["amount"]) for r in _decisions(manager)["unpaid"]]
+
+
+@pytest.mark.parametrize("then", ["left", "lowered", "closed", "auto_closed"])
+def test_solved_critical_work_without_a_session_stays_owed(db, charger, manager, client, products, then):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products, priority="critical")
+    _report(charger, ticket)
+    _resolve(charger, ticket)
+    if then == "lowered":
+        _priority(charger, ticket, "normal")
+    elif then != "left":
+        db.rollback()
+        row = db.get(Ticket, ticket["id"])
+        if then == "closed":
+            row.status, row.close_reason = "closed", "solved"
+        else:
+            row.status_since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+        db.commit()
+    assert _unpaid(manager) == [("critical", None)]
+    assert _view(charger, ticket)["may_charge"] is True
+
+
+def test_critical_work_with_nothing_done_is_not_owed(db, charger, manager, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products, priority="critical")
+    _done(charger, _read(charger, ticket), "close", close_reason="cancelled", note="Not needed")
+    assert _unpaid(manager) == []
+
+
+def test_a_second_reversal_keeps_the_pause(db, charger, manager, client, products, deliver):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    deliver(_state(offer_id, 1, "paid", [_paid(amount="4500.00")]))
+    deliver(_state(offer_id, 2, "sent", [_paid(amount="4500.00", reversed=True)]))
+    charge = _view(manager, ticket)["charges"][0]["id"]
+    _ok(manager.post(_charges(manager, ticket, f"{charge}/reversal"), json={"choice": "pause", "reason": WHY}))
+    first = _paid(amount="4500.00", reversed=True)
+    deliver(_state(offer_id, 3, "partially_paid", [first, _payment("502", amount="100.00")]))
+    deliver(_state(offer_id, 4, "sent", [first, _payment("502", amount="100.00", reversed=True)]))
+    assert _row(db, ticket).held is True and _decisions(manager)["waiting"] == []
+
+
+@pytest.mark.parametrize("limit", [None, "9000.00"])
+def test_an_accepted_price_is_owed_once_when_the_job_turns_critical(
+        db, charger, head, manager, client, products, limit):  # noqa: F811
+    if limit:
+        _ok(_limit(head, client, limit))
+    ticket = _new_ticket(db, charger, client, products)
+    _accepted(charger, ticket)
+    _priority(charger, ticket, "critical")
+    assert _unpaid(manager) == [("trusted" if limit else "critical", "4500.00")]
+
+
+@pytest.mark.parametrize("raised_again,limit", [(True, None), (False, None), (True, "9000.00")])
+def test_a_price_accepted_for_critical_work_is_not_charged_twice(
+        db, charger, head, manager, client, products, raised_again, limit):  # noqa: F811
+    if limit:
+        _ok(_limit(head, client, limit))
+    ticket = _new_ticket(db, charger, client, products, priority="critical")
+    _priority(charger, ticket, "normal")
+    _accepted(charger, ticket)
+    if raised_again:
+        _priority(charger, ticket, "critical")
+        _report(charger, ticket)
+    _resolve(charger, ticket)
+    view = _view(charger, ticket)
+    assert view["may_charge"] is False and len(view["charges"]) == 1
+    assert [amount for _, amount in _unpaid(manager)] == ["4500.00"]
+
+
+def test_a_moved_client_takes_its_charges_and_missing_limits(
+        db, app, hrflow, charger, head, manager, client, products):  # noqa: F811
+    wrong = _new_client(db, "Example Hosp. (made-up)")
+    _ok(_limit(head, client, "100.00"))
+    _ok(_limit(head, wrong, "9000.00"))
+    _ok(_limit(head, wrong, "700.00", currency="USD"))
+    ticket = _new_ticket(db, charger, wrong, products)
+    _accepted(charger, ticket)
+    mover = _signed_in(app, hrflow, dict(MANAGER, public_id="5f0c1d2e-0000-4000-8000-00000000d108", permissions=[
+        "contracts.agreement.read", "contracts.agreement.write", "contracts.client.read", "contracts.client.write",
+        "contracts.cover.release"]))
+    _ok(_move(mover, wrong, client, [(wrong.main_site, client.main_site)]))
+    rows = _ok(head.get("/api/desk/trusted-clients"))["rows"]
+    assert [(r["client_id"], r["currency"], r["limit"]) for r in rows] == [
+        (client.id, "EGP", "100.00"), (client.id, "USD", "700.00")]
+    db.rollback()
+    assert [c.client_id for c in db.scalars(select(Charge))] == [client.id]
+
+
+@pytest.mark.parametrize("accepted_only", [False, True])
+def test_money_is_followed_for_an_archived_client(
+        db, charger, manager, client, products, deliver, accepted_only):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    if not accepted_only:
+        deliver(_state(offer_id, 1, "paid", [_paid(amount="4500.00")]))
+    _resolve(charger, ticket)
+    db.rollback()
+    db.get(Ticket, ticket["id"]).status_since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+    db.get(Client, client.id).archived_at = dt.datetime.now(dt.timezone.utc)
+    db.commit()
+    if accepted_only:
+        # Contracts starts no cover for an archived client today; should it say one started, the ticket takes it.
+        offers._cover_started(db, db.get(TicketOffer, offer_id).agreement_id, "payment")
+        db.commit()
+        assert "offer_paid" in _events(db, ticket)
+        return
+    deliver(_state(offer_id, 2, "sent", [_paid(amount="4500.00", reversed=True)]))
+    assert _unpaid(manager) == [("reversed", "4500.00")]
+    deliver(_state(offer_id, 3, "paid", [_paid("502", amount="4500.00")]))
+    assert _unpaid(manager) == []
+
+
+def test_work_resolved_then_cancelled_stays_owed(db, charger, head, manager, client, products):  # noqa: F811
+    _ok(_limit(head, client, "4500.00"))
+    ticket = _new_ticket(db, charger, client, products)
+    _accepted(charger, ticket)
+    _resolve(charger, ticket)
+    _done(charger, _read(charger, ticket), "reopen")
+    _done(charger, _read(charger, ticket), "close", close_reason="cancelled", note="Not needed")
+    assert _unpaid(manager) == [("trusted", "4500.00")]
+
+
+@pytest.mark.parametrize("reason", ["cancelled", "duplicate"])
+def test_closing_without_work_leaves_nothing_unpaid(db, charger, manager, client, products, reason):  # noqa: F811
+    first = _new_ticket(db, charger, client, products)
+    second = _new_ticket(db, charger, client, lambda: products("RIS"))
+    sent = _new_ticket(db, charger, client, lambda: products("LIS"))
+    offer_id = _accepted(charger, second)
+    _ok(_send(charger, sent)[1])
+    for ticket in (second, sent):
+        if reason == "duplicate":
+            _done(charger, _read(charger, ticket), "duplicate", of_id=first["id"])
+        else:
+            _done(charger, _read(charger, ticket), "close", close_reason=reason, note="Not needed")
+    assert _unpaid(manager) == []
+    assert _requests(db)[offer_id].cancel_asked_at is not None
+    assert [_view(charger, t)["offers"][0]["state"] for t in (second, sent)] == ["withdrawn", "withdrawn"]
+
+
+def test_a_trusted_price_not_yet_asked_for_is_waived(db, charger, head, manager, client, products):  # noqa: F811
+    _ok(_limit(head, client, "4500.00"))
+    ticket = _new_ticket(db, charger, client, products)
+    _accepted(charger, ticket)
+    charge = _view(manager, ticket)["charges"][0]["id"]
+    _ok(manager.post(_charges(manager, ticket, f"{charge}/waive"), json={"reason": WHY}))
+    _resolve(charger, ticket)
+    assert _requests(db) == {} and _unpaid(manager) == []
+    assert _decisions(manager)["waived_totals"] == [{"currency": "EGP", "amount": "4500.00"}]
+
+
+def test_amounts_need_a_money_permission(db, app, hrflow, charger, manager, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    _ok(charger.post(_url(ticket, f"/{offer_id}/release-request"), json={"reason": WHY}))
+    releaser = _signed_in(app, hrflow, dict(MANAGER, public_id="5f0c1d2e-0000-4000-8000-00000000d109",
+                                            permissions=["desk.ticket.read", "contracts.cover.release"]))
+    listed = _decisions(releaser)
+    assert [(w["kind"], w["amount"], w["currency"], w["owes"]) for w in listed["waiting"]] == [
+        ("release", None, None, None)]
+    assert listed["unpaid"] is None and "4500" not in releaser.get("/api/desk/decisions").text

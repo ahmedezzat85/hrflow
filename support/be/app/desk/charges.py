@@ -16,7 +16,7 @@ from platform_kit import context
 from app.clients import api as clients
 from app.contracts import api as contracts
 from app.desk import life, offers, owed, thread, tickets
-from app.desk.models_charges import CRITICAL_WORK, PAUSE, REVERSED, Charge, TrustedLimit
+from app.desk.models_charges import PAUSE, REVERSED, Charge, TrustedLimit
 from app.desk.models_offers import ACCEPTED, ANNUAL, HOURS, SENT, TicketOffer
 from app.desk.models_tickets import (CLIENT_SIDE, CLOSED, NEW, OPEN, OUT, RESOLVED, WAITING, Ticket, TicketEvent)
 
@@ -205,7 +205,7 @@ def _payment_changed(db: Session, agreement_id: str, reversed_: bool) -> None:
     """Contracts says a payment was reversed, or that the invoice is paid in full again."""
     for offer in db.scalars(select(TicketOffer).where(TicketOffer.agreement_id == agreement_id,
                                                       TicketOffer.state == ACCEPTED)).all():
-        ticket = life.lock(db, offer.ticket_id)
+        ticket = life.lock(db, offer.ticket_id, archived_too=True)  # money is followed for any client
         job = contracts.jobs(db, [agreement_id])[agreement_id]
         charge = owed.of_offer(db, offer.id)
         if reversed_:
@@ -219,7 +219,8 @@ def _payment_changed(db: Session, agreement_id: str, reversed_: bool) -> None:
             charge.reversed_at = None
         else:
             continue
-        charge.reversal_choice = charge.chosen_by = charge.chosen_at = charge.chosen_reason = None
+        if not (reversed_ and charge.reversal_choice == PAUSE):  # a pause holds until the money is back
+            charge.reversal_choice = charge.chosen_by = charge.chosen_at = charge.chosen_reason = None
         db.flush()
         _resume(db, ticket, None)
 
@@ -272,8 +273,7 @@ def ticket_closed(db: Session, ticket: Ticket, person_id: str, reason: str) -> N
 # --- a critical job, after the work ----------------------------------------------------------------------------------
 
 def unpriced(db: Session, ticket: Ticket) -> Charge | None:
-    return db.scalar(select(Charge).where(Charge.ticket_id == ticket.id, Charge.offer_id.is_(None),
-                                          Charge.basis == CRITICAL_WORK, Charge.waived_at.is_(None)))
+    return owed.unpriced(db, ticket.id)
 
 
 def charge(db: Session, ticket: Ticket, person_id: str, offer_id: str, *, kind: str, hours: int | None,

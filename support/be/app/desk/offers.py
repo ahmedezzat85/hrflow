@@ -270,7 +270,7 @@ def _cover_started(db: Session, agreement_id: str, start_kind: str) -> None:
     """Contracts says the money came (or a manager released): the ticket's work may start."""
     for offer in db.scalars(select(TicketOffer).where(TicketOffer.agreement_id == agreement_id,
                                                       TicketOffer.state == ACCEPTED)).all():
-        ticket = life.lock(db, offer.ticket_id)
+        ticket = life.lock(db, offer.ticket_id, archived_too=True)
         if start_kind == "release":
             owed.start(db, ticket, RELEASE, offer)
             db.add(TicketEvent(ticket_id=ticket.id, kind="offer_released",

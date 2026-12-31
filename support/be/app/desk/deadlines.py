@@ -45,7 +45,7 @@ def sync(db: Session, ticket: Ticket, person_id: str, cover_result: str, agreeme
     """The targets are copied when the ticket is opened, and again only when its product line or its contract is no
     longer the one they came from: a policy changed later changes nothing. `may_withdraw` false: the ticket is being
     finished, so work that was authorised stays so."""
-    owed.note_critical(db, ticket, cover_result)
+    owed.note_critical(db, ticket, cover_result, paid.accepted(db, ticket))
     authorised = ticket.authorised_at
     agreement_id = agreement_id if cover_result != "not_covered" else None
     row = db.get(TicketClock, ticket.id)

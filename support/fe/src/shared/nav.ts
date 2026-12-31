@@ -112,7 +112,7 @@ export const MENUS: Record<AppId, MenuItem[]> = {
     { name: "desk-decisions", path: "decisions", labelKey: "menu.decisions", icon: "decisions",
       rule: anyOf("contracts.unpaid.read", "contracts.cover.release") },
     { name: "desk-settings", path: "settings", labelKey: "menu.settings", icon: "settings",
-      rule: has("desk.release.manage"), group: "setup" },
+      rule: anyOf("desk.release.manage", "contracts.trusted_client.manage"), group: "setup" },
   ],
 };
 

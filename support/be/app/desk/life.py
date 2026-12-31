@@ -80,15 +80,17 @@ def move(db: Session, ticket: Ticket, status: str, kind: str, actor_id: str | No
     deadlines.moved(db, ticket, before, status, wait_reason, ticket.status_since)
 
 
-def lock(db: Session, ticket_id: str, version: int | None = None) -> Ticket:
+def lock(db: Session, ticket_id: str, version: int | None = None, *, archived_too: bool = False) -> Ticket:
     """The ticket, for a change: its client is locked first, then its row. With `version`, as the person saw it.
-    A resolved ticket past its 3 working days is closed here, before the caller looks at it."""
+    A resolved ticket past its 3 working days is closed here, before the caller looks at it. `archived_too`: for
+    what HRFlow says about money, which is stored also for an archived client."""
     client_id = db.scalar(select(Ticket.client_id).where(Ticket.id == ticket_id))
     if client_id is not None:
         try:
             clients.lock_client(db, client_id)
-        except clients.RecordChanged:
-            raise Refused(ARCHIVED)
+        except clients.RecordChanged:  # raised once the row is locked
+            if not archived_too:
+                raise Refused(ARCHIVED)
     ticket = db.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update()
                        .execution_options(populate_existing=True))
     if ticket is None:

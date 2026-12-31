@@ -41,6 +41,15 @@ def dead(job) -> bool:
     return not job.started and job.money in (contracts.REFUSED, contracts.VOIDED)
 
 
+def accepted(db: Session, ticket: Ticket) -> list[tuple]:
+    """(price, job) of the accepted prices of the ticket's product that can still be paid, oldest first."""
+    found = db.scalars(select(TicketOffer).where(TicketOffer.ticket_id == ticket.id, TicketOffer.state == ACCEPTED)
+                       .order_by(TicketOffer.sent_at, TicketOffer.id)).all()
+    mine = of_product(db, ticket, found)
+    jobs = contracts.jobs(db, [o.agreement_id for o in mine])
+    return [(o, jobs[o.agreement_id]) for o in mine if not dead(jobs[o.agreement_id])]
+
+
 def paid_for(db: Session, ticket: Ticket) -> bool:
     """An accepted price whose cover has started (paid in full, or released by a manager), or one that fitted the
     client's trusted limit. A reversed payment does not undo it here: a manager decides."""
