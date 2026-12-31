@@ -40,6 +40,10 @@ const nearlyUsed = computed(() => {
 const next = computed(() => {
   const found = main.value;
   if (found?.state === "sent") return { tone: "info", title: "price.next.answer", text: "price.next.answerText" };
+  if (found?.state === "accepted" && !found.started && props.offers.may_price) {
+    // Finance refused the request or voided the invoice.
+    return { tone: "warning", title: "price.next.again", text: "price.next.againText" };
+  }
   if (found?.state === "accepted" && !found.started) {
     return { tone: "warning", title: "price.next.payment", text: "price.next.paymentText" };
   }
@@ -78,7 +82,7 @@ const who = (o: Offer): string => (o.answered_name && o.answered_how
         {{ t(next.text as TextKey) }}
       </p>
       <button
-        v-if="offers.may_price && main?.state !== 'accepted'"
+        v-if="offers.may_price"
         type="button"
         :class="['btn', main ? 'btn-outline' : 'btn-fill']"
         @click="price?.open(false)"

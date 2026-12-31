@@ -111,6 +111,7 @@ def set_product(db: Session, ticket: Ticket, person_id: str, *, site_id: str, pr
         tickets.check_cover_again(db, ticket, person_id)
         offers.withdraw_unpaid(db, ticket, person_id)
         tickets.sync_clocks(db, ticket, person_id, may_withdraw=not finishing)
+        offers.go_on(db, ticket, person_id)
     if ticket.status == RESOLVED or bought:
         _bought(db, ticket, bought, distributor_id, may_write_clients)
     if ticket.status == RESOLVED:
@@ -174,6 +175,7 @@ def set_priority(db: Session, ticket: Ticket, person_id: str, priority: str) -> 
         ticket.priority = priority
         _event(db, ticket, "priority", person_id, detail)
         tickets.sync_clocks(db, ticket, person_id, priority_before=detail["from"])
+        offers.go_on(db, ticket, person_id)  # a critical job does not wait for the money
 
 
 def set_work_kind(db: Session, ticket: Ticket, person_id: str, work_kind: str) -> None:

@@ -158,6 +158,8 @@ def drop(db: Session, agreement_id: str, reason: str, by_name: str) -> None:
         return
     deals.lock_clients(db, agreement.client_id, None)
     agreement = db.get(Agreement, agreement_id, populate_existing=True)
+    if jobs(db, [agreement_id])[agreement_id].money in (PART_PAID, PAID):
+        return  # money came: this is not undone from a ticket
     if agreement.status == "proposed":
         deals.lose(db, agreement_id, agreement.version, reason)
         return

@@ -5190,6 +5190,8 @@ export interface components {
             billed_to: string | null;
             /** Currency */
             currency: string | null;
+            /** Current */
+            current: boolean;
             /** Extra */
             extra: boolean;
             /** Hours */

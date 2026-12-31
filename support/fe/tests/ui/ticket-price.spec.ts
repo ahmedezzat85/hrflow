@@ -26,7 +26,7 @@ const ticket = {
 
 const offer = {
   id: "o1", kind: "hours", extra: false, hours: 3, amount: "4500.00", rate: "1500.00", currency: "EGP",
-  billed_to: "River Example Clinic", state: "sent", money: null, started: false, sent_at: "2027-01-04T09:00:00Z",
+  billed_to: "River Example Clinic", state: "sent", current: true, money: null, started: false, sent_at: "2027-01-04T09:00:00Z",
   sent_by: "Dina Example", answered_at: null, answered_how: null, answered_name: null, paid_on: null,
   agreement_id: null, agreement_number: null,
 };

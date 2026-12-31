@@ -18,7 +18,7 @@ from app.contracts.line_guard import LineGuard
 from app.contracts.deals import Refused as ContractRefused
 from app.contracts.money import CURRENCIES
 from app.contracts.move_routes import router as move_router
-from app.contracts.paid import (Job, agree_support, amount, drop, jobs, payers, prepare_job, propose_support, rates,
+from app.contracts.paid import (PAID, PART_PAID, REFUSED, VOIDED, Job, agree_support, amount, drop, jobs, payers, prepare_job, propose_support, rates,
                                 request_invoice)
 from app.contracts.paid_routes import router as hourly_rate_router
 from app.contracts.renewal_routes import router as renewal_router
@@ -33,5 +33,5 @@ __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", 
            "explain", "free_year_router", "grace_router", "import_router", "move_router", "renewal_router", "router",
            "sla_router", "sla_targets",
            "start_cover", "support_hours",
-           "CURRENCIES", "ContractRefused", "Job", "agree_support", "amount", "drop", "hourly_rate_router", "jobs",
+           "CURRENCIES", "ContractRefused", "Job", "PAID", "PART_PAID", "REFUSED", "VOIDED", "agree_support", "amount", "drop", "hourly_rate_router", "jobs",
            "on_cover_started", "payers", "prepare_job", "propose_support", "rates", "request_invoice"]

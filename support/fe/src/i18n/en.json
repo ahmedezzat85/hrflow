@@ -2748,6 +2748,8 @@
       "voided": "Invoice voided"
     },
     "next": {
+      "again": "Next: set the price again.",
+      "againText": "Finance refused or voided the invoice of the accepted price.",
       "set": "Next: set a price.",
       "setText": "Choose hours or a fixed price. The client must accept it.",
       "answer": "Next: record their answer.",

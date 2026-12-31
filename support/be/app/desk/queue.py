@@ -24,7 +24,7 @@ from platform_kit.names import clean_name
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk import clocks, life
+from app.desk import clocks, life, paid as paid_of
 from app.desk.models_offers import ACCEPTED, SENT, TicketOffer
 from app.desk.models_tickets import (CLOSED, CRITICAL, HIGH, NEW, NORMAL_PRIORITY, OPEN, RESOLVED, WAITING, Ticket,
                                      TicketEvent)
@@ -210,15 +210,20 @@ def _order(db: Session, sort: str | None, descending: bool, tab: str, where, cov
 def _paid(db: Session, found: list) -> dict[str, str]:
     """The "Paid?" column of the rows shown. No amounts."""
     of_ticket: dict[str, list] = {}
-    for offer in db.execute(select(TicketOffer.ticket_id, TicketOffer.state, TicketOffer.agreement_id)
+    for offer in db.execute(select(TicketOffer.ticket_id, TicketOffer.state, TicketOffer.agreement_id,
+                                   TicketOffer.client_product_id)
                             .where(TicketOffer.ticket_id.in_([t.id for t in found]),
                                    TicketOffer.state.in_((SENT, ACCEPTED)))):
         of_ticket.setdefault(offer.ticket_id, []).append(offer)
     jobs = contracts.jobs(db, [o.agreement_id for offers in of_ticket.values() for o in offers if o.state == ACCEPTED])
+    products = paid_of.products_of(db, [t.client_product_id for t in found]
+                                   + [o.client_product_id for offers in of_ticket.values() for o in offers])
     paid = {}
     for ticket in found:
-        offers = of_ticket.get(ticket.id, [])
+        offers = [o for o in of_ticket.get(ticket.id, [])
+                  if products.get(o.client_product_id) == products.get(ticket.client_product_id)]
         accepted = [jobs[o.agreement_id] for o in offers if o.state == ACCEPTED]
+        accepted = [job for job in accepted if not paid_of.dead(job)] or accepted
         if accepted:
             paid[ticket.id] = "paid" if all(job.money == "paid" for job in accepted) else "unpaid"
         elif offers:

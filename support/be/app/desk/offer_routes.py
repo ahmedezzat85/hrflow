@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk import life, offers, sessions, tickets
+from app.desk import life, offers, paid, sessions, tickets
 from app.desk.models_offers import ACCEPTED, HOURS, SENT, WITHDRAWN
-from app.desk.models_tickets import NEW, OPEN, WAITING, Ticket
+from app.desk.models_tickets import CRITICAL, NEW, OPEN, WAITING, Ticket
 from app.desk.ticket_routes import READ, _answer, _known, _snapshot
 from app.service.api import Storable, names_of
 from app.service.sign_in import SignedIn, require_permission
@@ -53,6 +53,7 @@ class Offer(BaseModel):
     extra: bool
     hours: int | None
     state: Literal["sent", "accepted", "declined", "withdrawn"]
+    current: bool  # for the product the ticket has now
     rate: Decimal | None  # this, the amount, the currency and the payer only with a money permission
     amount: Decimal | None
     currency: str | None
@@ -119,12 +120,13 @@ def _view(db: Session, ticket_id: str, who: SignedIn) -> TicketOffers:
     people = names_of(db, [o.sent_by for o in found])
     payer_names = clients.client_names(db, [o.billed_to_id for o in found]) if money else {}
     numbers = contracts.jobs(db, [o.agreement_id for o in found]) if contracts_reader else {}
+    current = {o.id for o in paid.of_product(db, ticket, found)}
     shown = []
     for offer in found:
         job = jobs.get(offer.agreement_id) if offer.state == ACCEPTED else None
         agreement = numbers.get(offer.agreement_id)
         shown.append(Offer(
-            id=offer.id, kind=offer.kind, extra=offer.extra, hours=offer.hours, state=offer.state,
+            id=offer.id, kind=offer.kind, extra=offer.extra, hours=offer.hours, state=offer.state, current=offer.id in current,
             rate=offer.rate if money else None, amount=offer.amount if money else None,
             currency=offer.currency if money else None, billed_to=payer_names.get(offer.billed_to_id),
             sent_at=offer.sent_at, sent_by=people.get(offer.sent_by), answered_name=offer.answered_name,
@@ -137,10 +139,11 @@ def _view(db: Session, ticket_id: str, who: SignedIn) -> TicketOffers:
     charger = "desk.charge.price" in who.permissions
     open_ticket = ticket.status in (NEW, OPEN, WAITING)
     may_price = charger and offers.why_not_priced(db, ticket, found) is None
-    hours = offers.accepted_hours(found)
+    hours = offers.accepted_hours(db, ticket, found)
     paid_time = None
     if hours is not None:
-        by_the_hour = [o for o in found if o.kind == HOURS and o.state != WITHDRAWN]
+        by_the_hour = [o for o in found if o.kind == HOURS and o.state != WITHDRAWN and o.id in current
+                       and not (o.state == ACCEPTED and paid.dead(jobs[o.agreement_id]))]
         work = sessions.of_ticket(db, ticket_id)
         paid_time = PaidTime(
             bought_hours=sum(o.hours for o in by_the_hour
@@ -165,7 +168,8 @@ def _view(db: Session, ticket_id: str, who: SignedIn) -> TicketOffers:
             today=dt.datetime.now(dt.timezone.utc).date())
     return TicketOffers(
         money=money, may_price=may_price, may_answer=charger and open_ticket,
-        may_ask_hours=charger and open_ticket and hours is not None, offers=shown, paid_time=paid_time,
+        may_ask_hours=(charger and open_ticket and hours is not None and ticket.priority != CRITICAL
+                       and tickets.kept_cover(db, ticket).result == "not_covered"), offers=shown, paid_time=paid_time,
         choices=choices)
 
 

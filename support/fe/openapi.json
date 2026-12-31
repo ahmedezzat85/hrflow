@@ -8144,6 +8144,10 @@
             ],
             "title": "Currency"
           },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
           "extra": {
             "title": "Extra",
             "type": "boolean"
@@ -8251,6 +8255,7 @@
           "extra",
           "hours",
           "state",
+          "current",
           "rate",
           "amount",
           "currency",

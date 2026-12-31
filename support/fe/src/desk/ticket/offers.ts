@@ -73,4 +73,4 @@ export const money = (amount: string | number, currency: string): string =>
 
 /** The newest price of the ticket itself that still stands; more hours are asked beside it. */
 export const standing = (found: Offers | null): Offer | null =>
-  [...(found?.offers ?? [])].reverse().find((o) => !o.extra && (o.state === "sent" || o.state === "accepted")) ?? null;
+  [...(found?.offers ?? [])].reverse().find((o) => !o.extra && o.current && (o.state === "sent" || o.state === "accepted")) ?? null;
