@@ -211,7 +211,7 @@ def _paid(db: Session, found: list) -> dict[str, str]:
     """The "Paid?" column of the rows shown. No amounts."""
     of_ticket: dict[str, list] = {}
     for offer in db.execute(select(TicketOffer.ticket_id, TicketOffer.state, TicketOffer.agreement_id,
-                                   TicketOffer.client_product_id)
+                                   TicketOffer.client_product_id, TicketOffer.kind)
                             .where(TicketOffer.ticket_id.in_([t.id for t in found]),
                                    TicketOffer.state.in_((SENT, ACCEPTED)))):
         of_ticket.setdefault(offer.ticket_id, []).append(offer)
@@ -221,7 +221,7 @@ def _paid(db: Session, found: list) -> dict[str, str]:
     paid = {}
     for ticket in found:
         offers = [o for o in of_ticket.get(ticket.id, [])
-                  if products.get(o.client_product_id) == products.get(ticket.client_product_id)]
+                  if paid_of.counts(o, ticket.client_product_id, products, jobs)]
         accepted = [jobs[o.agreement_id] for o in offers if o.state == ACCEPTED]
         accepted = [job for job in accepted if not paid_of.dead(job)] or accepted
         if accepted:

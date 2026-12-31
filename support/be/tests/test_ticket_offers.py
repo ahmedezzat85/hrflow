@@ -415,3 +415,58 @@ def test_the_distributor_is_billed(db, charger, client, products, seller):  # no
     ticket = _ticket(db, charger, client, product)
     _accepted(charger, ticket)
     assert [r.billed_to_id for r in _requests(db)] == [seller.id]
+
+
+def _second_site(db, client, product) -> str:  # noqa: F811
+    site = ClientSite(client_id=client.id, name="Made-up second site")
+    db.add(site)
+    db.commit()
+    _has(db, client, product, site_id=site.id)
+    return site.id
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_unpaid_annual_support_does_not_move_to_another_site(db, charger, client, products, accepted):  # noqa: F811
+    product = products()
+    _has(db, client, product)
+    ticket = _ticket(db, charger, client, product)
+    offer_id, sent = _send(charger, ticket, kind="annual", cover_starts=str(dt.date.today()))
+    _ok(sent)
+    if accepted:
+        _ok(_answer(charger, ticket, offer_id))
+    site_id = _second_site(db, client, product)
+    _done(charger, _read(charger, ticket), "product", product_id=product, site_id=site_id)
+    db.rollback()
+    offer = db.get(TicketOffer, offer_id)
+    assert offer.state == "withdrawn" and db.get(Agreement, offer.agreement_id).status in ("lost", "cancelled")
+    assert _view(charger, ticket)["may_price"] is True and _queue_row(charger, ticket)["paid"] == "not_priced"
+    second, again = _send(charger, ticket, kind="annual", cover_starts=str(dt.date.today()))
+    _ok(again)
+    assert db.get(TicketOffer, second).client_product_id == _row(db, ticket).client_product_id
+
+
+def test_part_paid_annual_support_stays_after_a_site_correction(db, charger, client, products, deliver):  # noqa: F811
+    product = products()
+    _has(db, client, product)
+    ticket = _ticket(db, charger, client, product)
+    offer_id = _accepted(charger, ticket, kind="annual", cover_starts=str(dt.date.today()))
+    deliver(_state(offer_id, 1, "partially_paid", [_payment(amount="100.00")]))
+    site_id = _second_site(db, client, product)
+    _done(charger, _read(charger, ticket), "product", product_id=product, site_id=site_id)
+    db.rollback()
+    assert db.get(TicketOffer, offer_id).state == "accepted"
+    assert _view(charger, ticket)["may_price"] is False
+
+
+@pytest.mark.parametrize("message", [{"state": "refused"}, {"status": "void"}])
+def test_new_extra_hours_replace_refused_or_voided_ones(db, charger, client, products, deliver, message):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    first = _accepted(charger, ticket)
+    deliver(_state(first, 1, "paid", [_paid()]))
+    extra = _accepted(charger, ticket, extra=True, hours=1)
+    deliver(_state(extra, 1, number="INV-EXAMPLE-2", **message))
+    _accepted(charger, ticket, extra=True, hours=1)
+    db.rollback()
+    old = db.get(TicketOffer, extra)
+    assert (old.state, db.get(Agreement, old.agreement_id).status) == ("withdrawn", "cancelled")
+    assert db.get(TicketOffer, first).state == "accepted" and _row(db, ticket).authorised_at is not None

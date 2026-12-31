@@ -157,8 +157,8 @@ def send(db: Session, ticket: Ticket, person_id: str, offer_id: str, *, kind: st
 
     # A price Finance refused or voided is replaced too, so its request cannot come back beside the new one.
     live = {o.id for o in standing(db, ticket, found)}
-    lost = [] if extra else [o for o in paid.of_product(db, ticket, found)
-                             if o.state == ACCEPTED and not o.extra and o.id not in live]
+    lost = [o for o in paid.of_product(db, ticket, found)
+            if o.state == ACCEPTED and o.extra == extra and o.id not in live]
     for old in [*(o for o in found if o.state == SENT and o.extra == extra), *lost]:
         _withdraw(db, ticket, old, person_id, "a new price was sent")
     now = dt.datetime.now(dt.timezone.utc)
@@ -248,7 +248,7 @@ def withdraw_unpaid(db: Session, ticket: Ticket, person_id: str) -> None:
     jobs = contracts.jobs(db, [o.agreement_id for o in old if o.state == ACCEPTED])
     for offer in old:
         job = jobs.get(offer.agreement_id) if offer.state == ACCEPTED else None
-        if job is None or not (job.started or job.money in (contracts.PART_PAID, contracts.PAID)):
+        if not paid.money_came(job):
             _withdraw(db, ticket, offer, person_id, "the product of the ticket changed")
     if ticket.wait_reason == PRICE_WAIT and not kept:
         life.set_open(db, ticket, person_id)

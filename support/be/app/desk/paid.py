@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk.models_offers import ACCEPTED, TicketOffer
+from app.desk.models_offers import ACCEPTED, ANNUAL, TicketOffer
 from app.desk.models_tickets import Ticket
 
 
@@ -14,11 +14,25 @@ def products_of(db: Session, line_ids) -> dict[str, str]:
     return {line_id: place.product_id for line_id, place in clients.places(db, list(filter(None, line_ids))).items()}
 
 
+def money_came(job) -> bool:
+    return job is not None and (job.started or job.money in (contracts.PART_PAID, contracts.PAID))
+
+
+def counts(offer, line_id: str | None, products: dict[str, str], jobs: dict) -> bool:
+    """Whether a price is one of the ticket whose product line is `line_id`. Annual support covers one site's line,
+    so without money behind it, it does not move with a site correction."""
+    now = products.get(line_id)
+    if now is None or products.get(offer.client_product_id) != now:
+        return False
+    return offer.kind != ANNUAL or offer.client_product_id == line_id or money_came(jobs.get(offer.agreement_id))
+
+
 def of_product(db: Session, ticket: Ticket, found: list) -> list:
-    """Those of these prices that are for the product the ticket has now."""
-    products = products_of(db, [ticket.client_product_id, *(o.client_product_id for o in found)])
-    now = products.get(ticket.client_product_id)
-    return [o for o in found if now is not None and products.get(o.client_product_id) == now]
+    """Those of these prices that count for the product the ticket has now."""
+    line_id = ticket.client_product_id
+    products = products_of(db, [line_id, *(o.client_product_id for o in found)])
+    jobs = contracts.jobs(db, [o.agreement_id for o in found if o.kind == ANNUAL and o.client_product_id != line_id])
+    return [o for o in found if counts(o, line_id, products, jobs)]
 
 
 def dead(job) -> bool:
