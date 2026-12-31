@@ -127,13 +127,13 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M9 | TKT-6 Attachments | M | 4 | Accepted | [#472](https://github.com/ahmedezzat85/hrflow/pull/472) | API and browser tests of accepted and refused files and deleting for good |
 | M9 | TKT-7 Notices | M | 4 | Accepted | [#471](https://github.com/ahmedezzat85/hrflow/pull/471) | API and browser tests of each notice and the waiting reminder |
 | M9 | TKT-8 Tickets inside Contracts | S | 4 | Accepted | [#465](https://github.com/ahmedezzat85/hrflow/pull/465) | API and browser tests of the client page box and the site pane |
-| M10 | SLA-1 Clocks | L | 4 | In progress | | |
-| M10 | SLA-2 Pauses | S | 4 | In progress | | |
-| M10 | OPS-1 Remote sessions and time | M | 4 | In progress | | |
-| M10 | OPS-2 Install and upgrade tickets | S | 4 | In progress | | |
-| M10 | OPS-3 Incidents | M | 4 | Planned | | |
-| M10 | PAY-1 On-demand price | L | 4 | Planned | | |
-| M10 | PAY-2 Trusted clients, waivers and critical starts | M | 4 | Planned | | |
+| M10 | SLA-1 Clocks | L | 4 | Merged | [#483](https://github.com/ahmedezzat85/hrflow/pull/483) | In the pull request, under "Test evidence" |
+| M10 | SLA-2 Pauses | S | 4 | Merged | [#483](https://github.com/ahmedezzat85/hrflow/pull/483) | In the pull request, under "Test evidence" |
+| M10 | OPS-1 Remote sessions and time | M | 4 | Merged | [#486](https://github.com/ahmedezzat85/hrflow/pull/486) | In the pull request, under "Test evidence" |
+| M10 | OPS-2 Install and upgrade tickets | S | 4 | Merged | [#486](https://github.com/ahmedezzat85/hrflow/pull/486) | In the pull request, under "Test evidence" |
+| M10 | OPS-3 Incidents | M | 4 | Merged | [#487](https://github.com/ahmedezzat85/hrflow/pull/487) | In the pull request, under "Test evidence" |
+| M10 | PAY-1 On-demand price | L | 4 | Merged | [#488](https://github.com/ahmedezzat85/hrflow/pull/488) | In the pull request, under "Test evidence" |
+| M10 | PAY-2 Trusted clients, waivers and critical starts | M | 4 | Merged | [#489](https://github.com/ahmedezzat85/hrflow/pull/489) | In the pull request, under "Test evidence" |
 | M11 | LIVE-1 Checks first | M | - | Planned | | |
 | M11 | LIVE-2 Import | S | - | Planned | | |
 | M11 | LIVE-3 Two-week trial | M | - | Planned | | |
@@ -171,7 +171,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | M8 demo | Good | 2026-12-30 | "Accepted" |
 | 9.1 | Waived | 2026-12-30 | The owner will review the whole of M9 at once |
 | M9 demo | Good | 2026-12-31 | "Yes, accept M9 and start M10 now" |
-| 10.1 | Planned | | |
+| 10.1 | Waived | 2026-12-31 | "no checkpoints, continue until you finish" |
 | M10 demo | Planned | | |
 
 **Order (D-081):** M3, M5, M6, M8, M9, M10, then deployment: M4, M7, M11.
@@ -231,3 +231,22 @@ Follow-ups:
 - Some contract cover tests can fail when a test run crosses midnight in Cairo. Not fixed yet.
 - Finance, Add Company Bank / Cash Account: "Account Number / IBAN" is not marked as required, but saving without it is refused.
 - Finance invoice activity timeline: a payment recorded as Stripe link reads "recorded via bank_transfer".
+
+## Notes for M10
+
+- All five pull requests of the [M10 story plans](m10-story-plans.md) are on `main`. M10-4 and M10-5 were each reviewed by a session that did not write them; findings were fixed before merge. The demo (story plans, section 8) has not been run.
+- M10-5 changed one line of HRFlow (the copy of the Support menu permissions in `be/routers/auth.py`).
+
+Choices made where the plan was silent, for the owner to confirm:
+
+- After a refused or voided invoice with nothing started, a new price may be sent; it replaces the old one.
+- Annual support already paid, even partly, still counts for its ticket after the ticket moves to another site. The new site gets no cover from it.
+- A part-paid price for another product, with no work done, stays with its invoice and is not in the unpaid list.
+- Waiving annual support cancels the request, but the contract may show again as not invoiced.
+- A part-paid charge cannot be waived. Asking for a release needs `desk.ticket.write`.
+- Critical tickets opened before M10 get no charge added for them.
+- The check that a client text names no other client matches full names only.
+
+Follow-ups:
+
+- After a refused or voided price is replaced by a pay-first one on a ticket that is not critical, the unpaid list gives the reason as critical.
