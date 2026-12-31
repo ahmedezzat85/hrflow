@@ -109,6 +109,7 @@ def take_back(db: Session, ticket: Ticket, offer: TicketOffer, person_id: str, w
         contracts.drop(db, offer.agreement_id, why, name_of(db, person_id))
     offer.state = WITHDRAWN
     db.flush()
+    owed.detach(db, ticket, offer)
     _event(db, ticket, OFFER_WITHDRAWN, person_id, offer)
 
 

@@ -28,7 +28,8 @@ class Owed:
 
 
 def of_ticket(db: Session, ticket_id: str) -> list[Charge]:
-    return list(db.scalars(select(Charge).where(Charge.ticket_id == ticket_id).order_by(Charge.created_at, Charge.id)))
+    return list(db.scalars(select(Charge).where(Charge.ticket_id == ticket_id, Charge.dropped_at.is_(None))
+                           .order_by(Charge.created_at, Charge.id)))
 
 
 def of_offer(db: Session, offer_id: str) -> Charge | None:
@@ -50,18 +51,32 @@ def has_work(db: Session, ticket_id: str) -> bool:
 
 
 def unpriced(db: Session, ticket_id: str) -> Charge | None:
-    """The critical work of this ticket that still waits for its price."""
+    """The work on this ticket that still waits for its price: a critical job, or work whose price was taken back."""
     return db.scalar(select(Charge).where(Charge.ticket_id == ticket_id, Charge.offer_id.is_(None),
-                                          Charge.basis == CRITICAL_WORK, Charge.waived_at.is_(None)))
+                                          Charge.basis == CRITICAL_WORK, Charge.waived_at.is_(None),
+                                          Charge.dropped_at.is_(None)))
+
+
+def detach(db: Session, ticket: Ticket, offer: TicketOffer) -> None:
+    """A price is taken back after work was done under it: the work stays owed, to be priced, until the next accepted
+    price takes it over. One charge to price covers all the work of a ticket."""
+    charge = of_offer(db, offer.id)
+    if charge is None or charge.waived_at is not None or not has_work(db, ticket.id):
+        return
+    if (waiting := unpriced(db, ticket.id)) is not None:
+        waiting.extra = waiting.extra and offer.extra
+    else:
+        charge.offer_id, charge.basis, charge.extra = None, CRITICAL_WORK, offer.extra
+    db.flush()
 
 
 def start(db: Session, ticket: Ticket, basis: str, offer: TicketOffer | None) -> Charge:
-    """The charge of this price, or of a critical job with none yet. One already there stays as it is. A price that
-    is not for extra work takes over the critical work waiting for one: the same work is never owed twice."""
+    """The charge of this price, or of a critical job with none yet. One already there stays as it is. A price takes
+    over the work waiting for one of its sort: the same work is never owed twice."""
     if offer is not None:
         if (found := of_offer(db, offer.id)) is not None:
             return found
-        if not offer.extra and (waiting := unpriced(db, ticket.id)) is not None:
+        if (waiting := unpriced(db, ticket.id)) is not None and waiting.extra == offer.extra:
             waiting.offer_id, waiting.basis = offer.id, basis
             db.flush()
             return waiting
@@ -77,9 +92,15 @@ def note_critical(db: Session, ticket: Ticket, cover_result: str, accepted: list
     """A critical fault with no cover starts at once and is owed from the start: under the price the client has
     accepted and not paid, or to be priced. `accepted`: (price, job) of the product's accepted prices that can still
     be paid."""
-    if unpriced(db, ticket.id) is not None:  # priced since: that price is for this work
-        for offer, _ in accepted:
-            start(db, ticket, CRITICAL_WORK, offer)
+    waiting = unpriced(db, ticket.id)
+    if waiting is not None and ticket.priority != CRITICAL and not has_work(db, ticket.id):
+        waiting.dropped_at = dt.datetime.now(dt.timezone.utc)  # nothing was done: a later price owes nothing for it
+        db.flush()
+    elif waiting is not None:  # priced since: that price is for this work
+        for offer, job in accepted:
+            if offer.extra == waiting.extra and job.money != contracts.PAID and of_offer(db, offer.id) is None:
+                start(db, ticket, CRITICAL_WORK, offer)
+                break
     if (ticket.priority != CRITICAL or cover_result != "not_covered" or ticket.client_product_id is None
             or ticket.status == CLOSED):
         return
@@ -89,7 +110,7 @@ def note_critical(db: Session, ticket: Ticket, cover_result: str, accepted: list
                 start(db, ticket, CRITICAL_WORK, offer)
         return
     if db.scalar(select(Charge.id).outerjoin(TicketOffer, TicketOffer.id == Charge.offer_id).where(
-            Charge.ticket_id == ticket.id, Charge.basis == CRITICAL_WORK,
+            Charge.ticket_id == ticket.id, Charge.basis == CRITICAL_WORK, Charge.dropped_at.is_(None),
             or_(Charge.offer_id.is_(None), TicketOffer.state == ACCEPTED)).limit(1)):
         return
     start(db, ticket, CRITICAL_WORK, None)
@@ -98,7 +119,7 @@ def note_critical(db: Session, ticket: Ticket, cover_result: str, accepted: list
 def open_charges(db: Session, *where) -> list[Owed]:
     """The unpaid ones, oldest first. A fixed number of queries."""
     rows = db.execute(select(Charge, TicketOffer).outerjoin(TicketOffer, TicketOffer.id == Charge.offer_id)
-                      .where(Charge.waived_at.is_(None), *where).order_by(Charge.created_at, Charge.id)).all()
+                      .where(Charge.waived_at.is_(None), Charge.dropped_at.is_(None), *where).order_by(Charge.created_at, Charge.id)).all()
     jobs = contracts.jobs(db, [offer.agreement_id for _, offer in rows if offer is not None])
     unpriced = [charge.ticket_id for charge, offer in rows if offer is None]
     worked = worked_on(db, unpriced)

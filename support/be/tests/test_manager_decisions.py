@@ -351,6 +351,8 @@ def test_a_price_accepted_for_critical_work_is_not_charged_twice(
     if limit:
         _ok(_limit(head, client, limit))
     ticket = _new_ticket(db, charger, client, products, priority="critical")
+    _done(charger, _read(charger, ticket), "take")
+    _ok(_past(charger, ticket))
     _priority(charger, ticket, "normal")
     _accepted(charger, ticket)
     if raised_again:
@@ -453,3 +455,52 @@ def test_amounts_need_a_money_permission(db, app, hrflow, charger, manager, clie
     assert [(w["kind"], w["amount"], w["currency"], w["owes"]) for w in listed["waiting"]] == [
         ("release", None, None, None)]
     assert listed["unpaid"] is None and "4500" not in releaser.get("/api/desk/decisions").text
+
+
+REFUSALS = {"refused": {"state": "refused"}, "voided": {"status": "void"}}
+
+
+@pytest.mark.parametrize("how", REFUSALS)
+@pytest.mark.parametrize("came_by", ["critical_lowered", "raised_and_lowered", "trusted"])
+def test_work_stays_owed_when_its_price_is_replaced(
+        db, charger, head, manager, client, products, deliver, how, came_by):  # noqa: F811
+    if came_by == "trusted":
+        _ok(_limit(head, client, "4500.00"))
+    priority = "critical" if came_by == "critical_lowered" else "normal"
+    ticket = _new_ticket(db, charger, client, products, priority=priority)
+    if came_by == "critical_lowered":
+        _done(charger, _read(charger, ticket), "take")
+        _ok(_past(charger, ticket))
+        _priority(charger, ticket, "high")
+    first = _accepted(charger, ticket)
+    if came_by == "raised_and_lowered":
+        _priority(charger, ticket, "critical")
+        _ok(_past(charger, ticket))
+        _priority(charger, ticket, "high")
+    if came_by == "trusted":  # Finance is asked once the work is done
+        _resolve(charger, ticket)
+        _done(charger, _read(charger, ticket), "reopen")
+    deliver(_state(first, 1, **REFUSALS[how]))
+    offer_id, sent = _send(charger, ticket)
+    _ok(sent)
+    assert [amount for _, amount in _unpaid(manager)] == [None]  # to be priced until the client answers
+    _ok(charger.post(_url(ticket, f"/{offer_id}/answer"),
+                     json={"accepted": True, "name": "Made Up Contact", "how": "phone"}))
+    assert [amount for _, amount in _unpaid(manager)] == ["4500.00"]
+    _resolve(charger, ticket)
+    assert [amount for _, amount in _unpaid(manager)] == ["4500.00"]
+    assert _view(charger, ticket)["may_charge"] is False
+
+
+@pytest.mark.parametrize("limit", [None, "9000.00"])
+def test_critical_work_nobody_did_is_not_owed_under_a_later_price(
+        db, charger, head, manager, client, products, limit):  # noqa: F811
+    if limit:
+        _ok(_limit(head, client, limit))
+    ticket = _new_ticket(db, charger, client, products, priority="critical")
+    _priority(charger, ticket, "normal")
+    _accepted(charger, ticket)
+    assert [why for why, _ in _unpaid(manager)] == (["trusted"] if limit else [])
+    assert len(_view(charger, ticket)["charges"]) == (1 if limit else 0)
+    _priority(charger, ticket, "critical")  # owed once from here, under the accepted price
+    assert [amount for _, amount in _unpaid(manager)] == ["4500.00"]

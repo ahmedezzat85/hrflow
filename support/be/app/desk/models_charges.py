@@ -8,7 +8,7 @@
 import datetime as dt
 import decimal
 
-from sqlalchemy import (CheckConstraint, Date, DateTime, Index, Integer, Numeric, String, Text, UniqueConstraint,
+from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, Index, Integer, Numeric, String, Text, UniqueConstraint,
                         text)
 from sqlalchemy.orm import Mapped
 
@@ -36,7 +36,7 @@ class Charge(Base):
         Index("ix_charge_ticket_id", "ticket_id"),
         Index("ix_charge_client_id", "client_id"),
         # A critical job waits for one price.
-        Index("uq_charge_unpriced", "ticket_id", unique=True, postgresql_where=text("offer_id IS NULL")),
+        Index("uq_charge_unpriced", "ticket_id", unique=True, postgresql_where=text("offer_id IS NULL AND waived_at IS NULL AND dropped_at IS NULL")),
         {"schema": "desk"},
     )
 
@@ -45,6 +45,8 @@ class Charge(Base):
     client_id: Mapped[str] = _ref("clients.client.id", nullable=False)  # whose limit it counts against
     offer_id: Mapped[str | None] = _ref("desk.ticket_offer.id")  # empty: a critical job, to be priced
     basis: Mapped[str] = _col(String(10), nullable=False)
+    extra: Mapped[bool] = _col(Boolean, nullable=False, server_default=text("false"))  # to price: more hours only
+    dropped_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))  # critical no longer, with no work done
     created_at: Mapped[dt.datetime] = _moment(Rule.VALUE)
     settle_by: Mapped[dt.date] = _col(Date, nullable=False)
     waived_by: Mapped[str | None] = _col(String(64))

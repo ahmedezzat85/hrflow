@@ -83,6 +83,8 @@ def upgrade() -> None:
         sa.Column("client_id", sa.String(36), sa.ForeignKey("clients.client.id"), nullable=False),
         sa.Column("offer_id", sa.String(36), sa.ForeignKey("desk.ticket_offer.id")),
         sa.Column("basis", sa.String(10), nullable=False),
+        sa.Column("extra", sa.Boolean(), nullable=False, server_default=sa.text("false")),
+        sa.Column("dropped_at", sa.DateTime(timezone=True)),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False,
                   server_default=sa.func.clock_timestamp()),
         sa.Column("settle_by", sa.Date(), nullable=False),
@@ -107,7 +109,7 @@ def upgrade() -> None:
     op.create_index("ix_charge_ticket_id", "charge", ["ticket_id"], schema="desk")
     op.create_index("ix_charge_client_id", "charge", ["client_id"], schema="desk")
     op.create_index("uq_charge_unpriced", "charge", ["ticket_id"], unique=True, schema="desk",
-                    postgresql_where=sa.text("offer_id IS NULL"))
+                    postgresql_where=sa.text("offer_id IS NULL AND waived_at IS NULL AND dropped_at IS NULL"))
     op.create_table(
         "trusted_limit",
         sa.Column("id", sa.String(36), primary_key=True),
