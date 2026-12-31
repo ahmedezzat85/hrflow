@@ -190,10 +190,10 @@ function _tagOptions(list, label, selectedId, placeholder) {
   return `<option value="">${esc(placeholder)}</option>` + list.map((x) => `<option value="${x.id}"${x.id === selectedId ? " selected" : ""}>${esc(label(x))}</option>`).join("");
 }
 
-async function openTagInvoicesModal() {
+async function openTagInvoicesModal(customerId) {
   try {
     const [customers, products] = await Promise.all([FinanceApi.getCustomers(), FinanceApi.getProducts({ is_active: true })]);
-    document.getElementById("fTagCustomer").innerHTML = _tagOptions(customers, (c) => c.name, null, "Select customer");
+    document.getElementById("fTagCustomer").innerHTML = _tagOptions(customers, (c) => c.name, customerId || null, "Select customer");
     document.getElementById("fTagProduct").innerHTML = _tagOptions(products, (p) => p.name, null, "Select product");
     document.getElementById("fTagOnlyUntagged").checked = true;
     await previewTagInvoices();
@@ -247,10 +247,18 @@ function applyTagInvoices() {
       const res = await FinanceApi.bulkSetInvoiceProduct(_tagRequest(true));
       closeModal("financeTagInvoicesModal");
       toast(`Product set on ${res.line_count} line(s)`, "fa-solid fa-check");
+      await _refreshRevenueReportIfShown();
     } catch (err) {
       toast("Could not set the product: " + (err.message || err), "fa-solid fa-triangle-exclamation");
     }
   });
+}
+
+// The revenue report lists what has no product (REV-S4): reload it after a fix made from there
+async function _refreshRevenueReportIfShown() {
+  if (!document.getElementById("reportRevenueTableBody")?.offsetParent) return false;
+  await loadRevenueBreakdownReport();
+  return true;
 }
 
 async function openMoneyInProductModal(txId, productId, sourceId) {
@@ -277,6 +285,7 @@ function saveMoneyInProduct() {
       await FinanceApi.setMoneyInProduct(Number(document.getElementById("fMoneyInTxId").value), payload);
       closeModal("financeMoneyInProductModal");
       toast("Product saved", "fa-solid fa-check");
+      if (await _refreshRevenueReportIfShown()) return;
       // the row is listed in the account workspace, or in the older ledger pane
       const inWorkspace = document.getElementById("financeSubPaneWorkspace")?.offsetParent;
       await (inWorkspace ? loadWorkspaceActivity() : loadAccountTransactions());

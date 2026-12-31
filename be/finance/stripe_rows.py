@@ -10,6 +10,13 @@ from finance.models import LedgerTransactionDB, PaymentTypeDB, StripeRowDB, Tran
 from finance.repositories.ledger_repository import LedgerRepository
 
 FEE_REVERSAL_SOURCE = "fee_reversal"
+ACCOUNT_NUMBER = "STRIPE"
+
+
+def is_stripe_account(account) -> bool:
+    """The account that holds Stripe's money, found by its account number or its name."""
+    return ((account.account_number or "").strip().upper() == ACCOUNT_NUMBER
+            or (account.account_name or "").strip().lower() == "stripe")
 
 
 def post_fee(db: Session, account_id: int, date: str, amount: float, currency: str, reference: str, description: str,

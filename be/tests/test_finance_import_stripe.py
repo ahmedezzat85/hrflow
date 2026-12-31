@@ -171,3 +171,34 @@ def test_a_payment_whose_ledger_row_is_gone_can_be_imported_again(app_client, ad
         db.commit()
     again = _post(app_client, admin_cookies, rows, commit=True, default_product="CLOUD")
     assert "duplicate_existing" not in _codes(again)[0]
+
+
+def test_the_stripe_account_takes_the_balance_stripe_reports(app_client, admin_cookies, setup):
+    _post(app_client, admin_cookies, [_row(stripe_id="ch_1", fee="3")], commit=True)
+    url = f"/api/finance/accounts/{setup['stripe']}/checkpoints"
+    made = app_client.post(url, json={"date": "2025-03-31", "balance": 100}, cookies=admin_cookies)
+    assert made.status_code == 201, made.text
+    assert made.json()["unrecorded_difference"] == 3.0
+    accounts = app_client.get("/api/finance/accounts", cookies=admin_cookies).json()
+    stripe = next(a for a in accounts if a["id"] == setup["stripe"])
+    bank = next(a for a in accounts if a["id"] == setup["bank"])
+    assert stripe["checkpoint_enabled"] and stripe["latest_checkpoint"]["unrecorded_difference"] == 3.0
+    assert not bank["checkpoint_enabled"] and bank["latest_checkpoint"] is None
+
+
+def test_revenue_with_no_product_is_listed_until_it_is_fixed(app_client, admin_cookies, setup):
+    done = _post(app_client, admin_cookies, [_row(stripe_id="ch_1")], commit=True)
+    tx_id = done["rows"][0]["created_id"]
+    from finance.models import LedgerTransactionDB
+
+    with _db() as db:
+        db.get(LedgerTransactionDB, tx_id).product_id = None
+        db.commit()
+
+    def items():
+        report = app_client.get("/api/finance/reports/revenue-breakdown", cookies=admin_cookies).json()
+        return [(i["kind"], i["id"], i["amount"]) for i in report["untagged_items"]]
+
+    assert items() == [("transaction", tx_id, 100.0)]
+    app_client.post(f"/api/finance/revenue-receipts/{tx_id}/reverse", json={"reason": "x"}, cookies=admin_cookies)
+    assert items() == []  # given back: nothing to tag

@@ -70,3 +70,25 @@ test.describe('X4: Revenue sources and revenue receipts (D-029)', () => {
     expect(err).toContain('must match the account currency');
   });
 });
+
+test.describe('REV-S4: checks', () => {
+  test('the Stripe account takes a balance checkpoint, and revenue with no product links to its fix', async ({ page }) => {
+    await page.goto('/?mock=admin');
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await page.evaluate(() => {
+      FinanceMockState.accounts.push({ id: 900, account_name: 'Stripe', account_number: 'STRIPE', currency: 'USD', account_type: 'bank', is_active: true, current_balance: 97, book_code: 'overseas' });
+      FinanceMockState.revenueReceipts.push({ id: 901, account_id: 900, date: '2026-03-10', amount: 100, currency: 'USD', direction: 'in', book_code: 'overseas', revenue_source_name: 'Stripe', description: 'Made-up payment' });
+    });
+    await openAdminPage(page, 'a-finance-accounts');
+    await expect(page.locator('#financeAccountsTable tr', { hasText: 'Stripe' }).locator('.btn-account-checkpoints')).toBeAttached();
+
+    await openAdminPage(page, 'a-finance-reports');
+    await expect(page.locator('#reportLibraryGrid .report-catalog-card').first()).toBeVisible({ timeout: 10000 });
+    await page.evaluate(() => { FinanceBookView.set('reports', 'consolidated'); });
+    await page.evaluate(() => openReportFromLibrary('revenue-breakdown'));
+    const item = page.locator('[data-untagged-item="transaction-901"]');
+    await expect(item).toContainText('Made-up payment');
+    await item.locator('button', { hasText: 'Set product' }).click();
+    await expect(page.locator('#financeMoneyInProductModal')).toBeVisible();
+  });
+});

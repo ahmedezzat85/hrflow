@@ -5,7 +5,7 @@ Business logic and security rules for Company Bank Accounts.
 import json
 from datetime import datetime
 from typing import List, Optional
-from finance import company_defaults as cd
+from finance import company_defaults as cd, stripe_rows
 from fastapi import HTTPException, status
 
 from finance.repositories.accounts_repository import AccountsRepository
@@ -56,7 +56,9 @@ class AccountsService:
         account_num = account.account_number if reveal else self.mask_account_number(account.account_number)
         book = account.book
         latest = None
-        if (account.visibility or "full") == "partial":
+        # Partial visibility, and Stripe, whose own balance is compared with the ledger (REV-S4)
+        checkpointed = (account.visibility or "full") == "partial" or stripe_rows.is_stripe_account(account)
+        if checkpointed:
             cps = self.repo.list_checkpoints(account.id)
             if cps:
                 latest = self._checkpoint_to_response(cps[0])
@@ -68,6 +70,7 @@ class AccountsService:
             book_name=book.name if book else None,
             visibility=account.visibility or "full",
             latest_checkpoint=latest,
+            checkpoint_enabled=checkpointed,
             account_name=account.account_name,
             bank_name=account.bank_name,
             account_number=account_num,
@@ -319,7 +322,7 @@ class AccountsService:
 
     def create_checkpoint(self, account_id: int, payload: BalanceCheckpointCreate, created_by: Optional[str] = None) -> BalanceCheckpointResponse:
         account = self._require_account(account_id)
-        if (account.visibility or "full") != "partial":
+        if (account.visibility or "full") != "partial" and not stripe_rows.is_stripe_account(account):
             raise HTTPException(status_code=400, detail="Balance checkpoints are for partial-visibility accounts. Set the account visibility to partial first.")
         try:
             from datetime import datetime as _dt

@@ -2918,6 +2918,21 @@ function renderRevenueBreakdown() {
     const parts = Object.entries(data.untagged_by_currency || {}).map(([cur, amt]) => `${FinanceFormat.formatMoney(amt, cur)}`);
     un.innerHTML = parts.length ? `<span data-untagged>Untagged revenue: ${parts.join(" + ")}</span>` : "Every revenue line has a product.";
   }
+  renderUntaggedRevenue(data.untagged_items || []);
+}
+
+// Each amount with no product, with the window that fixes it (REV-S4)
+function renderUntaggedRevenue(items) {
+  const list = document.getElementById("reportRevenueUntaggedList");
+  if (!list) return;
+  const shown = items.slice(0, 20);
+  list.innerHTML = shown.map((i) => {
+    const fix = i.kind === "invoice"
+      ? `openTagInvoicesModal(${Number(i.customer_id) || 0})`
+      : `openMoneyInProductModal(${Number(i.id)}, null, ${Number(i.revenue_source_id) || "null"})`;
+    const what = i.kind === "invoice" ? `Invoice ${_esc(i.label)}` : _esc(i.label);
+    return `<li data-untagged-item="${i.kind}-${Number(i.id)}"><span>${_esc(FinanceUI.formatDate(i.date))} · ${what}${i.customer_name ? ` · ${_esc(i.customer_name)}` : ""} · ${FinanceFormat.formatMoney(i.amount, i.currency)}</span> <button type="button" class="btn btn-sm btn-outline" onclick="${fix}">Set product</button></li>`;
+  }).join("") + (items.length > shown.length ? `<li class="fv-sub">${items.length - shown.length} more. Set these first.</li>` : "");
 }
 
 async function loadRevenueReceiptsList() {
