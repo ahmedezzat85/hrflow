@@ -4,7 +4,7 @@
         <span class="modal-head-icon"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span>
         <div class="modal-head-text">
           <h3 id="financeSalespersonModalTitle">Add Salesperson</h3>
-          <p>A salesperson earns commission on the invoices of the customers linked to them. They do not have to be an employee.</p>
+          <p>Earns commission on linked customers’ invoices and on the subscription payments they sell. They do not have to be an employee.</p>
         </div>
         <button class="modal-close" onclick="closeModal('financeSalespersonModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
@@ -30,12 +30,20 @@
                 <option value="monthly">Monthly (employees)</option>
                 <option value="quarterly">Quarterly (non-employees)</option>
               </select>
-              <div class="fv-hint">You confirm the settlement here once it has been paid out elsewhere. HRFlow records the confirmation only.</div>
             </div>
             <div class="form-field full">
               <label for="fSalespersonNotes">Notes</label>
               <textarea id="fSalespersonNotes" rows="2" placeholder="Optional"></textarea>
             </div>
+          </div>
+        </div>
+        <div class="form-section" id="fSalespersonRatesSection" style="display:none;">
+          <h4 class="fv-section-title">Products sold and commission on subscriptions</h4>
+          <div class="fv-table-card">
+            <table class="fv-table fv-table--rates" id="fSalespersonRates">
+              <thead><tr><th>Product</th><th class="fv-num">Commission rate</th></tr></thead>
+              <tbody id="fSalespersonRatesBody"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -81,6 +89,51 @@
       <div class="modal-foot">
         <button class="btn" onclick="closeModal('commissionSettleModal')">Cancel</button>
         <button class="btn btn-fill" id="commissionSettleSaveBtn" onclick="saveCommissionSettlement()">Confirm settlement</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-slate" id="commissionStartModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="commissionStartModalTitle">
+      <div class="modal-head">
+        <span class="modal-head-icon"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i></span>
+        <div class="modal-head-text">
+          <h3 id="commissionStartModalTitle">Subscription commission start date</h3>
+          <p>Subscription payments before this date earn nothing.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('commissionStartModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-section">
+          <div class="form-field">
+            <label for="fCommissionStart">Start date</label>
+            <input type="date" id="fCommissionStart">
+            <div class="fv-hint">Leave empty to stop subscription commission.</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('commissionStartModal')">Cancel</button>
+        <button class="btn btn-fill" id="commissionStartSaveBtn" onclick="saveSubscriptionStart()">Save date</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay fv fv-dialog fv-area-slate" id="commissionWaitingModal">
+    <div class="modal modal-v2" role="dialog" aria-modal="true" aria-labelledby="commissionWaitingModalTitle">
+      <div class="modal-head">
+        <span class="modal-head-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span>
+        <div class="modal-head-text">
+          <h3 id="commissionWaitingModalTitle">Payments waiting for commission</h3>
+          <p>Each is earned once what it lacks is set.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('commissionWaitingModal')" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <ul class="fv-scan-list" id="subWaitingList" aria-label="Payments waiting for commission"></ul>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('commissionWaitingModal')">Close</button>
       </div>
     </div>
   </div>

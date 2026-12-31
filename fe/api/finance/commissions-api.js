@@ -198,12 +198,16 @@
       }
       return apiRequest("GET", url);
     },
+    async _mockRates(salespersonId, rates) {
+      for (const r of rates || []) await this.setSubscriptionCommissionRate({ salesperson_id: salespersonId, product_id: r.product_id, rate: r.rate });
+    },
     async createSalesperson(payload) {
       if (_isMock()) {
         const name = String(payload.name || "").trim();
         if (FinanceMockState.salespeople.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new Error(`A salesperson named '${name}' already exists`);
         const s = { id: Math.max(0, ...FinanceMockState.salespeople.map((x) => x.id)) + 1, name, email: payload.email || null, employee_id: payload.employee_id || null, employee_name: null, notes: payload.notes || null, settlement_frequency: payload.settlement_frequency || (payload.employee_id ? "monthly" : "quarterly"), is_active: true, customer_count: 0 };
         FinanceMockState.salespeople.push(s);
+        await this._mockRates(s.id, payload.rates);
         return s;
       }
       return apiRequest("POST", "/api/finance/salespeople", payload);
@@ -213,7 +217,9 @@
         const s = FinanceMockState.salespeople.find((x) => x.id === parseInt(id, 10));
         if (!s) throw new Error("Salesperson not found");
         if (payload.name && FinanceMockState.salespeople.some((x) => x.id !== s.id && x.name.toLowerCase() === String(payload.name).trim().toLowerCase())) throw new Error(`A salesperson named '${payload.name}' already exists`);
-        Object.assign(s, payload);
+        const { rates, ...details } = payload;
+        Object.assign(s, details);
+        await this._mockRates(s.id, rates);
         return s;
       }
       return apiRequest("PATCH", `/api/finance/salespeople/${id}`, payload);

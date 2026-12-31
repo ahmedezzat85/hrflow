@@ -190,6 +190,8 @@ class CommissionsService:
             settlement_frequency=payload.settlement_frequency or ("monthly" if payload.employee_id else "quarterly"),
         )
         self.db.add(sp)
+        self.db.flush()
+        self._apply_rates(sp.id, payload.rates)
         self.db.commit()
         self.db.refresh(sp)
         return self._salesperson_response(sp)
@@ -214,6 +216,7 @@ class CommissionsService:
             sp.settlement_frequency = data["settlement_frequency"]
         if data.get("is_active") is not None:
             sp.is_active = bool(data["is_active"])
+        self._apply_rates(sp.id, payload.rates)
         self.db.commit()
         self.db.refresh(sp)
         return self._salesperson_response(sp)
@@ -283,19 +286,32 @@ class CommissionsService:
             raise HTTPException(status_code=404, detail=f"Salesperson {payload.salesperson_id} not found")
         if not self.db.get(ProductDB, payload.product_id):
             raise HTTPException(status_code=404, detail=f"Product {payload.product_id} not found")
-        row = self.db.query(CommissionRateDB).filter(CommissionRateDB.salesperson_id == payload.salesperson_id,
-                                                     CommissionRateDB.product_id == payload.product_id).first()
-        if payload.rate is None:
-            if row:
-                self.db.delete(row)
-        elif row:
-            row.rate = payload.rate
-        else:
-            self.db.add(CommissionRateDB(salesperson_id=payload.salesperson_id, product_id=payload.product_id, rate=payload.rate))
-        self.db.flush()
+        self._store_rate(payload.salesperson_id, payload.product_id, payload.rate)
         subscription_commissions.accrue_waiting(self.db)
         self.db.commit()
         return self.subscription_setup()
+
+    def _store_rate(self, salesperson_id: int, product_id: int, rate: Optional[float]) -> None:
+        row = self.db.query(CommissionRateDB).filter(CommissionRateDB.salesperson_id == salesperson_id,
+                                                     CommissionRateDB.product_id == product_id).first()
+        if rate is None:
+            if row:
+                self.db.delete(row)
+        elif row:
+            row.rate = rate
+        else:
+            self.db.add(CommissionRateDB(salesperson_id=salesperson_id, product_id=product_id, rate=rate))
+        self.db.flush()
+
+    def _apply_rates(self, salesperson_id: int, rates) -> None:
+        """The rates saved with a salesperson, in the same commit; waiting payments are then earned."""
+        if rates is None:
+            return
+        for item in rates:
+            if not self.db.get(ProductDB, item.product_id):
+                raise HTTPException(status_code=404, detail=f"Product {item.product_id} not found")
+            self._store_rate(salesperson_id, item.product_id, item.rate)
+        subscription_commissions.accrue_waiting(self.db)
 
     # --- settlement ----------------------------------------------------------------------------------------
     @staticmethod
