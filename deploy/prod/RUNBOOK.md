@@ -84,6 +84,16 @@ To fill an empty copy or to repair a damaged one, without a restore, run the sam
 ## Testing a release on a copy of production (local)
 Before a release, run `main` (for a hotfix: its branch) from your dev checkout against a private copy of the production database and files with `deploy/local/prod-copy.ps1`. Production is only read, never written.
 
+One command does the whole setup for any clone or worktree (local settings, packages, data copy, backend, frontend):
+
+```powershell
+.\deploy\local\rehearse.ps1                        # this working copy
+.\deploy\local\rehearse.ps1 -Repo <other copy>     # another one; -SkipRefresh keeps the data already copied
+.\deploy\local\rehearse.ps1 -Cleanup               # remove the data copy
+```
+
+The steps one by one:
+
 ```powershell
 .\deploy\local\prod-copy.ps1 refresh   # dump prod, restore into hrflow-local-pg (127.0.0.1:5434), revoke copied sessions, alembic upgrade head, mirror documents
 .\deploy\local\prod-copy.ps1 run       # backend on http://127.0.0.1:5000 using the copy; then start the frontend as usual
