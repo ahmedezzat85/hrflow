@@ -14,7 +14,7 @@ import SaveButton from "@/shared/signin/SaveButton.vue";
 import { local, reportText, write, type Changed, type ReportPage } from "./faults";
 
 const props = defineProps<{ ticketId: string }>();
-const emit = defineEmits<{ saved: [] }>();
+const emit = defineEmits<{ saved: []; closed: [] }>();
 
 const TEXTS = [
   ["impact", "faults.report.impact", true], ["timeline", "faults.report.timeline", false],
@@ -119,6 +119,7 @@ defineExpose({ open });
     :locked="saving"
     :title="t('faults.report.title')"
     :text="report ? [report.number, report.client, report.site].filter(Boolean).join(' · ') : t('faults.report.text')"
+    @closed="emit('closed')"
   >
     <div
       class="flex flex-col gap-4"

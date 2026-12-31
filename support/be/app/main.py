@@ -85,6 +85,7 @@ def create_app(
     app.include_router(desk.site_list_router)
     app.include_router(desk.ticket_router)
     app.include_router(desk.step_router)
+    app.include_router(desk.session_router)
     app.include_router(desk.place_ticket_router)
     app.include_router(desk.thread_router)
     app.include_router(desk.file_router)

@@ -17,7 +17,14 @@ export type Answer =
   | { changed: Changed }
   | { problem: TextKey; detail: string };
 
+/** A solved install or upgrade without a version record: "Before you close" opens. */
+export const VERSION_NEEDED = "a version record is needed";
+
+/** A solved critical ticket without its incident report: the same window opens. */
+export const REPORT_NEEDED = "incident report is needed";
+
 const REFUSED: Record<string, TextKey> = {
+  [VERSION_NEEDED]: "beforeClose.versionText",
   "ticket is closed": "ticketLife.refused.closed",
   "not possible in this status": "ticketLife.refused.notNow",
   "person may not work tickets": "ticketLife.refused.notAWorker",
@@ -27,7 +34,7 @@ const REFUSED: Record<string, TextKey> = {
   "not a ticket of this client": "ticketLife.refused.otherClient",
   "ticket is a duplicate": "ticketLife.refused.isDuplicate",
   "client is archived": "ticket.archived",
-  "incident report is needed": "ticketLife.refused.report",
+  [REPORT_NEEDED]: "ticketLife.refused.report",
   "site is needed": "ticket.needSite",
   "may not change the client": "ticket.mayNotChange",
   "first contact is later than now": "ticket.laterThanNow",

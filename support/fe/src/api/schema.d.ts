@@ -1768,6 +1768,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Sessions */
+        get: operations["read_sessions_api_desk_tickets__ticket_id__sessions_get"];
+        put?: never;
+        /**
+         * Start Session
+         * @description Starts the timer. The same id again changes nothing.
+         */
+        post: operations["start_session_api_desk_tickets__ticket_id__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/sessions/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Past Session */
+        post: operations["add_past_session_api_desk_tickets__ticket_id__sessions_past_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct Session */
+        put: operations["correct_session_api_desk_tickets__ticket_id__sessions__session_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/sessions/{session_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End Session */
+        post: operations["end_session_api_desk_tickets__ticket_id__sessions__session_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{ticket_id}/steps": {
         parameters: {
             query?: never;
@@ -1796,6 +1868,26 @@ export interface paths {
         get: operations["read_thread_api_desk_tickets__ticket_id__thread_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Version
+         * @description "Record the version", without a session.
+         */
+        post: operations["record_version_api_desk_tickets__ticket_id__version_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3501,6 +3593,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** EndSession */
+        EndSession: {
+            change?: components["schemas"]["VersionChange"] | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Summary */
+            summary: string;
+        };
         /** EndState */
         EndState: {
             /** Can Cancel */
@@ -5031,6 +5133,37 @@ export interface components {
             /** Sites */
             sites: number;
         };
+        /** PastSession */
+        PastSession: {
+            change?: components["schemas"]["VersionChange"] | null;
+            /**
+             * Contact Id
+             * @default
+             */
+            contact_id: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Tool
+             * @enum {string}
+             */
+            tool: "remote_desktop" | "screen_share" | "phone_only";
+        };
         /** Payable */
         Payable: {
             /** Id */
@@ -5850,6 +5983,43 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /** SessionName */
+        SessionName: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** SessionRelease */
+        SessionRelease: {
+            /** Current */
+            current: boolean;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+        };
+        /** SessionSystem */
+        SessionSystem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Number */
+            number: string | null;
+        };
+        /** SessionTimes */
+        SessionTimes: {
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Version */
+            version: number;
+        };
         /** SignedOut */
         SignedOut: {
             /**
@@ -5993,6 +6163,34 @@ export interface components {
              * @enum {string}
              */
             state: "covered" | "ending" | "waiting" | "none";
+        };
+        /** StartSession */
+        StartSession: {
+            /**
+             * Agreed
+             * @constant
+             */
+            agreed: true;
+            /**
+             * Contact Id
+             * @default
+             */
+            contact_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * No Patient Screens
+             * @constant
+             */
+            no_patient_screens: true;
+            /**
+             * Tool
+             * @enum {string}
+             */
+            tool: "remote_desktop" | "screen_share" | "phone_only";
         };
         /** StepChoices */
         StepChoices: {
@@ -6368,6 +6566,53 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** TicketSession */
+        TicketSession: {
+            /** Contact */
+            contact: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Engineer */
+            engineer: string | null;
+            /** Id */
+            id: string;
+            /** Mine */
+            mine: boolean;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Tool
+             * @enum {string}
+             */
+            tool: "remote_desktop" | "screen_share" | "phone_only";
+            /** Version */
+            version: number;
+        };
+        /** TicketSessions */
+        TicketSessions: {
+            /** Contact Id */
+            contact_id: string | null;
+            /** Contacts */
+            contacts: components["schemas"]["SessionName"][];
+            /** May Start */
+            may_start: boolean;
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            running_elsewhere: components["schemas"]["SessionName"] | null;
+            /** Sessions */
+            sessions: components["schemas"]["TicketSession"][];
+            /** Total Seconds */
+            total_seconds: number;
+            versions: components["schemas"]["VersionChoices"] | null;
+        };
         /** TicketStep */
         TicketStep: {
             /**
@@ -6492,6 +6737,29 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VersionChange */
+        VersionChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first_installation" | "upgrade" | "downgrade";
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Release Id
+             * @default
+             */
+            release_id: string;
+            /**
+             * System Id
+             * @default
+             */
+            system_id: string;
+        };
         /** VersionChoice */
         VersionChoice: {
             /** Current */
@@ -6505,6 +6773,22 @@ export interface components {
              * @enum {string}
              */
             state: "normal" | "known_fault" | "unsupported";
+        };
+        /**
+         * VersionChoices
+         * @description Null for a product without versions (a cloud one) and a ticket without a product.
+         */
+        VersionChoices: {
+            /** May Install */
+            may_install: boolean;
+            /** Missing */
+            missing: boolean;
+            /** Product Name */
+            product_name: string;
+            /** Releases */
+            releases: components["schemas"]["SessionRelease"][];
+            /** Systems */
+            systems: components["schemas"]["SessionSystem"][];
         };
         /** VersionProduct */
         VersionProduct: {
@@ -10416,6 +10700,188 @@ export interface operations {
             };
         };
     };
+    read_sessions_api_desk_tickets__ticket_id__sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_api_desk_tickets__ticket_id__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSession"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_past_session_api_desk_tickets__ticket_id__sessions_past_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastSession"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_session_api_desk_tickets__ticket_id__sessions__session_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionTimes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSessions"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_session_api_desk_tickets__ticket_id__sessions__session_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndSession"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     take_step_api_desk_tickets__ticket_id__steps_post: {
         parameters: {
             query?: never;
@@ -10478,6 +10944,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Thread"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_version_api_desk_tickets__ticket_id__version_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketSessions"];
                 };
             };
             /** @description Validation Error */

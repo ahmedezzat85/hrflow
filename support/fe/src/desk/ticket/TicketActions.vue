@@ -13,12 +13,12 @@ import SaveButton from "@/shared/signin/SaveButton.vue";
 import AddToFaultDialog from "../faults/AddToFaultDialog.vue";
 import ReportDialog from "../faults/ReportDialog.vue";
 import AssignDialog from "./AssignDialog.vue";
-import { send, type Changed, type Step } from "./step";
+import { REPORT_NEEDED, send, VERSION_NEEDED, type Changed, type Step } from "./step";
 import StepDialog, { type Kind } from "./StepDialog.vue";
 import { moment, TONES, type TicketPage } from "./ticket";
 
-const props = defineProps<{ ticket: TicketPage }>();
-const emit = defineEmits<{ saved: [page: TicketPage]; changed: [] }>();
+const props = defineProps<{ ticket: TicketPage; quiet?: boolean }>(); // quiet: another button is the main one
+const emit = defineEmits<{ saved: [page: TicketPage]; changed: []; blocked: [step: Omit<Step, "version">, why: string] }>();
 
 const session = useSession();
 const may = computed(() => session.person?.permissions.has("desk.ticket.write") ?? false);
@@ -27,7 +27,6 @@ const assign = ref<InstanceType<typeof AssignDialog> | null>(null);
 const menu = ref<HTMLDetailsElement | null>(null);
 const report = ref<InstanceType<typeof ReportDialog> | null>(null);
 const fault = ref<InstanceType<typeof AddToFaultDialog> | null>(null);
-const needsReport = ref(false);
 const saving = ref(false);
 const problem = ref("");
 const other = ref<Changed | null>(null);
@@ -39,26 +38,24 @@ const unfinished = computed(() => status.value !== "closed"
 
 watch(() => props.ticket.id, () => {
   problem.value = "";
-  needsReport.value = false;
   other.value = null;
 });
 
 /** A step that asks for nothing. */
 async function press(step: Step["step"], more: Partial<Step> = {}): Promise<void> {
   problem.value = "";
-  needsReport.value = false;
   other.value = null;
   saving.value = true;
   const answer = await send(props.ticket.id, { step, version: props.ticket.version, ...more });
   saving.value = false;
   if ("page" in answer) emit("saved", answer.page);
+  else if ("detail" in answer && (answer.detail === VERSION_NEEDED || answer.detail === REPORT_NEEDED)) {
+    emit("blocked", { step, ...more }, answer.detail);
+  }
   else if ("changed" in answer) {
     other.value = answer.changed;
     emit("changed");
-  } else {
-    problem.value = t(answer.problem);
-    needsReport.value = answer.detail === "incident report is needed";
-  }
+  } else problem.value = t(answer.problem);
 }
 
 function addToFault(): void {
@@ -87,19 +84,12 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       :title="t('ticketLife.notSaved')"
       :text="problem"
     />
-    <button
-      v-if="needsReport"
-      type="button"
-      class="btn btn-outline self-start"
-      @click="report?.open()"
-    >
-      {{ t("faults.report.open") }}
-    </button>
     <div
       v-if="may"
       class="flex flex-wrap items-center gap-2"
       data-testid="ticket-actions"
     >
+      <slot />
       <SaveButton
         v-if="status === 'new'"
         primary
@@ -110,7 +100,7 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       </SaveButton>
       <SaveButton
         v-if="working"
-        primary
+        :primary="!quiet"
         @click="show('resolve')"
       >
         {{ t("ticketLife.resolve.save") }}
@@ -267,7 +257,7 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
         :ticket="ticket"
         @saved="emit('saved', $event)"
         @changed="emit('changed')"
-        @report="report?.open()"
+        @blocked="(step, why) => emit('blocked', step, why)"
       />
       <AddToFaultDialog
         ref="fault"

@@ -1,16 +1,16 @@
 """Shared faults and incident reports (M10-3): a fault several clients have, the link from a ticket to it, and the
 report of one ticket. Only adds: the previous release still works with it.
 
-Revision ID: 0014
-Revises: 0013
+Revision ID: 0015
+Revises: 0014
 """
 import os
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0014"
-down_revision = "0013"
+revision = "0015"
+down_revision = "0014"
 branch_labels = None
 depends_on = None
 

@@ -108,6 +108,7 @@ class VersionRecord(Base):
                         "NULLIF(btrim(note, E' \\t\\r\\n'), '') IS NOT NULL", name="note"),
         Index("ix_version_record_system_id_happened_on", "system_id", "happened_on"),
         Index("ix_version_record_release_id", "release_id"),
+        Index("ix_version_record_ticket_id", "ticket_id"),
         {"schema": "desk"},
     )
 
@@ -118,6 +119,7 @@ class VersionRecord(Base):
     happened_on: Mapped[dt.date] = _col(Date, nullable=False)
     note: Mapped[str | None] = _col(Text, rule=Rule.TEXT)
     corrects_id: Mapped[str | None] = _col(String(36))
+    ticket_id: Mapped[str | None] = _col(String(36), ForeignKey("desk.ticket.id"))  # recorded from this ticket (OPS-2)
     recorded_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), rule=Rule.KEY, nullable=False,
                                             server_default=func.clock_timestamp())
     recorded_by: Mapped[str] = _col(String(64), rule=Rule.KEY, nullable=False)

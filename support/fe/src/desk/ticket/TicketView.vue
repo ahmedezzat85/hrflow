@@ -13,9 +13,9 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 import { readTicket } from "../notices/notices";
 import CoverBand from "./CoverBand.vue";
 import TicketClocks from "./TicketClocks.vue";
-import TicketActions from "./TicketActions.vue";
 import TicketAround from "./TicketAround.vue";
 import TicketHistory from "./TicketHistory.vue";
+import TicketSessions from "./TicketSessions.vue";
 import type { TicketPage } from "./ticket";
 import TicketDetails from "./TicketDetails.vue";
 import TicketHeader from "./TicketHeader.vue";
@@ -24,6 +24,7 @@ import TicketThread from "./TicketThread.vue";
 const route = useRoute();
 const ticket = ref<TicketPage | null>(null);
 const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
+const thread = ref(0); // counts up when the discussion must be read again
 let asked: AbortController | null = null;
 
 async function load(): Promise<void> {
@@ -51,6 +52,11 @@ async function reload(): Promise<void> {
     // The page stays as it was.
   }
 }
+// A session ends with a team note, so the discussion is read again too.
+async function sessionSaved(): Promise<void> {
+  await reload();
+  thread.value += 1;
+}
 watch(() => route.params.id, (id) => id && void load(), { immediate: true });
 onBeforeUnmount(() => asked?.abort());
 </script>
@@ -72,11 +78,11 @@ onBeforeUnmount(() => asked?.abort());
     data-testid="ticket-page"
   >
     <TicketHeader :ticket="ticket" />
-    <TicketActions
+    <TicketSessions
       :key="ticket.id"
       :ticket="ticket"
       @saved="ticket = $event"
-      @changed="reload"
+      @changed="sessionSaved"
     />
     <CoverBand :ticket="ticket" />
     <TicketClocks :ticket="ticket" />
@@ -84,6 +90,7 @@ onBeforeUnmount(() => asked?.abort());
       <div class="flex min-w-0 flex-col gap-4">
         <TicketThread
           :ticket="ticket"
+          :refresh="thread"
           @changed="reload"
         />
         <TicketHistory :ticket="ticket" />

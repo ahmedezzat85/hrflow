@@ -46,15 +46,22 @@ const fault = {
 };
 
 async function answer(page: Page, role: RoleName = "agent") {
-  const state = { around: {} as Record<string, unknown>, report, fault, sent: [] as Record<string, unknown>[] };
+  const state = { around: {} as Record<string, unknown>, report, fault, sent: [] as Record<string, unknown>[],
+    refuse: true };
   const body = (route: Route) => route.request().postDataJSON() as Record<string, unknown>;
   await page.route("**/api/session", (r) => json(r, sessionFor(role)));
   await page.route("**/api/desk/tickets/*", (r) => json(r, ticket(state.around)));
-  await page.route("**/api/desk/tickets/*/steps", (r) => json(r, { detail: "incident report is needed" }, 422));
+  await page.route("**/api/desk/tickets/*/steps", (r) => state.refuse
+    ? json(r, { detail: "incident report is needed" }, 422)
+    : json(r, { ...ticket(state.around), status: "resolved" }));
+  await page.route("**/api/desk/tickets/*/sessions", (r) => json(r, {
+    sessions: [], total_seconds: 0, may_start: false, versions: null, now: new Date().toISOString() }));
   await page.route("**/api/desk/tickets/*/report", (r) => {
     if (r.request().method() === "PUT") {
       state.sent.push(body(r));
       state.report = { ...state.report, ...body(r), version: 1, complete: true };
+      state.around = { ...state.around, has_report: true };
+      state.refuse = false;
     }
     return json(r, state.report);
   });
@@ -98,7 +105,9 @@ test("a critical ticket asks for its incident report before it is solved", async
   await actions(page).getByRole("button", { name: "Resolve", exact: true }).click();
   await dialog(page).getByRole("textbox").fill("Restarted the service");
   await press(page, "Resolve");
-  await expect(dialog(page)).toContainText("needs its incident report");
+  const before = page.getByTestId("before-close");
+  await expect(before).toContainText("Every critical ticket has one before it closes.");
+  await expect(before).not.toContainText("Version record");
   await shot(page, "resolve-blocked");
   await press(page, "Write report");
   const form = page.getByTestId("report-dialog");
@@ -114,6 +123,11 @@ test("a critical ticket asks for its incident report before it is solved", async
   expect(state.sent).toHaveLength(1);
   expect(state.sent[0]).toMatchObject({ version: 0, cause: "A full disk.", started_at: report.started_at });
   await shot(page, "report");
+  await dialog(page).getByText("Close", { exact: true }).click();
+  await expect(before).toContainText("Saved.");
+  await expect(before).not.toContainText("One thing is missing");
+  await press(page, "Resolve");
+  await expect(dialog(page)).toHaveCount(0);
 });
 
 test("a shared fault is started from a ticket", async ({ page }) => {
