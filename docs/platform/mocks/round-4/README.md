@@ -11,7 +11,7 @@ Screens and the user stories they serve ([implementation plan](../../implementat
 
 [Queue](screens-m9/queue.webp) · [New ticket](screens-m9/new-ticket.webp) · [Detail missing](screens-m9/new-unknown.webp) · [Ticket page](screens-m9/ticket.webp) · [Cover answers](screens-m9/cover-states.webp) · [Attach](screens-m9/attach.webp) · [Files](screens-m9/attached.webp) · [Delete a file](screens-m9/delete-file.webp) · [Notifications](screens-m9/notices.webp)
 
-## New and changed screens for M10 (waiting for approval)
+## New and changed screens for M10 (approved December 31, 2026)
 
 [Source](m10-new-screens.html). What is new in each is in [m10-story-plans.md](../../m10-story-plans.md), section 6.
 

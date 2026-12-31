@@ -926,7 +926,7 @@ The following items are established architectural baseline rules or future roadm
 
 ### D-095 — M10 Money and Deadline Rules, and Fewer, Larger Stories
 
-- **Status:** Accepted by the owner, December 31, 2026. Not implemented. The M10 story plan, its new screens and its proposals A to H are not yet approved.
+- **Status:** Accepted by the owner, December 31, 2026. Not implemented. The owner approved the M10 story plan, its new screens and its proposals A to H the same day.
 - **Decision:** (1) The price of one paid hour is a saved rate per currency, editable on the ticket. (2) A critical job with no cover is priced after the work and Finance is asked at once, without the client's acceptance. (3) When work starts before payment, Finance is asked when the work is done, for the accepted price; a request already made stays. (4) Critical deadlines count around the clock. (5) From M10, stories are few and large: one pull request for each feature the owner can try. (D-094 is taken by the Stripe work.)
 - **Reason:** Critical faults cannot wait for a price, an answer or office hours. Many small pull requests made earlier milestones slow.
 - **Consequence:** Someone must be on duty for critical tickets, because notices show only in the app. `AGENTS.md` story-size and base-story rules do not apply from M10.

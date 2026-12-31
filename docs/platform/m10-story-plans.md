@@ -1,6 +1,6 @@
 # M10 story plans: deadlines and paid work
 
-**Status:** Written December 31, 2026. **Waiting for the owner's approval** of the plan, the screens in section 6 and the proposals in section 2. Coding starts only on the owner's go-ahead, and after M9 is accepted. Progress is in [implementation-status.md](implementation-status.md).
+**Status:** Written December 31, 2026. **Approved by the owner on December 31, 2026,** with the screens in section 6 and the proposals in section 2 (D-095). Coding starts only on the owner's go-ahead, and after M9 is accepted. Progress is in [implementation-status.md](implementation-status.md).
 **Read first:** [architecture-plan.md](architecture-plan.md) (section 4, "When a ticket is opened", "The life of a ticket", "SLA clocks"), [implementation-plan.md](implementation-plan.md) (M10), [m9-story-plans.md](m9-story-plans.md), [round 4 screens](mocks/round-4/README.md) (approved December 27, 2026).
 
 M10 is **5 pull requests**, one for each thing you can try, about **10,500 changed lines** in all. The seven stories of the implementation plan are kept as acceptance points and joined as below (owner, December 31, 2026: few, large, balanced stories).
@@ -24,7 +24,7 @@ Each ticket gets deadlines that are measured fairly. Sessions and time are recor
 
 **How answer 3 applies to a release.** A client who pays first is invoiced on acceptance. If a manager releases the job after that, Finance already has the request, and it stays. "When the work is done" applies to trusted clients, and to any job where Finance has not been asked yet.
 
-### Proposed by this plan, approved with it
+### Proposed by this plan, approved with it on December 31, 2026
 
 | # | Rule | Why |
 |---|---|---|
@@ -139,7 +139,7 @@ M10-4 is the largest. Offer, acceptance, invoice, payment and start cannot be tr
 
 **Approved** (December 27, 2026): the [round 4 screens](mocks/round-4/README.md) for deadlines, pauses, sessions, shared faults, price, acceptance, exceptions, trusted clients and decisions. Connection details are left out (D-092). "Settings change" and "Downgrade" at the end of a session become M8's version kinds (screen 7).
 
-**New or changed, waiting for approval** ([source](mocks/round-4/m10-new-screens.html), made-up data):
+**New or changed, approved December 31, 2026** ([source](mocks/round-4/m10-new-screens.html), made-up data):
 
 | # | Mock-up | What is new | Needed before |
 |---|---|---|---|
