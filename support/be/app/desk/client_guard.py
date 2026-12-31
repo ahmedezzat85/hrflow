@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.desk import life
+from app.desk.models_charges import Charge, TrustedLimit
 from app.desk.models_tickets import CLOSED, Ticket
 
 LINE_HAS_TICKET = "line has ticket"  # fixed texts the screens know
@@ -43,4 +44,13 @@ class TicketGuard:
         for ticket in db.scalars(select(Ticket).where(Ticket.client_id == duplicate_id).order_by(Ticket.id)
                                  .with_for_update().execution_options(populate_existing=True)):
             ticket.client_id = right_id
+        for charge in db.scalars(select(Charge).where(Charge.client_id == duplicate_id).order_by(Charge.id)
+                                 .with_for_update().execution_options(populate_existing=True)):
+            charge.client_id = right_id
+        # The right client's limit stays. A currency it has none for comes over; the duplicate is archived, and what
+        # is left on it counts for nothing.
+        kept = set(db.scalars(select(TrustedLimit.currency).where(TrustedLimit.client_id == right_id)))
+        for limit in db.scalars(select(TrustedLimit).where(TrustedLimit.client_id == duplicate_id,
+                                                           TrustedLimit.currency.not_in(kept))):
+            limit.client_id = right_id
         db.flush()

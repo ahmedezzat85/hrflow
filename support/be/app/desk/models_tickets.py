@@ -132,6 +132,8 @@ class Ticket(Base):
     contact_id: Mapped[str | None] = _ref("clients.client_contact.id")  # who contacted us
     authorised_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))  # work may start since (SLA-1)
     coverage_decision_id: Mapped[str | None] = _ref("contracts.coverage_decision.id")  # the latest answer
+    # paused by a manager until a reversed payment is made again (M10-5)
+    held: Mapped[bool] = _col(Boolean, nullable=False, default=False, server_default=text("false"))
     version: Mapped[int] = _col(Integer, rule=Rule.KEY, nullable=False, server_default=text("1"))
     created_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), rule=Rule.KEY, nullable=False,
                                            server_default=func.now())

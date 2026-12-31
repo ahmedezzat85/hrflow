@@ -17,7 +17,7 @@ type Month = components["schemas"]["DecisionMonth"];
 type Row = components["schemas"]["ManagerDecision"];
 type Line = Row["lines"][number];
 
-const FILTERS = ["all", "release", "grace", "free"] as const;
+const FILTERS = ["all", "release", "grace", "free", "waiver", "trust", "reversal"] as const;
 type Filter = (typeof FILTERS)[number];
 const FOLD = 3; // lines; a longer decision lists them on asking
 const BACK = 12; // months offered before this one, and more as "Previous month" goes further
@@ -212,6 +212,10 @@ const CELL = "block min-w-0 break-words py-0.5 md:table-cell md:px-3 md:py-3 md:
             :class="[CELL, 'max-md:font-semibold']"
           >
             {{ t(`decisions.kind.${row.decision as Exclude<Filter, "all">}`) }}
+            <span
+              v-if="row.choice"
+              class="block text-sm text-ink-muted"
+            >{{ t(`decisions.choice.${row.choice as "continued" | "paused"}`) }}</span>
           </td>
           <td
             role="cell"
@@ -232,6 +236,10 @@ const CELL = "block min-w-0 break-words py-0.5 md:table-cell md:px-3 md:py-3 md:
             >
               {{ row.agreement_number }}
             </RouterLink>
+            <span
+              v-if="row.about"
+              class="block text-sm"
+            ><bdi>{{ row.about }}</bdi></span>
             <component
               :is="row.lines.length > FOLD ? 'details' : 'div'"
               class="text-sm text-ink-muted"

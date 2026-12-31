@@ -548,6 +548,59 @@
         "title": "AskableLine",
         "type": "object"
       },
+      "AskedRelease": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "owes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owes"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "trusted": {
+            "title": "Trusted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "by",
+          "at",
+          "owes",
+          "trusted"
+        ],
+        "title": "AskedRelease",
+        "type": "object"
+      },
       "Assignee": {
         "properties": {
           "id": {
@@ -2118,6 +2171,66 @@
         "title": "ClientSearchAnswer",
         "type": "object"
       },
+      "ClosedRow": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "number",
+          "client_name",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "ClosedRow",
+        "type": "object"
+      },
       "Confirm": {
         "properties": {
           "check_note": {
@@ -2888,6 +3001,24 @@
         "title": "CoveredProducts",
         "type": "object"
       },
+      "CurrencyTotal": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "CurrencyTotal",
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "attention": {
@@ -3427,6 +3558,91 @@
           "rows"
         ],
         "title": "DecisionMonth",
+        "type": "object"
+      },
+      "DeskDecisions": {
+        "properties": {
+          "may_ask_invoice": {
+            "title": "May Ask Invoice",
+            "type": "boolean"
+          },
+          "may_release": {
+            "title": "May Release",
+            "type": "boolean"
+          },
+          "may_waive": {
+            "title": "May Waive",
+            "type": "boolean"
+          },
+          "not_our_work": {
+            "items": {
+              "$ref": "#/components/schemas/ClosedRow"
+            },
+            "title": "Not Our Work",
+            "type": "array"
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/LateRow"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "unpaid": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UnpaidRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unpaid"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingRow"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "waived": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WaivedRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived"
+          },
+          "waived_totals": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotal"
+            },
+            "title": "Waived Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "may_release",
+          "may_waive",
+          "may_ask_invoice",
+          "waiting",
+          "overdue",
+          "unpaid",
+          "waived",
+          "waived_totals",
+          "not_our_work"
+        ],
+        "title": "DeskDecisions",
         "type": "object"
       },
       "DirectCover": {
@@ -5494,6 +5710,26 @@
         "title": "Join",
         "type": "object"
       },
+      "KeepJobWaiting": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "request_id": {
+            "maxLength": 36,
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "request_id"
+        ],
+        "title": "KeepJobWaiting",
+        "type": "object"
+      },
       "KeepWaiting": {
         "properties": {
           "reason": {
@@ -5545,6 +5781,77 @@
           "by"
         ],
         "title": "LastChange",
+        "type": "object"
+      },
+      "LateRow": {
+        "properties": {
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "clock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "number",
+          "title",
+          "client_name",
+          "clock",
+          "minutes",
+          "owner_name"
+        ],
+        "title": "LateRow",
         "type": "object"
       },
       "Line": {
@@ -6352,6 +6659,17 @@
       },
       "ManagerDecision": {
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
           "agreement_id": {
             "anyOf": [
               {
@@ -6389,6 +6707,17 @@
               }
             ],
             "title": "By"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
           },
           "client_id": {
             "anyOf": [
@@ -6448,7 +6777,9 @@
           "agreement_number",
           "lines",
           "reason",
-          "by"
+          "by",
+          "about",
+          "choice"
         ],
         "title": "ManagerDecision",
         "type": "object"
@@ -6485,6 +6816,20 @@
           "reversed"
         ],
         "title": "Money",
+        "type": "object"
+      },
+      "MoneyReason": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "MoneyReason",
         "type": "object"
       },
       "Move": {
@@ -6705,6 +7050,71 @@
           "name"
         ],
         "title": "Named",
+        "type": "object"
+      },
+      "NewCharge": {
+        "description": "The price of a critical job, after the work.",
+        "properties": {
+          "billed_to_id": {
+            "maxLength": 36,
+            "title": "Billed To Id",
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "title": "Currency",
+            "type": "string"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "hours",
+              "fixed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 2000,
+            "title": "Message",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "price",
+          "currency",
+          "billed_to_id",
+          "message"
+        ],
+        "title": "NewCharge",
         "type": "object"
       },
       "NewClient": {
@@ -7193,6 +7603,38 @@
           "line_id"
         ],
         "title": "NewFreeYear",
+        "type": "object"
+      },
+      "NewLimit": {
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Limit"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "reason",
+          "version"
+        ],
+        "title": "NewLimit",
         "type": "object"
       },
       "NewLine": {
@@ -8148,6 +8590,21 @@
             "title": "Current",
             "type": "boolean"
           },
+          "early": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trusted",
+                  "release"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Early"
+          },
           "extra": {
             "title": "Extra",
             "type": "boolean"
@@ -8218,6 +8675,16 @@
             ],
             "title": "Rate"
           },
+          "release_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sent_at": {
             "format": "date-time",
             "title": "Sent At",
@@ -8247,6 +8714,28 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "trusted_limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trusted Limit"
+          },
+          "trusted_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trusted Used"
           }
         },
         "required": [
@@ -8269,7 +8758,11 @@
           "agreement_number",
           "money",
           "started",
-          "paid_on"
+          "paid_on",
+          "early",
+          "trusted_limit",
+          "trusted_used",
+          "release_request"
         ],
         "title": "Offer",
         "type": "object"
@@ -10994,6 +11487,29 @@
         "title": "ReportSaved",
         "type": "object"
       },
+      "ReversalChoice": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "continue",
+              "pause"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "choice"
+        ],
+        "title": "ReversalChoice",
+        "type": "object"
+      },
       "Row": {
         "properties": {
           "amount": {
@@ -12849,6 +13365,159 @@
         "title": "ThreadFile",
         "type": "object"
       },
+      "TicketCharge": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "basis": {
+            "enum": [
+              "critical",
+              "trusted",
+              "release",
+              "reversed"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "continue",
+                  "pause"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_sent": {
+            "title": "Invoice Sent",
+            "type": "boolean"
+          },
+          "may_ask_invoice": {
+            "title": "May Ask Invoice",
+            "type": "boolean"
+          },
+          "money": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Money"
+          },
+          "offer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Id"
+          },
+          "reversed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reversed At"
+          },
+          "unpaid": {
+            "title": "Unpaid",
+            "type": "boolean"
+          },
+          "waived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived At"
+          },
+          "waived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived By"
+          },
+          "waived_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived Reason"
+          }
+        },
+        "required": [
+          "id",
+          "offer_id",
+          "basis",
+          "unpaid",
+          "amount",
+          "currency",
+          "money",
+          "invoice_sent",
+          "reversed_at",
+          "choice",
+          "waived_at",
+          "waived_by",
+          "waived_reason",
+          "may_ask_invoice"
+        ],
+        "title": "TicketCharge",
+        "type": "object"
+      },
       "TicketClock": {
         "properties": {
           "done_at": {
@@ -13126,6 +13795,13 @@
       },
       "TicketOffers": {
         "properties": {
+          "charges": {
+            "items": {
+              "$ref": "#/components/schemas/TicketCharge"
+            },
+            "title": "Charges",
+            "type": "array"
+          },
           "choices": {
             "anyOf": [
               {
@@ -13136,6 +13812,10 @@
               }
             ]
           },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
           "may_answer": {
             "title": "May Answer",
             "type": "boolean"
@@ -13144,8 +13824,24 @@
             "title": "May Ask Hours",
             "type": "boolean"
           },
+          "may_ask_release": {
+            "title": "May Ask Release",
+            "type": "boolean"
+          },
+          "may_charge": {
+            "title": "May Charge",
+            "type": "boolean"
+          },
           "may_price": {
             "title": "May Price",
+            "type": "boolean"
+          },
+          "may_release": {
+            "title": "May Release",
+            "type": "boolean"
+          },
+          "may_waive": {
+            "title": "May Waive",
             "type": "boolean"
           },
           "money": {
@@ -13168,6 +13864,14 @@
                 "type": "null"
               }
             ]
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "worked_seconds": {
+            "title": "Worked Seconds",
+            "type": "integer"
           }
         },
         "required": [
@@ -13177,7 +13881,15 @@
           "may_ask_hours",
           "offers",
           "paid_time",
-          "choices"
+          "choices",
+          "charges",
+          "held",
+          "may_charge",
+          "may_ask_release",
+          "may_release",
+          "may_waive",
+          "worked_seconds",
+          "sessions"
         ],
         "title": "TicketOffers",
         "type": "object"
@@ -13836,6 +14548,93 @@
         "title": "ToLink",
         "type": "object"
       },
+      "TrustedClient": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "string"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_id",
+          "client_name",
+          "currency",
+          "limit",
+          "used",
+          "set_by",
+          "set_at",
+          "version"
+        ],
+        "title": "TrustedClient",
+        "type": "object"
+      },
+      "TrustedClients": {
+        "properties": {
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TrustedClient"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "currencies"
+        ],
+        "title": "TrustedClients",
+        "type": "object"
+      },
       "Unpaid": {
         "properties": {
           "amount": {
@@ -13852,6 +14651,138 @@
           "amount"
         ],
         "title": "Unpaid",
+        "type": "object"
+      },
+      "UnpaidRow": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "charge_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "invoice_sent": {
+            "title": "Invoice Sent",
+            "type": "boolean"
+          },
+          "money": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Money"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "priced": {
+            "title": "Priced",
+            "type": "boolean"
+          },
+          "settle_by": {
+            "format": "date",
+            "title": "Settle By",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "number",
+          "title",
+          "client_name",
+          "charge_id",
+          "why",
+          "amount",
+          "currency",
+          "priced",
+          "since",
+          "settle_by",
+          "overdue",
+          "owner_name",
+          "closed",
+          "money",
+          "invoice_sent"
+        ],
+        "title": "UnpaidRow",
         "type": "object"
       },
       "UpdateAll": {
@@ -14234,6 +15165,241 @@
           "requests"
         ],
         "title": "WaitingRequests",
+        "type": "object"
+      },
+      "WaitingRow": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "asked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "charge_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "offer_id": {
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "owes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owes"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trusted": {
+            "title": "Trusted",
+            "type": "boolean"
+          },
+          "worked_seconds": {
+            "title": "Worked Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "ticket_id",
+          "number",
+          "title",
+          "client_name",
+          "offer_id",
+          "charge_id",
+          "request_id",
+          "amount",
+          "currency",
+          "asked_by",
+          "at",
+          "reason",
+          "owes",
+          "trusted",
+          "worked_seconds",
+          "started_at"
+        ],
+        "title": "WaitingRow",
+        "type": "object"
+      },
+      "WaivedRow": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "number",
+          "client_name",
+          "amount",
+          "currency",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "WaivedRow",
         "type": "object"
       },
       "app__contracts__move_routes__Seen": {
@@ -17855,6 +19021,24 @@
         "summary": "Client Tickets"
       }
     },
+    "/api/desk/decisions": {
+      "get": {
+        "operationId": "read_decisions_api_desk_decisions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskDecisions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Decisions"
+      }
+    },
     "/api/desk/faults": {
       "get": {
         "description": "The newest first, those still open before the others.",
@@ -19032,6 +20216,170 @@
         "summary": "Read Ticket"
       }
     },
+    "/api/desk/tickets/{ticket_id}/charges/{charge_id}/invoice": {
+      "post": {
+        "operationId": "ask_for_invoice_api_desk_tickets__ticket_id__charges__charge_id__invoice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "charge_id",
+            "required": true,
+            "schema": {
+              "title": "Charge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Invoice"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/charges/{charge_id}/reversal": {
+      "post": {
+        "operationId": "decide_reversal_api_desk_tickets__ticket_id__charges__charge_id__reversal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "charge_id",
+            "required": true,
+            "schema": {
+              "title": "Charge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversalChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Reversal"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/charges/{charge_id}/waive": {
+      "post": {
+        "operationId": "waive_charge_api_desk_tickets__ticket_id__charges__charge_id__waive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "charge_id",
+            "required": true,
+            "schema": {
+              "title": "Charge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Waive Charge"
+      }
+    },
     "/api/desk/tickets/{ticket_id}/choices": {
       "get": {
         "description": "Who may be assigned, and the distributors a product may have been bought through.",
@@ -19465,6 +20813,56 @@
         "summary": "Send Price"
       }
     },
+    "/api/desk/tickets/{ticket_id}/offers/charge": {
+      "post": {
+        "description": "\"Copy, mark as sent and ask Finance\". The same id again changes nothing.",
+        "operationId": "charge_critical_job_api_desk_tickets__ticket_id__offers_charge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCharge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Charge Critical Job"
+      }
+    },
     "/api/desk/tickets/{ticket_id}/offers/{offer_id}/answer": {
       "post": {
         "operationId": "record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post",
@@ -19521,6 +20919,180 @@
           }
         },
         "summary": "Record Answer"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/keep-waiting": {
+      "post": {
+        "operationId": "keep_job_waiting_api_desk_tickets__ticket_id__offers__offer_id__keep_waiting_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepJobWaiting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Job Waiting"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/release": {
+      "post": {
+        "operationId": "release_job_api_desk_tickets__ticket_id__offers__offer_id__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Job"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/release-request": {
+      "post": {
+        "operationId": "ask_for_release_api_desk_tickets__ticket_id__offers__offer_id__release_request_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Release"
       }
     },
     "/api/desk/tickets/{ticket_id}/report": {
@@ -20082,6 +21654,82 @@
           }
         },
         "summary": "Record Version"
+      }
+    },
+    "/api/desk/trusted-clients": {
+      "get": {
+        "operationId": "read_trusted_api_desk_trusted_clients_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedClients"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Trusted"
+      }
+    },
+    "/api/desk/trusted-clients/{client_id}/{currency}": {
+      "put": {
+        "operationId": "save_limit_api_desk_trusted_clients__client_id___currency__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "currency",
+            "required": true,
+            "schema": {
+              "title": "Currency",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedClients"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Limit"
       }
     },
     "/api/distributors": {

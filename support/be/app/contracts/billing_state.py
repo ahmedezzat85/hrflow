@@ -76,6 +76,15 @@ def apply(db: Session, envelope) -> None:
         _start(db, agreement, request, said, archived, note)
 
 
+_listeners = []
+
+
+def on_payment_changed(listener) -> None:
+    """`listener(db, agreement_id, reversed)`: told when a payment of the agreement is reversed (true), and when what
+    was reversed is paid in full again (false). The desk uses it for work that started on that money (M10-5)."""
+    _listeners.append(listener)
+
+
 def _paid_in_full(said: dict) -> bool:
     """Both, not the status alone: a status that disagrees with what is open starts nothing and resolves nothing."""
     invoice = said["invoice"]
@@ -157,8 +166,10 @@ def _alerts(db: Session, request: BillingRequest, said: dict, note) -> None:
     known = {alert.payment_id: alert for alert in db.scalars(
         select(PaymentAlert).where(PaymentAlert.request_id == request.id).with_for_update()
         .execution_options(populate_existing=True))}
+    reversed_now, restored = False, False
     for payment in said["payments"]:
         if payment["reversed"] and payment["id"] not in known:
+            reversed_now = True
             known[payment["id"]] = alert = PaymentAlert(
                 request_id=request.id, payment_id=payment["id"], amount=_money(payment["amount"]),
                 currency=payment["currency"],
@@ -169,8 +180,12 @@ def _alerts(db: Session, request: BillingRequest, said: dict, note) -> None:
     if _paid_in_full(said):
         now = dt.datetime.now(dt.timezone.utc)
         for alert in known.values():
+            restored = restored or alert.resolved_at is None
             alert.resolved_at = alert.resolved_at or now
     db.flush()
+    if reversed_now or restored:
+        for listener in _listeners:
+            listener(db, request.agreement_id, not (restored and _paid_in_full(said)))
 
 
 def _start(db: Session, agreement: Agreement, request: BillingRequest, said: dict, archived: bool, note) -> None:

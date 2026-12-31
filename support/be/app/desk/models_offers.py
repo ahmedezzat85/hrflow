@@ -33,8 +33,8 @@ class TicketOffer(Base):
         CheckConstraint("(kind = 'annual') = (cover_starts IS NOT NULL)", name="cover_starts"),
         CheckConstraint(_written("message"), name="message"),
         CheckConstraint(_one_of("answered_how", ANSWERED_HOW), name="answered_how"),
-        CheckConstraint("state <> 'accepted' OR (agreement_id IS NOT NULL AND answered_at IS NOT NULL "
-                        "AND answered_how IS NOT NULL AND " + _written("answered_name") + ")", name="accepted"),
+        CheckConstraint("state <> 'accepted' OR (agreement_id IS NOT NULL AND (after_work OR (answered_at IS NOT NULL "
+                        "AND answered_how IS NOT NULL AND " + _written("answered_name") + ")))", name="accepted"),
         Index("ix_ticket_offer_ticket_id", "ticket_id"),
         Index("ix_ticket_offer_agreement_id", "agreement_id"),
         # One price waits for an answer at a time, and one question for more hours.
@@ -62,3 +62,5 @@ class TicketOffer(Base):
     answered_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))
     recorded_by: Mapped[str | None] = _col(String(64))
     agreement_id: Mapped[str | None] = _ref("contracts.agreement.id")
+    # a critical job, priced after the work: nobody has to accept it (M10-5)
+    after_work: Mapped[bool] = _col(Boolean, nullable=False, default=False, server_default=text("false"))

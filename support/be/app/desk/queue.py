@@ -166,7 +166,7 @@ def _in_tab(person_id: str) -> dict[str, ColumnElement[bool]]:
             DONE: Ticket.status.in_((RESOLVED, CLOSED))}
 
 
-def _cover() -> ColumnElement[str]:
+def cover_result() -> ColumnElement[str]:
     kept = (select(TicketEvent.detail["result"].astext)
             .where(TicketEvent.ticket_id == Ticket.id, TicketEvent.kind == COVER_CHECKED,
                    TicketEvent.detail["decision_id"].astext == Ticket.coverage_decision_id)
@@ -252,10 +252,10 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     total = counts[tab]
     page = min(max(page, 1), max(1, -(-total // PAGE_SIZE)))  # the last page when the list got shorter
 
-    cover = _cover()
+    cover = cover_result()
     # "May work start?" by proposal A: not covered waits for a price and its payment, unless it is critical.
-    waits = case((and_(cover == "not_covered", Ticket.priority != CRITICAL, Ticket.authorised_at.is_(None)), 1),
-                 else_=0)
+    waits = case((or_(Ticket.held, and_(cover == "not_covered", Ticket.priority != CRITICAL,
+                                        Ticket.authorised_at.is_(None))), 1), else_=0)
     in_tab = [*where, tabs[tab]]
     by_deadline = tab != DONE and sort in (None, "due")
     shown = []

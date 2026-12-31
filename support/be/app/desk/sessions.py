@@ -41,7 +41,7 @@ class ChangedMeanwhile(Exception):
 
 def may_start(ticket: Ticket) -> bool:
     """"May work start?" "authorised_at" is the one answer (app/desk/deadlines.py)."""
-    return ticket.authorised_at is not None
+    return ticket.authorised_at is not None and not ticket.held
 
 
 def of_ticket(db: Session, ticket_id: str) -> list[WorkSession]:

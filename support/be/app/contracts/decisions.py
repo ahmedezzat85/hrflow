@@ -19,7 +19,9 @@ from app.contracts.numbering import CAIRO
 from app.service.people import names_of
 
 # Event kind to the tab it is listed under. "Keep waiting" changes no cover and is not listed.
-LISTED = {"released": "release", "grace_given": "grace", "free_given": "free", "free_changed": "free"}
+LISTED = {"released": "release", "grace_given": "grace", "free_given": "free", "free_changed": "free",
+          "charge_waived": "waiver", "trust_limit_set": "trust", "reversal_continued": "reversal",
+          "reversal_paused": "reversal"}
 
 
 @dataclass(frozen=True)
@@ -35,7 +37,7 @@ class Decision:
     id: str
     at: dt.datetime
     day: dt.date  # in Cairo
-    decision: str  # release, grace, free
+    decision: str  # release, grace, free, waiver, trust, reversal
     client_id: str | None
     client_name: str | None
     agreement_id: str | None
@@ -43,6 +45,8 @@ class Decision:
     lines: list[Item]
     reason: str
     by: str | None
+    about: str | None = None  # the ticket and the amount of a decision about money
+    choice: str | None = None  # after a reversed payment: "continued" or "paused"
 
 
 @dataclass(frozen=True)
@@ -88,5 +92,7 @@ def month_of(db: Session, month: str | None) -> Month:
             event.id, event.at, event.at.astimezone(CAIRO).date(), LISTED[event.kind], event.client_id,
             facts.get("client_name", client_names.get(event.client_id)), event.agreement_id,
             facts.get("number", numbers.get(event.agreement_id)),
-            _lines(facts, covers.get(event.entitlement_id), places), event.manager_reason, names.get(event.actor_id)))
+            _lines(facts, covers.get(event.entitlement_id), places), event.manager_reason, names.get(event.actor_id),
+            facts.get("about"),
+            event.kind.removeprefix("reversal_") if event.kind.startswith("reversal_") else None))
     return Month(first.strftime("%Y-%m"), this_month, rows)

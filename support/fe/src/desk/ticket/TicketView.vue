@@ -16,6 +16,7 @@ import { useTicketOffers } from "./offers";
 import TicketClocks from "./TicketClocks.vue";
 import TicketAround from "./TicketAround.vue";
 import TicketHistory from "./TicketHistory.vue";
+import TicketMoney from "./TicketMoney.vue";
 import TicketSessions from "./TicketSessions.vue";
 import type { TicketPage } from "./ticket";
 import TicketDetails from "./TicketDetails.vue";
@@ -90,6 +91,13 @@ onBeforeUnmount(() => asked?.abort());
     <TicketPrice
       v-if="offers"
       :key="ticket.id"
+      :ticket="ticket"
+      :offers="offers"
+      @saved="sessionSaved"
+    />
+    <TicketMoney
+      v-if="offers"
+      :key="`money-${ticket.id}`"
       :ticket="ticket"
       :offers="offers"
       @saved="sessionSaved"

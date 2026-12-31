@@ -56,7 +56,7 @@ export function historyLines(ticket: TicketPage): Line[] {
       const what = line.extra ? t("price.moreHours") : t(`price.kinds.${line.offer_kind ?? "fixed"}` as TextKey);
       const said = line.answered_name && line.answered_how
         ? { who: line.answered_name, how: t(`price.by.${line.answered_how}` as TextKey) } : { who: "", how: "" };
-      return { id: line.id, at: line.at, note: null,
+      return { id: line.id, at: line.at, note: line.note ?? null,
                text: t(key as TextKey, { ...values, ...said, what: line.hours
                  ? `${what}, ${t("price.hoursCount", { hours: String(line.hours) })}` : what }) };
     }

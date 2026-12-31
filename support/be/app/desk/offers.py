@@ -16,13 +16,17 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from platform_kit import context
+
 from app.contracts import api as contracts
-from app.desk import life, paid, thread, tickets
+from app.desk import life, owed, paid, thread, tickets
+from app.desk.models_charges import RELEASE
 from app.desk.models_offers import (ACCEPTED, ANNUAL, DECLINED, FIXED, HOURS, SENT, WITHDRAWN, TicketOffer)
 from app.desk.models_tickets import (CLIENT_SIDE, CLOSED, CRITICAL, NEW, OPEN, OUT, WAITING, Ticket, TicketEvent)
 from app.service.api import names_of
 
 PRICE_WAIT = "price_or_payment"
+RELEASE_REASON = "desk_release_reason"  # in the session while a manager releases from a ticket
 DECLINED_REASON = "client_declined"
 FOLLOW_UP_DAYS = 3  # working days: the reminder of a price with no answer (proposal F)
 LONGEST_HOURS = 200
@@ -96,15 +100,16 @@ def _event(db: Session, ticket: Ticket, kind: str, person_id: str | None, offer:
     db.flush()
 
 
-def _name(db: Session, person_id: str) -> str:
+def name_of(db: Session, person_id: str) -> str:
     return names_of(db, [person_id]).get(person_id, "")
 
 
-def _withdraw(db: Session, ticket: Ticket, offer: TicketOffer, person_id: str, why: str) -> None:
+def take_back(db: Session, ticket: Ticket, offer: TicketOffer, person_id: str, why: str) -> None:
     if offer.agreement_id:
-        contracts.drop(db, offer.agreement_id, why, _name(db, person_id))
+        contracts.drop(db, offer.agreement_id, why, name_of(db, person_id))
     offer.state = WITHDRAWN
     db.flush()
+    owed.detach(db, ticket, offer)
     _event(db, ticket, OFFER_WITHDRAWN, person_id, offer)
 
 
@@ -160,7 +165,7 @@ def send(db: Session, ticket: Ticket, person_id: str, offer_id: str, *, kind: st
     lost = [o for o in paid.of_product(db, ticket, found)
             if o.state == ACCEPTED and o.extra == extra and o.id not in live]
     for old in [*(o for o in found if o.state == SENT and o.extra == extra), *lost]:
-        _withdraw(db, ticket, old, person_id, "a new price was sent")
+        take_back(db, ticket, old, person_id, "a new price was sent")
     now = dt.datetime.now(dt.timezone.utc)
     offer = TicketOffer(id=offer_id, ticket_id=ticket.id, client_product_id=ticket.client_product_id, kind=kind,
                         extra=extra, hours=hours if kind == HOURS else None, rate=rate, amount=total,
@@ -216,12 +221,16 @@ def answer(db: Session, ticket: Ticket, person_id: str, offer_id: str, *, accept
         offer.state = ACCEPTED
         db.flush()
         _event(db, ticket, OFFER_ACCEPTED, person_id, offer)
-        contracts.request_invoice(db, offer.id, offer.agreement_id, _name(db, person_id))
+        # A trusted client within its limit is invoiced when the work is done (D-095, answer 3).
+        if offer.kind != ANNUAL and owed.trust(db, ticket, offer):
+            _event(db, ticket, "offer_trusted", person_id, offer)
+        else:
+            contracts.request_invoice(db, offer.id, offer.agreement_id, name_of(db, person_id))
         tickets.sync_clocks(db, ticket, person_id)  # annual support may have been released already
         go_on(db, ticket, person_id)
         return
     if offer.agreement_id:
-        contracts.drop(db, offer.agreement_id, "the client declined", _name(db, person_id))
+        contracts.drop(db, offer.agreement_id, "the client declined", name_of(db, person_id))
     offer.state = DECLINED
     db.flush()
     _event(db, ticket, OFFER_DECLINED, person_id, offer)
@@ -234,8 +243,8 @@ def answer(db: Session, ticket: Ticket, person_id: str, offer_id: str, *, accept
 
 
 def go_on(db: Session, ticket: Ticket, person_id: str | None) -> None:
-    """A ticket that waited for the money no longer does once work may start."""
-    if ticket.authorised_at is not None and ticket.wait_reason == PRICE_WAIT:
+    """A ticket that waited for the money no longer does once work may start, unless a manager paused it."""
+    if ticket.authorised_at is not None and not ticket.held and ticket.wait_reason == PRICE_WAIT:
         life.set_open(db, ticket, person_id)
 
 
@@ -246,10 +255,14 @@ def withdraw_unpaid(db: Session, ticket: Ticket, person_id: str) -> None:
     kept = {o.id for o in paid.of_product(db, ticket, found)}
     old = [o for o in found if o.id not in kept]
     jobs = contracts.jobs(db, [o.agreement_id for o in old if o.state == ACCEPTED])
+    worked = owed.has_work(db, ticket.id)
     for offer in old:
         job = jobs.get(offer.agreement_id) if offer.state == ACCEPTED else None
-        if not paid.money_came(job):
-            _withdraw(db, ticket, offer, person_id, "the product of the ticket changed")
+        charged = job is not None and owed.of_offer(db, offer.id) is not None
+        if charged and worked:
+            continue  # worked on before payment: it stays owed
+        if not paid.money_came(job) or (charged and job.money not in (contracts.PART_PAID, contracts.PAID)):
+            take_back(db, ticket, offer, person_id, "the product of the ticket changed")
     if ticket.wait_reason == PRICE_WAIT and not kept:
         life.set_open(db, ticket, person_id)
 
@@ -258,11 +271,16 @@ def _cover_started(db: Session, agreement_id: str, start_kind: str) -> None:
     """Contracts says the money came (or a manager released): the ticket's work may start."""
     for offer in db.scalars(select(TicketOffer).where(TicketOffer.agreement_id == agreement_id,
                                                       TicketOffer.state == ACCEPTED)).all():
-        ticket = life.lock(db, offer.ticket_id)
-        told = db.scalar(select(TicketEvent.id).where(
-            TicketEvent.ticket_id == ticket.id, TicketEvent.kind == OFFER_PAID,
-            TicketEvent.detail["offer_id"].astext == offer.id).limit(1))
-        if told is None:
+        ticket = life.lock(db, offer.ticket_id, archived_too=True)
+        if start_kind == "release":
+            owed.start(db, ticket, RELEASE, offer)
+            db.add(TicketEvent(ticket_id=ticket.id, kind="offer_released",
+                               actor_id=context.current_actor().person_id, detail={"offer_id": offer.id},
+                               note=db.info.get(RELEASE_REASON)))
+            db.flush()
+        elif db.scalar(select(TicketEvent.id).where(
+                TicketEvent.ticket_id == ticket.id, TicketEvent.kind == OFFER_PAID,
+                TicketEvent.detail["offer_id"].astext == offer.id).limit(1)) is None:
             _event(db, ticket, OFFER_PAID, None, offer, how=start_kind)
         tickets.sync_clocks(db, ticket, None)
         go_on(db, ticket, None)

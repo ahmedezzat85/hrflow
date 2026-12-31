@@ -39,6 +39,8 @@ const nearlyUsed = computed(() => {
 
 const next = computed(() => {
   const found = main.value;
+  // Work that started or may start before its money has its own banner.
+  if (found?.early || props.offers.held) return null;
   if (found?.state === "sent") return { tone: "info", title: "price.next.answer", text: "price.next.answerText" };
   if (found?.state === "accepted" && !found.started && props.offers.may_price) {
     // Finance refused the request or voided the invoice.

@@ -169,9 +169,12 @@ for (const theme of ["light", "dark"] as const) {
 
     test("sign-in unavailable while the page is open: the page stays, then sign-in is back", async ({ page }) => {
       const answers = await sessionAnswers(page, OK, "manager");
-      await page.goto("/desk/decisions"); // a page with nothing of its own to load
+      await page.route("**/api/desk/decisions", (route) => route.fulfill({ json: { may_release: false, may_waive: false,
+        may_ask_invoice: false, waiting: [], overdue: [], unpaid: null, waived: null, waived_totals: [],
+        not_our_work: [] } }));
+      await page.goto("/desk/decisions");
       await page.getByTestId("account-button").waitFor();
-      const pageContent = page.locator("[data-page='desk-decisions']");
+      const pageContent = page.locator("[data-testid='decisions-page']");
       await expect(pageContent).toBeVisible();
       // Marks the page's element, to prove the same one is still there afterwards (not drawn again), and adds a
       // text box to the real page with text typed in it.
@@ -190,7 +193,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(down).toHaveAttribute("role", "alert");
       await expect(down).toContainText("We cannot check your sign-in right now");
       await expect(down).toContainText("What you typed stays here. Nothing can be saved until sign-in is back.");
-      await expect(page.locator("[data-page='desk-decisions'][data-kept='yes']")).toBeVisible();
+      await expect(page.locator("[data-testid='decisions-page'][data-kept='yes']")).toBeVisible();
       await expect(page.getByLabel("Typed here")).toHaveValue("Made-up reply, typed before sign-in went down");
       await expect(page.getByTestId("account-button")).toBeVisible();
 
@@ -208,7 +211,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(back).toHaveAttribute("role", "status");
       await expect(back).toContainText("Sign-in is back");
       await expect(down).toHaveCount(0);
-      await expect(page.locator("[data-page='desk-decisions'][data-kept='yes']")).toBeVisible();
+      await expect(page.locator("[data-testid='decisions-page'][data-kept='yes']")).toBeVisible();
       await expect(page.getByLabel("Typed here")).toHaveValue("Made-up reply, typed before sign-in went down");
 
       // "Sign-in is back" goes when another page is opened.
