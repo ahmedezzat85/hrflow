@@ -19,7 +19,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from finance.invoice_status import OPEN_STATUSES
-from finance.models import CommissionSettlementDB, CustomerDB, ProductDB, SalesCommissionDB, SalesInvoiceDB, SalesInvoiceLineDB, SalespersonDB
+from finance.services import subscription_commissions
+from finance.models import CommissionPolicyDB, CommissionRateDB, CommissionSettlementDB, CustomerDB, ProductDB, SalesCommissionDB, SalesInvoiceDB, SalesInvoiceLineDB, SalespersonDB
 from finance.schemas import (
     CommissionLine,
     CommissionPendingInvoice,
@@ -228,8 +229,8 @@ class CommissionsService:
         q = (
             self.db.query(SalesCommissionDB, SalespersonDB.name, CustomerDB.name, SalesInvoiceDB.invoice_number)
             .join(SalespersonDB, SalespersonDB.id == SalesCommissionDB.salesperson_id)
-            .join(CustomerDB, CustomerDB.id == SalesCommissionDB.customer_id)
-            .join(SalesInvoiceDB, SalesInvoiceDB.id == SalesCommissionDB.invoice_id)
+            .outerjoin(CustomerDB, CustomerDB.id == SalesCommissionDB.customer_id)
+            .outerjoin(SalesInvoiceDB, SalesInvoiceDB.id == SalesCommissionDB.invoice_id)
         )
         if salesperson_id:
             q = q.filter(SalesCommissionDB.salesperson_id == salesperson_id)
@@ -243,12 +244,58 @@ class CommissionsService:
         return [
             CommissionLine(
                 id=c.id, salesperson_id=c.salesperson_id, salesperson_name=sp_name, customer_id=c.customer_id,
-                customer_name=cust_name, invoice_id=c.invoice_id, invoice_number=inv_no, currency=c.currency,
+                customer_name=cust_name or c.subscriber_name or "Subscriber", invoice_id=c.invoice_id,
+                receipt_transaction_id=c.receipt_transaction_id,
+                invoice_number=inv_no or f"Subscription #{c.receipt_transaction_id or c.id}", currency=c.currency,
                 base_amount=c.base_amount, rate=c.rate, amount=c.amount, earned_date=c.earned_date,
                 status=c.status, void_reason=c.void_reason, settlement_id=c.settlement_id,
             )
             for c, sp_name, cust_name, inv_no in q.all()
         ]
+
+    # --- subscription payments (REV-S5) --------------------------------------------------------------------
+    def subscription_setup(self) -> Dict:
+        people = {p.id: p.name for p in self.db.query(SalespersonDB).all()}
+        products = {p.id: p.name for p in self.db.query(ProductDB).all()}
+        rates = [{"salesperson_id": r.salesperson_id, "salesperson_name": people.get(r.salesperson_id, ""),
+                  "product_id": r.product_id, "product_name": products.get(r.product_id, ""), "rate": float(r.rate)}
+                 for r in self.db.query(CommissionRateDB).all()]
+        return {
+            "start_date": subscription_commissions.start_date(self.db),
+            "rates": sorted(rates, key=lambda r: (r["salesperson_name"].lower(), r["product_name"].lower())),
+            "waiting": [{**w, "product_name": products.get(w["product_id"])} for w in subscription_commissions.waiting(self.db)],
+        }
+
+    def set_subscription_start(self, value: Optional[str]) -> Dict:
+        value = self._parse(value, "start_date").isoformat() if value else None
+        policy = self.db.query(CommissionPolicyDB).first()
+        if policy is None:
+            policy = CommissionPolicyDB()
+            self.db.add(policy)
+        policy.start_date = value
+        self.db.flush()
+        subscription_commissions.accrue_waiting(self.db)
+        self.db.commit()
+        return self.subscription_setup()
+
+    def set_subscription_rate(self, payload) -> Dict:
+        if not self.db.get(SalespersonDB, payload.salesperson_id):
+            raise HTTPException(status_code=404, detail=f"Salesperson {payload.salesperson_id} not found")
+        if not self.db.get(ProductDB, payload.product_id):
+            raise HTTPException(status_code=404, detail=f"Product {payload.product_id} not found")
+        row = self.db.query(CommissionRateDB).filter(CommissionRateDB.salesperson_id == payload.salesperson_id,
+                                                     CommissionRateDB.product_id == payload.product_id).first()
+        if payload.rate is None:
+            if row:
+                self.db.delete(row)
+        elif row:
+            row.rate = payload.rate
+        else:
+            self.db.add(CommissionRateDB(salesperson_id=payload.salesperson_id, product_id=payload.product_id, rate=payload.rate))
+        self.db.flush()
+        subscription_commissions.accrue_waiting(self.db)
+        self.db.commit()
+        return self.subscription_setup()
 
     # --- settlement ----------------------------------------------------------------------------------------
     @staticmethod
@@ -418,7 +465,9 @@ class CommissionsService:
         lines = self.list_commissions(status=ACCRUED)
         products = {p.id: p.name for p in self.db.query(ProductDB).all()}
         invoice_lines: Dict[int, List[Tuple[Optional[int], float]]] = {}
-        invoice_ids = {ln.invoice_id for ln in lines}
+        invoice_ids = {ln.invoice_id for ln in lines if ln.invoice_id}
+        receipt_products = dict(self.db.query(SalesCommissionDB.id, SalesCommissionDB.product_id)
+                                .filter(SalesCommissionDB.invoice_id.is_(None)).all())
         if invoice_ids:
             for row in self.db.query(SalesInvoiceLineDB).filter(SalesInvoiceLineDB.invoice_id.in_(invoice_ids)).order_by(SalesInvoiceLineDB.id):
                 invoice_lines.setdefault(row.invoice_id, []).append((row.product_id, float(row.line_total or 0.0)))
@@ -426,10 +475,11 @@ class CommissionsService:
         for ln in lines:
             parts = invoice_lines.get(ln.invoice_id) or []
             if sum(weight for _, weight in parts) <= 0:
-                parts = [(None, 1.0)]
+                parts = [(receipt_products.get(ln.id), 1.0)]
             weights = [weight for _, weight in parts]
             for (product_id, _), base, amount in zip(parts, _split_cents(ln.base_amount, weights), _split_cents(ln.amount, weights)):
-                key = (ln.earned_date[:7], ln.salesperson_id, ln.customer_id, product_id, ln.currency)
+                key = (ln.earned_date[:7], ln.salesperson_id, ln.customer_id, product_id, ln.currency,
+                       "" if ln.customer_id else ln.customer_name)
                 cell = grouped.setdefault(key, [ln.salesperson_name, ln.customer_name, 0, 0])
                 cell[2] += base
                 cell[3] += amount
@@ -439,7 +489,7 @@ class CommissionsService:
                 product_id=product_id, product_name=products.get(product_id, "Untagged revenue"), currency=currency,
                 base_amount=cell[2] / 100, amount=cell[3] / 100,
             )
-            for (month, sid, customer_id, product_id, currency), cell in sorted(grouped.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2], kv[0][3] or 0, kv[0][4]))
+            for (month, sid, customer_id, product_id, currency, _), cell in sorted(grouped.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or 0, kv[0][3] or 0, kv[0][4], kv[0][5]))
         ]
         # Active salespeople, and anyone else who has earned something
         earned = {ln.salesperson_id for ln in lines}

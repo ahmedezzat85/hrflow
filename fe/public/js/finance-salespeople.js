@@ -9,6 +9,7 @@ async function loadFinanceSalespeople() {
   try {
     FinanceState.salespeople = await FinanceApi.getSalespeople();
     renderFinanceSalespeople(FinanceState.salespeople);
+    await loadSubscriptionCommission();
   } catch (err) {
     console.error("Failed to load salespeople:", err);
     toast("Failed to load salespeople: " + (err.message || err), "fa-solid fa-triangle-exclamation");
@@ -260,3 +261,66 @@ window.onSalespersonEmployeeChanged = onSalespersonEmployeeChanged;
 window.openCommissionSettleModal = openCommissionSettleModal;
 window.saveCommissionSettlement = saveCommissionSettlement;
 window.undoCommissionSettlement = undoCommissionSettlement;
+
+// ---- Commission on subscription payments (REV-S5) ----------------------------------------------------
+const _SUB_WAITING = { no_start_date: "set the start date", no_product: "set its product", no_rate: "set a rate" };
+
+async function loadSubscriptionCommission() {
+  const card = document.getElementById("financeSubscriptionCommissionCard");
+  if (!card) return;
+  try {
+    const [state, products] = await Promise.all([FinanceApi.getSubscriptionCommission(), FinanceApi.getProducts({ is_active: true })]);
+    const esc = FinanceUI.esc;
+    const options = (id, placeholder, list) => {
+      const select = document.getElementById(id);
+      const chosen = select.value;
+      select.innerHTML = `<option value="">${esc(placeholder)}</option>` + list.map((x) => `<option value="${Number(x.id)}">${esc(x.name)}</option>`).join("");
+      select.value = chosen;
+    };
+    options("subRatePerson", "Select salesperson", (FinanceState.salespeople || []).filter((s) => s.is_active));
+    options("subRateProduct", "Select product", products || []);
+    card.style.display = "";
+    _renderSubscriptionCommission(state);
+  } catch (err) {
+    card.style.display = "none"; // no commission access: the card is not for this user
+  }
+}
+
+function _renderSubscriptionCommission(state) {
+  const esc = FinanceUI.esc;
+  document.getElementById("subCommissionStart").value = state.start_date || "";
+  document.getElementById("subRatesBody").innerHTML = state.rates.length
+    ? state.rates.map((r) => `<tr><td data-label="Salesperson">${esc(r.salesperson_name)}</td><td data-label="Product">${esc(r.product_name)}</td><td data-label="Rate" class="fv-num">${esc(r.rate)}%</td></tr>`).join("")
+    : '<tr><td colspan="3" class="fv-muted">No rates yet.</td></tr>';
+  const shown = state.waiting.slice(0, 20);
+  document.getElementById("subWaitingList").innerHTML = shown.map((w) => `<li data-waiting="${Number(w.transaction_id)}">Waiting: ${esc(FinanceUI.formatDate(w.date))} · ${esc(w.subscriber_name || "Subscriber")} · ${FinanceFormat.formatMoney(w.amount, w.currency)} · ${esc(w.salesperson_name)}${w.product_name ? ` · ${esc(w.product_name)}` : ""}: ${esc(_SUB_WAITING[w.reason] || "")}</li>`).join("")
+    + (state.waiting.length > shown.length ? `<li class="fv-sub">${state.waiting.length - shown.length} more are waiting.</li>` : "");
+}
+
+async function saveSubscriptionStart() {
+  try {
+    _renderSubscriptionCommission(await FinanceApi.setSubscriptionCommissionStart(document.getElementById("subCommissionStart").value || null));
+    toast("Start date saved", "fa-solid fa-check");
+  } catch (err) {
+    toast("Could not save: " + (err.message || err), "fa-solid fa-triangle-exclamation");
+  }
+}
+
+async function saveSubscriptionRate() {
+  const person = Number(document.getElementById("subRatePerson").value);
+  const product = Number(document.getElementById("subRateProduct").value);
+  const value = document.getElementById("subRateValue").value;
+  if (!person || !product) {
+    toast("Choose a salesperson and a product", "fa-solid fa-triangle-exclamation");
+    return;
+  }
+  try {
+    _renderSubscriptionCommission(await FinanceApi.setSubscriptionCommissionRate({ salesperson_id: person, product_id: product, rate: value === "" ? null : Number(value) }));
+    toast("Rate saved", "fa-solid fa-check");
+  } catch (err) {
+    toast("Could not save: " + (err.message || err), "fa-solid fa-triangle-exclamation");
+  }
+}
+
+window.saveSubscriptionStart = saveSubscriptionStart;
+window.saveSubscriptionRate = saveSubscriptionRate;

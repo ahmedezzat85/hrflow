@@ -3217,6 +3217,7 @@ class RevenueReceiptCreate(BaseModel):
     revenue_source_id: int
     product_id: Optional[int] = None
     customer_id: Optional[int] = None
+    salesperson_id: Optional[int] = None  # blank: the one remembered for the customer (REV-S5)
     period_start: Optional[str] = Field(None, description="Service period covered, from (YYYY-MM-DD)")
     period_end: Optional[str] = Field(None, description="Service period covered, to (YYYY-MM-DD)")
     memo_gross_amount: Optional[float] = Field(None, ge=0.0, description="Memo only: gross charged before fees; never affects balances")
@@ -3296,9 +3297,10 @@ class CommissionLine(BaseModel):
     id: int
     salesperson_id: int
     salesperson_name: str
-    customer_id: int
+    customer_id: Optional[int] = None
     customer_name: str
-    invoice_id: int
+    invoice_id: Optional[int] = None  # none for a subscription payment, which has its receipt
+    receipt_transaction_id: Optional[int] = None
     invoice_number: str
     currency: str
     base_amount: float
@@ -3399,7 +3401,7 @@ class CommissionPerformanceRow(BaseModel):
 
     salesperson_id: int
     salesperson_name: str
-    customer_id: int
+    customer_id: Optional[int] = None
     customer_name: str
     product_id: Optional[int] = None
     product_name: str
@@ -3418,6 +3420,16 @@ class CommissionPerformancePerson(BaseModel):
 class CommissionPerformanceResponse(BaseModel):
     salespeople: List[CommissionPerformancePerson]
     rows: List[CommissionPerformanceRow]
+
+
+class CommissionRateSet(BaseModel):
+    salesperson_id: int
+    product_id: int
+    rate: Optional[float] = Field(None, gt=0.0, le=100.0, description="Percent; empty removes the rate")
+
+
+class CommissionStartSet(BaseModel):
+    start_date: Optional[str] = Field(None, description="YYYY-MM-DD; empty stops subscription commission")
 
 
 class CommissionPendingInvoice(BaseModel):

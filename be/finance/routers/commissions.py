@@ -20,6 +20,8 @@ from finance.schemas import (
     CommissionPerformanceResponse,
     CommissionPeriodsResponse,
     CommissionQuarterReport,
+    CommissionRateSet,
+    CommissionStartSet,
     SalespersonCreate,
     SalespersonResponse,
     SalespersonUpdate,
@@ -127,6 +129,33 @@ def commission_performance(
 ):
     """Sales collected (the commission base) and commission by salesperson, customer, product, month and currency."""
     return service.performance()
+
+
+@router.get("/commissions/subscriptions")
+def subscription_commission_setup(
+    current_user: dict = Depends(require_permission("finance.commission.read")),
+    service: CommissionsService = Depends(get_commissions_service),
+):
+    """Start date, rates per salesperson and product, and the payments still waiting (REV-S5)."""
+    return service.subscription_setup()
+
+
+@router.put("/commissions/subscriptions/start-date")
+def set_subscription_commission_start(
+    payload: CommissionStartSet,
+    current_user: dict = Depends(require_permission("finance.commission.write")),
+    service: CommissionsService = Depends(get_commissions_service),
+):
+    return service.set_subscription_start(payload.start_date)
+
+
+@router.put("/commissions/subscriptions/rates")
+def set_subscription_commission_rate(
+    payload: CommissionRateSet,
+    current_user: dict = Depends(require_permission("finance.commission.write")),
+    service: CommissionsService = Depends(get_commissions_service),
+):
+    return service.set_subscription_rate(payload)
 
 
 @router.get("/commissions/pending-invoices", response_model=List[CommissionPendingInvoice])

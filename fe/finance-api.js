@@ -1052,7 +1052,34 @@ if (typeof window !== "undefined") window._withBook = _withBook;
       }))),
   });
 
+  // Mock of subscription commission (REV-S5): the settings and their validation; earning is covered by backend tests
+  const _subscription = () => FinanceMockState.subscriptionCommission || (FinanceMockState.subscriptionCommission = { start_date: null, rates: [], waiting: [] });
+
   const FinanceCommissionsApi = {
+    async getSubscriptionCommission() {
+      if (_isMock()) return JSON.parse(JSON.stringify(_subscription()));
+      return apiRequest("GET", "/api/finance/commissions/subscriptions");
+    },
+    async setSubscriptionCommissionStart(startDate) {
+      if (_isMock()) {
+        _subscription().start_date = startDate || null;
+        return this.getSubscriptionCommission();
+      }
+      return apiRequest("PUT", "/api/finance/commissions/subscriptions/start-date", { start_date: startDate || null });
+    },
+    async setSubscriptionCommissionRate(payload) {
+      if (_isMock()) {
+        if (payload.rate !== null && !(payload.rate > 0 && payload.rate <= 100)) throw new Error("The rate must be between 0 and 100");
+        const state = _subscription();
+        state.rates = state.rates.filter((r) => !(r.salesperson_id === payload.salesperson_id && r.product_id === payload.product_id));
+        if (payload.rate !== null) {
+          const product = (FinanceMockState.products || []).find((p) => p.id === payload.product_id);
+          state.rates.push({ ...payload, salesperson_name: _name(payload.salesperson_id), product_name: product ? product.name : "" });
+        }
+        return this.getSubscriptionCommission();
+      }
+      return apiRequest("PUT", "/api/finance/commissions/subscriptions/rates", payload);
+    },
     async getCommissionPerformance() {
       if (_isMock()) return _mockPerformance();
       return apiRequest("GET", "/api/finance/commissions/performance");
