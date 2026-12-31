@@ -15,7 +15,7 @@ import { send, VERSION_NEEDED, type Changed, type Step } from "./step";
 import StepDialog, { type Kind } from "./StepDialog.vue";
 import { moment, TONES, type TicketPage } from "./ticket";
 
-const props = defineProps<{ ticket: TicketPage }>();
+const props = defineProps<{ ticket: TicketPage; quiet?: boolean }>(); // quiet: another button is the main one
 const emit = defineEmits<{ saved: [page: TicketPage]; changed: []; blocked: [step: Omit<Step, "version">] }>();
 
 const session = useSession();
@@ -89,7 +89,7 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       </SaveButton>
       <SaveButton
         v-if="working"
-        primary
+        :primary="!quiet"
         @click="show('resolve')"
       >
         {{ t("ticketLife.resolve.save") }}

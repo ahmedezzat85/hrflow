@@ -94,6 +94,7 @@ async function again(): Promise<void> {
 <template>
   <TicketActions
     :ticket="ticket"
+    :quiet="Boolean(mine && may)"
     @saved="emit('saved', $event)"
     @changed="emit('changed')"
     @blocked="block"
