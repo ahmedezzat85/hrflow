@@ -52,8 +52,13 @@ function Invoke-Native([string]$What) {
 }
 
 function Get-Python {
-    $venv = Join-Path (Split-Path $RepoRoot -Parent) '.venv\Scripts\python.exe'
-    if (Test-Path $venv) { return $venv }
+    # The nearest .venv above the working copy, so a clone or a worktree finds the same one
+    $dir = Split-Path $RepoRoot -Parent
+    while ($dir) {
+        $venv = Join-Path $dir '.venv\Scripts\python.exe'
+        if (Test-Path $venv) { return $venv }
+        $dir = Split-Path $dir -Parent
+    }
     return 'python'
 }
 
