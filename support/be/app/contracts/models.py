@@ -42,7 +42,8 @@ MANAGER_KINDS = ("released", "release_kept_waiting", "grace_given", "free_given"
                  "sla_confirmed", "sla_archived", "hours_changed", "hours_confirmed", "contract_policy_changed",
                  "client_moved", "import_refused")
 # M6. A manager notes a reversed payment; staff ask; the rest come from HRFlow's messages, with no person here.
-MANAGER_KINDS += ("payment_reversal_noted",)
+MANAGER_KINDS += ("payment_reversal_noted", "charge_waived",
+                 "trust_limit_set", "reversal_continued", "reversal_paused",)
 OTHER_KINDS = ("deal_saved", "agreed", "back_to_proposed", "lost", "release_asked", "lines_added", "free_year_started",
                "not_renewing", "imported", "billing_asked", "billing_cancel_asked", "billing_link_asked")
 MESSAGE_KINDS = ("billing_drafted", "billing_refused", "billing_withdrawn", "billing_linked", "invoice_sent",

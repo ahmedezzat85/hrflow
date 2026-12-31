@@ -70,6 +70,8 @@ def move(db: Session, ticket: Ticket, status: str, kind: str, actor_id: str | No
          at: dt.datetime | None = None) -> None:
     """One change of status with its line of history. The caller holds the ticket (`lock`) and has checked the step."""
     before = ticket.status
+    if status in (RESOLVED, CLOSED):
+        ticket.held = False  # nothing is left to pause
     ticket.status, ticket.wait_reason, ticket.close_reason = status, wait_reason, close_reason
     ticket.status_since = at or dt.datetime.now(dt.timezone.utc)
     db.add(TicketEvent(ticket_id=ticket.id, kind=kind, actor_id=actor_id, detail=detail or {}, note=note,
@@ -111,7 +113,7 @@ def client_replied(db: Session, ticket: Ticket, person_id: str) -> bool:
 
 def set_open(db: Session, ticket: Ticket, person_id: str) -> bool:
     """"Set back to Open" for a waiting ticket (true); any other stays as it is. The caller took it with `lock`."""
-    if ticket.status != WAITING:
+    if ticket.status != WAITING or ticket.held:  # paused until paid: the clock stays still
         return False
     move(db, ticket, OPEN, SET_OPEN, person_id)
     return True

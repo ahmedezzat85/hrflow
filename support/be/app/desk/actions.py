@@ -5,7 +5,7 @@ import datetime as dt
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import life, notices, offers, reports, ticket_versions, tickets
+from app.desk import charges, life, notices, offers, reports, ticket_versions, tickets
 from app.desk.models_tickets import CLOSED, DUPLICATE, NEW, OPEN, RESOLVED, WAITING, Ticket, TicketEvent
 from app.service.api import may_work_tickets
 
@@ -143,6 +143,7 @@ def resolve(db: Session, ticket: Ticket, person_id: str, note: str, **product) -
     reports.required(db, ticket)
     _versioned(db, ticket)
     life.move(db, ticket, RESOLVED, "resolved", person_id, note=note)
+    charges.work_done(db, ticket)
 
 
 def close(db: Session, ticket: Ticket, person_id: str, reason: str, note: str, **product) -> None:
@@ -153,6 +154,7 @@ def close(db: Session, ticket: Ticket, person_id: str, reason: str, note: str, *
         _versioned(db, ticket)
     life.move(db, ticket, CLOSED, life.CLOSED_EVENT, person_id, close_reason=reason, detail={"reason": reason},
               note=note or None)
+    charges.ticket_closed(db, ticket, person_id, reason)
 
 
 def duplicate(db: Session, ticket: Ticket, person_id: str, of_id: str, note: str, **product) -> None:
@@ -166,6 +168,7 @@ def duplicate(db: Session, ticket: Ticket, person_id: str, of_id: str, note: str
     ticket.duplicate_of_id = first.id
     life.move(db, ticket, CLOSED, life.CLOSED_EVENT, person_id, close_reason=DUPLICATE,
               detail={"reason": DUPLICATE, "duplicate_of": first.id}, note=note or None)
+    charges.ticket_closed(db, ticket, person_id, DUPLICATE)
 
 
 def set_priority(db: Session, ticket: Ticket, person_id: str, priority: str) -> None:

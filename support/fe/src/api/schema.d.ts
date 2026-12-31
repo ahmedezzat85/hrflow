@@ -1203,6 +1203,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Decisions */
+        get: operations["read_decisions_api_desk_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/faults": {
         parameters: {
             query?: never;
@@ -1653,6 +1670,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/charges/{charge_id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask For Invoice */
+        post: operations["ask_for_invoice_api_desk_tickets__ticket_id__charges__charge_id__invoice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/charges/{charge_id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Reversal */
+        post: operations["decide_reversal_api_desk_tickets__ticket_id__charges__charge_id__reversal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/charges/{charge_id}/waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Waive Charge */
+        post: operations["waive_charge_api_desk_tickets__ticket_id__charges__charge_id__waive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{ticket_id}/choices": {
         parameters: {
             query?: never;
@@ -1785,6 +1853,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/offers/charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Charge Critical Job
+         * @description "Copy, mark as sent and ask Finance". The same id again changes nothing.
+         */
+        post: operations["charge_critical_job_api_desk_tickets__ticket_id__offers_charge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{ticket_id}/offers/{offer_id}/answer": {
         parameters: {
             query?: never;
@@ -1796,6 +1884,57 @@ export interface paths {
         put?: never;
         /** Record Answer */
         post: operations["record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/keep-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep Job Waiting */
+        post: operations["keep_job_waiting_api_desk_tickets__ticket_id__offers__offer_id__keep_waiting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release Job */
+        post: operations["release_job_api_desk_tickets__ticket_id__offers__offer_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/release-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask For Release */
+        post: operations["ask_for_release_api_desk_tickets__ticket_id__offers__offer_id__release_request_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1960,6 +2099,40 @@ export interface paths {
          * @description "Record the version", without a session.
          */
         post: operations["record_version_api_desk_tickets__ticket_id__version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/trusted-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Trusted */
+        get: operations["read_trusted_api_desk_trusted_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/trusted-clients/{client_id}/{currency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Limit */
+        put: operations["save_limit_api_desk_trusted_clients__client_id___currency__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2622,6 +2795,24 @@ export interface components {
             /** Start Date */
             start_date: string | null;
         };
+        /** AskedRelease */
+        AskedRelease: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Id */
+            id: string;
+            /** Owes */
+            owes: string | null;
+            /** Reason */
+            reason: string;
+            /** Trusted */
+            trusted: boolean;
+        };
         /** Assignee */
         Assignee: {
             /** Id */
@@ -3098,6 +3289,24 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ClosedRow */
+        ClosedRow: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Number */
+            number: string;
+            /** Reason */
+            reason: string | null;
+            /** Ticket Id */
+            ticket_id: string;
+        };
         /** Confirm */
         Confirm: {
             /**
@@ -3332,6 +3541,13 @@ export interface components {
             /** Covered */
             covered: components["schemas"]["Clash"][];
         };
+        /** CurrencyTotal */
+        CurrencyTotal: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+        };
         /** Dashboard */
         Dashboard: {
             /** Attention */
@@ -3489,6 +3705,27 @@ export interface components {
             rows: components["schemas"]["ManagerDecision"][];
             /** This Month */
             this_month: string;
+        };
+        /** DeskDecisions */
+        DeskDecisions: {
+            /** May Ask Invoice */
+            may_ask_invoice: boolean;
+            /** May Release */
+            may_release: boolean;
+            /** May Waive */
+            may_waive: boolean;
+            /** Not Our Work */
+            not_our_work: components["schemas"]["ClosedRow"][];
+            /** Overdue */
+            overdue: components["schemas"]["LateRow"][];
+            /** Unpaid */
+            unpaid: components["schemas"]["UnpaidRow"][] | null;
+            /** Waiting */
+            waiting: components["schemas"]["WaitingRow"][];
+            /** Waived */
+            waived: components["schemas"]["WaivedRow"][] | null;
+            /** Waived Totals */
+            waived_totals: components["schemas"]["CurrencyTotal"][];
         };
         /** DirectCover */
         DirectCover: {
@@ -4201,6 +4438,13 @@ export interface components {
             /** Site Id */
             site_id: string;
         };
+        /** KeepJobWaiting */
+        KeepJobWaiting: {
+            /** Reason */
+            reason: string;
+            /** Request Id */
+            request_id: string;
+        };
         /** KeepWaiting */
         KeepWaiting: {
             /** Reason */
@@ -4219,6 +4463,23 @@ export interface components {
              * Format: date
              */
             on: string;
+        };
+        /** LateRow */
+        LateRow: {
+            /** Client Name */
+            client_name: string | null;
+            /** Clock */
+            clock: string | null;
+            /** Minutes */
+            minutes: number | null;
+            /** Number */
+            number: string;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Ticket Id */
+            ticket_id: string;
+            /** Title */
+            title: string;
         };
         /** Line */
         Line: {
@@ -4488,6 +4749,8 @@ export interface components {
         };
         /** ManagerDecision */
         ManagerDecision: {
+            /** About */
+            about: string | null;
             /** Agreement Id */
             agreement_id: string | null;
             /** Agreement Number */
@@ -4499,6 +4762,8 @@ export interface components {
             at: string;
             /** By */
             by: string | null;
+            /** Choice */
+            choice: string | null;
             /** Client Id */
             client_id: string | null;
             /** Client Name */
@@ -4531,6 +4796,11 @@ export interface components {
             payment: "unpaid" | "part_paid" | "paid";
             /** Reversed */
             reversed: boolean;
+        };
+        /** MoneyReason */
+        MoneyReason: {
+            /** Reason */
+            reason: string;
         };
         /** Move */
         Move: {
@@ -4610,6 +4880,32 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * NewCharge
+         * @description The price of a critical job, after the work.
+         */
+        NewCharge: {
+            /** Billed To Id */
+            billed_to_id: string;
+            /** Currency */
+            currency: string;
+            /** Hours */
+            hours?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hours" | "fixed";
+            /** Message */
+            message: string;
+            /** Price */
+            price: number | string;
         };
         /**
          * NewClient
@@ -4803,6 +5099,15 @@ export interface components {
             installed_on?: string | null;
             /** Line Id */
             line_id: string;
+            /** Version */
+            version: number;
+        };
+        /** NewLimit */
+        NewLimit: {
+            /** Limit */
+            limit: number | string;
+            /** Reason */
+            reason: string;
             /** Version */
             version: number;
         };
@@ -5192,6 +5497,8 @@ export interface components {
             currency: string | null;
             /** Current */
             current: boolean;
+            /** Early */
+            early: ("trusted" | "release") | null;
             /** Extra */
             extra: boolean;
             /** Hours */
@@ -5209,6 +5516,7 @@ export interface components {
             paid_on: string | null;
             /** Rate */
             rate: string | null;
+            release_request: components["schemas"]["AskedRelease"] | null;
             /**
              * Sent At
              * Format: date-time
@@ -5223,6 +5531,10 @@ export interface components {
              * @enum {string}
              */
             state: "sent" | "accepted" | "declined" | "withdrawn";
+            /** Trusted Limit */
+            trusted_limit: string | null;
+            /** Trusted Used */
+            trusted_used: string | null;
         };
         /** OfferAnswer */
         OfferAnswer: {
@@ -6139,6 +6451,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ReversalChoice */
+        ReversalChoice: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "continue" | "pause";
+            /** Reason */
+            reason: string;
+        };
         /** Row */
         Row: {
             /** Amount */
@@ -6703,6 +7025,40 @@ export interface components {
              */
             state: "waiting" | "ready" | "refused" | "deleted";
         };
+        /** TicketCharge */
+        TicketCharge: {
+            /** Amount */
+            amount: string | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "critical" | "trusted" | "release" | "reversed";
+            /** Choice */
+            choice: ("continue" | "pause") | null;
+            /** Currency */
+            currency: string | null;
+            /** Id */
+            id: string;
+            /** Invoice Sent */
+            invoice_sent: boolean;
+            /** May Ask Invoice */
+            may_ask_invoice: boolean;
+            /** Money */
+            money: string | null;
+            /** Offer Id */
+            offer_id: string | null;
+            /** Reversed At */
+            reversed_at: string | null;
+            /** Unpaid */
+            unpaid: boolean;
+            /** Waived At */
+            waived_at: string | null;
+            /** Waived By */
+            waived_by: string | null;
+            /** Waived Reason */
+            waived_reason: string | null;
+        };
         /** TicketClock */
         TicketClock: {
             /** Done At */
@@ -6774,18 +7130,34 @@ export interface components {
         };
         /** TicketOffers */
         TicketOffers: {
+            /** Charges */
+            charges: components["schemas"]["TicketCharge"][];
             choices: components["schemas"]["PriceChoices"] | null;
+            /** Held */
+            held: boolean;
             /** May Answer */
             may_answer: boolean;
             /** May Ask Hours */
             may_ask_hours: boolean;
+            /** May Ask Release */
+            may_ask_release: boolean;
+            /** May Charge */
+            may_charge: boolean;
             /** May Price */
             may_price: boolean;
+            /** May Release */
+            may_release: boolean;
+            /** May Waive */
+            may_waive: boolean;
             /** Money */
             money: boolean;
             /** Offers */
             offers: components["schemas"]["Offer"][];
             paid_time: components["schemas"]["PaidTime"] | null;
+            /** Sessions */
+            sessions: number;
+            /** Worked Seconds */
+            worked_seconds: number;
         };
         /** TicketPage */
         TicketPage: {
@@ -6989,12 +7361,82 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** TrustedClient */
+        TrustedClient: {
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Limit */
+            limit: string;
+            /**
+             * Set At
+             * Format: date-time
+             */
+            set_at: string;
+            /** Set By */
+            set_by: string | null;
+            /** Used */
+            used: string | null;
+            /** Version */
+            version: number;
+        };
+        /** TrustedClients */
+        TrustedClients: {
+            /** Currencies */
+            currencies: string[];
+            /** Rows */
+            rows: components["schemas"]["TrustedClient"][];
+        };
         /** Unpaid */
         Unpaid: {
             /** Amount */
             amount: string;
             /** Currency */
             currency: string;
+        };
+        /** UnpaidRow */
+        UnpaidRow: {
+            /** Amount */
+            amount: string | null;
+            /** Charge Id */
+            charge_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Closed */
+            closed: boolean;
+            /** Currency */
+            currency: string | null;
+            /** Invoice Sent */
+            invoice_sent: boolean;
+            /** Money */
+            money: string | null;
+            /** Number */
+            number: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Priced */
+            priced: boolean;
+            /**
+             * Settle By
+             * Format: date
+             */
+            settle_by: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Ticket Id */
+            ticket_id: string;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
         };
         /** UpdateAll */
         UpdateAll: {
@@ -7148,6 +7590,68 @@ export interface components {
         WaitingRequests: {
             /** Requests */
             requests: components["schemas"]["Waiting"][];
+        };
+        /** WaitingRow */
+        WaitingRow: {
+            /** Amount */
+            amount: string | null;
+            /** Asked By */
+            asked_by: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Charge Id */
+            charge_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: string;
+            /** Offer Id */
+            offer_id: string;
+            /** Owes */
+            owes: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Ticket Id */
+            ticket_id: string;
+            /** Title */
+            title: string;
+            /** Trusted */
+            trusted: boolean;
+            /** Worked Seconds */
+            worked_seconds: number;
+        };
+        /** WaivedRow */
+        WaivedRow: {
+            /** Amount */
+            amount: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Number */
+            number: string;
+            /** Reason */
+            reason: string;
+            /** Ticket Id */
+            ticket_id: string;
         };
         /** Seen */
         app__contracts__move_routes__Seen: {
@@ -9834,6 +10338,26 @@ export interface operations {
             };
         };
     };
+    read_decisions_api_desk_decisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskDecisions"];
+                };
+            };
+        };
+    };
     read_faults_api_desk_faults_get: {
         parameters: {
             query?: never;
@@ -10727,6 +11251,110 @@ export interface operations {
             };
         };
     };
+    ask_for_invoice_api_desk_tickets__ticket_id__charges__charge_id__invoice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_reversal_api_desk_tickets__ticket_id__charges__charge_id__reversal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversalChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    waive_charge_api_desk_tickets__ticket_id__charges__charge_id__waive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoneyReason"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_choices_api_desk_tickets__ticket_id__choices_get: {
         parameters: {
             query?: never;
@@ -11000,6 +11628,41 @@ export interface operations {
             };
         };
     };
+    charge_critical_job_api_desk_tickets__ticket_id__offers_charge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCharge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post: {
         parameters: {
             query?: never;
@@ -11013,6 +11676,114 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OfferAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_job_waiting_api_desk_tickets__ticket_id__offers__offer_id__keep_waiting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepJobWaiting"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_job_api_desk_tickets__ticket_id__offers__offer_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoneyReason"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_release_api_desk_tickets__ticket_id__offers__offer_id__release_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoneyReason"];
             };
         };
         responses: {
@@ -11423,6 +12194,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_trusted_api_desk_trusted_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedClients"];
+                };
+            };
+        };
+    };
+    save_limit_api_desk_trusted_clients__client_id___currency__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                currency: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLimit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedClients"];
                 };
             };
             /** @description Validation Error */

@@ -715,7 +715,8 @@
       "active": "Active",
       "ended": "Ended",
       "lost": "Lost",
-      "cancelled": "Cancelled", "paid_jobs": "Paid jobs"
+      "cancelled": "Cancelled",
+      "paid_jobs": "Paid jobs"
     },
     "statusLabel": "Status",
     "search": "Search by contract number or client",
@@ -1840,18 +1841,24 @@
     }
   },
   "decisions": {
-    "text": "Early releases, grace and free cover, with who decided and why.",
+    "text": "Early releases, grace and free cover, waived charges, limits and reversed payments, with who decided and why.",
     "filterLabel": "Show decisions",
     "filter": {
       "all": "All",
       "release": "Release",
       "grace": "Grace",
-      "free": "Free cover"
+      "free": "Free cover",
+      "waiver": "Waived",
+      "trust": "Trusted limits",
+      "reversal": "Reversed payments"
     },
     "kind": {
       "release": "Release",
       "grace": "Grace",
-      "free": "Free cover"
+      "free": "Free cover",
+      "waiver": "Waived charge",
+      "trust": "Trusted limit",
+      "reversal": "Reversed payment"
     },
     "month": "Month",
     "previous": "Previous month",
@@ -1870,7 +1877,11 @@
     "noDays": "{what}: no days, other cover replaced it",
     "none": "No decisions in {month}",
     "noneKind": "No decisions of this kind in {month}",
-    "noneText": "Early releases, grace and free cover show here with the person and the reason."
+    "noneText": "Manager decisions show here with the person and the reason.",
+    "choice": {
+      "continued": "Work goes on",
+      "paused": "Paused until paid"
+    }
   },
   "versions": {
     "heading": "Versions",
@@ -2112,7 +2123,6 @@
     "tooOld": "The time is too long ago.",
     "alreadySaved": "An earlier try was saved. Check the conversation before saving again."
   },
-
   "faults": {
     "about": "One fault that hits several clients.",
     "emptyTitle": "No shared faults",
@@ -2255,14 +2265,54 @@
     "kind": "Kind of work",
     "throughDistributor": "Through a distributor",
     "distributor": "Distributor",
-    "wait": { "title": "Wait", "text": "Say what you are waiting for.", "note": "One line, if it helps", "save": "Wait" },
-    "resolve": { "title": "Resolve", "text": "It closes by itself after 3 working days, unless the client objects.", "note": "What fixed it", "save": "Resolve" },
-    "close": { "title": "Close ticket", "text": "A closed ticket is not opened again.", "note": "A note. Your manager sees this.", "save": "Close ticket" },
-    "duplicate": { "title": "Mark as duplicate", "text": "This ticket closes and links to the first one.", "note": "A note", "save": "Mark as duplicate" },
-    "product": { "title": "Change product", "text": "The cover is checked again. Both answers are kept.", "note": "Why was it wrong?", "save": "Change and check again" },
-    "details": { "title": "Change priority or type", "text": "A change of type or first contact checks the cover again.", "save": "Save" },
-    "waits": { "client_reply": "Client reply", "price_or_payment": "Price or payment", "remote_access": "Remote access" },
-    "reasons": { "solved": "Solved", "duplicate": "Duplicate", "client_declined": "Client declined", "not_our_work": "Not our work", "no_answer": "No answer", "cancelled": "Cancelled" },
+    "wait": {
+      "title": "Wait",
+      "text": "Say what you are waiting for.",
+      "note": "One line, if it helps",
+      "save": "Wait"
+    },
+    "resolve": {
+      "title": "Resolve",
+      "text": "It closes by itself after 3 working days, unless the client objects.",
+      "note": "What fixed it",
+      "save": "Resolve"
+    },
+    "close": {
+      "title": "Close ticket",
+      "text": "A closed ticket is not opened again.",
+      "note": "A note. Your manager sees this.",
+      "save": "Close ticket"
+    },
+    "duplicate": {
+      "title": "Mark as duplicate",
+      "text": "This ticket closes and links to the first one.",
+      "note": "A note",
+      "save": "Mark as duplicate"
+    },
+    "product": {
+      "title": "Change product",
+      "text": "The cover is checked again. Both answers are kept.",
+      "note": "Why was it wrong?",
+      "save": "Change and check again"
+    },
+    "details": {
+      "title": "Change priority or type",
+      "text": "A change of type or first contact checks the cover again.",
+      "save": "Save"
+    },
+    "waits": {
+      "client_reply": "Client reply",
+      "price_or_payment": "Price or payment",
+      "remote_access": "Remote access"
+    },
+    "reasons": {
+      "solved": "Solved",
+      "duplicate": "Duplicate",
+      "client_declined": "Client declined",
+      "not_our_work": "Not our work",
+      "no_answer": "No answer",
+      "cancelled": "Cancelled"
+    },
     "refused": {
       "report": "A critical ticket needs its incident report before it is solved. Write it, then try again.",
       "closed": "The ticket is closed.",
@@ -2281,7 +2331,7 @@
       "report": "{name} saved the incident report.",
       "fault_added": "{name} added it to shared fault {to}.",
       "fault_removed": "{name} removed it from shared fault {from}.",
-    "targets": "Deadlines changed: {to} (before: {from}).",
+      "targets": "Deadlines changed: {to} (before: {from}).",
       "taken": "{name} took the ticket.",
       "session_started": "{name} started a session.",
       "session_ended": "{name} ended a session: {to}.",
@@ -2302,7 +2352,16 @@
       "offer_accepted": "Accepted by {who} {how}, recorded by {name}: {what}.",
       "offer_declined": "Declined, recorded by {name}: {what}.",
       "offer_paid": "Paid or released. Work may start: {what}.",
-      "offer_withdrawn": "{name} took a price back: {what}."
+      "offer_withdrawn": "{name} took a price back: {what}.",
+      "release_asked": "{name} asked a manager to release the work.",
+      "release_kept_waiting": "{name} decided the work keeps waiting.",
+      "offer_trusted": "Within the trusted limit, recorded by {name}. Work may start: {what}.",
+      "offer_released": "{name} released the work before payment: {what}.",
+      "offer_reversed": "Finance reversed a payment: {what}.",
+      "offer_charged": "{name} charged for the job: {what}.",
+      "charge_waived": "{name} waived a charge.",
+      "reversal_paused": "{name} paused the ticket until it is paid.",
+      "reversal_continued": "{name} decided the work goes on after the reversed payment."
     },
     "previous": "Previous",
     "next": "Next",
@@ -2526,8 +2585,14 @@
   },
   "notices": {
     "deadline": "Deadline",
-    "deadline_near": {"first_reply": "The first reply is due soon.", "solution": "The solution is due soon."},
-    "deadline_missed": {"first_reply": "The first reply deadline was missed.", "solution": "The solution deadline was missed."},
+    "deadline_near": {
+      "first_reply": "The first reply is due soon.",
+      "solution": "The solution is due soon."
+    },
+    "deadline_missed": {
+      "first_reply": "The first reply deadline was missed.",
+      "solution": "The solution deadline was missed."
+    },
     "page": "Notifications",
     "bellUnread": "Notifications, {count} new",
     "columns": {
@@ -2575,23 +2640,29 @@
     "noneFound": "No ticket matches",
     "noneFoundText": "Try other words, a number, a client or a site.",
     "tabs": {
-    "overdue": "Overdue",
+      "overdue": "Overdue",
       "mine": "Mine",
       "unassigned": "Unassigned",
       "waiting": "Waiting",
       "open": "All open",
       "done": "Done"
     },
-    "paid": {"not_priced": "Not priced", "price_sent": "Price sent", "unpaid": "Unpaid", "paid": "Paid"},
+    "paid": {
+      "not_priced": "Not priced",
+      "price_sent": "Price sent",
+      "unpaid": "Unpaid",
+      "paid": "Paid"
+    },
     "columns": {
-    "due": "Due",
+      "due": "Due",
       "number": "ID",
       "title": "Ticket",
       "status": "Status",
       "priority": "Priority",
       "owner": "Owner",
       "cover": "Covered?",
-      "paid": "Paid?", "start": "Start?"
+      "paid": "Paid?",
+      "start": "Start?"
     },
     "waiting": {
       "client_reply": "Waiting: client",
@@ -2759,7 +2830,8 @@
       "paid": "Paid.",
       "paidText": "You can start."
     },
-    "whyPaid": "No contract covers this work. The client has paid for it.", "startPaid": "Paid.",
+    "whyPaid": "No contract covers this work. The client has paid for it.",
+    "startPaid": "Paid.",
     "startNotAccepted": "Price not accepted.",
     "startUnpaid": "Waiting for payment.",
     "used": "Used {used} of {bought} h paid.",
@@ -2779,6 +2851,180 @@
       "price": "Enter a price above zero.",
       "starts": "Choose when cover starts.",
       "changedInContracts": "The offer was changed in Contracts. Send the price again."
+    }
+  },
+  "money": {
+    "owed": "Charges",
+    "toBePriced": "To be priced",
+    "askFinance": "Ask Finance",
+    "decideButton": "Decide",
+    "confirm": "Confirm",
+    "reason": "Reason (kept on the ticket)",
+    "waivedBy": "Waived by {name}, {at}",
+    "why": {
+      "critical": "Critical fault",
+      "release": "Manager release",
+      "trusted": "Trusted client",
+      "reversed": "Payment reversed",
+      "to_confirm": "Cover to confirm"
+    },
+    "banner": {
+      "waiting": "Waiting for a manager.",
+      "asked": "Release asked by {name}, {at}.",
+      "release": "Released by a manager.",
+      "trusted": "Trusted client limit.",
+      "inUse": "{used} of {limit} is now in use.",
+      "tracked": "Tracked as unpaid until Finance records the payment.",
+      "stopped": "Work waits for the payment.",
+      "critical": "Started without payment: critical fault.",
+      "criticalText": "The price is set after the work.",
+      "reversed": {
+        "open": "Payment reversed after work started.",
+        "continue": "Payment reversed. Work goes on.",
+        "pause": "Paused until paid."
+      },
+      "reversedText": {
+        "open": "Nothing is stopped by itself. A manager decides whether to continue.",
+        "continue": "A manager decided to continue and follow the money.",
+        "pause": "A manager paused the work after a reversed payment."
+      }
+    },
+    "start": {
+      "paused": "Paused until paid.",
+      "decide": "Decide",
+      "mustChoose": "A manager must choose.",
+      "released": "Released by a manager.",
+      "trusted": "Within the trusted limit."
+    },
+    "paid": {
+      "reversed": "Reversed",
+      "owedAgain": "{amount} owed again"
+    },
+    "ask": {
+      "title": "Ask a manager to release",
+      "reason": "Why start before payment?",
+      "example": "e.g. The scanner cannot be used until this is done",
+      "note": "A manager decides. The work stays stopped until then.",
+      "confirm": "Send request"
+    },
+    "release": {
+      "title": "Release"
+    },
+    "decide": {
+      "title": "Start before payment?",
+      "choose": "Your answer",
+      "release": "Release: start now",
+      "keep": "Keep waiting",
+      "askedBy": "Asked by",
+      "why": "Why",
+      "unpaid": "Amount unpaid",
+      "owes": "Client owes now",
+      "trusted": "Trusted client",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "reversal": {
+      "title": "Payment reversed: decide",
+      "choose": "What happens to the work?",
+      "continue": "Continue and follow the money",
+      "pause": "Pause until paid",
+      "owed": "{amount} owed again",
+      "worked": "Work done so far: {time}."
+    },
+    "waive": {
+      "title": "Waive this charge",
+      "text": "Nobody will be asked to pay it.",
+      "button": "Waive",
+      "confirm": "Waive {amount}",
+      "example": "e.g. Our own update caused the fault",
+      "note": "A waived amount stays in the list with your name. It cannot be deleted."
+    },
+    "charge": {
+      "title": "Charge for this job",
+      "text": "critical fault, no cover · work is done",
+      "recorded": "{time} recorded in {sessions} sessions.",
+      "hours": "Hours",
+      "toCharge": "Hours to charge",
+      "theMessage": "Message to the client",
+      "message": "Ticket {number} was a critical fault outside your contract. {amount} before tax.",
+      "atOnce": "Finance is asked for the invoice at once.",
+      "noAcceptance": "No acceptance is needed for a critical job. A manager can waive it.",
+      "send": "Copy, mark as sent and ask Finance"
+    },
+    "refused": {
+      "reason": "Write the reason.",
+      "nothing": "Nothing is owed. Read the ticket again.",
+      "paid": "Money has come for this, so it cannot be waived.",
+      "reversal": "There is no reversed payment to decide.",
+      "notDone": "The work is not done yet.",
+      "changed": "Someone changed it meanwhile. Read it again."
+    },
+    "trusted": {
+      "title": "Trusted clients",
+      "text": "Work may start before payment, up to this unpaid amount.",
+      "add": "Add a trusted client",
+      "none": "No trusted clients.",
+      "change": "Change limit",
+      "note": "Over the limit, work waits for payment or a manager. The system never cuts a client off.",
+      "head": {
+        "client": "Client",
+        "limit": "Limit",
+        "used": "Unpaid now",
+        "setBy": "Set by"
+      },
+      "of": "{used} of {limit}",
+      "dialog": "Trusted client limit",
+      "needClient": "Choose the client.",
+      "limit": "Limit for unpaid work ({currency})",
+      "why": "Why",
+      "usedNow": "Used now: {used}. A lower limit does not stop work already started.",
+      "save": "Save limit",
+      "failed": "Not saved. Read the list again and retry."
+    },
+    "page": {
+      "text": "What needs you, and what is still owed.",
+      "cards": {
+        "waiting": "Waiting for your decision",
+        "overdue": "Overdue",
+        "unpaid": "Unpaid charges",
+        "waived": "Waived this month"
+      },
+      "none": {
+        "waiting": "Nothing waits for you.",
+        "overdue": "Nothing is overdue.",
+        "unpaid": "Nothing is owed.",
+        "waived": "Nothing was waived this month.",
+        "notOurWork": "None this month."
+      },
+      "head": {
+        "ticket": "Ticket",
+        "client": "Client",
+        "amount": "Amount",
+        "since": "Since",
+        "late": "How late",
+        "owner": "Assigned to",
+        "why": "Why",
+        "age": "Age",
+        "settle": "Settle by",
+        "reason": "Reason",
+        "by": "By"
+      },
+      "kind": {
+        "release": "Start before payment?",
+        "reversal": "Payment reversed"
+      },
+      "askedBy": "Asked by {name}",
+      "finance": "Finance",
+      "late": "{time} late: {clock}",
+      "clock": {
+        "first_reply": "first reply",
+        "solution": "solution"
+      },
+      "nobody": "Nobody",
+      "reassign": "Reassign",
+      "days": "{days} days",
+      "pastDate": "Past its date",
+      "notOurWork": "Closed as not our work this month"
     }
   }
 }

@@ -1,0 +1,276 @@
+"""PAY-2: work before the money (trusted, released, critical), what stays owed, and the manager decisions about it,
+through the browser API and HRFlow's billing messages. Made-up data only."""
+import threading
+import uuid
+
+import pytest
+from sqlalchemy import select, text
+from sqlalchemy.exc import ProgrammingError
+
+from app.contracts.models import BillingRequest, Event
+from app.registry import load_message_handlers
+from tests.test_billing_state import _paid, _payment, _state, deliver  # noqa: F401
+from tests.test_clients_products import client, products, seller  # noqa: F401
+from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_contracts_tables import pinned_today  # noqa: F401
+from tests.test_ticket_life import _done, _read, _ticket, _worker, me  # noqa: F401
+from tests.test_ticket_offers import (CHARGER, HEAD, MESSAGE, _accepted, _new_ticket, _no, _ok, _row, _send, _url,
+                                      charger)  # noqa: F401
+from tests.test_ticket_deadlines import _report
+from tests.test_tickets import AGENT, agent  # noqa: F401
+
+load_message_handlers()
+
+MANAGER = dict(AGENT, public_id="5f0c1d2e-0000-4000-8000-00000000d107", permissions=[
+    "desk.ticket.read", "desk.ticket.write", "desk.charge.waive", "contracts.cover.release", "contracts.unpaid.read"])
+WHY = "Made-up reason"
+
+
+@pytest.fixture()
+def manager(db, app, hrflow, me):  # noqa: F811
+    return _signed_in(app, hrflow, MANAGER)
+
+
+@pytest.fixture()
+def head(db, app, hrflow, me):  # noqa: F811
+    return _signed_in(app, hrflow, HEAD)
+
+
+def _limit(head, client, amount, currency="EGP", version=0, reason=WHY):  # noqa: F811
+    return head.put(f"/api/desk/trusted-clients/{client.id}/{currency}",
+                    json={"limit": amount, "reason": reason, "version": version})
+
+
+def _view(browser, ticket) -> dict:
+    return _ok(browser.get(_url(ticket)))
+
+
+def _charges(browser, ticket, tail) -> str:
+    return f"/api/desk/tickets/{ticket['id']}/charges/{tail}"
+
+
+def _decisions(browser) -> dict:
+    return _ok(browser.get("/api/desk/decisions"))
+
+
+def _requests(db) -> dict:  # noqa: F811
+    db.rollback()
+    return {r.id: r for r in db.scalars(select(BillingRequest))}
+
+
+def _kinds(db) -> list[str]:  # noqa: F811
+    db.rollback()
+    return sorted(k for k in db.scalars(select(Event.kind))
+                  if k in ("released", "release_kept_waiting", "charge_waived", "trust_limit_set",
+                           "reversal_continued", "reversal_paused"))
+
+
+def _resolve(browser, ticket):
+    ticket = _read(browser, ticket)
+    if ticket["status"] == "new" or not ticket["around"]["owner"]:
+        ticket = _done(browser, ticket, "take")
+    return _done(browser, ticket, "resolve", note="Fixed it")
+
+
+def _past(browser, ticket, minutes=30):
+    import datetime as dt
+    ended = dt.datetime.now(dt.timezone.utc)
+    return browser.post(f"/api/desk/tickets/{ticket['id']}/sessions/past", json={
+        "id": str(uuid.uuid4()), "tool": "phone_only", "summary": "Talked it through",
+        "started_at": (ended - dt.timedelta(minutes=minutes)).isoformat(), "ended_at": ended.isoformat()})
+
+
+def test_a_trusted_client_starts_and_finance_is_asked_when_the_work_is_done(
+        db, charger, head, manager, client, products):  # noqa: F811
+    _no(_limit(head, client, "4500.00", reason=" "), "a reason is needed")
+    assert _limit(charger, client, "4500.00").status_code == 403
+    _ok(_limit(head, client, "4500.00"))
+    _ok(_limit(head, client, "4500.00"))  # again: nothing changes
+    _no(_limit(head, client, "9000.00"), "changed meanwhile")
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    view = _view(charger, ticket)
+    assert view["offers"][0]["early"] == "trusted" and view["offers"][0]["trusted_used"] == "4500.00"
+    assert _row(db, ticket).authorised_at is not None and _requests(db) == {}
+    second = _new_ticket(db, charger, client, lambda: products("RIS"))
+    other = _accepted(charger, second)  # over the limit: waits, and Finance is asked first
+    assert _row(db, second).authorised_at is None and list(_requests(db)) == [other]
+    assert _ok(head.get("/api/desk/trusted-clients"))["rows"][0]["limit"] == "4500.00"
+
+    _resolve(charger, ticket)
+    assert offer_id in _requests(db)
+    assert [r["why"] for r in _decisions(manager)["unpaid"]] == ["trusted"]
+    assert _kinds(db) == ["trust_limit_set"]
+
+
+def test_limits_are_per_currency(db, charger, head, client, products):  # noqa: F811
+    _ok(_limit(head, client, "100000.00", currency="USD"))
+    ticket = _new_ticket(db, charger, client, products)
+    _accepted(charger, ticket)  # EGP has no limit
+    assert _row(db, ticket).authorised_at is None
+
+
+@pytest.mark.parametrize("freed", ["paid", "waived", "cancelled"])
+def test_the_reserved_amount_is_freed(db, charger, head, manager, client, products, deliver, freed):  # noqa: F811
+    _ok(_limit(head, client, "4500.00"))
+    first = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, first)
+    if freed == "paid":
+        _resolve(charger, first)
+        deliver(_state(offer_id, 1, "paid", [_paid(amount="4500.00")]))
+    elif freed == "waived":
+        charge = _view(manager, first)["charges"][0]["id"]
+        _ok(manager.post(_charges(manager, first, f"{charge}/waive"), json={"reason": WHY}))
+    else:
+        _done(charger, _read(charger, first), "close", close_reason="cancelled", note="Not needed")
+    second = _new_ticket(db, charger, client, lambda: products("RIS"))
+    _accepted(charger, second)
+    assert _row(db, second).authorised_at is not None
+
+
+def test_two_acceptances_at_once_share_one_limit(db, app, hrflow, charger, head, client, products):  # noqa: F811
+    _ok(_limit(head, client, "4500.00"))
+    tickets = [_new_ticket(db, charger, client, products), _new_ticket(db, charger, client, lambda: products("RIS"))]
+    browsers = [charger, _signed_in(app, hrflow, CHARGER)]
+    offers = []
+    for browser, ticket in zip(browsers, tickets):
+        offer_id, sent = _send(browser, ticket)
+        _ok(sent)
+        offers.append(offer_id)
+    answers = [None, None]
+
+    def answer(i):
+        answers[i] = browsers[i].post(_url(tickets[i], f"/{offers[i]}/answer"),
+                                      json={"accepted": True, "name": "Made Up Contact", "how": "phone"})
+
+    threads = [threading.Thread(target=answer, args=(i,)) for i in (0, 1)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert [a.status_code for a in answers] == [200, 200]
+    assert sorted(_row(db, t).authorised_at is not None for t in tickets) == [False, True]
+
+
+@pytest.mark.parametrize("requested", [True, False])
+def test_a_manager_releases(db, charger, manager, client, products, requested):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    if requested:
+        ask = _url(ticket, f"/{offer_id}/release-request")
+        _no(charger.post(ask, json={"reason": " "}), "a reason is needed")
+        _ok(charger.post(ask, json={"reason": WHY}))
+        _ok(charger.post(ask, json={"reason": WHY}))
+        assert [(w["kind"], w["reason"]) for w in _decisions(manager)["waiting"]] == [("release", WHY)]
+        request = _view(manager, ticket)["offers"][0]["release_request"]["id"]
+        keep = _url(ticket, f"/{offer_id}/keep-waiting")
+        _ok(manager.post(keep, json={"reason": WHY, "request_id": request}))
+        _ok(manager.post(keep, json={"reason": WHY, "request_id": request}))
+        assert _decisions(manager)["waiting"] == [] and _row(db, ticket).authorised_at is None
+    release = _url(ticket, f"/{offer_id}/release")
+    assert charger.post(release, json={"reason": WHY}).status_code == 403
+    _no(manager.post(release, json={"reason": ""}), "a reason is needed")
+    _ok(manager.post(release, json={"reason": WHY}))
+    _ok(manager.post(release, json={"reason": WHY}))
+    row = _row(db, ticket)
+    assert row.authorised_at is not None and row.status == "open"
+    assert _view(manager, ticket)["offers"][0]["early"] == "release"
+    assert _queue(charger, ticket)["may_start"] is True
+    assert _kinds(db) == ["release_kept_waiting"] * requested + ["released"]
+    assert [r["why"] for r in _decisions(manager)["unpaid"]] == ["release"]
+
+
+def _queue(browser, ticket) -> dict:
+    found = _ok(browser.post("/api/desk/tickets/search", json={}))
+    return next(r for r in found["rows"] if r["id"] == ticket["id"])
+
+
+def test_a_critical_job_is_charged_after_the_work(db, charger, manager, client, products, deliver):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products, priority="critical")
+    assert _row(db, ticket).authorised_at is not None
+    _ok(_past(charger, _done(charger, _read(charger, ticket), "take")))
+    view = _view(charger, ticket)
+    assert view["may_charge"] is False and view["charges"][0]["basis"] == "critical"
+    _report(charger, ticket)
+    _resolve(charger, ticket)
+    view = _view(charger, ticket)
+    assert view["may_charge"] is True and view["sessions"] == 1
+    body = {"id": str(uuid.uuid4()), "kind": "hours", "hours": 2, "price": "1000.00", "currency": "EGP",
+            "billed_to_id": view["choices"]["payers"][0]["id"], "message": MESSAGE}
+    url = f"/api/desk/tickets/{ticket['id']}/offers/charge"
+    assert manager.post(url, json=body).status_code == 403
+    _ok(charger.post(url, json=body))
+    view = _ok(charger.post(url, json=body))
+    assert view["may_charge"] is False and view["charges"][0]["amount"] == "2000.00"
+    assert list(_requests(db)) == [body["id"]]
+    assert [(r["why"], r["amount"]) for r in _decisions(manager)["unpaid"]] == [("critical", "2000.00")]
+    deliver(_state(body["id"], 1, "paid", [_paid(amount="2000.00")]))
+    assert _decisions(manager)["unpaid"] == []
+
+
+@pytest.mark.parametrize("invoice", ["asked", "sent", "part_paid", "paid"])
+def test_waiving_at_each_invoice_state(db, charger, manager, client, products, deliver, invoice):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    _ok(manager.post(_url(ticket, f"/{offer_id}/release"), json={"reason": WHY}))
+    if invoice == "sent":
+        deliver(_state(offer_id, 1))
+    if invoice == "part_paid":
+        deliver(_state(offer_id, 1, "partially_paid", [_payment(amount="100.00")]))
+    if invoice == "paid":
+        deliver(_state(offer_id, 1, "paid", [_paid(amount="4500.00")]))
+    charge = _view(manager, ticket)["charges"][0]["id"]
+    url = _charges(manager, ticket, f"{charge}/waive")
+    assert charger.post(url, json={"reason": WHY}).status_code == 403
+    _no(manager.post(url, json={"reason": " "}), "a reason is needed")
+    if invoice in ("part_paid", "paid"):
+        _no(manager.post(url, json={"reason": WHY}), "paid cannot be waived")
+        return
+    _ok(manager.post(url, json={"reason": WHY}))
+    _ok(manager.post(url, json={"reason": WHY}))
+    assert _requests(db)[offer_id].cancel_asked_at is not None
+    assert _row(db, ticket).authorised_at is not None
+    listed = _decisions(manager)
+    assert listed["unpaid"] == [] and listed["waived"][0]["reason"] == WHY
+    assert listed["waived_totals"] == [{"currency": "EGP", "amount": "4500.00"}]
+    assert _kinds(db) == ["charge_waived", "released"]
+
+
+@pytest.mark.parametrize("choice", ["continue", "pause"])
+def test_a_reversed_payment_is_decided(db, charger, manager, client, products, deliver, choice):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    deliver(_state(offer_id, 1, "paid", [_paid(amount="4500.00")]))
+    reversal = _state(offer_id, 2, "sent", [_paid(amount="4500.00", reversed=True)])
+    deliver(reversal)
+    deliver(reversal)
+    assert _row(db, ticket).authorised_at is not None
+    assert [w["kind"] for w in _decisions(manager)["waiting"]] == ["reversal"]
+    charge = _view(manager, ticket)["charges"][0]["id"]
+    url = _charges(manager, ticket, f"{charge}/reversal")
+    assert charger.post(url, json={"choice": choice, "reason": WHY}).status_code == 403
+    _no(manager.post(url, json={"choice": choice, "reason": " "}), "a reason is needed")
+    _ok(manager.post(url, json={"choice": choice, "reason": WHY}))
+    _ok(manager.post(url, json={"choice": choice, "reason": WHY}))
+    row = _row(db, ticket)
+    assert _decisions(manager)["waiting"] == []
+    assert (row.held, row.status) == ((True, "waiting") if choice == "pause" else (False, "open"))
+    assert _queue(charger, ticket)["may_start"] is (choice == "continue")
+    if choice == "pause":
+        assert _past(charger, ticket).status_code == 422
+        deliver(_state(offer_id, 3, "paid", [_paid("502", amount="4500.00")]))
+        row = _row(db, ticket)
+        assert (row.held, row.status) == (False, "open")
+    assert _kinds(db) == ["reversal_continued" if choice == "continue" else "reversal_paused"]
+
+
+def test_who_sees_the_page(db, app, hrflow, charger, manager, head, agent, client, products):  # noqa: F811
+    assert agent.get("/api/desk/decisions").status_code == 403
+    assert charger.get("/api/desk/decisions").status_code == 403
+    assert manager.get("/api/desk/trusted-clients").status_code == 403
+
+
+def test_the_app_login_cannot_delete(app_engine):
+    for table in ("desk.charge", "desk.trusted_limit"):
+        with app_engine.connect() as c, pytest.raises(ProgrammingError, match="permission denied"):
+            c.execute(text(f"DELETE FROM {table}"))

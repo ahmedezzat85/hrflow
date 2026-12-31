@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contracts import api as contracts
-from app.desk import clocks, paid
+from app.desk import clocks, owed, paid
 from app.desk.models_tickets import (CLOSED, CRITICAL, RESOLVED, WAITING, Ticket, TicketClock, TicketEvent,
                                      TicketPause)
 
@@ -19,7 +19,7 @@ TARGETS_CHANGED = "targets"  # a line of history: the old and the new times, in 
 
 def may_start(priority: str, cover_result: str, paid_for: bool) -> bool:
     """Covered, or still to confirm; a critical fault whatever its cover (M9, proposal A); or work the client has paid
-    for, or a manager has released (M10-4). Trust (M10-5) must count here too."""
+    for, a manager has released, or a trusted client accepted within its limit (`paid_for`)."""
     return cover_result != "not_covered" or priority == CRITICAL or paid_for
 
 
@@ -45,6 +45,7 @@ def sync(db: Session, ticket: Ticket, person_id: str, cover_result: str, agreeme
     """The targets are copied when the ticket is opened, and again only when its product line or its contract is no
     longer the one they came from: a policy changed later changes nothing. `may_withdraw` false: the ticket is being
     finished, so work that was authorised stays so."""
+    owed.note_critical(db, ticket, cover_result)
     authorised = ticket.authorised_at
     agreement_id = agreement_id if cover_result != "not_covered" else None
     row = db.get(TicketClock, ticket.id)

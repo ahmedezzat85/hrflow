@@ -11,6 +11,7 @@ export type Offers = components["schemas"]["TicketOffers"];
 export type Offer = components["schemas"]["Offer"];
 export type NewOffer = components["schemas"]["NewOffer"];
 export type OfferAnswer = components["schemas"]["OfferAnswer"];
+export type Charge = components["schemas"]["TicketCharge"];
 export type Kind = Offer["kind"];
 export const KINDS: Kind[] = ["hours", "fixed", "annual"];
 
@@ -32,6 +33,12 @@ const REFUSED: Record<string, TextKey> = {
   "amounts do not fit": "price.refused.price",
   "already covered": "price.refused.covered",
   "the offer was changed in contracts": "price.refused.changedInContracts",
+  "a reason is needed": "money.refused.reason",
+  "nothing is owed": "money.refused.nothing",
+  "paid cannot be waived": "money.refused.paid",
+  "no reversed payment to decide": "money.refused.reversal",
+  "the work is not done yet": "money.refused.notDone",
+  "changed meanwhile": "money.refused.changed",
 };
 
 export type Answer = { offers: Offers } | { problem: TextKey };

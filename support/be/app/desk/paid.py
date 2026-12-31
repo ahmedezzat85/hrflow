@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
+from app.desk import owed
 from app.desk.models_offers import ACCEPTED, ANNUAL, TicketOffer
 from app.desk.models_tickets import Ticket
 
@@ -41,9 +42,11 @@ def dead(job) -> bool:
 
 
 def paid_for(db: Session, ticket: Ticket) -> bool:
-    """An accepted price whose cover has started: paid in full, or released by a manager. A reversed payment does not
-    undo it here (M10-5: a manager decides)."""
+    """An accepted price whose cover has started (paid in full, or released by a manager), or one that fitted the
+    client's trusted limit. A reversed payment does not undo it here: a manager decides."""
     found = db.scalars(select(TicketOffer).where(TicketOffer.ticket_id == ticket.id,
                                                  TicketOffer.state == ACCEPTED)).all()
-    ids = [o.agreement_id for o in of_product(db, ticket, found)]
-    return any(job.started for job in contracts.jobs(db, ids).values())
+    mine = of_product(db, ticket, found)
+    if owed.trusted_offers(db, [o.id for o in mine]):
+        return True
+    return any(job.started for job in contracts.jobs(db, [o.agreement_id for o in mine]).values())

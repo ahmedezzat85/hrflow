@@ -17,9 +17,10 @@ from sqlalchemy.orm import Session
 from platform_kit import context
 
 from app.clients import api as clients
-from app.contracts import billing, deals, events, numbering, prices
+from app.contracts import billing, deals, events, numbering, prices, releasing
 from app.contracts.models import (PAID_JOB, Agreement, AgreementLine, BillingRequest, Entitlement, HourlyRate,
-                                  InvoiceRef)
+                                  InvoiceRef,
+                                  ManagerRequest)
 from app.contracts.money import CURRENCIES
 from app.service.people import names_of
 
@@ -37,6 +38,15 @@ class Job:
     started: bool  # the cover counts: paid, or released by a manager
     money: str
     paid_on: dt.date | None
+    invoice_sent: bool = False  # waiving it means Finance voids it
+
+
+@dataclass(frozen=True)
+class ReleaseAsked:
+    id: str
+    reason: str
+    by: str | None
+    at: dt.datetime
 
 
 @dataclass(frozen=True)
@@ -163,7 +173,8 @@ def drop(db: Session, agreement_id: str, reason: str, by_name: str) -> None:
     if agreement.status == "proposed":
         deals.lose(db, agreement_id, agreement.version, reason)
         return
-    if agreement.status != "agreed":
+    # A job released before payment is active; with no work and no money it is taken back too.
+    if agreement.status != "agreed" and not (agreement.kind == PAID_JOB and agreement.status == "active"):
         return
     lines = db.scalars(select(AgreementLine).where(AgreementLine.agreement_id == agreement_id,
                                                    AgreementLine.state == "live")).all()
@@ -200,9 +211,10 @@ def jobs(db: Session, agreement_ids) -> dict[str, Job]:
     latest = {row.agreement_id: row for row in requests}
     found = {}
     for agreement_id, number in numbers.items():
-        money, paid_on = NOT_ASKED, None
+        money, paid_on, sent = NOT_ASKED, None, False
         if (row := latest.get(agreement_id)) is not None:
             money = ASKED
+            sent = row.status in ("sent", "partially_paid", "paid")
             if row.state == "refused":
                 money = REFUSED
             elif row.status == "void":
@@ -213,8 +225,49 @@ def jobs(db: Session, agreement_ids) -> dict[str, Job]:
                 money = PAID
                 days = [dt.date.fromisoformat(p["date"]) for p in row.payments or () if not p["reversed"]]
                 paid_on = max(days, default=None)
-        found[agreement_id] = Job(agreement_id, number, agreement_id in started, money, paid_on)
+        found[agreement_id] = Job(agreement_id, number, agreement_id in started, money, paid_on, sent)
     return found
+
+
+def waive(db: Session, agreement_id: str, reason: str, by_name: str) -> None:
+    """Nobody will be asked to pay: a request that is out is cancelled, and a paid job is never offered for invoicing
+    again. Cover that started stays. The caller has seen to it that no money came."""
+    agreement = db.get(Agreement, agreement_id)
+    deals.lock_clients(db, agreement.client_id, None)
+    agreement = db.get(Agreement, agreement_id, populate_existing=True)
+    billing.tell_cancelled(db, agreement, reason, by_name)
+    if agreement.kind == PAID_JOB:
+        for line in db.scalars(select(AgreementLine).where(AgreementLine.agreement_id == agreement_id,
+                                                           AgreementLine.state == "live")):
+            line.state = "void"
+    db.flush()
+
+
+def _version(db: Session, agreement_id: str) -> int:
+    return db.get(Agreement, agreement_id, populate_existing=True).version
+
+
+def ask_release(db: Session, agreement_id: str, reason: str) -> None:
+    releasing.ask(db, agreement_id, _version(db, agreement_id), reason)
+
+
+def release_job(db: Session, agreement_id: str, reason: str) -> None:
+    releasing.release(db, agreement_id, _version(db, agreement_id), reason)
+
+
+def keep_job_waiting(db: Session, agreement_id: str, reason: str, request_id: str) -> None:
+    releasing.keep_waiting(db, agreement_id, _version(db, agreement_id), reason, request_id)
+
+
+def release_requests(db: Session, agreement_ids) -> dict[str, ReleaseAsked]:
+    """The release each of these agreements is asked for and not answered. A fixed number of queries."""
+    ids = list(dict.fromkeys(filter(None, agreement_ids)))
+    if not ids:
+        return {}
+    found = db.scalars(select(ManagerRequest).where(
+        ManagerRequest.agreement_id.in_(ids), ManagerRequest.kind == "release", ManagerRequest.status == "open")).all()
+    names = names_of(db, [one.asked_by for one in found])
+    return {one.agreement_id: ReleaseAsked(one.id, one.reason, names.get(one.asked_by), one.asked_at) for one in found}
 
 
 def payers(db: Session, client_id: str, line_id: str) -> list[tuple[str, str]]:

@@ -80,7 +80,7 @@ class ManagerDecision(BaseModel):
     id: str
     at: dt.datetime
     day: dt.date
-    decision: str  # release, grace, free
+    decision: str  # release, grace, free, waiver, trust, reversal
     client_id: str | None
     client_name: str | None
     agreement_id: str | None
@@ -88,6 +88,8 @@ class ManagerDecision(BaseModel):
     lines: list[DecisionLine]
     reason: str
     by: str | None
+    about: str | None  # a decision about a ticket's money: ticket and amount
+    choice: str | None  # "continued" or "paused"
 
 
 class DecisionMonth(BaseModel):

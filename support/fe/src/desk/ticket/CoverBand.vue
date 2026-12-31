@@ -14,6 +14,17 @@ const cover = computed(() => shown(props.ticket.cover));
 const start = computed<Shown>(() => {
   const may = mayStart(props.ticket.cover, props.ticket.priority);
   const price = standing(props.offers ?? null);
+  const reversed = props.offers?.charges.find((c) => c.unpaid && c.reversed_at);
+  if (props.offers?.held) {
+    return { label: t("ticket.notYet"), detail: t("money.start.paused"), tone: "warning", icon: "clock" };
+  }
+  if (reversed && !reversed.choice) {
+    return { label: t("money.start.decide"), detail: t("money.start.mustChoose"), tone: "warning", icon: "clock" };
+  }
+  if (may === "price" && price?.early) {
+    return { label: t("ticket.yes"), detail: t(price.early === "release" ? "money.start.released" : "money.start.trusted"),
+      tone: "success", icon: "check" };
+  }
   if (may === "price" && price?.started) {
     return { label: t("ticket.yes"), detail: t("price.startPaid"), tone: "success", icon: "check" };
   }
@@ -27,7 +38,17 @@ const start = computed<Shown>(() => {
 });
 /** "Paid?", only of work that needs a price. */
 const paid = computed<Shown | null>(() => {
-  if (!props.offers || mayStart(props.ticket.cover, props.ticket.priority) !== "price") return null;
+  if (!props.offers) return null;
+  const owed = props.offers.charges.find((c) => c.unpaid && (c.reversed_at || !c.offer_id));
+  if (owed?.reversed_at) {
+    const amount = owed.amount && owed.currency ? money(owed.amount, owed.currency) : "";
+    return { label: t("money.paid.reversed"), detail: amount ? t("money.paid.owedAgain", { amount }) : "",
+      tone: "danger", icon: "close" };
+  }
+  if (owed) {
+    return { label: t("money.toBePriced"), detail: t("price.paid.nothingAsked"), tone: "warning", icon: "clock" };
+  }
+  if (mayStart(props.ticket.cover, props.ticket.priority) !== "price") return null;
   const price = standing(props.offers);
   if (price === null) {
     return { label: t("price.paid.notPriced"), detail: t("price.paid.nothingAsked"), tone: "warning", icon: "clock" };
@@ -35,7 +56,7 @@ const paid = computed<Shown | null>(() => {
   if (price.state === "sent") {
     return { label: t("ticket.notYet"), detail: t("price.paid.untilAccepted"), tone: "warning", icon: "clock" };
   }
-  if (price.started || price.money === "paid") {
+  if ((price.started && !price.early) || price.money === "paid") {
     return { label: t("price.money.paid"), detail: price.amount && price.currency
       ? money(price.amount, price.currency) : "", tone: "success", icon: "check" };
   }
