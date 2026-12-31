@@ -117,3 +117,14 @@ test("on a phone nothing is wider than the screen", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notices-phone.png` });
 });
+
+test("a deadline that is near or missed says which clock", async ({ page }) => {
+  const state = await answer(page);
+  state.rows = [row(46, "deadline_near", { author: null, clock: "first_reply" }),
+    row(41, "deadline_missed", { author: null, clock: "solution" })];
+  await page.goto("/desk/notifications");
+  const rows = notices(page).getByRole("row");
+  await expect(rows.nth(1)).toContainText("Deadline");
+  await expect(rows.nth(1)).toContainText("The first reply is due soon.");
+  await expect(rows.nth(2)).toContainText("The solution deadline was missed.");
+});

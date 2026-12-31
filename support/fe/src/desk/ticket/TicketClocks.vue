@@ -64,7 +64,7 @@ const cards = computed(() => {
       class="card px-4 py-3"
       :data-clock="card.name"
     >
-      <h2 class="font-semibold text-ink-strong">
+      <h2 class="font-bold text-ink-strong">
         {{ t(`deadline.clocks.${card.name}`) }} — <span :class="card.tone.text">{{ card.state }}</span>
       </h2>
       <div
