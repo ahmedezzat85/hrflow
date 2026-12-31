@@ -26,16 +26,17 @@
 
 ## 3. Status colours
 
-A status must never look like something to click, and two statuses must never look the same. Today violet marks "Scheduled" bills, "Recorded" payroll stages and part-paid payroll rows, teal marks "Partially paid" in Finance, and "Approved" follows the main colour. In Midnight the main colour is violet, so status colours become their own tokens. Teal for "Scheduled" is the owner's decision. Because teal is already "Partially paid", that label needs another colour in Midnight.
+A status must never look like something to click, and a theme must not give two different statuses the same colour. Today violet marks "Scheduled" bills, "Recorded" payroll stages and part-paid payroll rows, teal marks "Partially paid" in Finance, and "Approved" follows the main colour. In Midnight the main colour is violet, so status colours become their own tokens. Teal for "Scheduled" is the owner's decision. Because teal is already "Partially paid", that label needs another colour in Midnight.
 
 | Status | Navy, Graphite, Indigo | Midnight |
 |---|---|---|
-| Approved, Sent, Issued | follows the main colour (today) | info blue `#86a6ff` |
+| Approved, Sent, Issued | info colour (today: follows the main colour) | info blue `#86a6ff` |
 | Scheduled, payroll "Recorded" | violet (today) | teal `#5fd0c0` |
 | Partially paid (Finance) | teal (today) | pink `#f394bc` |
 | Part paid (payroll) | violet (today) | pink `#f394bc` |
 
 - In Navy, Graphite and Indigo, "Approved" moves to the info colour as well, because a status label never uses the main action colour (UI-4).
+- Payroll "Recorded" and "Part paid" are already both violet in light, Navy, Graphite and Indigo. That stays; the test lists it as a known exception.
 - Violet used only as decoration (initials, category tiles, chart series) stays. Check in the picture round that none of it looks clickable or selected.
 
 ## 4. Colour values
@@ -77,7 +78,7 @@ One branch from `origin/main` and one pull request each, in this order.
 | 7 | Chooser on in HRFlow | UI-4 | S | Real screen |
 | 8 | Contracts and Support Desk | UI-3, UI-4 | M | Real screens |
 
-**0. Contrast test.** One UI test walks pages and popups for a given theme and checks text (4.5) and input outlines (3). Start from `finance-bills-contrast.spec.js` and `finance-restyle-v2-contrast.spec.js`. It also fails when two different status groups on a page have the same colour.
+**0. Contrast test.** One UI test walks pages and popups for a given theme and checks text (4.5) and input outlines (3). Start from `finance-bills-contrast.spec.js` and `finance-restyle-v2-contrast.spec.js`. It also fails when two different status groups on a page have the same colour, apart from the known pair in section 3.
 Done when: it runs in light and Navy and lists today's failures.
 
 **1. Readable text.** "Continue run", menu group names, the number on the left strip, the sorted column title, faded filter counts, hint text in popups.
