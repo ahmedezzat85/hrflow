@@ -6,7 +6,7 @@ Full CRUD + payment recording, gated with RBAC permissions:
  - finance.invoice.write (create, update, void, record payment)
 """
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from fastapi.responses import FileResponse
 
 from core.permissions import require_permission
@@ -220,7 +220,7 @@ def send_invoice_reminder(
     return service.send_reminder(invoice_id)
 
 
-# --- Invoice scans (D-033, I4). Read = finance.invoice.read; stored by the bulk importer. ---
+# --- Invoice files (D-033, I4). Read = finance.invoice.read; add and remove = finance.invoice.write. ---
 
 @router.get("/{invoice_id}/attachments", response_model=List[InvoiceAttachmentResponse])
 def list_invoice_attachments(
@@ -240,3 +240,23 @@ def download_invoice_attachment(
 ):
     path, filename, media_type = service.get_attachment_file(invoice_id, attachment_id)
     return FileResponse(path=path, filename=filename, media_type=media_type)
+
+
+@router.post("/{invoice_id}/attachments", response_model=List[InvoiceAttachmentResponse], status_code=status.HTTP_201_CREATED)
+def upload_invoice_attachments(
+    invoice_id: int,
+    files: List[UploadFile] = File(...),
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    service: InvoicesService = Depends(get_invoices_service),
+):
+    return service.upload_attachments(invoice_id, files, actor=_actor_email(current_user))
+
+
+@router.delete("/{invoice_id}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_invoice_attachment(
+    invoice_id: int,
+    attachment_id: int,
+    current_user: dict = Depends(require_permission("finance.invoice.write")),
+    service: InvoicesService = Depends(get_invoices_service),
+):
+    service.delete_attachment(invoice_id, attachment_id, actor=_actor_email(current_user))

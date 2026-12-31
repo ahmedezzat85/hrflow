@@ -2,13 +2,16 @@
 be/finance/services/invoices_service.py
 Business logic and validation for Sales Invoices and incoming Payments.
 """
+import logging
+import os
 from typing import List, Optional
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 
 from config import Config
 from finance import invoice_status as inv_status
 from finance import revenue
 from finance.contract_ref import cancellation, contract_ref
+from finance.import_archive import detect_content_type
 from finance.repositories.invoices_repository import InvoicesRepository
 from finance.schemas import (
     SalesInvoiceCreate,
@@ -24,6 +27,7 @@ from finance.schemas import (
     InvoiceProductsUpdate,
 )
 from finance.models import CustomerDB, SalesInvoiceDB, PaymentDB, FinanceBankAccountDB, BillingRequestDB
+from finance.services.attachment_refs import ref_taken_by_other
 from finance.services.vat_statutory_sync import sync_vat_obligation_safely
 from models_db import UserDB
 
@@ -42,6 +46,9 @@ VALID_REVENUE_CHANNELS = {
     "intercompany_transfer_us",
     "other",
 }
+MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
+
+logger = logging.getLogger(__name__)
 
 
 class InvoicesService:
@@ -368,18 +375,94 @@ class InvoicesService:
         return self._invoice_to_response(invoice)
 
     # ------------------------------------------------------------------
-    # Scans (D-033, I4): read-only here; the bulk importer stores them
+    # Files (D-033, I4): stored by the bulk importer or uploaded by hand
     # ------------------------------------------------------------------
     def list_attachments(self, invoice_id: int) -> List[InvoiceAttachmentResponse]:
         if not self.repo.get_by_id(invoice_id):
             raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
-        return [
-            InvoiceAttachmentResponse(
-                id=a.id, invoice_id=a.sales_invoice_id, file_name=a.file_name, file_size=a.file_size or 0,
-                mime_type=a.mime_type or "application/octet-stream", uploaded_at=a.uploaded_at, uploaded_by=a.uploaded_by,
+        return [self._attachment_response(a) for a in self.repo.list_attachments(invoice_id)]
+
+    @staticmethod
+    def _attachment_response(a) -> InvoiceAttachmentResponse:
+        return InvoiceAttachmentResponse(
+            id=a.id, invoice_id=a.sales_invoice_id, file_name=a.file_name, file_size=a.file_size or 0,
+            mime_type=a.mime_type or "application/octet-stream", uploaded_at=a.uploaded_at, uploaded_by=a.uploaded_by,
+        )
+
+    def _require_open_for_files(self, invoice_id: int) -> SalesInvoiceDB:
+        """Files can change on a draft or an issued invoice (they are not money fields), not on a voided one."""
+        invoice = self.repo.get_by_id(invoice_id)
+        if not invoice:
+            raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
+        if invoice.status == inv_status.VOID:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "invoice_void", "message": "Cannot change the files of a voided invoice"},
             )
-            for a in self.repo.list_attachments(invoice_id)
-        ]
+        return invoice
+
+    def upload_attachments(
+        self, invoice_id: int, files: List[UploadFile], actor: Optional[str] = None
+    ) -> List[InvoiceAttachmentResponse]:
+        invoice = self._require_open_for_files(invoice_id)
+        if not files:
+            raise HTTPException(status_code=400, detail="At least one file is required")
+        # Every file is checked before any is stored, so a bad one does not leave a partial upload
+        payloads = []
+        for f in files:
+            name = os.path.basename((f.filename or "").replace("\\", "/"))[-200:]
+            if not name:
+                raise HTTPException(status_code=400, detail="A file name is required")
+            content = f.file.read(MAX_ATTACHMENT_BYTES + 1)
+            if not content:
+                raise HTTPException(status_code=400, detail=f"Uploaded file '{name}' cannot be empty.")
+            if len(content) > MAX_ATTACHMENT_BYTES:
+                raise HTTPException(status_code=413, detail=f"File '{name}' exceeds the 15 MB limit.")
+            kind = detect_content_type(content[:16])
+            if not kind:
+                raise HTTPException(status_code=400, detail=f"File '{name}' is not a PDF or an image.")
+            payloads.append((name, content, kind))
+
+        customer_name = invoice.customer.name if invoice.customer else "customer"
+        created = []
+        for name, content, kind in payloads:
+            att = self.repo.add_attachment(
+                invoice_id=invoice_id, file_name=name, file_size=len(content),
+                mime_type="application/pdf" if kind == "pdf" else f"image/{kind}",
+                storage_ref="pending", uploaded_by=actor,
+            )
+            try:
+                ref = file_layout.build_ref(
+                    "sales_invoice", date=invoice.issue_date, invoice_id=invoice.id,
+                    invoice_number=invoice.invoice_number, customer_name=customer_name,
+                    ext="jpg" if kind == "jpeg" else kind,
+                )
+                ref = file_layout.dedupe_ref(ref, ref_taken_by_other(self.repo.db, att.id))
+                file_layout.save_file(content, ref)
+                att.storage_ref = ref
+                self.repo.db.commit()
+            except Exception:
+                self.repo.db.rollback()
+                self.repo.delete_attachment(att)  # no row without its file
+                raise
+            self._audit("invoice.file_added", actor, invoice_id, name)
+            created.append(self._attachment_response(att))
+        return created
+
+    def delete_attachment(self, invoice_id: int, attachment_id: int, actor: Optional[str] = None) -> None:
+        self._require_open_for_files(invoice_id)
+        att = self.repo.get_attachment(invoice_id, attachment_id)
+        if not att:
+            raise HTTPException(status_code=404, detail=f"Attachment {attachment_id} not found for invoice {invoice_id}")
+        name, ref = att.file_name, att.storage_ref
+        shared = ref_taken_by_other(self.repo.db, att.id)(ref)
+        self.repo.delete_attachment(att)
+        if ref and not shared:
+            try:
+                file_layout.delete_file(ref)
+            except (OSError, ValueError):
+                logger.warning("Could not delete the file of invoice attachment %s", attachment_id)
+        self._audit("invoice.file_removed", actor, invoice_id, name)
 
     def get_attachment_file(self, invoice_id: int, attachment_id: int):
         if not self.repo.get_by_id(invoice_id):

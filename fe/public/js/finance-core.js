@@ -1799,6 +1799,7 @@ const FinanceDrawer = {
       } else {
         const isBill = this.current?.entityType === "bill" || data.entity_type === "bill";
         const targetId = this.current?.entityId || data.entity_id;
+        const isInvoice = this.current?.entityType === "invoice" || data.entity_type === "invoice";
         attachList.innerHTML = attachments.map((att) => `
           <div class="related-record-card" style="cursor:default; display:flex; justify-content:space-between; align-items:center;">
             <div style="display:flex; align-items:center; gap:10px;">
@@ -1809,11 +1810,15 @@ const FinanceDrawer = {
               </div>
             </div>
             <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-sm btn-outline btn-drawer-preview-attachment" onclick="${isBill ? `previewBillDocument(${targetId})` : `showToast('Document preview loaded', 'info')`}">
+              <button type="button" class="btn btn-sm btn-outline btn-drawer-preview-attachment" onclick="${isBill ? `previewBillDocument(${targetId})` : isInvoice ? `previewInvoiceFile(${targetId}, ${att.id})` : `showToast('Document preview loaded', 'info')`}">
                 <i class="fa-solid fa-eye"></i> Preview
               </button>
               ${isBill ? `
               <button type="button" class="btn btn-sm btn-outline btn-drawer-download-attachment" onclick="downloadBillAttachment(${targetId})">
+                <i class="fa-solid fa-download"></i> Download
+              </button>` : ""}
+              ${isInvoice ? `
+              <button type="button" class="btn btn-sm btn-outline btn-drawer-download-attachment" onclick="downloadInvoiceFile(${targetId}, ${att.id})">
                 <i class="fa-solid fa-download"></i> Download
               </button>` : ""}
             </div>
