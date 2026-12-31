@@ -4,7 +4,7 @@ import time
 import uuid
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import String, event, literal, select
 
 from app.clients.models import ClientSite
 from app.desk import queue
@@ -123,6 +123,15 @@ def test_search_by_number_client_site_and_words(db, agent, client):  # noqa: F81
     assert ids("   ") == only_first | only_second
     nothing = _ask(agent, text="no such words")
     assert set(nothing["counts"].values()) == {0} and nothing["total"] == 0
+
+
+def test_stored_text_is_compared_cleaned(db):  # noqa: F811
+    """Every mark that is dropped and every letter that counts as another, also in a text not yet normalized."""
+    marked = "".join(f"\u0628{mark}" for mark in queue._DROPPED)
+    presented = "\ufee3\ufeb8\ufedc\ufee0\ufe94"  # "problem" typed as Arabic presentation forms
+    for stored, expected in ((marked, "\u0628" * len(queue._DROPPED)), (presented, "\u0645\u0634\u0643\u0644\u0647"),
+                             (queue._SAME_FROM + " ABC", queue._SAME_TO + " abc"), (None, "")):
+        assert db.scalar(select(queue._plain(literal(stored, String)))) == expected
 
 
 def test_a_resolved_ticket_past_its_days_shows_closed(db, agent, client):  # noqa: F811
