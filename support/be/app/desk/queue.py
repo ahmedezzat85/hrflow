@@ -23,7 +23,9 @@ from sqlalchemy.orm import Session
 from platform_kit.names import clean_name
 
 from app.clients import api as clients
+from app.contracts import api as contracts
 from app.desk import clocks, life
+from app.desk.models_offers import ACCEPTED, SENT, TicketOffer
 from app.desk.models_tickets import (CLOSED, CRITICAL, HIGH, NEW, NORMAL_PRIORITY, OPEN, RESOLVED, WAITING, Ticket,
                                      TicketEvent)
 from app.desk.tickets import COVER_CHECKED, UNKNOWN_PRODUCT
@@ -77,6 +79,7 @@ class Row:
     owner_name: str | None
     cover: str
     may_start: bool
+    paid: str | None  # "not_priced", "price_sent", "unpaid", "paid"; None: nothing to pay
     since: dt.datetime
     due: Due
 
@@ -204,6 +207,27 @@ def _order(db: Session, sort: str | None, descending: bool, tab: str, where, cov
     return [*keys, priority, longest, *number]
 
 
+def _paid(db: Session, found: list) -> dict[str, str]:
+    """The "Paid?" column of the rows shown. No amounts."""
+    of_ticket: dict[str, list] = {}
+    for offer in db.execute(select(TicketOffer.ticket_id, TicketOffer.state, TicketOffer.agreement_id)
+                            .where(TicketOffer.ticket_id.in_([t.id for t in found]),
+                                   TicketOffer.state.in_((SENT, ACCEPTED)))):
+        of_ticket.setdefault(offer.ticket_id, []).append(offer)
+    jobs = contracts.jobs(db, [o.agreement_id for offers in of_ticket.values() for o in offers if o.state == ACCEPTED])
+    paid = {}
+    for ticket in found:
+        offers = of_ticket.get(ticket.id, [])
+        accepted = [jobs[o.agreement_id] for o in offers if o.state == ACCEPTED]
+        if accepted:
+            paid[ticket.id] = "paid" if all(job.money == "paid" for job in accepted) else "unpaid"
+        elif offers:
+            paid[ticket.id] = "price_sent"
+        elif ticket.cover == "not_covered" and ticket.priority != CRITICAL and ticket.status in (NEW, OPEN, WAITING):
+            paid[ticket.id] = "not_priced"
+    return paid
+
+
 def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority: str | None = None,
                sort: str | None = None, descending: bool = False, page: int = 1) -> Queue:
     where = [_found(db, typed)]
@@ -224,8 +248,9 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     page = min(max(page, 1), max(1, -(-total // PAGE_SIZE)))  # the last page when the list got shorter
 
     cover = _cover()
-    # "May work start?" by proposal A: not covered waits for a price, unless it is critical.
-    waits = case((and_(cover == "not_covered", Ticket.priority != CRITICAL), 1), else_=0)
+    # "May work start?" by proposal A: not covered waits for a price and its payment, unless it is critical.
+    waits = case((and_(cover == "not_covered", Ticket.priority != CRITICAL, Ticket.authorised_at.is_(None)), 1),
+                 else_=0)
     in_tab = [*where, tabs[tab]]
     by_deadline = tab != DONE and sort in (None, "due")
     shown = []
@@ -255,10 +280,11 @@ def read_queue(db: Session, person_id: str, tab: str, typed: str = "", priority:
     lines = clients.places(db, [t.client_product_id for t in found if t.client_product_id])
     owners = names_of(db, [t.owner_id for t in found])
     now = life.status_now(db, found)
+    paid = _paid(db, found)
     rows = [Row(id=t.id, number=t.number, title=t.title, client_name=client_names.get(t.client_id),
                 site_name=site_names.get(t.site_id),
                 product_name=lines[t.client_product_id].product_name if t.client_product_id else None,
                 status=now[t.id].status, wait_reason=t.wait_reason, priority=t.priority, owned=t.owner_id is not None,
-                owner_name=owners.get(t.owner_id), cover=t.cover, may_start=not t.waits, since=t.status_since, due=_due(deadlines.get(t.id), now_at))
+                owner_name=owners.get(t.owner_id), cover=t.cover, may_start=not t.waits, paid=paid.get(t.id), since=t.status_since, due=_due(deadlines.get(t.id), now_at))
             for t in found]
     return Queue(rows, counts, total, page)

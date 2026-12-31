@@ -44,6 +44,7 @@ class QueueRow(BaseModel):
     owner_name: str | None  # null with `owned`: the person is not in our copy of the staff
     cover: Literal["covered", "to_confirm", "not_covered"]
     may_start: bool
+    paid: Literal["not_priced", "price_sent", "unpaid", "paid"] | None
     since: dt.datetime  # open or waiting from
     due: QueueDue
 

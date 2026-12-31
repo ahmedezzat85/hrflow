@@ -257,6 +257,8 @@ SIGNED_IN_ANSWERS = {
     "/api/desk/products": 200,
     "/api/desk/ticket-form/{client_id}": 200,
     "/api/desk/tickets/{ticket_id}": 404,  # no such ticket here
+    "/api/contracts/hourly-rates": 200,
+    "/api/desk/tickets/{ticket_id}/offers": 404,  # no such ticket here
     "/api/desk/tickets/{ticket_id}/thread": 404,  # no such ticket here
     "/api/desk/tickets/{ticket_id}/sessions": 404,  # the same
     "/api/desk/tickets/{ticket_id}/choices": 404, "/api/desk/tickets/{ticket_id}/same-client": 404,  # the same

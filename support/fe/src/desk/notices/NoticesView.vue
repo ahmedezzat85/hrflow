@@ -77,13 +77,14 @@ function comment(row: Row): string {
   if (row.kind === "new_ticket") return t(row.owned ? "notices.newTicket" : "notices.newTicketUnowned");
   if (row.kind === "assigned") return t("notices.assigned");
   if (row.kind === "waiting_reminder") return t(`notices.waiting.${row.wait_reason ?? "over"}`);
+  if (row.kind === "price_reminder") return t("notices.priceReminder");
   const kind = row.kind === "deadline_near" ? "deadline_near" : "deadline_missed";
   return t(`notices.${kind}.${row.clock ?? "solution"}`);
 }
 
 /** Who it is from: a person, or what made it by itself. */
 function from(row: Row): string {
-  if (row.kind === "waiting_reminder") return t("notices.reminder");
+  if (row.kind === "waiting_reminder" || row.kind === "price_reminder") return t("notices.reminder");
   if (row.kind === "deadline_near" || row.kind === "deadline_missed") return t("notices.deadline");
   return row.author ?? t("ticket.someone");
 }

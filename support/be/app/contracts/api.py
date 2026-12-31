@@ -15,11 +15,16 @@ from app.contracts.free_year_routes import router as free_year_router
 from app.contracts.grace_routes import router as grace_router
 from app.contracts.import_routes import router as import_router
 from app.contracts.line_guard import LineGuard
+from app.contracts.deals import Refused as ContractRefused
+from app.contracts.money import CURRENCIES
 from app.contracts.move_routes import router as move_router
+from app.contracts.paid import (Job, agree_support, amount, drop, jobs, payers, prepare_job, propose_support, rates,
+                                request_invoice)
+from app.contracts.paid_routes import router as hourly_rate_router
 from app.contracts.renewal_routes import router as renewal_router
 from app.contracts.sla import hours as support_hours, targets_for as sla_targets
 from app.contracts.sla_routes import router as sla_router
-from app.contracts.starting import CannotStart, Started, start_cover
+from app.contracts.starting import CannotStart, Started, on_cover_started, start_cover
 
 __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", "UnknownLine", "answering_router",
            "billing_router",
@@ -27,4 +32,6 @@ __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", 
            "document_router", "end_of_working_day_after", "ending_soon",
            "explain", "free_year_router", "grace_router", "import_router", "move_router", "renewal_router", "router",
            "sla_router", "sla_targets",
-           "start_cover", "support_hours"]
+           "start_cover", "support_hours",
+           "CURRENCIES", "ContractRefused", "Job", "agree_support", "amount", "drop", "hourly_rate_router", "jobs",
+           "on_cover_started", "payers", "prepare_job", "propose_support", "rates", "request_invoice"]

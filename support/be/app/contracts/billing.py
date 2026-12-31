@@ -25,7 +25,7 @@ The caller commits; a refusal leaves nothing behind.
 """
 import datetime as dt
 from collections.abc import Collection
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
 
 from sqlalchemy import exists, func, or_, select
@@ -36,7 +36,7 @@ from platform_kit import context
 from app.clients import api as clients
 from app.contracts import changes, deals, events
 from app.contracts.models import (Agreement, AgreementLine, BillingRequest, BillingRequestLine, Entitlement,
-                                  ImportBatch, ImportRow)
+                                  ImportBatch, ImportRow, PAID_JOB)
 from app.contracts.numbering import CAIRO
 from app.service import messages
 from app.service.people import names_of
@@ -379,12 +379,13 @@ def _date(day: dt.date) -> str:
     return f"{day.day} {day:%b %Y}"
 
 
-def _description(line: Askable, client_name: str) -> str:
+def _description(line: Askable, client_name: str, kind: str) -> str:
     """Product, client, site and period, as the invoice line says it. Long names are cut, never the period."""
     period = ""
     if line.start_date and line.end_date:
         period = f", {_date(line.start_date)} to {_date(line.end_date)}"
-    return f"{line.product_name} support, {client_name}, {line.site_name}"[:255 - len(period)] + period
+    what = "support work" if kind == PAID_JOB else "support"
+    return f"{line.product_name} {what}, {client_name}, {line.site_name}"[:255 - len(period)] + period
 
 
 def _payload(request: BillingRequest, agreement: Agreement, client_name: str, payer: clients.Payer,
@@ -566,7 +567,9 @@ def _save(db: Session, request: BillingRequest, agreement: Agreement, lines: lis
     db.flush()
     names = clients.client_names(db, [agreement.client_id, request.billed_to_id])
     client_name = names[agreement.client_id]
-    rows = [(line, _description(line, client_name)) for line in lines]
+    if agreement.kind == PAID_JOB:  # work on one ticket has no period
+        lines = [replace(line, start_date=None, end_date=None) for line in lines]
+    rows = [(line, _description(line, client_name, agreement.kind)) for line in lines]
     db.add_all(BillingRequestLine(
         request_id=request.id, agreement_line_id=line.line_id, product_id=line.product_id, site_id=line.site_id,
         description=description, period_start=line.start_date, period_end=line.end_date, amount=line.amount)

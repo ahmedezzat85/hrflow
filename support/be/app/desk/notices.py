@@ -6,6 +6,8 @@
   logged, unless the client has replied. No job writes it: it is made when the owner's screen next asks for notices,
   so it is right whether or not anything ran in between, and nobody could have seen it earlier. One for each time the
   ticket is set waiting.
+- **A price with no answer** (M10, proposal F) is one to the ticket's owner after 3 working days, made the same way,
+  once for each price sent. It stands in for the waiting reminder of that ticket.
 - **Deadline near and deadline missed** (SLA-2, M10 proposal B) are made the same way, from the clocks: to the owner,
   or to everyone who works tickets while there is none. Once for each target of each clock.
 - **The table holds no text.** Who it is from and what was said are read from the ticket, its history and its thread.
@@ -19,7 +21,8 @@ from sqlalchemy.orm import Session
 from app.clients import api as clients
 from app.contracts import api as contracts
 from app.desk import clocks
-from app.desk.models_tickets import (ASSIGNED, DEADLINE_MISSED, DEADLINE_NEAR, MENTIONED, NEW, NEW_TICKET, OPEN, WAITING, WAITING_REMINDER, Mention, Notice,
+from app.desk.models_offers import SENT, TicketOffer
+from app.desk.models_tickets import (ASSIGNED, DEADLINE_MISSED, DEADLINE_NEAR, MENTIONED, NEW, NEW_TICKET, OPEN, PRICE_REMINDER, WAITING, WAITING_REMINDER, Mention, Notice,
                                      Ticket, TicketEvent, TicketFile, TicketMessage)
 from app.service.api import may_work_tickets, names_of, ticket_workers
 
@@ -62,6 +65,7 @@ def remind(db: Session, person_id: str, now: dt.datetime | None = None) -> None:
     """Makes the notices that have become due to this person. The caller commits."""
     now = now or dt.datetime.now(dt.timezone.utc)
     _waiting_reminders(db, person_id, now)
+    _price_reminders(db, person_id, now)
     _deadline_notices(db, person_id, now)
 
 
@@ -108,7 +112,8 @@ def _waiting_reminders(db: Session, person_id: str, now: dt.datetime) -> None:
     replied = exists().where(TicketMessage.ticket_id == Ticket.id, TicketMessage.direction == "in",
                              TicketMessage.sent_at >= Ticket.status_since)
     waiting = db.execute(select(Ticket.id, Ticket.status_since)
-                         .where(Ticket.status == WAITING, Ticket.owner_id == person_id, ~replied)).all()
+                         .where(Ticket.status == WAITING, Ticket.owner_id == person_id, ~replied,
+                                ~exists().where(TicketOffer.ticket_id == Ticket.id, TicketOffer.state == SENT))).all()
     if not waiting:
         return
     last = _last_logged(db, waiting)
@@ -125,6 +130,29 @@ def _waiting_reminders(db: Session, person_id: str, now: dt.datetime) -> None:
         if at >= since[ticket_id]:
             ready.pop(ticket_id, None)
     db.add_all(Notice(person_id=person_id, ticket_id=ticket_id, kind=WAITING_REMINDER, created_at=at)
+               for ticket_id, at in ready.items())
+    db.flush()
+
+
+def _price_reminders(db: Session, person_id: str, now: dt.datetime) -> None:
+    sent = dict(db.execute(select(TicketOffer.ticket_id, func.min(TicketOffer.sent_at))
+                           .join(Ticket, Ticket.id == TicketOffer.ticket_id)
+                           .where(TicketOffer.state == SENT, Ticket.owner_id == person_id,
+                                  Ticket.status.in_((NEW, OPEN, WAITING)))
+                           .group_by(TicketOffer.ticket_id)).all())
+    if not sent:
+        return
+    due = contracts.end_of_working_day_after(db, set(sent.values()), QUIET_WORKING_DAYS)
+    ready = {ticket_id: due[at] for ticket_id, at in sent.items() if due[at] <= now}
+    if not ready:
+        return
+    _lock(db, person_id)
+    made = db.execute(select(Notice.ticket_id, func.max(Notice.created_at))
+                      .where(Notice.kind == PRICE_REMINDER, Notice.ticket_id.in_(ready)).group_by(Notice.ticket_id))
+    for ticket_id, at in made:
+        if at >= sent[ticket_id]:
+            ready.pop(ticket_id, None)
+    db.add_all(Notice(person_id=person_id, ticket_id=ticket_id, kind=PRICE_REMINDER, created_at=at)
                for ticket_id, at in ready.items())
     db.flush()
 

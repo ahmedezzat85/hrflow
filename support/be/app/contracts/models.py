@@ -48,6 +48,10 @@ OTHER_KINDS = ("deal_saved", "agreed", "back_to_proposed", "lost", "release_aske
 MESSAGE_KINDS = ("billing_drafted", "billing_refused", "billing_withdrawn", "billing_linked", "invoice_sent",
                  "invoice_voided", "invoice_replaced", "invoice_part_paid", "invoice_paid", "payment_reversed",
                  "cover_started", "cover_not_started")
+# M10: a paid job is the agreement of one accepted price for work on one ticket (PAY-1); it is never renewed.
+CONTRACT, PAID_JOB = "contract", "paid_job"
+AGREEMENT_KINDS = (CONTRACT, PAID_JOB)
+OTHER_KINDS += ("job_withdrawn",)
 BILLING_KINDS = ("contract", "added_lines", "existing_invoice")
 BILLING_STATES = ("open", "refused", "withdrawn")
 # What HRFlow last said about a request (billing.state)
@@ -173,6 +177,7 @@ class Agreement(_Versioned, Base):
     __table_args__ = _table(
         UniqueConstraint("number", name="uq_agreement_number"),
         CheckConstraint(one_of("status", AGREEMENT_STATUSES), name="status"),
+        CheckConstraint(one_of("kind", AGREEMENT_KINDS), name="kind"),
         CheckConstraint(one_of("pricing", PRICING), name="pricing"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency"),
         CheckConstraint("total >= 0", name="total"),
@@ -197,6 +202,7 @@ class Agreement(_Versioned, Base):
     number: Mapped[str] = _col(String(20), nullable=False)
     client_id: Mapped[str] = _ref("clients.client.id", nullable=False)
     billed_to_id: Mapped[str | None] = _ref("clients.client.id")
+    kind: Mapped[str] = _col(String(10), nullable=False, default=CONTRACT, server_default=CONTRACT)
     currency: Mapped[str] = _col(String(3), nullable=False, default=DEFAULT_CURRENCY, server_default=DEFAULT_CURRENCY)
     pricing: Mapped[str] = _col(String(12), nullable=False, default="total", server_default="total")
     total: Mapped[decimal.Decimal | None] = _money()
@@ -586,3 +592,20 @@ class PaymentAlert(_Versioned, Base):
     noted_at: Mapped[dt.datetime | None] = _moment()
     noted_reason: Mapped[str | None] = _col(Text, rule=Rule.DECISION)
     resolved_at: Mapped[dt.datetime | None] = _moment()  # paid again, as a later billing.state says: no person decides it
+
+
+class HourlyRate(_Versioned, Base):
+    """The price of one hour of work no contract covers, before tax, one for each currency (M10, D-095). It only fills
+    in the price form: an offer keeps the rate it was made with."""
+
+    __tablename__ = "hourly_rate"
+    __table_args__ = _table(
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency"),
+        CheckConstraint("rate > 0", name="rate"),
+    )
+
+    currency: Mapped[str] = _col(String(3), rule=Rule.KEY, primary_key=True)
+    rate: Mapped[decimal.Decimal] = _money(nullable=False)
+    set_by: Mapped[str] = _person(nullable=False)
+    set_at: Mapped[dt.datetime] = _moment(nullable=False)
+

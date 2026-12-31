@@ -1,0 +1,253 @@
+"""PAY-1: the price of work no contract covers, from sending it to "work may start", through the browser API and
+HRFlow's billing messages. Made-up data only."""
+import datetime as dt
+import uuid
+
+import pytest
+from sqlalchemy import select, text
+from sqlalchemy.exc import ProgrammingError
+
+from app.contracts.models import Agreement, BillingRequest, Entitlement
+from app.desk.models_offers import TicketOffer
+from app.desk.models_tickets import Notice, Ticket, TicketEvent
+from app.registry import load_message_handlers
+from tests.test_billing_state import _paid, _payment, _state, deliver  # noqa: F401
+from tests.test_clients_products import client, products, seller  # noqa: F401
+from tests.test_clients_search import _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
+from tests.test_contracts_tables import pinned_today  # noqa: F401
+from tests.test_ticket_life import _done, _read, _ticket, _worker, me  # noqa: F401
+from tests.test_tickets import AGENT, LOOKER, _covered, _has, agent  # noqa: F401
+
+load_message_handlers()
+
+CHARGER = dict(AGENT, permissions=[*AGENT["permissions"], "desk.charge.price"])
+HEAD = dict(AGENT, public_id="5f0c1d2e-0000-4000-8000-00000000d106",
+            permissions=["desk.ticket.read", "contracts.trusted_client.manage"])
+MESSAGE = "This is outside your contract. Please confirm to go ahead."
+
+
+@pytest.fixture()
+def charger(db, app, hrflow, me):  # noqa: F811
+    return _signed_in(app, hrflow, CHARGER)
+
+
+def _new_ticket(db, browser, client, products, **kw) -> dict:  # noqa: F811
+    product = products()
+    return _ticket(db, browser, client, product, **kw)
+
+
+def _url(ticket, tail="") -> str:
+    return f"/api/desk/tickets/{ticket['id']}/offers{tail}"
+
+
+def _ok(answer) -> dict:
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def _no(answer, why, status=422):
+    assert (answer.status_code, answer.json()["detail"]) == (status, why), answer.text
+
+
+def _send(browser, ticket, offer_id=None, kind="hours", **kw):
+    view = _ok(browser.get(_url(ticket)))
+    payer = view["choices"]["payers"][0]["id"] if view["choices"] else ""
+    body = {"id": offer_id or str(uuid.uuid4()), "kind": kind, "currency": "EGP", "billed_to_id": payer,
+            "message": MESSAGE, "price": "1500.00" if kind == "hours" else "6000.00",
+            "hours": 3 if kind == "hours" else None} | kw
+    return body["id"], browser.post(_url(ticket), json=body)
+
+
+def _answer(browser, ticket, offer_id, accepted=True, **kw):
+    body = {"accepted": accepted, "name": "Made Up Contact", "how": "phone"} | kw
+    return browser.post(_url(ticket, f"/{offer_id}/answer"), json=body)
+
+
+def _accepted(browser, ticket, **kw) -> str:
+    offer_id, sent = _send(browser, ticket, **kw)
+    _ok(sent)
+    _ok(_answer(browser, ticket, offer_id))
+    return offer_id
+
+
+def _row(db, ticket) -> Ticket:  # noqa: F811
+    db.rollback()
+    return db.get(Ticket, ticket["id"])
+
+
+def _events(db, ticket) -> list[str]:  # noqa: F811
+    db.rollback()
+    return [e.kind for e in db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == ticket["id"]))
+            if e.kind.startswith("offer_")]
+
+
+def _requests(db) -> list[BillingRequest]:  # noqa: F811
+    db.rollback()
+    return list(db.scalars(select(BillingRequest)))
+
+
+@pytest.mark.parametrize("kind,currency,extra", [
+    ("hours", "EGP", {}), ("fixed", "USD", {}), ("annual", "EGP", {"cover_starts": str(dt.date.today())})])
+def test_work_starts_only_when_paid(db, charger, client, products, deliver, kind, currency, extra):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id, sent = _send(charger, ticket, kind=kind, currency=currency, **extra)
+    view = _ok(sent)
+    assert view["offers"][0]["amount"] == ("4500.00" if kind == "hours" else "6000.00")
+    row = _row(db, ticket)
+    assert (row.status, row.wait_reason, row.authorised_at) == ("waiting", "price_or_payment", None)
+    assert _requests(db) == []  # nothing is billed before the client says yes
+
+    _ok(_answer(charger, ticket, offer_id))
+    _ok(_answer(charger, ticket, offer_id))  # again: nothing changes
+    assert [r.id for r in _requests(db)] == [offer_id] and _row(db, ticket).authorised_at is None
+
+    part = _state(offer_id, 1, "partially_paid", [_payment(amount="100.00")])
+    deliver(part)
+    assert _row(db, ticket).authorised_at is None
+    paid = _state(offer_id, 2, "paid", [_paid()])
+    deliver(paid)
+    deliver(paid)
+    row = _row(db, ticket)
+    assert row.authorised_at is not None and (row.status, row.wait_reason) == ("open", None)
+    assert _events(db, ticket) == ["offer_sent", "offer_accepted", "offer_paid"]
+    view = _ok(charger.get(_url(ticket)))
+    assert (view["offers"][0]["money"], view["offers"][0]["started"]) == ("paid", True)
+
+    # A reversed payment takes no permission away.
+    deliver(_state(offer_id, 3, "sent", [_paid(reversed=True)]))
+    assert _row(db, ticket).authorised_at is not None
+
+
+@pytest.mark.parametrize("message,money", [
+    ({"state": "refused"}, "refused"), ({"status": "void"}, "voided")])
+def test_a_refused_or_voided_invoice_starts_nothing(db, charger, client, products, deliver, message, money):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    deliver(_state(offer_id, 1, **message))
+    assert _row(db, ticket).authorised_at is None
+    assert _ok(charger.get(_url(ticket)))["offers"][0]["money"] == money
+
+
+def test_more_hours_have_their_own_invoice(db, charger, client, products, deliver):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    first = _accepted(charger, ticket)
+    deliver(_state(first, 1, "paid", [_paid()]))
+    more, sent = _send(charger, ticket, extra=True, hours=2, price="1.00")
+    view = _ok(sent)
+    assert view["offers"][-1]["amount"] == "3000.00"  # the rate of the accepted price, not the one sent
+    assert view["paid_time"]["bought_hours"] == 3 and view["paid_time"]["asked_hours"] == 2
+    _ok(_answer(charger, ticket, more))
+    assert sorted(r.id for r in _requests(db)) == sorted([first, more])
+    assert _row(db, ticket).authorised_at is not None  # the paid hours still allow work
+    deliver(_state(more, 1, "paid", [_paid("502")], number="INV-EXAMPLE-2"))
+    assert _ok(charger.get(_url(ticket)))["paid_time"]["bought_hours"] == 5
+
+
+def test_a_declined_price_bills_nothing_and_closes(db, charger, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id, sent = _send(charger, ticket)
+    _ok(sent)
+    _ok(_answer(charger, ticket, offer_id, accepted=False))
+    _ok(_answer(charger, ticket, offer_id, accepted=False))
+    row = _row(db, ticket)
+    assert (row.status, row.close_reason) == ("closed", "client_declined") and _requests(db) == []
+    assert _events(db, ticket) == ["offer_sent", "offer_declined"]
+
+
+def test_a_second_press_and_a_new_price(db, charger, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    first, sent = _send(charger, ticket)
+    _ok(sent)
+    _ok(_send(charger, ticket, offer_id=first)[1])
+    _no(_send(charger, ticket, offer_id=first, hours=4)[1], "already added")
+    second, sent = _send(charger, ticket, kind="fixed")
+    assert [o["state"] for o in _ok(sent)["offers"]] == ["withdrawn", "sent"]
+    _no(_answer(charger, ticket, first), "the price was answered or replaced")
+    _ok(_answer(charger, ticket, second))
+    _no(_answer(charger, ticket, second, accepted=False), "the price was answered or replaced")
+    _no(_send(charger, ticket)[1], "a price is already accepted")
+
+
+def test_another_product_takes_an_unpaid_price_back(db, charger, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id = _accepted(charger, ticket)
+    other = products("RIS")
+    _has(db, client, other)
+    _done(charger, _read(charger, ticket), "product", product_id=other)
+    db.rollback()
+    offer = db.get(TicketOffer, offer_id)
+    assert offer.state == "withdrawn" and db.get(Agreement, offer.agreement_id).status == "cancelled"
+    assert {c.status for c in db.scalars(select(Entitlement))} == {"cancelled"}
+    assert _row(db, ticket).authorised_at is None
+
+
+def test_covered_and_critical_are_not_priced(db, charger, client, products):  # noqa: F811
+    product = products()
+    _covered(db, _has(db, client, product))
+    covered = _ticket(db, charger, client, product)
+    assert _ok(charger.get(_url(covered)))["may_price"] is False
+    critical = _new_ticket(db, charger, client, lambda: products("RIS"), priority="critical")
+    _no(_send(charger, critical, billed_to_id=client.id)[1], "a critical job is charged after the work")
+
+
+def test_who_may_do_it_and_who_sees_amounts(db, app, hrflow, charger, agent, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id, sent = _send(charger, ticket)
+    _ok(sent)
+    looker = _signed_in(app, hrflow, LOOKER)
+    body = {"id": str(uuid.uuid4()), "kind": "fixed", "currency": "EGP", "price": "1.00", "message": MESSAGE}
+    assert looker.post(_url(ticket), json=body).status_code == 403
+    assert _answer(looker, ticket, offer_id).status_code == 403
+    view = _ok(looker.get(_url(ticket)))
+    one = view["offers"][0]
+    assert [one[k] for k in ("amount", "rate", "currency", "billed_to", "agreement_number")] == [None] * 5
+    assert view["money"] is False and view["choices"] is None
+    seen = looker.get(f"/api/desk/tickets/{ticket['id']}/thread").text
+    assert MESSAGE not in seen and "A price was sent." in seen
+    for answer in (looker.get(f"/api/desk/tickets/{ticket['id']}"), looker.post("/api/desk/tickets/search", json={})):
+        assert "4500" not in answer.text and "1500" not in answer.text
+
+    assert charger.put("/api/contracts/hourly-rates/EGP", json={"rate": "1500", "version": 0}).status_code == 403
+    assert looker.get("/api/contracts/hourly-rates").status_code == 403
+    head = _signed_in(app, hrflow, HEAD)
+    for _ in range(2):
+        rates = _ok(head.put("/api/contracts/hourly-rates/EGP", json={"rate": "1500", "version": 0}))["rates"]
+    assert [(r["currency"], r["rate"], r["version"]) for r in rates] == [("EGP", "1500.00", 1), ("USD", None, 0)]
+    _no(head.put("/api/contracts/hourly-rates/EGP", json={"rate": "1600", "version": 0}), "changed meanwhile")
+
+
+def test_the_sender_is_reminded_once(db, charger, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+    offer_id, sent = _send(charger, ticket)
+    _ok(sent)
+    db.execute(text("UPDATE desk.ticket_offer SET sent_at = now() - interval '10 days'"))
+    db.commit()
+    for _ in range(2):
+        _ok(charger.post("/api/desk/notices/search", json={}))
+    db.rollback()
+    assert [n.kind for n in db.scalars(select(Notice))
+            if n.kind.endswith("reminder")] == ["price_reminder"]
+
+
+def test_the_queue_says_paid(db, charger, client, products, deliver):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products)
+
+    def row():
+        found = _ok(charger.post("/api/desk/tickets/search", json={}))
+        return next(r for g in found.values() if isinstance(g, list) for r in g
+                    if isinstance(r, dict) and r.get("id") == ticket["id"])
+
+    assert (row()["paid"], row()["may_start"]) == ("not_priced", False)
+    offer_id, sent = _send(charger, ticket)
+    _ok(sent)
+    assert row()["paid"] == "price_sent"
+    _ok(_answer(charger, ticket, offer_id))
+    assert row()["paid"] == "unpaid"
+    deliver(_state(offer_id, 1, "paid", [_paid()]))
+    assert (row()["paid"], row()["may_start"]) == ("paid", True)
+
+
+def test_the_app_login_cannot_delete(app_engine):
+    for table in ("desk.ticket_offer", "contracts.hourly_rate"):
+        with app_engine.connect() as c, pytest.raises(ProgrammingError, match="permission denied"):
+            c.execute(text(f"DELETE FROM {table}"))

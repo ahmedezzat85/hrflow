@@ -37,7 +37,9 @@ IN, OUT = "in", "out"
 DIRECTIONS = (IN, OUT)
 NEW_TICKET, ASSIGNED, MENTIONED, WAITING_REMINDER = "new_ticket", "assigned", "mentioned", "waiting_reminder"
 DEADLINE_NEAR, DEADLINE_MISSED = "deadline_near", "deadline_missed"
-NOTICE_KINDS = (NEW_TICKET, ASSIGNED, MENTIONED, WAITING_REMINDER, DEADLINE_NEAR, DEADLINE_MISSED)
+PRICE_REMINDER = "price_reminder"
+NOTICE_KINDS = (NEW_TICKET, ASSIGNED, MENTIONED, WAITING_REMINDER, DEADLINE_NEAR, DEADLINE_MISSED,
+                PRICE_REMINDER)
 FIRST_REPLY, SOLUTION = "first_reply", "solution"
 CLOCKS = (FIRST_REPLY, SOLUTION)
 # Why a solution clock stood still: the waiting reasons, and the time a reopened ticket was resolved.

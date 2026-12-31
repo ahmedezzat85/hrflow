@@ -5,7 +5,7 @@ import datetime as dt
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import life, notices, ticket_versions, tickets
+from app.desk import life, notices, offers, ticket_versions, tickets
 from app.desk.models_tickets import CLOSED, DUPLICATE, NEW, OPEN, RESOLVED, WAITING, Ticket, TicketEvent
 from app.service.api import may_work_tickets
 
@@ -109,6 +109,7 @@ def set_product(db: Session, ticket: Ticket, person_id: str, *, site_id: str, pr
     if ticket.client_product_id != before:
         _event(db, ticket, "product", person_id, {"from": before, "to": ticket.client_product_id}, note)
         tickets.check_cover_again(db, ticket, person_id)
+        offers.withdraw_unpaid(db, ticket, person_id)
         tickets.sync_clocks(db, ticket, person_id, may_withdraw=not finishing)
     if ticket.status == RESOLVED or bought:
         _bought(db, ticket, bought, distributor_id, may_write_clients)
