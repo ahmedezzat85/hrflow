@@ -22,7 +22,8 @@ from tests.test_tickets import AGENT, agent  # noqa: F401
 load_message_handlers()
 
 MANAGER = dict(AGENT, public_id="5f0c1d2e-0000-4000-8000-00000000d107", permissions=[
-    "desk.ticket.read", "desk.ticket.write", "desk.charge.waive", "contracts.cover.release", "contracts.unpaid.read"])
+    "desk.ticket.read", "desk.ticket.write", "desk.charge.waive", "contracts.cover.release", "contracts.unpaid.read",
+    "contracts.agreement.read"])
 WHY = "Made-up reason"
 
 
@@ -262,6 +263,9 @@ def test_a_reversed_payment_is_decided(db, charger, manager, client, products, d
         row = _row(db, ticket)
         assert (row.held, row.status) == (False, "open")
     assert _kinds(db) == ["reversal_continued" if choice == "continue" else "reversal_paused"]
+    listed = _ok(manager.get("/api/manager-decisions"))["rows"]  # the month's list in Contracts
+    assert [(r["decision"], r["choice"]) for r in listed] == [("reversal", "continued" if choice == "continue" else "paused")]
+    assert ticket["number"] in listed[0]["about"]
 
 
 def test_who_sees_the_page(db, app, hrflow, charger, manager, head, agent, client, products):  # noqa: F811

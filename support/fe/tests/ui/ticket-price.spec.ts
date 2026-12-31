@@ -33,6 +33,8 @@ const offer = {
 
 const none = {
   money: true, may_price: true, may_answer: true, may_ask_hours: false, paid_time: null, offers: [] as unknown[],
+  held: false, charges: [] as unknown[], may_charge: false, may_ask_release: false, may_release: false, may_waive: false,
+  worked_seconds: 0, sessions: 0,
   choices: { rates: [{ currency: "EGP", rate: "1500.00" }, { currency: "USD", rate: "60.00" }],
     payers: [{ id: "c1", name: "River Example Clinic", distributor: false }],
     product_name: "RadView Example", site_name: "Main site", today: "2027-01-04" },

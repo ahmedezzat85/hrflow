@@ -164,13 +164,6 @@ test.describe("common states", () => {
     await expect(page.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/contracts/");
   });
 
-  test("a page not planned yet shows the empty state", async ({ page }) => {
-    await open(page, "/desk/decisions", sessionFor("manager"));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Decisions and unpaid");
-    await expect(page.locator("[data-state='empty']")).toBeVisible();
-    await expect(page.locator("[data-menu='desk-decisions']")).toHaveAttribute("aria-current", "page");
-  });
-
   test("unknown address: not found", async ({ page }) => {
     await open(page, "/contracts/no-such-page", sessionFor("viewer"));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");

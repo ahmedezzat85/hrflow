@@ -150,12 +150,19 @@ const share = (row: Row) => (Number(row.limit) > 0 ? Math.min(Number(row.used ??
               <template v-if="row.used !== null">
                 <span class="block whitespace-nowrap">{{ t("money.trusted.of",
                                                            { used: money(row.used, row.currency), limit: money(row.limit, row.currency) }) }}</span>
-                <progress
-                  class="h-1.5 w-full max-w-48"
-                  :value="share(row)"
-                  :max="Number(row.limit) || 1"
+                <div
+                  class="mt-1 h-2 w-full max-w-48 overflow-hidden rounded-full bg-fv-canvas"
+                  role="progressbar"
                   :aria-label="t('money.trusted.head.used')"
-                />
+                  aria-valuemin="0"
+                  :aria-valuemax="Number(row.limit)"
+                  :aria-valuenow="share(row)"
+                >
+                  <div
+                    class="h-full rounded-full bg-brand"
+                    :style="{ width: `${Number(row.limit) > 0 ? (share(row) / Number(row.limit)) * 100 : 0}%` }"
+                  />
+                </div>
               </template>
             </td>
             <td class="px-3 py-3">
