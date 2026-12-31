@@ -335,6 +335,56 @@ if (typeof window !== "undefined") window._withBook = _withBook;
     }
     return apiRequest("GET", `/api/finance/invoices/${id}`);
   },
+  async getInvoiceAttachments(id) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      return [...(inv.attachments || [])];
+    }
+    return apiRequest("GET", `/api/finance/invoices/${id}/attachments`);
+  },
+  async uploadInvoiceAttachments(id, files) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      if (inv.status === "void") throw new Error("Cannot change the files of a voided invoice");
+      const created = Array.from(files || []).map((f) => ({
+        id: Date.now() + Math.floor(Math.random() * 1000000), invoice_id: inv.id, file_name: f.name, file_size: f.size || 0,
+        mime_type: f.type || "application/pdf", uploaded_at: new Date().toISOString(), uploaded_by: "mock.admin@hrflow.test",
+      }));
+      inv.attachments = [...(inv.attachments || []), ...created];
+      inv.attachment_count = inv.attachments.length;
+      inv.has_scan = true;
+      return created;
+    }
+    const formData = new FormData();
+    Array.from(files || []).forEach((f) => formData.append("files", f));
+    return apiRequest("POST", `/api/finance/invoices/${id}/attachments`, formData);
+  },
+  async deleteInvoiceAttachment(id, attachmentId) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      if (inv.status === "void") throw new Error("Cannot change the files of a voided invoice");
+      inv.attachments = (inv.attachments || []).filter((a) => a.id !== parseInt(attachmentId, 10));
+      inv.attachment_count = inv.attachments.length;
+      inv.has_scan = inv.attachment_count > 0;
+      return null;
+    }
+    return apiRequest("DELETE", `/api/finance/invoices/${id}/attachments/${attachmentId}`);
+  },
+  async getInvoiceAttachmentBlobUrl(id, attachmentId) {
+    if (_isMock()) {
+      const blob = new Blob([`%PDF-1.4\n% Mock invoice file ${attachmentId} of invoice ${id}\n%%EOF`], { type: "application/pdf" });
+      return URL.createObjectURL(blob);
+    }
+    const token = typeof TokenStore !== "undefined" ? TokenStore.get() : null;
+    const headers = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`/api/finance/invoices/${id}/attachments/${attachmentId}/download`, { headers, credentials: "include" });
+    if (!res.ok) throw new Error(`Failed to load the file: ${res.statusText}`);
+    return URL.createObjectURL(await res.blob());
+  },
   async createInvoice(payload) {
     if (_isMock()) {
       if (payload && "status" in payload) throw new Error("status cannot be set by the client; set by the server through invoice actions");
@@ -7667,17 +7717,7 @@ async getEntityActivity(entityType, entityId) {
                 reversal_reason: p.reversal_reason || null,
               })),
           ],
-          attachments: [
-            {
-              id: 1,
-              file_name: `${inv.invoice_number}_document.pdf`,
-              file_size: 245760,
-              mime_type: "application/pdf",
-              storage_ref: "gdrive://invoices/inv.pdf",
-              uploaded_at: inv.created_at || "2026-09-01T08:00:00Z",
-              uploaded_by: "mock.admin@hrflow.test",
-            },
-          ],
+          attachments: (inv.attachments || []).map((a) => ({ ...a, storage_ref: "" })),
           timeline: [
             {
               id: `inv-${inv.id}-created`,
@@ -10205,6 +10245,7 @@ async getEntityActivity(entityType, entityId) {
               id, customer_id: cust.id, customer_name: cust.name, invoice_number: v.invoice_number, issue_date: v.issue_date, due_date: v.due_date,
               status: "draft", currency: v.currency || cust.default_currency || "USD", subtotal: amount, vat_rate: 0, tax_amount: 0, total: amount,
               amount_paid: 0, balance: amount, import_batch_id: batchId, has_scan: !!v.source_file, attachment_count: v.source_file ? 1 : 0,
+              attachments: v.source_file ? [{ id: id * 10, invoice_id: id, file_name: v.source_file, file_size: 0, mime_type: "application/pdf", uploaded_by: "mock.admin@hrflow.test" }] : [],
               notes: `Imported (batch ${batchId}, row ${v.row_ref}).`, created_at: new Date().toISOString(),
               ...(v.paid_date && v.paid_into_account ? { status: "paid", amount_paid: amount, balance: 0 } : {}),
               lines: amount ? [{ id: id * 10, invoice_id: id, description: v.description || "Invoice total", quantity: 1, unit_price: amount, line_total: amount,

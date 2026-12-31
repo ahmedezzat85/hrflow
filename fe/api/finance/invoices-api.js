@@ -166,6 +166,56 @@
     }
     return apiRequest("GET", `/api/finance/invoices/${id}`);
   },
+  async getInvoiceAttachments(id) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      return [...(inv.attachments || [])];
+    }
+    return apiRequest("GET", `/api/finance/invoices/${id}/attachments`);
+  },
+  async uploadInvoiceAttachments(id, files) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      if (inv.status === "void") throw new Error("Cannot change the files of a voided invoice");
+      const created = Array.from(files || []).map((f) => ({
+        id: Date.now() + Math.floor(Math.random() * 1000000), invoice_id: inv.id, file_name: f.name, file_size: f.size || 0,
+        mime_type: f.type || "application/pdf", uploaded_at: new Date().toISOString(), uploaded_by: "mock.admin@hrflow.test",
+      }));
+      inv.attachments = [...(inv.attachments || []), ...created];
+      inv.attachment_count = inv.attachments.length;
+      inv.has_scan = true;
+      return created;
+    }
+    const formData = new FormData();
+    Array.from(files || []).forEach((f) => formData.append("files", f));
+    return apiRequest("POST", `/api/finance/invoices/${id}/attachments`, formData);
+  },
+  async deleteInvoiceAttachment(id, attachmentId) {
+    if (_isMock()) {
+      const inv = FinanceMockState.invoices.find((i) => i.id === parseInt(id, 10));
+      if (!inv) throw new Error("Invoice not found");
+      if (inv.status === "void") throw new Error("Cannot change the files of a voided invoice");
+      inv.attachments = (inv.attachments || []).filter((a) => a.id !== parseInt(attachmentId, 10));
+      inv.attachment_count = inv.attachments.length;
+      inv.has_scan = inv.attachment_count > 0;
+      return null;
+    }
+    return apiRequest("DELETE", `/api/finance/invoices/${id}/attachments/${attachmentId}`);
+  },
+  async getInvoiceAttachmentBlobUrl(id, attachmentId) {
+    if (_isMock()) {
+      const blob = new Blob([`%PDF-1.4\n% Mock invoice file ${attachmentId} of invoice ${id}\n%%EOF`], { type: "application/pdf" });
+      return URL.createObjectURL(blob);
+    }
+    const token = typeof TokenStore !== "undefined" ? TokenStore.get() : null;
+    const headers = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`/api/finance/invoices/${id}/attachments/${attachmentId}/download`, { headers, credentials: "include" });
+    if (!res.ok) throw new Error(`Failed to load the file: ${res.statusText}`);
+    return URL.createObjectURL(await res.blob());
+  },
   async createInvoice(payload) {
     if (_isMock()) {
       if (payload && "status" in payload) throw new Error("status cannot be set by the client; set by the server through invoice actions");

@@ -269,6 +269,11 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
         : "";
 
       // BIL-2a: the contract it came from
+      const fileCount = Number(inv.attachment_count || 0);
+      const filesHtml = fileCount
+        ? `<button type="button" class="fv-note fv-note--btn btn-invoice-files" onclick="FinanceDrawer.open('invoice', ${inv.id}, this)" title="View attached files"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> ${fileCount} ${fileCount === 1 ? "file" : "files"}</button>`
+        : "";
+
       const contract = inv.contract;
       const contractLineHtml = contract
         ? `<span class="fv-sub fv-contract">${esc([contract.agreement_number, contract.client_name].filter(Boolean).join(" "))}${contract.also && contract.also.length ? esc(`, ${contract.also.join(", ")}`) : ""}</span>` : "";
@@ -301,7 +306,7 @@ function renderFinanceInvoices(items, totalFiltered = items ? items.length : 0) 
 
       return `
     <tr data-record-id="${inv.id}" class="is-clickable" title="${esc(inv.next_action || "")}">
-      <td><div class="fv-cell-main">${FinanceUI.avatar(customer, FinanceUI.hueForId(inv.customer_id))}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-invoice" onclick="FinanceDrawer.open('invoice', ${inv.id}, this)" title="View Details & Timeline" aria-label="View Invoice ${esc(inv.invoice_number)} details">${esc(customer)}</button><span class="fv-link">${esc(inv.invoice_number)}</span>${contractLineHtml}${discrepancy}</div></div></td>
+      <td><div class="fv-cell-main">${FinanceUI.avatar(customer, FinanceUI.hueForId(inv.customer_id))}<div class="fv-cell-main__text"><button type="button" class="fv-name-btn btn-view-invoice" onclick="FinanceDrawer.open('invoice', ${inv.id}, this)" title="View Details & Timeline" aria-label="View Invoice ${esc(inv.invoice_number)} details">${esc(customer)}</button><span class="fv-link">${esc(inv.invoice_number)}</span>${contractLineHtml}${filesHtml}${discrepancy}</div></div></td>
       <td>${esc(FinanceUI.formatDate(inv.issue_date))}</td>
       <td>${FinanceUI.dateCell(inv.due_date, lateNote, "late", { title: lateNote })}</td>
       <td>${route}</td>
@@ -330,6 +335,143 @@ function filterFinanceInvoices(query) {
   state.page = 1;
   FinanceTable.saveState("finance_invoices", state);
   applyAndRenderInvoices();
+}
+
+// ── Invoice files ────────────────────────────────────────────────────────────
+// A saved invoice stores a chosen file at once; a new one keeps it until the invoice is saved.
+let _invoiceSavedFiles = [];
+let _invoiceQueuedFiles = [];
+let _invoiceFilesFor = null; // the saved invoice the dialog shows, null for a new one
+
+function _resetInvoiceFiles(invoiceId) {
+  _invoiceFilesFor = invoiceId || null;
+  _invoiceSavedFiles = [];
+  _invoiceQueuedFiles = [];
+  const input = document.getElementById("invoiceFilesInput");
+  if (input) input.value = "";
+  _renderInvoiceFiles();
+}
+
+function _renderInvoiceFiles() {
+  const list = document.getElementById("invoiceFilesList");
+  if (!list) return;
+  const esc = FinanceUI.esc;
+  const size = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((b || 0) / 1024))} KB`);
+  const button = (cls, icon, label, onclick) => `<button type="button" class="fv-icon-btn ${cls}" title="${esc(label)}" aria-label="${esc(label)}" onclick="${onclick}"><i class="fa-solid ${icon}" aria-hidden="true"></i></button>`;
+  const saved = _invoiceSavedFiles.map((a) => {
+    const args = `${_invoiceFilesFor}, ${a.id}`;
+    return `<li class="fv-scan-item" data-attachment-id="${a.id}"><button type="button" class="fv-scan-item__open btn-file-preview" aria-label="Preview ${esc(a.file_name)}" onclick="previewInvoiceFile(${args})"><i class="fa-solid fa-file" aria-hidden="true"></i><span class="fv-scan-item__name">${esc(a.file_name)}</span><span class="fv-scan-item__size">${size(a.file_size)}</span></button>${button("btn-file-download", "fa-download", `Download ${a.file_name}`, `downloadInvoiceFile(${args})`)}${button("fv-icon-btn--danger btn-file-delete", "fa-trash", `Remove ${a.file_name}`, `removeInvoiceFile(${args})`)}</li>`;
+  });
+  const queued = _invoiceQueuedFiles.map((f, i) => `<li class="fv-scan-item"><span class="fv-scan-item__open"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span class="fv-scan-item__name">${esc(f.name)}</span><span class="fv-scan-item__size">${size(f.size)}, saved with the invoice</span></span>${button("fv-icon-btn--danger btn-file-unqueue", "fa-xmark", `Remove ${f.name}`, `unqueueInvoiceFile(${i})`)}</li>`);
+  list.innerHTML = saved.concat(queued).join("");
+}
+
+async function _loadInvoiceFiles() {
+  const id = _invoiceFilesFor;
+  if (!id) return;
+  try {
+    const files = await FinanceApi.getInvoiceAttachments(id);
+    if (id !== _invoiceFilesFor) return; // another invoice was opened meanwhile
+    _invoiceSavedFiles = files || [];
+    _renderInvoiceFiles();
+  } catch (err) {
+    showToast("Failed to load the invoice files: " + (err.message || err), "error");
+  }
+}
+
+async function onInvoiceFilesChosen(input) {
+  const files = Array.from(input.files || []);
+  input.value = "";
+  if (!files.length) return;
+  if (!_invoiceFilesFor) {
+    _invoiceQueuedFiles = _invoiceQueuedFiles.concat(files);
+    _renderInvoiceFiles();
+    return;
+  }
+  try {
+    await FinanceApi.uploadInvoiceAttachments(_invoiceFilesFor, files);
+    showToast(files.length === 1 ? "File attached" : `${files.length} files attached`, "success");
+    await _loadInvoiceFiles();
+    loadFinanceInvoices();
+  } catch (err) {
+    showToast("Failed to attach: " + (err.message || err), "error");
+  }
+}
+
+function unqueueInvoiceFile(index) {
+  _invoiceQueuedFiles.splice(index, 1);
+  _renderInvoiceFiles();
+}
+
+async function removeInvoiceFile(invoiceId, attachmentId) {
+  const file = _invoiceSavedFiles.find((a) => a.id === attachmentId);
+  const result = await FinanceCommand.confirmAction({
+    title: "Remove File",
+    summary: `<strong>${escapeHtml((file && file.file_name) || "File")}</strong>`,
+    consequence: "The file is deleted from this invoice. This cannot be undone.",
+    actionLabel: "Remove File",
+    actionClass: "btn btn-danger",
+    requireReason: false,
+    severity: "danger",
+  });
+  if (!result.confirmed) return;
+  try {
+    await FinanceApi.deleteInvoiceAttachment(invoiceId, attachmentId);
+    showToast("File removed", "success");
+    await _loadInvoiceFiles();
+    loadFinanceInvoices();
+  } catch (err) {
+    showToast("Failed to remove the file: " + (err.message || err), "error");
+  }
+}
+
+async function _invoiceFileWithUrl(invoiceId, attachmentId) {
+  const files = await FinanceApi.getInvoiceAttachments(invoiceId);
+  const file = (files || []).find((a) => a.id === attachmentId);
+  if (!file) throw new Error("File not found");
+  return { file, url: await FinanceApi.getInvoiceAttachmentBlobUrl(invoiceId, attachmentId) };
+}
+
+async function previewInvoiceFile(invoiceId, attachmentId) {
+  const modal = document.getElementById("documentPreviewModal");
+  const container = document.getElementById("docPreviewContainer");
+  if (!modal || !container) return;
+  container.textContent = "Loading preview...";
+  openModal("documentPreviewModal");
+  try {
+    const { file, url } = await _invoiceFileWithUrl(invoiceId, attachmentId);
+    if (!modal.classList.contains("active")) { URL.revokeObjectURL(url); return; } // closed while loading
+    const title = document.getElementById("docPreviewTitle");
+    if (title) title.textContent = file.file_name;
+    const dl = document.getElementById("docPreviewDownloadBtn");
+    if (dl) { dl.href = url; dl.download = file.file_name; }
+    const name = FinanceUI.esc(file.file_name);
+    if (file.mime_type === "application/pdf") {
+      container.innerHTML = `<iframe src="${url}" title="${name}" style="width:100%; height:75vh; border:none; background:var(--surface);"></iframe>`;
+    } else if (file.mime_type === "image/heic") {
+      container.textContent = "This image type cannot be previewed. Download it to open it.";
+    } else {
+      container.innerHTML = `<img src="${url}" alt="${name}" style="max-width:100%; max-height:75vh; object-fit:contain;">`;
+    }
+  } catch (err) {
+    closeModal("documentPreviewModal");
+    showToast("Preview failed: " + (err.message || err), "error");
+  }
+}
+
+async function downloadInvoiceFile(invoiceId, attachmentId) {
+  try {
+    const { file, url } = await _invoiceFileWithUrl(invoiceId, attachmentId);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.file_name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (err) {
+    showToast("Download failed: " + (err.message || err), "error");
+  }
 }
 
 // ── Invoice Modal ────────────────────────────────────────────────────────────
@@ -440,6 +582,7 @@ async function openAddInvoiceModal() {
   document.getElementById("invoiceModalTitleText").textContent = "New Sales Invoice";
   document.getElementById("invoiceModalId").value = "";
   _setInvoiceLocked(false);
+  _resetInvoiceFiles(null);
 
   const invNumEl = document.getElementById("invoiceNumber");
   if (invNumEl) {
@@ -496,6 +639,8 @@ async function openEditInvoiceModal(invoiceId) {
     if (inv.contract && inv.status === "draft") return FinanceContracts.review(inv.id);
     document.getElementById("invoiceModalTitleText").textContent = `Edit Invoice ${inv.invoice_number}`;
     document.getElementById("invoiceModalId").value = inv.id;
+    _resetInvoiceFiles(inv.id);
+    _loadInvoiceFiles();
 
     const isIssued = inv.status !== "draft";
     const invNumEl = document.getElementById("invoiceNumber");
@@ -842,17 +987,28 @@ async function saveInvoiceModal(targetStatus) {
       }
     } else {
       const created = await FinanceApi.createInvoice(payload);
+      let filesError = "";
+      if (_invoiceQueuedFiles.length) {
+        try {
+          await FinanceApi.uploadInvoiceAttachments(created.id, _invoiceQueuedFiles);
+          _invoiceQueuedFiles = [];
+        } catch (fileErr) {
+          filesError = "The invoice is saved, but its files were not attached: " + (fileErr.message || fileErr) + " Open it to attach them.";
+        }
+      }
       if (sendAfterSave) {
         try {
           _toastVatObligationNotice(await FinanceApi.sendInvoice(created.id));
         } catch (sendErr) {
           showToast("Invoice saved as draft but could not be issued: " + (sendErr.message || sendErr), "error");
+          if (filesError) showToast(filesError, "error");
           closeInvoiceModal();
           loadFinanceInvoices();
           return;
         }
       }
       showToast(sendAfterSave ? "Invoice created and issued" : "Invoice draft saved", "success");
+      if (filesError) showToast(filesError, "error");
       try { localStorage.removeItem("hrflow_invoice_draft"); } catch (_) {}
     }
     closeInvoiceModal();
@@ -1655,6 +1811,11 @@ window.onInvoiceCustomerFilterChange = onInvoiceCustomerFilterChange;
 window.setCustomerStatusFilter = setCustomerStatusFilter;
 window.filterFinanceInvoices = filterFinanceInvoices;
 window.openAddInvoiceModal = openAddInvoiceModal;
+window.onInvoiceFilesChosen = onInvoiceFilesChosen;
+window.unqueueInvoiceFile = unqueueInvoiceFile;
+window.removeInvoiceFile = removeInvoiceFile;
+window.previewInvoiceFile = previewInvoiceFile;
+window.downloadInvoiceFile = downloadInvoiceFile;
 window.openEditInvoiceModal = openEditInvoiceModal;
 window.closeInvoiceModal = closeInvoiceModal;
 window.addInvoiceLine = addInvoiceLine;

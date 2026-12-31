@@ -63,6 +63,8 @@ _INVOICE_AUDIT_LABELS = {
     "invoice.reissue_of": "Made by reissue",  # on the new draft
     "invoice.linked": "Linked to a contract",  # BIL-3d
     "invoice.unlinked": "Unlinked from a contract",
+    "invoice.file_added": "File attached",
+    "invoice.file_removed": "File removed",
 }
 
 # Audit actions the invoice timeline already derives from the stored columns (no second line for them)
@@ -528,7 +530,13 @@ def get_entity_activity(
             status=inv.status,
             summary=summary,
             related_records=related,
-            attachments=[],
+            attachments=[
+                FinanceAttachmentResponse(
+                    id=a.id, file_name=a.file_name, file_size=a.file_size or 0, storage_ref="",
+                    mime_type=a.mime_type or "application/octet-stream", uploaded_at=a.uploaded_at, uploaded_by=a.uploaded_by,
+                )
+                for a in sorted(inv.attachments or [], key=lambda a: a.id)
+            ],
             timeline=timeline,
         )
 

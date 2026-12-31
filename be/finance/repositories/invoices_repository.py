@@ -181,6 +181,10 @@ class InvoicesRepository:
             .first()
         )
 
+    def delete_attachment(self, att: FinanceAttachmentDB) -> None:
+        self.db.delete(att)
+        self.db.commit()
+
     def get_by_number(self, invoice_number: str) -> Optional[SalesInvoiceDB]:
         return (
             self.db.query(SalesInvoiceDB)

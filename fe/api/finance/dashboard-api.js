@@ -719,17 +719,7 @@ async getEntityActivity(entityType, entityId) {
                 reversal_reason: p.reversal_reason || null,
               })),
           ],
-          attachments: [
-            {
-              id: 1,
-              file_name: `${inv.invoice_number}_document.pdf`,
-              file_size: 245760,
-              mime_type: "application/pdf",
-              storage_ref: "gdrive://invoices/inv.pdf",
-              uploaded_at: inv.created_at || "2026-09-01T08:00:00Z",
-              uploaded_by: "mock.admin@hrflow.test",
-            },
-          ],
+          attachments: (inv.attachments || []).map((a) => ({ ...a, storage_ref: "" })),
           timeline: [
             {
               id: `inv-${inv.id}-created`,
