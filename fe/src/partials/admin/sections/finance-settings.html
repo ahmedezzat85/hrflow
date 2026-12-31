@@ -214,7 +214,7 @@
             <div class="fv-callout fv-callout--warn fv-import-notice" id="financeImportNotice" role="note">
               <div class="fv-callout__title fv-callout__title--ink">Imported historical documents stay Drafts</div>
               Bills, cheques and sales invoices without payment columns are created as Drafts: nothing is approved, paid or issued, and nothing is posted to the ledger. Approving or paying an imported bill, or issuing an imported cheque, posts a ledger entry and changes the account balance. Do that only when the ledger does not already hold that movement, or it will be counted twice.
-              Two kinds of row do post. A bill row with <strong>paid_date</strong> and <strong>paid_from_account</strong> is created already paid (one outflow in that account, so an overseas account's payment belongs to the Overseas cashbook only), a sales invoice row with <strong>paid_date</strong> and <strong>paid_into_account</strong> is issued and recorded as paid (put the money row's number in <strong>ledger_match</strong> when the account already has it), and a <strong>Transfers</strong> row moves money between two accounts (both cashbooks). A <strong>Bank fees</strong> row (no ZIP needed) posts one money-out fee on its account straight away. The dry run marks them, and the commit asks you to confirm.
+              Two kinds of row do post. A bill row with <strong>paid_date</strong> and <strong>paid_from_account</strong> is created already paid (one outflow in that account, so an overseas account's payment belongs to the Overseas cashbook only), a sales invoice row with <strong>paid_date</strong> and <strong>paid_into_account</strong> is issued and recorded as paid (put the money row's number in <strong>ledger_match</strong> when the account already has it), and a <strong>Transfers</strong> row moves money between two accounts (both cashbooks). A <strong>Bank fees</strong> row (no ZIP needed) posts one money-out fee on its account straight away. <strong>Stripe payments</strong> rows post to the Stripe account: each payment with its fee, refunds, and payouts as transfers. The dry run marks them, and the commit asks you to confirm.
             </div>
 
             <div class="fv-table-card fv-settings-card fv-import-card">
@@ -222,6 +222,12 @@
                 <div class="fv-import-field">
                   <label class="fv-settings-row__label" for="financeImportKind">What are you importing?</label>
                   <select id="financeImportKind" class="fv-select" onchange="onFinanceImportKindChange()"></select>
+                </div>
+                <div class="fv-import-field" id="financeImportStripeChoices" style="display:none;">
+                  <label class="fv-settings-row__label" for="financeImportProduct">Product of this file</label>
+                  <select id="financeImportProduct" class="fv-select" onchange="onFinanceImportFilesChanged()"></select>
+                  <label class="fv-settings-row__label" for="financeImportPayoutAccount">Payouts arrive in</label>
+                  <select id="financeImportPayoutAccount" class="fv-select" onchange="onFinanceImportFilesChanged()"></select>
                 </div>
                 <div class="fv-import-field">
                   <label class="fv-settings-row__label" for="financeImportManifest">Manifest (CSV or XLSX)</label>

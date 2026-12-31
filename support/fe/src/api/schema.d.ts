@@ -1169,6 +1169,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/notices/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count Notices */
+        post: operations["count_notices_api_desk_notices_count_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Ticket Notices
+         * @description Marks what the person was told about one ticket as read.
+         */
+        post: operations["read_ticket_notices_api_desk_notices_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/notices/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Notices */
+        post: operations["search_notices_api_desk_notices_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/products": {
         parameters: {
             query?: never;
@@ -4443,6 +4497,72 @@ export interface components {
         Noted: {
             /** Alert Id */
             alert_id: string;
+        };
+        /** NoticeAsk */
+        NoticeAsk: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+        };
+        /** NoticeCount */
+        NoticeCount: {
+            /** Unread */
+            unread: number;
+        };
+        /** NoticeList */
+        NoticeList: {
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Rows */
+            rows: components["schemas"]["NoticeRow"][];
+            /** Total */
+            total: number;
+            /** Unread */
+            unread: number;
+        };
+        /** NoticeOpened */
+        NoticeOpened: {
+            /** Ticket Id */
+            ticket_id: string;
+        };
+        /** NoticeRow */
+        NoticeRow: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new_ticket" | "assigned" | "mentioned" | "waiting_reminder";
+            /** Mentions */
+            mentions: components["schemas"]["Named"][];
+            /** Number */
+            number: string;
+            /** Owned */
+            owned: boolean;
+            /** Read */
+            read: boolean;
+            /** Text */
+            text: string | null;
+            /** Ticket Id */
+            ticket_id: string;
+            /** Title */
+            title: string;
+            /** Wait Reason */
+            wait_reason: ("client_reply" | "price_or_payment" | "remote_access") | null;
         };
         /** Option */
         Option: {
@@ -8569,6 +8689,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceTickets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_notices_api_desk_notices_count_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeCount"];
+                };
+            };
+        };
+    };
+    read_ticket_notices_api_desk_notices_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeOpened"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeCount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_notices_api_desk_notices_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeList"];
                 };
             };
             /** @description Validation Error */

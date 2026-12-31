@@ -11,7 +11,7 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.desk import life, tickets
+from app.desk import life, notices, tickets
 from app.desk.models_tickets import CLIENT_SIDE, CLOSED, IN, TEAM_SIDE, Mention, Ticket, TicketEvent, TicketMessage
 from app.service.api import may_work_tickets
 
@@ -71,8 +71,11 @@ def add(db: Session, ticket_id: str, message_id: str, person_id: str, *, channel
     text = text.strip()
     mentions = list(dict.fromkeys(mentions))
     # What was typed besides the words, kept in the history (a time, never text): a repeat must match it too.
-    logged = {"message_id": message_id, "how": how,
-              "said_at": said_at.astimezone(dt.timezone.utc).isoformat() if said_at else None}
+    try:
+        said = said_at.astimezone(dt.timezone.utc).isoformat() if said_at else None
+    except OverflowError:  # a time at the very end or start of the calendar has none in UTC
+        raise tickets.Refused(LATER if said_at.year > tickets.OLDEST_CONTACT.year else TOO_OLD)
+    logged = {"message_id": message_id, "how": how, "said_at": said}
     already = db.get(TicketMessage, message_id)
     if already is not None:
         same = (already.ticket_id, already.author_id, already.channel, already.direction, already.text)
@@ -92,6 +95,7 @@ def add(db: Session, ticket_id: str, message_id: str, person_id: str, *, channel
     db.add(message)
     db.flush()
     db.add_all(Mention(message_id=message_id, person_id=mentioned) for mentioned in mentions)
+    notices.mentioned(db, ticket_id, person_id, mentions)
     if direction == IN:
         db.add(TicketEvent(ticket_id=ticket_id, kind=LOGGED, actor_id=person_id,
                            detail=logged))

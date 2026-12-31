@@ -76,8 +76,13 @@ class Queue:
 
 
 def _plain(column) -> ColumnElement:
-    composed = func.normalize(func.coalesce(column, ""), literal_column("NFKC"))
-    return func.translate(func.lower(composed), _SAME_FROM + _DROPPED, _SAME_TO)
+    """Two steps for speed: translate() looks each letter of the text up in its whole list, so a long list is slow,
+    and a pattern drops the marks far faster. normalize() is skipped for a text already in that form."""
+    text = func.coalesce(column, "")
+    composed = case((text.op("IS")(literal_column("NFKC NORMALIZED")), text),
+                    else_=func.normalize(text, literal_column("NFKC")))
+    kept = func.regexp_replace(func.lower(composed), f"[{_DROPPED}]+", "", "g")
+    return func.translate(kept, _SAME_FROM, _SAME_TO)
 
 
 def _in_the_text(words: list[str]) -> ColumnElement[bool]:

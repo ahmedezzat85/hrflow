@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from finance import cash_basis, revenue
@@ -293,7 +294,8 @@ class InvoicesImporter:
             if not side or side[0] != cash_basis.REVENUE:
                 continue
             if tx.source == RECEIPT_SOURCE and self.db.query(LedgerTransactionDB.id).filter(
-                    LedgerTransactionDB.source == REVERSAL_SOURCE, LedgerTransactionDB.reference == f"REV-{tx.id}").first():
+                    LedgerTransactionDB.source == REVERSAL_SOURCE,
+                    or_(LedgerTransactionDB.reference == f"REV-{tx.id}", LedgerTransactionDB.reference.like(f"REV-{tx.id}-P%"))).first():
                 continue  # this receipt was reversed
             if self.db.query(PaymentDB.id).filter(PaymentDB.ledger_transaction_id == tx.id).first():
                 continue

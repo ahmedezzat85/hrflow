@@ -2312,6 +2312,33 @@
     "missingTitle": "No such ticket",
     "missingText": "It may have been removed, or the address is wrong."
   },
+  "notices": {
+    "page": "Notifications",
+    "bellUnread": "Notifications, {count} new",
+    "columns": {
+      "ticket": "Ticket",
+      "what": "What and who",
+      "from": "From",
+      "comment": "Comment",
+      "state": "New or read",
+      "when": "When"
+    },
+    "newTicket": "New ticket.",
+    "newTicketUnowned": "New ticket. Nobody owns it yet.",
+    "assigned": "Assigned this ticket to you.",
+    "waiting": {
+      "client_reply": "Waiting for the client's reply for 3 working days.",
+      "price_or_payment": "Waiting for price or payment for 3 working days.",
+      "remote_access": "Waiting for remote access for 3 working days.",
+      "over": "Was waiting for 3 working days."
+    },
+    "reminder": "Reminder",
+    "new": "New",
+    "read": "Read",
+    "today": "Today",
+    "emptyTitle": "No notifications",
+    "emptyText": "You are told here when a new ticket needs an owner, a ticket is assigned to you or someone mentions you."
+  },
   "queue": {
     "show": "Which tickets",
     "search": "Search tickets",
