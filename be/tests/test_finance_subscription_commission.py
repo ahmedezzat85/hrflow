@@ -84,3 +84,22 @@ def test_a_typed_receipt_earns_and_its_reversal_cancels(app_client, admin_cookie
 def test_only_the_commission_writer_sets_rates(app_client, employee_cookies, setup):
     body = {"salesperson_id": setup["person"], "product_id": setup["product"], "rate": 5}
     assert app_client.put(f"{API}/commissions/subscriptions/rates", json=body, cookies=employee_cookies).status_code == 403
+
+
+def test_rates_are_saved_with_the_salesperson(app_client, admin_cookies, setup):
+    url = f"{API}/salespeople/{setup['person']}"
+    saved = app_client.patch(url, json={"rates": [{"product_id": setup["product"], "rate": 12.5}]}, cookies=admin_cookies)
+    assert saved.status_code == 200, saved.text
+    state = app_client.get(f"{API}/commissions/subscriptions", cookies=admin_cookies).json()
+    assert [(r["salesperson_id"], r["product_id"], r["rate"]) for r in state["rates"]] == [(setup["person"], setup["product"], 12.5)]
+
+    # saving without rates leaves them; an unknown product saves nothing
+    assert app_client.patch(url, json={"notes": "x"}, cookies=admin_cookies).status_code == 200
+    bad = app_client.patch(url, json={"notes": "changed", "rates": [{"product_id": 999999, "rate": 1}]}, cookies=admin_cookies)
+    assert bad.status_code == 404
+    assert len(app_client.get(f"{API}/commissions/subscriptions", cookies=admin_cookies).json()["rates"]) == 1
+    assert [p["notes"] for p in app_client.get(f"{API}/salespeople", cookies=admin_cookies).json() if p["id"] == setup["person"]] == ["x"]
+
+    # switched off: the rate is removed
+    app_client.patch(url, json={"rates": [{"product_id": setup["product"], "rate": None}]}, cookies=admin_cookies)
+    assert app_client.get(f"{API}/commissions/subscriptions", cookies=admin_cookies).json()["rates"] == []

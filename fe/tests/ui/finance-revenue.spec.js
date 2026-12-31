@@ -94,19 +94,33 @@ test.describe('REV-S4: checks', () => {
 });
 
 test.describe('REV-S5: subscription commission', () => {
-  test('the owner sets the start date and a rate, and a receipt can name its salesperson', async ({ page }) => {
+  test('the owner sets the start date and a rate per product, and a receipt can name its salesperson', async ({ page }) => {
     await page.goto('/?mock=admin');
     await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
     await openAdminPage(page, 'a-finance-settings');
     await page.click('#subtabSettingsSalespeople');
-    await page.fill('#subCommissionStart', '2026-01-01');
-    await page.click('#subCommissionStartBtn');
-    await page.selectOption('#subRatePerson', { index: 1 });
-    await page.selectOption('#subRateProduct', { index: 1 });
-    await page.fill('#subRateValue', '7.5');
-    await page.click('#subRateBtn');
-    await expect(page.locator('#subRatesBody tr')).toContainText('7.5%');
-    await expect(page.locator('#subCommissionStart')).toHaveValue('2026-01-01');
+
+    await page.click('#financeCommissionStartBtn');
+    await page.fill('#fCommissionStart', '2026-01-01');
+    await page.click('#commissionStartSaveBtn');
+    await expect(page.locator('#financeCommissionStartText')).toContainText('2026');
+
+    await page.locator('.btn-salesperson-edit').first().click();
+    const rows = page.locator('#fSalespersonRatesBody tr');
+    await expect(rows.first()).toContainText('Not sold');
+    await rows.first().locator('.sp-rate-on').check();
+    await page.click('#financeSalespersonSaveBtn'); // a sold product needs its rate
+    await expect(page.locator('#financeSalespersonModal')).toBeVisible();
+    await rows.first().locator('.sp-rate').fill('7.5');
+    await page.click('#financeSalespersonSaveBtn');
+    await expect(page.locator('#financeSalespersonModal')).toBeHidden();
+    await expect(page.locator('#financeSalespeopleTableBody tr').first()).toContainText('7.5%');
+
+    await page.locator('.btn-salesperson-edit').first().click();
+    await expect(rows.first().locator('.sp-rate')).toHaveValue('7.5');
+    await rows.first().locator('.sp-rate-on').uncheck();
+    await page.click('#financeSalespersonSaveBtn');
+    await expect(page.locator('#financeSalespeopleTableBody tr').first()).not.toContainText('7.5%');
 
     await openAdminPage(page, 'a-finance-accounts');
     await page.click('#btnRecordRevenueReceipt');
