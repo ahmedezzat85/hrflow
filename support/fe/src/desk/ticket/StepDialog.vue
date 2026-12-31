@@ -13,14 +13,14 @@ import SelectField from "@/shared/SelectField.vue";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import ProductChoice, { type Picked } from "./ProductChoice.vue";
-import { send, type Changed, type Choices, type Step } from "./step";
+import { send, VERSION_NEEDED, type Changed, type Choices, type Step } from "./step";
 import type { Priority, TicketForm, TicketPage, WorkKind } from "./ticket";
 
 export type Kind = "wait" | "resolve" | "close" | "duplicate" | "product" | "details";
 type Linked = components["schemas"]["LinkedTicket"];
 
 const props = defineProps<{ ticket: TicketPage }>();
-const emit = defineEmits<{ saved: [page: TicketPage]; changed: [] }>();
+const emit = defineEmits<{ saved: [page: TicketPage]; changed: []; blocked: [step: Omit<Step, "version">] }>();
 
 const WAITS = ["client_reply", "price_or_payment", "remote_access"] as const;
 const REASONS = ["solved", "client_declined", "not_our_work", "no_answer", "cancelled"] as const;
@@ -157,6 +157,9 @@ async function save(): Promise<void> {
     if ("changed" in answer) {
       other.value = answer.changed;
       emit("changed");
+    } else if (answer.detail === VERSION_NEEDED && (one.step === "resolve" || one.step === "close")) {
+      dialog.value?.close();
+      emit("blocked", one);
     } else {
       problem.value = t(answer.problem);
       if (answer.detail === "bought through is needed") void loadBought();

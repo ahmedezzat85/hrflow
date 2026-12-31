@@ -2168,6 +2168,10 @@
     "history": {
     "targets": "Deadlines changed: {to} (before: {from}).",
       "taken": "{name} took the ticket.",
+      "session_started": "{name} started a session.",
+      "session_ended": "{name} ended a session: {to}.",
+      "session_typed": "{name} added a past session: {to}.",
+      "session_times": "{name} changed a session's times from {from} to {to}.",
       "assigned": "{name} assigned the ticket to {to}.",
       "waiting": "{name} set it to wait: {reason}.",
       "set_open": "{name} set it back to Open.",
@@ -2194,6 +2198,91 @@
     "earlier": "Earlier tickets here",
     "earlierClosed": "Closed: {reason} · {day}",
     "follows": "Follows {number}"
+  },
+  "session": {
+    "startButton": "Start session",
+    "again": "New session",
+    "start": {
+      "title": "Start a remote session",
+      "save": "Start timer"
+    },
+    "end": {
+      "title": "End session",
+      "save": "Save session"
+    },
+    "past": {
+      "title": "Add a past session",
+      "save": "Save session"
+    },
+    "times": {
+      "title": "Change times",
+      "save": "Save times"
+    },
+    "version": {
+      "title": "Record the version",
+      "save": "Record the version"
+    },
+    "before": "Before you connect",
+    "agreed": "I called the IT room and they agreed",
+    "noScreens": "No patient screens are open",
+    "how": "How",
+    "tools": {
+      "remote_desktop": "Remote desktop",
+      "screen_share": "Screen share",
+      "phone_only": "Phone only"
+    },
+    "with": "With",
+    "ticketContact": "The ticket's contact",
+    "startsNow": "The timer starts now.",
+    "elsewhere": "Your timer is still running on another ticket. End it first:",
+    "workDone": "Work done (team note)",
+    "changed": "Did the installed version change?",
+    "change": {
+      "none": "No change",
+      "first_installation": "Install",
+      "upgrade": "Upgrade",
+      "downgrade": "Rollback"
+    },
+    "system": "System",
+    "newSystem": "A new system",
+    "unknownVersion": "version unknown",
+    "installed": "Version now installed",
+    "current": "{number} (current)",
+    "addedToHistory": "Added to this site's version history.",
+    "productFirst": "Set the product first: More, then Change product.",
+    "started": "Started",
+    "ended": "Ended",
+    "forgotten": "This is more than 8 hours. Check when the work ended.",
+    "running": "Session running · {name}",
+    "saved": "Session saved",
+    "savedText": "{time} on this session. {total} on this ticket.",
+    "list": "Sessions · {total}",
+    "refused": {
+      "ticks": "Tick both lines before you connect.",
+      "mayNotStart": "Work may not start on this ticket yet.",
+      "running": "Your timer is already running. End that session first.",
+      "summary": "Write what was done.",
+      "times": "Fill in both times.",
+      "endBeforeStart": "The end is before the start.",
+      "later": "A time cannot be later than now.",
+      "tooOld": "That time is too long ago.",
+      "ended": "This session has already ended. Close the window to see it.",
+      "changed": "Someone else changed this. Close the window and look again.",
+      "notHigher": "An upgrade must be to a higher version.",
+      "notLower": "A rollback must be to a lower version.",
+      "version": "Choose the version now installed.",
+      "notInUse": "That system is no longer in use.",
+      "system": "That system is not one of this ticket.",
+      "mayNotAdd": "You may not add this product to the client."
+    }
+  },
+  "beforeClose": {
+    "title": "Before you close",
+    "missing": "One thing is missing",
+    "stays": "The ticket stays open until it is saved.",
+    "version": "Version record",
+    "versionText": "An install or upgrade must say what is installed now.",
+    "recorded": "Saved."
   },
   "ticket": {
     "page": "Ticket",

@@ -20,7 +20,7 @@ NO_ENTRY = "not an entry to correct"
 
 
 def record(db: Session, system_id: str, record_id: str, person_id: str, *, kind: str, release_id: str,
-           happened_on: dt.date | None, note: str, corrects_id: str) -> None:
+           happened_on: dt.date | None, note: str, corrects_id: str, ticket_id: str | None = None) -> None:
     """The same id and values again change nothing."""
     line_id = db.scalar(select(SiteSystem.client_product_id).where(SiteSystem.id == system_id))
     if line_id is None:
@@ -69,7 +69,7 @@ def record(db: Session, system_id: str, record_id: str, person_id: str, *, kind:
             _direction(db, records, kind, release, happened_on)
     db.add(VersionRecord(id=record_id, system_id=system_id, kind=kind, release_id=release_id or None,
                          happened_on=happened_on, note=note or None,
-                         corrects_id=replaced.id if replaced else None, recorded_by=person_id))
+                         corrects_id=replaced.id if replaced else None, recorded_by=person_id, ticket_id=ticket_id))
     db.flush()
 
 

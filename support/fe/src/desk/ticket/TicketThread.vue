@@ -18,7 +18,7 @@ import type { Place, ThreadFile } from "./thread/files";
 import type { Draft, Thread } from "./thread/thread";
 import type { TicketPage } from "./ticket";
 
-const props = defineProps<{ ticket: TicketPage }>();
+const props = defineProps<{ ticket: TicketPage; refresh?: number }>();
 /** The ticket itself may have changed (a reply reopened it): read it again. */
 const emit = defineEmits<{ changed: [] }>();
 
@@ -51,7 +51,7 @@ watch(() => props.ticket.id, () => {
   problem.value = "";
   offerOpen.value = false;
 });
-watch(() => [props.ticket.id, props.ticket.version], () => void load(), { immediate: true });
+watch(() => [props.ticket.id, props.ticket.version, props.refresh], () => void load(), { immediate: true });
 onBeforeUnmount(() => asked?.abort());
 
 const REFUSED: Record<string, TextKey> = {

@@ -3805,6 +3805,54 @@
         "title": "EndEarly",
         "type": "object"
       },
+      "EndSession": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "EndSession",
+        "type": "object"
+      },
       "EndState": {
         "properties": {
           "can_cancel": {
@@ -7496,6 +7544,64 @@
         "title": "Party",
         "type": "object"
       },
+      "PastSession": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "title": "Summary",
+            "type": "string"
+          },
+          "tool": {
+            "enum": [
+              "remote_desktop",
+              "screen_share",
+              "phone_only"
+            ],
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool",
+          "started_at",
+          "ended_at",
+          "summary"
+        ],
+        "title": "PastSession",
+        "type": "object"
+      },
       "Payable": {
         "properties": {
           "id": {
@@ -9835,6 +9941,117 @@
         "title": "SessionInfo",
         "type": "object"
       },
+      "SessionName": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SessionName",
+        "type": "object"
+      },
+      "SessionRelease": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "current"
+        ],
+        "title": "SessionRelease",
+        "type": "object"
+      },
+      "SessionSystem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "number"
+        ],
+        "title": "SessionSystem",
+        "type": "object"
+      },
+      "SessionTimes": {
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "version": {
+            "exclusiveMaximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "started_at"
+        ],
+        "title": "SessionTimes",
+        "type": "object"
+      },
       "SignedOut": {
         "properties": {
           "signed_out": {
@@ -10265,6 +10482,48 @@
           "days"
         ],
         "title": "Standing",
+        "type": "object"
+      },
+      "StartSession": {
+        "properties": {
+          "agreed": {
+            "const": true,
+            "title": "Agreed",
+            "type": "boolean"
+          },
+          "contact_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "no_patient_screens": {
+            "const": true,
+            "title": "No Patient Screens",
+            "type": "boolean"
+          },
+          "tool": {
+            "enum": [
+              "remote_desktop",
+              "screen_share",
+              "phone_only"
+            ],
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool",
+          "agreed",
+          "no_patient_screens"
+        ],
+        "title": "StartSession",
         "type": "object"
       },
       "StepChoices": {
@@ -11587,6 +11846,168 @@
         "title": "TicketQueue",
         "type": "object"
       },
+      "TicketSession": {
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "engineer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engineer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "tool": {
+            "enum": [
+              "remote_desktop",
+              "screen_share",
+              "phone_only"
+            ],
+            "title": "Tool",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "engineer",
+          "mine",
+          "contact",
+          "tool",
+          "started_at",
+          "ended_at",
+          "summary",
+          "version"
+        ],
+        "title": "TicketSession",
+        "type": "object"
+      },
+      "TicketSessions": {
+        "properties": {
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/SessionName"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "may_start": {
+            "title": "May Start",
+            "type": "boolean"
+          },
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "running_elsewhere": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/TicketSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "total_seconds": {
+            "title": "Total Seconds",
+            "type": "integer"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionChoices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "may_start",
+          "sessions",
+          "total_seconds",
+          "running_elsewhere",
+          "contacts",
+          "contact_id",
+          "versions",
+          "now"
+        ],
+        "title": "TicketSessions",
+        "type": "object"
+      },
       "TicketStep": {
         "properties": {
           "bought": {
@@ -11913,6 +12334,42 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VersionChange": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "first_installation",
+              "upgrade",
+              "downgrade"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "release_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Release Id",
+            "type": "string"
+          },
+          "system_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "System Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "kind"
+        ],
+        "title": "VersionChange",
+        "type": "object"
+      },
       "VersionChoice": {
         "properties": {
           "current": {
@@ -11944,6 +12401,46 @@
           "state"
         ],
         "title": "VersionChoice",
+        "type": "object"
+      },
+      "VersionChoices": {
+        "description": "Null for a product without versions (a cloud one) and a ticket without a product.",
+        "properties": {
+          "may_install": {
+            "title": "May Install",
+            "type": "boolean"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/SessionRelease"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSystem"
+            },
+            "title": "Systems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "product_name",
+          "systems",
+          "releases",
+          "may_install",
+          "missing"
+        ],
+        "title": "VersionChoices",
         "type": "object"
       },
       "VersionProduct": {
@@ -16931,6 +17428,268 @@
         "summary": "Read Same Client"
       }
     },
+    "/api/desk/tickets/{ticket_id}/sessions": {
+      "get": {
+        "operationId": "read_sessions_api_desk_tickets__ticket_id__sessions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Sessions"
+      },
+      "post": {
+        "description": "Starts the timer. The same id again changes nothing.",
+        "operationId": "start_session_api_desk_tickets__ticket_id__sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Session"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/sessions/past": {
+      "post": {
+        "operationId": "add_past_session_api_desk_tickets__ticket_id__sessions_past_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Past Session"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/sessions/{session_id}": {
+      "put": {
+        "operationId": "correct_session_api_desk_tickets__ticket_id__sessions__session_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionTimes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedByOther"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Session"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/sessions/{session_id}/end": {
+      "post": {
+        "operationId": "end_session_api_desk_tickets__ticket_id__sessions__session_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Session"
+      }
+    },
     "/api/desk/tickets/{ticket_id}/steps": {
       "post": {
         "operationId": "take_step_api_desk_tickets__ticket_id__steps_post",
@@ -17027,6 +17786,56 @@
           }
         },
         "summary": "Read Thread"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/version": {
+      "post": {
+        "description": "\"Record the version\", without a session.",
+        "operationId": "record_version_api_desk_tickets__ticket_id__version_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Version"
       }
     },
     "/api/distributors": {

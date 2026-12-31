@@ -88,7 +88,7 @@ def lock_client(db: Session, client_id: str) -> None:
 
 
 def add(db: Session, site_id: str, system_id: str, person_id: str, *, product_id: str, release_id: str,
-        installed_on: dt.date | None, name: str, may_add_product: bool) -> None:
+        installed_on: dt.date | None, name: str, may_add_product: bool, ticket_id: str | None = None) -> None:
     """The same id and values again change nothing. A product new to the client is added to its products, in the same
     transaction and without cover. An empty installation date of the product line takes the one typed here."""
     at = site(db, site_id)
@@ -118,7 +118,7 @@ def add(db: Session, site_id: str, system_id: str, person_id: str, *, product_id
     db.add(SiteSystem(id=system_id, client_product_id=line_id, name=name, created_by=person_id))
     db.flush()
     if release_id:
-        db.add(VersionRecord(system_id=system_id, release_id=release_id, recorded_by=person_id,
+        db.add(VersionRecord(system_id=system_id, release_id=release_id, recorded_by=person_id, ticket_id=ticket_id,
                              kind=FIRST_INSTALLATION if installed_on else FOUND, happened_on=installed_on or today))
         db.flush()
 
