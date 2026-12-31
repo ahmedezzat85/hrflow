@@ -21,7 +21,7 @@ from db import get_db_context, get_session_factory
 from finance import books
 from finance.models import (
     AccountBalanceCheckpointDB, AccountTransferDB, FinanceBankAccountDB, ImportBatchDB, LedgerTransactionDB,
-    TransactionCategoryDB,
+    ProductDB, TransactionCategoryDB,
 )
 from finance.repositories.ledger_repository import LedgerRepository
 
@@ -34,6 +34,7 @@ ALLOWED_GETS = [
     "/api/finance/accounts", "/api/finance/accounts/1/transactions", "/api/finance/accounts/1/checkpoints",
     "/api/finance/reports/balances", "/api/finance/reports/fiscal-year-summary?year=2023",
     "/api/finance/reports/transactions", "/api/finance/reports/category-summary",
+    "/api/finance/reports/revenue-breakdown",
     "/api/finance/categories", "/api/finance/payment-types",
 ]
 
@@ -262,3 +263,34 @@ def test_every_tool_leaves_the_database_unchanged(app_client, seeded):
     for path in ALLOWED_GETS:
         app_client.get(path, headers=_bearer(secret))
     assert _digest() == before
+
+
+def test_revenue_by_product_adds_up_per_product_and_keeps_unreviewed_money_apart(app_client, seeded):
+    with get_db_context() as db:
+        chiro, vpax = ProductDB(name="ChiroPax", code="CHIROPAX"), ProductDB(name="VPax", code="VPAX")
+        sales = TransactionCategoryDB(name="Product sales test", kind="revenue")
+        db.add_all([chiro, vpax, sales])
+        db.flush()
+        rows = [("egp", "2022-01-05", 100.0, chiro.id, sales.id), ("egp", "2022-02-05", 50.0, chiro.id, sales.id),
+                ("usd", "2022-02-06", 70.0, vpax.id, sales.id), ("egp", "2022-03-01", 9.0, None, None)]
+        for account, day, amount, product_id, category_id in rows:
+            db.add(LedgerTransactionDB(account_id=seeded[account], date=day, amount=amount, direction="in",
+                                       currency=account.upper(), source="manual", entry_type="standard",
+                                       category_id=category_id, product_id=product_id, description="sale"))
+        db.commit()
+    client = _mcp_client(app_client, _secret())
+    out = finance_tools.finance_get_revenue_by_product(client, "2022-01-01", "2022-12-31", by_month=True)
+    by_name = {(p["product"], p["currency"]): p for p in out["products"]}
+    assert by_name[("ChiroPax", "EGP")]["amount"] == 150.0
+    assert [m["month"] for m in by_name[("ChiroPax", "EGP")]["months"]] == ["2022-01", "2022-02"]
+    assert by_name[("VPax", "USD")]["amount"] == 70.0
+    untagged = by_name[("Untagged revenue", "EGP")]
+    assert untagged["amount"] == 0.0 and untagged["not_counted"] == 9.0
+    assert out["totals_by_currency"] == {"EGP": 150.0, "USD": 70.0} and out["book"] == "consolidated"
+    only = finance_tools.finance_get_revenue_by_product(client, "2022-01-01", "2022-12-31", product="chiro", currency="egp")
+    assert [p["product"] for p in only["products"]] == ["ChiroPax"] and "months" not in only["products"][0]
+    nothing = finance_tools.finance_get_revenue_by_product(client, "2022-01-01", "2022-12-31", product="nope")
+    assert nothing["products"] == [] and "VPax" in nothing["products_with_revenue"]
+    assert "customer" not in json.dumps(out)
+    with pytest.raises(HRFlowError):
+        finance_tools.finance_get_revenue_by_product(client, "2022-01-01", "2022-12-31", currency="pounds")

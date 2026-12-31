@@ -36,6 +36,7 @@ Needs a token with the `mcp:finance` scope (D-058) whose user holds the finance 
 | `finance_get_month_end_balances(account, year, months?, through_year?)` | opening, money in, money out, closing and transaction count per month; at most 24 months |
 | `finance_list_transactions(account, date_from, date_to, direction?, payment_type?, category?, min_amount?, max_amount?, text?, limit?, cursor?)` | ledger rows with running balance, source and linked bill, transfer or cheque ids; totals for the whole match |
 | `finance_summarize_transactions(account, date_from, date_to, group_by)` | totals and counts by month, category, payment_type or direction |
+| `finance_get_revenue_by_product(date_from, date_to, product?, book?, currency?, by_month?)` | money received per product and currency, as the Analytics page counts it (`not_counted` apart); no customer names |
 | `finance_list_transfers(date_from, date_to, account?, limit?, cursor?)` | own-account transfers and FX conversions with both legs, rate and fee; voided ones left out |
 | `finance_list_bills(date_from, date_to, vendor?, status?, number_prefix?, paid_from_account?, limit?, cursor?)` | bills by issue date, with paying account, capture source and import batch id |
 | `finance_list_cheques(date_from, date_to, status?, account?, limit?, cursor?)` | cheques by issue date |
