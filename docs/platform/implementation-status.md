@@ -227,6 +227,7 @@ Follow-ups:
 
 Follow-ups:
 
-- The message for resolving without a product offers "I do not know yet", which that dialog does not have ([#474](https://github.com/ahmedezzat85/hrflow/pull/474), open).
+- Fixed after the walk-through: the message for resolving without a product ([#474](https://github.com/ahmedezzat85/hrflow/pull/474)) and slow Arabic ticket search ([#477](https://github.com/ahmedezzat85/hrflow/pull/477)).
+- Some contract cover tests can fail when a test run crosses midnight in Cairo. Not fixed yet.
 - Finance, Add Company Bank / Cash Account: "Account Number / IBAN" is not marked as required, but saving without it is refused.
 - Finance invoice activity timeline: a payment recorded as Stripe link reads "recorded via bank_transfer".
