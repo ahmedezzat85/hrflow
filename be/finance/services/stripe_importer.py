@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from finance import import_config as cfg
 from finance import invoice_status as inv_status
 from finance import revenue, stripe_rows
+from finance.stripe_rows import ACCOUNT_NUMBER
 from finance.import_manifest import parse_amount, parse_iso_date
 from finance.import_report import LEVEL_DUPLICATE, LEVEL_ERROR, LEVEL_WARNING, Finding
 from finance.models import (
@@ -38,7 +39,6 @@ PAYMENT, REFUND, FEE, PAYOUT = "payment", "refund", "fee", "payout"
 TYPES = {"": PAYMENT, "payment": PAYMENT, "charge": PAYMENT, "refund": REFUND, "dispute": REFUND,
          "fee": FEE, "stripe_fee": FEE, "payout": PAYOUT}
 ORDER = {PAYMENT: 0, FEE: 1, REFUND: 2, PAYOUT: 3}  # a file lists newest first; money must arrive before it leaves
-ACCOUNT_NUMBER = "STRIPE"
 SOURCE_CODE = "stripe_payout"  # the seeded source, renamed "Stripe" by the owner
 
 
@@ -85,7 +85,7 @@ class StripeImporter:
         if self._account is None:
             accounts = self.db.query(FinanceBankAccountDB).filter(FinanceBankAccountDB.is_active == True).all()  # noqa: E712
             hits = [a for a in accounts if (a.account_number or "").strip().upper() == ACCOUNT_NUMBER]
-            hits = hits or [a for a in accounts if (a.account_name or "").strip().lower() == "stripe"]
+            hits = hits or [a for a in accounts if stripe_rows.is_stripe_account(a)]
             if len(hits) == 1 and (hits[0].currency or "").upper() == "USD":
                 self._account = hits[0]
         return self._account

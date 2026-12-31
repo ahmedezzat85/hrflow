@@ -578,6 +578,21 @@ class ReportsService:
 
         agg: Dict[Tuple[str, str, str, str, Optional[int], str, str, Optional[int], bool], float] = {}
 
+        missing: Dict[Tuple[str, int], Dict[str, Any]] = {}  # what to tag, so the page can link to it (REV-S4)
+
+        def note_untagged(t, invoice, customer_id, cur, amount):
+            if invoice is not None:
+                key, label = ("invoice", invoice.id), invoice.invoice_number
+            else:
+                ref = t.reference or ""
+                origin = ref[4:].split("-")[0] if t.source == "revenue_receipt_reversal" and ref.startswith("REV-") else ""
+                key, label = ("transaction", int(origin) if origin.isdigit() else t.id), t.payee_name or t.description or t.reference
+            item = missing.setdefault(key, {
+                "kind": key[0], "id": key[1], "label": label or f"#{key[1]}", "date": t.date, "currency": cur,
+                "customer_id": customer_id, "customer_name": customers.get(customer_id),
+                "revenue_source_id": t.revenue_source_id, "amount": 0.0})
+            item["amount"] += amount
+
         def add(month, book_code, source, product_id, customer_id, cur, amount, counted):
             product_name = products.get(product_id) if product_id else UNTAGGED
             customer_name = customers.get(customer_id) if customer_id else "No customer"
@@ -605,10 +620,14 @@ class ReportsService:
                     for ln in invoice.lines:
                         share = float(ln.line_total or 0.0) / total
                         add(month, book_code, source, ln.product_id, customer_id, cur, amount * share, counted)
+                        if not ln.product_id:
+                            note_untagged(t, invoice, customer_id, cur, amount * share)
                 else:
                     add(month, book_code, source, None, customer_id, cur, amount, counted)
+                    note_untagged(t, invoice, customer_id, cur, amount)
             else:
                 add(month, book_code, source, None, customer_id, cur, amount, counted)
+                note_untagged(t, invoice, customer_id, cur, amount)
 
         rows = [
             {
@@ -631,6 +650,9 @@ class ReportsService:
             "rows": rows,
             "totals_by_currency": totals,
             "untagged_by_currency": untagged,
+            "untagged_items": sorted(
+                ({**item, "amount": round(item["amount"], 2)} for item in missing.values() if item["amount"] > 0.005),
+                key=lambda item: (item["date"] or "", item["id"]), reverse=True),
             "conversion_policy": "One figure per currency. Currencies are never added together and no converted total is shown.",
         }
 

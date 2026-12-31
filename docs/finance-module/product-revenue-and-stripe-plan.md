@@ -159,3 +159,8 @@ S0, then S1, S2 and S3 as separate pull requests; S3 can follow S2 or run beside
 - Rows are recorded in the order payments, fees, refunds, payouts, whatever the file's order.
 - Without a Stripe id, a row that matches money already recorded is left out; give it its id to import it.
 - The column names are the plan's. They are adjusted when a sample Stripe export is available.
+
+## 10. S4 as built
+
+- The Stripe account takes balance checkpoints (enter the balance Stripe shows; the difference from HRFlow is shown, never posted), whatever its visibility. Reading the balance from a file waits for a sample export.
+- The revenue report lists each amount with no product, with "Set product".

@@ -1393,7 +1393,15 @@ if (typeof window !== "undefined") window._withBook = _withBook;
           totals[r.currency] = Math.round(((totals[r.currency] || 0) + r.amount) * 100) / 100;
           if (r.product_name === "Untagged revenue") untagged[r.currency] = Math.round(((untagged[r.currency] || 0) + r.amount) * 100) / 100;
         });
-        return { book: params.book || null, date_from: params.date_from || null, date_to: params.date_to || null, currency: (params.currency || "ALL").toUpperCase(), rows: out, totals_by_currency: totals, untagged_by_currency: untagged, conversion_policy: "One figure per currency. Currencies are never added together and no converted total is shown." };
+        const untagged_items = FinanceMockState.revenueReceipts
+          .filter((r) => r.direction !== "out" && !r.product_id && !r.reversed && (!params.book || params.book === "consolidated" || r.book_code === params.book))
+          .map((r) => ({ kind: "transaction", id: r.id, label: r.description || r.reference || `#${r.id}`, date: r.date, currency: r.currency, amount: r.amount, customer_id: r.customer_id || null, customer_name: r.customer_name || null, revenue_source_id: r.revenue_source_id || null }));
+        (FinanceMockState.invoices || []).filter((i) => Number(i.amount_paid || 0) > 0 && (i.lines || []).some((l) => !l.product_id)).forEach((i) => {
+          const total = i.lines.reduce((s, l) => s + Number(l.line_total || 0), 0) || 1;
+          const share = i.lines.filter((l) => !l.product_id).reduce((s, l) => s + Number(l.line_total || 0), 0) / total;
+          untagged_items.push({ kind: "invoice", id: i.id, label: i.invoice_number, date: i.issue_date, currency: i.currency, amount: Math.round(Number(i.amount_paid) * share * 100) / 100, customer_id: i.customer_id || null, customer_name: i.customer_name || null, revenue_source_id: null });
+        });
+        return { untagged_items, book: params.book || null, date_from: params.date_from || null, date_to: params.date_to || null, currency: (params.currency || "ALL").toUpperCase(), rows: out, totals_by_currency: totals, untagged_by_currency: untagged, conversion_policy: "One figure per currency. Currencies are never added together and no converted total is shown." };
       }
       const qs = new URLSearchParams(params).toString();
       return apiRequest("GET", `/api/finance/reports/revenue-breakdown${qs ? "?" + qs : ""}`);

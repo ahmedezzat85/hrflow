@@ -260,8 +260,9 @@ function renderFinanceAccounts(allItems) {
       const sub = (acc.bank_name && !isCash ? acc.bank_name : "") + (acc.country ? (acc.bank_name && !isCash ? " · " : "") + acc.country : "");
       const isPartial = acc.visibility === "partial";
       const bookChip = `<span class="fv-book-chip fv-book-chip--${esc(acc.book_code || "local")}" data-book-chip>${esc(acc.book_name || "Local")}${isPartial ? " · Partial" : ""}</span>`;
+      const hasCheckpoints = isPartial || acc.checkpoint_enabled === true || String(acc.account_name || "").toLowerCase() === "stripe";
       const cp = acc.latest_checkpoint;
-      const cpNote = isPartial
+      const cpNote = hasCheckpoints
         ? (cp
           ? `<span class="fv-note fv-note--warn" data-unrecorded>${Number(cp.unrecorded_difference) === 0 ? "Matches checkpoint" : `Unrecorded difference ${esc(FinanceUI.plainNumber(cp.unrecorded_difference, cur))}`} (${esc(FinanceUI.formatDate(cp.date))})</span>`
           : `<span class="fv-note fv-note--warn" data-unrecorded>No checkpoint yet</span>`)
@@ -284,7 +285,7 @@ function renderFinanceAccounts(allItems) {
         icons: [
           { icon: "fa-pen", label: "Edit Account", onclick: `openEditCompanyBankAccountModal(${acc.id})` },
           { icon: "fa-calendar-check", label: "Yearly opening balances", className: "btn-account-year-openings", onclick: `openAccountYearOpeningsModal(${acc.id})` },
-          ...(isPartial ? [{ icon: "fa-flag-checkered", label: "Balance checkpoints", className: "btn-account-checkpoints", onclick: `openAccountCheckpointModal(${acc.id})` }] : []),
+          ...(hasCheckpoints ? [{ icon: "fa-flag-checkered", label: "Balance checkpoints", className: "btn-account-checkpoints", onclick: `openAccountCheckpointModal(${acc.id})` }] : []),
           { icon: acc.is_active ? "fa-power-off" : "fa-check", label: acc.is_active ? "Deactivate Account" : "Reactivate Account", className: acc.is_active ? "fv-icon-btn--danger" : "", onclick: `toggleCompanyBankAccountActive(${acc.id}, ${acc.is_active})` },
         ],
       })}</td>

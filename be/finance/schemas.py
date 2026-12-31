@@ -109,6 +109,7 @@ class BankAccountResponse(BankAccountBase):
     book_code: Optional[str] = None
     book_name: Optional[str] = None
     visibility: str = "full"
+    checkpoint_enabled: bool = False  # balance checkpoints are offered (partial visibility or Stripe)
     latest_checkpoint: Optional[BalanceCheckpointResponse] = None  # partial accounts only
     account_number: str = Field(..., description="Masked or revealed account number")
     current_balance: float
