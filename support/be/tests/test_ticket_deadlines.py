@@ -19,7 +19,11 @@ from tests.test_ticket_notices import _about, _count, _say, her, me  # noqa: F40
 from tests.test_tickets import AGENT, _open, agent  # noqa: F401
 
 CAIRO = ZoneInfo("Africa/Cairo")
-NOW = dt.datetime.now(dt.timezone.utc)
+
+
+def _now() -> dt.datetime:
+    """Read when a test runs: the whole suite takes long enough to turn "nearly due" into "late"."""
+    return dt.datetime.now(dt.timezone.utc)
 
 
 def _at(day: int, hour: int, minute: int = 0) -> dt.datetime:
@@ -87,10 +91,10 @@ def _rows(db, model, ticket):
 
 
 def test_first_reply_runs_from_first_contact_even_when_typed_later(db, agent, me, client):  # noqa: F811
-    ticket = _open(agent, client, priority="critical", first_contact_at=(NOW - dt.timedelta(hours=3)).isoformat())
+    ticket = _open(agent, client, priority="critical", first_contact_at=(_now() - dt.timedelta(hours=3)).isoformat())
     first, solution = ticket["clocks"]["first_reply"], ticket["clocks"]["solution"]
     assert (first["state"], ticket["clocks"]["around_the_clock"]) == ("overdue", True)
-    assert dt.datetime.fromisoformat(first["due_at"]) < NOW
+    assert dt.datetime.fromisoformat(first["due_at"]) < _now()
     assert solution["state"] == "running" and solution["minutes"] >= 479  # from authorisation, not from the call
 
 
@@ -138,7 +142,7 @@ def test_a_reopened_ticket_keeps_its_first_reply_and_goes_on_from_the_time_used(
     row, = _rows(db, TicketClock, ticket)
     stopped = row.first_reply_at
     # Resolved two hours ago, having used one hour.
-    ago = NOW - dt.timedelta(hours=2)
+    ago = _now() - dt.timedelta(hours=2)
     db.get(Ticket, ticket["id"]).authorised_at = ago - dt.timedelta(hours=1)
     row.solved_at, row.solution_due_at = ago, ago + dt.timedelta(hours=7)
     db.commit()
@@ -171,9 +175,10 @@ def test_a_change_of_product_gives_the_new_targets_a_later_policy_does_not(db, a
 
 
 def test_deadline_notices_go_to_the_owner_or_to_everyone_once(db, agent, her, client):  # noqa: F811
-    late = _open(agent, client, priority="critical", first_contact_at=(NOW - dt.timedelta(hours=2)).isoformat())
+    now = _now()
+    late = _open(agent, client, priority="critical", first_contact_at=(now - dt.timedelta(hours=2)).isoformat())
     near = _open(agent, client, priority="critical", title="Near", first_contact_at=(
-        NOW - dt.timedelta(minutes=50)).isoformat())
+        now - dt.timedelta(minutes=50)).isoformat())
     for browser in (agent, her):  # nobody owns them
         for ticket, kind in ((late, "deadline_missed"), (near, "deadline_near")):
             found = [r for r in _about(browser, ticket) if r["kind"].startswith("deadline")]
@@ -181,19 +186,19 @@ def test_deadline_notices_go_to_the_owner_or_to_everyone_once(db, agent, her, cl
     before = _count(her)
     assert _count(her) == before
     _done(agent, near, "take")
-    notices.remind(db, AGENT["public_id"], now=NOW + dt.timedelta(minutes=20))
+    notices.remind(db, AGENT["public_id"], now=now + dt.timedelta(minutes=20))
     db.commit()
     mine = [r["kind"] for r in _about(agent, near) if r["kind"].startswith("deadline")]
     assert sorted(mine) == ["deadline_missed", "deadline_near"]
     notices.remind(db, her_id := db.scalar(select(Notice.person_id).where(
         Notice.ticket_id == near["id"], Notice.person_id != AGENT["public_id"]).limit(1)),
-        now=NOW + dt.timedelta(minutes=20))
+        now=now + dt.timedelta(minutes=20))
     db.commit()
     assert [n.kind for n in _rows(db, Notice, near) if n.person_id == her_id and n.clock] == ["deadline_near"]
 
 
 def test_the_list_shows_due_and_overdue(db, agent, me, client, products):  # noqa: F811
-    _open(agent, client, title="Late", priority="critical", first_contact_at=(NOW - dt.timedelta(hours=2)).isoformat())
+    _open(agent, client, title="Late", priority="critical", first_contact_at=(_now() - dt.timedelta(hours=2)).isoformat())
     _open(agent, client, title="Running", priority="critical")
     _ticket(db, agent, client, products(), title="Uncovered")
     found = agent.post("/api/desk/tickets/search", json={}).json()
