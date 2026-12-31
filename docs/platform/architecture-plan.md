@@ -348,7 +348,7 @@ Four separate facts sit on the ticket. Mixing them is what makes "started but no
 |---|---|---|
 | Client contacts us | Starts at that time, even if the ticket is typed in later | Not started |
 | Work is authorised | No effect | Starts |
-| Outside support hours | Paused | Paused |
+| Outside support hours (high and normal) | Paused | Paused |
 | Waiting for the client, or for remote access | Runs | Paused; the reason is recorded |
 | Priority or product changed | New target, counted from the first contact | New target, counted from the authorisation, minus paused time. Old targets stay in the history |
 | Ticket reopened | Not restarted | Continues from the time already used |
@@ -357,7 +357,7 @@ Four separate facts sit on the ticket. Mixing them is what makes "started but no
 - Hours are counted on a named calendar with a time zone. Each site has a time zone; the default is Cairo.
 - A later change to holidays or policy does not change closed tickets. A ticket keeps a copy of the targets it was opened under.
 - Holidays come from HRFlow.
-- Critical incidents follow the same support hours until the owner decides on 24/7 cover.
+- **Critical tickets count around the clock,** including weekends and holidays (owner, December 31, 2026, D-095). Waiting still pauses them. Notices are in the app only, so someone must be on duty.
 
 ### How requests arrive and replies leave
 
