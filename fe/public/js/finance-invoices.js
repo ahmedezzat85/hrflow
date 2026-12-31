@@ -445,13 +445,12 @@ async function previewInvoiceFile(invoiceId, attachmentId) {
     if (title) title.textContent = file.file_name;
     const dl = document.getElementById("docPreviewDownloadBtn");
     if (dl) { dl.href = url; dl.download = file.file_name; }
-    const name = FinanceUI.esc(file.file_name);
     if (file.mime_type === "application/pdf") {
-      container.innerHTML = `<iframe src="${url}" title="${name}" style="width:100%; height:75vh; border:none; background:var(--surface);"></iframe>`;
+      container.innerHTML = `<iframe src="${url}" title="${FinanceUI.esc(file.file_name)}" style="width:100%; height:75vh; border:none; background:var(--surface);"></iframe>`;
     } else if (file.mime_type === "image/heic") {
       container.textContent = "This image type cannot be previewed. Download it to open it.";
     } else {
-      container.innerHTML = `<img src="${url}" alt="${name}" style="max-width:100%; max-height:75vh; object-fit:contain;">`;
+      container.innerHTML = `<img src="${url}" alt="${FinanceUI.esc(file.file_name)}" style="max-width:100%; max-height:75vh; object-fit:contain;">`;
     }
   } catch (err) {
     closeModal("documentPreviewModal");
