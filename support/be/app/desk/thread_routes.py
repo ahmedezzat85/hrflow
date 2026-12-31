@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
-from app.desk import files, life, thread, tickets
+from app.desk import files, life, offers, thread, tickets
+from app.desk.offer_routes import sees_money
 from app.desk.models_tickets import CLIENT_SIDE, IN, TEAM_SIDE, Ticket
 from app.desk.ticket_routes import READ, WRITE, Named, _answer, _known, _snapshot
 from app.service.api import Storable, names_of, ticket_workers
@@ -91,12 +92,15 @@ def _thread(db: Session, ticket_id: str, who: SignedIn) -> Thread:
     names = names_of(db, [m.author_id for m in client + team] + [p for ids in mentioned.values() for p in ids]
                      + [f.removed_by for f in attached.values() if f.removed_by])
 
+    # The message a price was sent with says the amount.
+    hidden = set() if sees_money(who) else {o.id for o in offers.of_ticket(db, ticket_id)}
+
     def entry(m) -> ThreadEntry:
         ids = mentioned.get(m.id, [])
         file = attached.get(m.id)
         gone = file is not None and file.removed_at is not None
         return ThreadEntry(
-            id=m.id, direction=m.direction, how=how.get(m.id), text=m.text or "",
+            id=m.id, direction=m.direction, how=how.get(m.id), text="A price was sent." if m.id in hidden else m.text or "",
             at=file.removed_at if gone else m.sent_at, author=names.get(file.removed_by if gone else m.author_id),
             mentions=[Named(id=p, name=names[p]) for p in ids if p in names], mentions_me=who.person_id in ids,
             file=file and ThreadFile(id=file.id, name=file.name, size=file.size, state=file.state,

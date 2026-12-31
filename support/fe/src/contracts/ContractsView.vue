@@ -13,7 +13,7 @@ import EmptyState from "@/shared/states/EmptyState.vue";
 import ErrorState from "@/shared/states/ErrorState.vue";
 import LoadingState from "@/shared/states/LoadingState.vue";
 
-import { TABS, type ContractList, type ListRow, type Status } from "./contract";
+import { TABS, type ContractList, type ListRow } from "./contract";
 import ContractTable from "./ContractTable.vue";
 import NewContract from "./NewContract.vue";
 import QuickView from "./QuickView.vue";
@@ -35,7 +35,9 @@ function peek(event: MouseEvent, row: ListRow, go: (event: MouseEvent) => unknow
   event.preventDefault();
   quick.value?.open(row);
 }
-const tab = ref<Status | "">("");
+// Paid jobs (PAY-1) have a tab of their own; a row still says its own status.
+const LIST_TABS = [...TABS, "paid_jobs"] as const;
+const tab = ref<(typeof LIST_TABS)[number] | "">("");
 const text = ref("");
 const listed = ref<ContractList | null>(null);
 const failed = ref(false);
@@ -55,10 +57,10 @@ async function load(): Promise<void> {
   }
 }
 
-const all = computed(() => TABS.reduce((sum, name) => sum + (listed.value?.counts[name] ?? 0), 0));
+const all = computed(() => LIST_TABS.reduce((sum, name) => sum + (listed.value?.counts[name] ?? 0), 0));
 const tabs = computed(() => [
   { value: "" as const, label: t("contractList.all"), count: all.value },
-  ...TABS.map((name) => ({ value: name, label: t(`contractList.status.${name}`), count: listed.value?.counts[name] ?? 0 })),
+  ...LIST_TABS.map((name) => ({ value: name, label: t(`contractList.status.${name}`), count: listed.value?.counts[name] ?? 0 })),
 ]);
 const options = computed(() => tabs.value.map((one) => ({ value: one.value, label: `${one.label} (${one.count})` })));
 const summary = computed(() => {

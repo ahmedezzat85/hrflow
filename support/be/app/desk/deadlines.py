@@ -10,17 +10,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contracts import api as contracts
-from app.desk import clocks
+from app.desk import clocks, paid
 from app.desk.models_tickets import (CLOSED, CRITICAL, RESOLVED, WAITING, Ticket, TicketClock, TicketEvent,
                                      TicketPause)
 
 TARGETS_CHANGED = "targets"  # a line of history: the old and the new times, in minutes
 
 
-def may_start(priority: str, cover_result: str) -> bool:
-    """Covered, or still to confirm; a critical fault whatever its cover (M9, proposal A). Payment, release and trust
-    (M10-4, M10-5) will set `authorised_at` as well, and must then count here."""
-    return cover_result != "not_covered" or priority == CRITICAL
+def may_start(priority: str, cover_result: str, paid_for: bool) -> bool:
+    """Covered, or still to confirm; a critical fault whatever its cover (M9, proposal A); or work the client has paid
+    for, or a manager has released (M10-4). Trust (M10-5) must count here too."""
+    return cover_result != "not_covered" or priority == CRITICAL or paid_for
 
 
 def _copy(db: Session, row: TicketClock, agreement_id: str | None) -> None:
@@ -56,7 +56,7 @@ def sync(db: Session, ticket: Ticket, person_id: str, cover_result: str, agreeme
     elif (row.line_id, row.agreement_id) != (ticket.client_product_id, agreement_id):
         row.line_id, row.agreement_id = ticket.client_product_id, agreement_id
         _copy(db, row, agreement_id)
-    if may_start(ticket.priority, cover_result):
+    if may_start(ticket.priority, cover_result, paid.paid_for(db, ticket)):
         if ticket.authorised_at is None:
             ticket.authorised_at = dt.datetime.now(dt.timezone.utc)
     elif may_withdraw and ticket.status != RESOLVED:

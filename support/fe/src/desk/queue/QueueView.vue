@@ -20,7 +20,7 @@ import AssignDialog from "../ticket/AssignDialog.vue";
 import { rememberList } from "../ticket/list";
 import { shortNumber } from "../ticket/number";
 import {
-  COLUMNS, coverPill, duePill, PRIORITIES, priorityPill, startPill, statusPill, TABS,
+  COLUMNS, coverPill, duePill, PRIORITIES, paidPill, priorityPill, startPill, statusPill, TABS,
   type Priority, type Sort, type Tab, type TicketQueue,
 } from "./queue";
 
@@ -291,25 +291,34 @@ function clear(): void {
         <table class="w-full table-fixed text-left text-text max-lg:block">
           <thead class="max-lg:sr-only">
             <tr class="border-b border-fv-line">
-              <th
+              <template
                 v-for="column in COLUMNS"
                 :key="column"
-                :class="['table-head px-1.5! first:pl-3! xl:px-2! xl:first:pl-4!', column === 'owner' && tab === 'unassigned' ? 'w-20 xl:w-27' : WIDTHS[column]]"
-                :aria-sort="shownSort === column ? (descending ? 'descending' : 'ascending') : undefined"
               >
-                <button
-                  type="button"
-                  class="inline-flex max-w-full items-center gap-1 font-semibold focus-visible:outline-2 focus-visible:outline-accent"
-                  :data-sort="column"
-                  @click="sortBy(column)"
+                <th
+                  :class="['table-head px-1.5! first:pl-3! xl:px-2! xl:first:pl-4!', column === 'owner' && tab === 'unassigned' ? 'w-20 xl:w-27' : WIDTHS[column]]"
+                  :aria-sort="shownSort === column ? (descending ? 'descending' : 'ascending') : undefined"
                 >
-                  <span class="truncate">{{ t(`queue.columns.${column}`) }}</span>
-                  <span
-                    v-if="shownSort === column"
-                    aria-hidden="true"
-                  >{{ descending ? "↓" : "↑" }}</span>
-                </button>
-              </th>
+                  <button
+                    type="button"
+                    class="inline-flex max-w-full items-center gap-1 font-semibold focus-visible:outline-2 focus-visible:outline-accent"
+                    :data-sort="column"
+                    @click="sortBy(column)"
+                  >
+                    <span class="truncate">{{ t(`queue.columns.${column}`) }}</span>
+                    <span
+                      v-if="shownSort === column"
+                      aria-hidden="true"
+                    >{{ descending ? "↓" : "↑" }}</span>
+                  </button>
+                </th>
+                <th
+                  v-if="column === 'start'"
+                  class="table-head w-22 px-1.5! xl:w-26 xl:px-2!"
+                >
+                  <span class="truncate">{{ t("queue.columns.paid") }}</span>
+                </th>
+              </template>
             </tr>
           </thead>
           <tbody
@@ -384,6 +393,12 @@ function clear(): void {
               <td class="truncate px-1.5 py-2.5 xl:px-2 max-lg:order-3 max-lg:p-0">
                 <span class="mr-1 text-xs text-ink-muted lg:hidden">{{ t("queue.columns.start") }}</span>
                 <span :class="['pill whitespace-nowrap', DOT, startPill(row).tone]">{{ startPill(row).text }}</span>
+              </td>
+              <td class="truncate px-1.5 py-2.5 xl:px-2 max-lg:order-3 max-lg:p-0">
+                <template v-if="row.paid">
+                  <span class="mr-1 text-xs text-ink-muted lg:hidden">{{ t("queue.columns.paid") }}</span>
+                  <span :class="['pill whitespace-nowrap', DOT, paidPill(row.paid).tone]">{{ paidPill(row.paid).text }}</span>
+                </template>
               </td>
               <td class="px-1.5 py-2.5 xl:px-2 pr-4 max-lg:order-3 max-lg:ml-auto max-lg:p-0">
                 <span :class="['pill whitespace-nowrap', duePill(row, now).tone]">{{ duePill(row, now).text }}</span>

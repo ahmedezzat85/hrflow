@@ -18,6 +18,16 @@ from app.contracts.models import (STANDING_KINDS, Agreement, AgreementLine, Enti
 STARTS_BY = ("release", "payment", "paid_outside")
 
 
+_listeners: list = []
+
+
+def on_cover_started(listener) -> None:
+    """`listener(db, agreement_id, start_kind)` is called in the transaction that starts cover. The desk registers one,
+    because work on a ticket may wait for the money: contracts never calls desk itself."""
+    if listener not in _listeners:
+        _listeners.append(listener)
+
+
 class CannotStart(Exception):
     """Only an agreed or active contract has cover to start."""
 
@@ -96,6 +106,9 @@ def start_cover(db: Session, agreement_id: str, *, start_kind: str, day: dt.date
         started.append(cover.id)
     db.flush()
     _ask_again(db, graces, asked)
+    if started:
+        for listener in _listeners:
+            listener(db, agreement_id, start_kind)
     return Started(tuple(started), tuple(expired))
 
 

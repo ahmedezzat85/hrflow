@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import history, life, releases, reports, systems
+from app.desk import history, life, offers, releases, reports, systems
 from app.desk.models_faults import IncidentReport, SharedFault
 from app.desk.models_tickets import CLOSED, OPEN, WAITING, Ticket, TicketEvent
 from app.service.api import names_of, ticket_workers
@@ -39,6 +39,11 @@ class HistoryLine(BaseModel):
     before: str | None = None  # of an assignment or a change: the name, code or product before
     after: str | None = None
     note: str | None = None
+    offer_kind: str | None = None  # of a price: "hours", "fixed" or "annual"; no amount is in the history
+    hours: int | None = None
+    extra: bool = False
+    answered_name: str | None = None  # who at the client said yes or no, and how
+    answered_how: str | None = None
 
 
 class SystemHere(BaseModel):
@@ -116,9 +121,20 @@ def _history(db: Session, ticket: Ticket, closed_itself: dt.datetime | None) -> 
             return places[value].product_name if value in places else None
         return value
 
+    prices = {o.id: o for o in offers.of_ticket(db, ticket.id)}
+
+    def price(e: TicketEvent) -> dict:
+        offer = prices.get(e.detail.get("offer_id")) if e.kind in offers.OFFER_EVENTS else None
+        if offer is None:
+            return {}
+        answered = e.kind in (offers.OFFER_ACCEPTED, offers.OFFER_DECLINED)
+        return {"offer_kind": offer.kind, "hours": offer.hours, "extra": offer.extra,
+                "answered_name": offer.answered_name if answered else None,
+                "answered_how": offer.answered_how if answered else None}
+
     lines = [HistoryLine(id=str(e.id), at=e.at, kind=e.kind, by=people.get(e.actor_id), reason=e.detail.get("reason"),
                          before=said(e.kind, e.detail.get("from")), after=said(e.kind, e.detail.get("to")),
-                         note=e.note) for e in events]
+                         note=e.note, **price(e)) for e in events]
     if closed_itself is not None:  # and nothing has written that yet
         lines.append(HistoryLine(id="closing", at=closed_itself, kind=life.CLOSED_EVENT, by=None, reason=life.SOLVED))
     return lines

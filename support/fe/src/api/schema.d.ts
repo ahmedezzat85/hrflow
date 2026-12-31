@@ -1007,6 +1007,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/hourly-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Rates */
+        get: operations["read_rates_api_contracts_hourly_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/hourly-rates/{currency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Rate */
+        put: operations["save_rate_api_contracts_hourly_rates__currency__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contracts/import": {
         parameters: {
             query?: never;
@@ -1724,6 +1758,44 @@ export interface paths {
          * @description The same id again adds nothing.
          */
         post: operations["add_entry_api_desk_tickets__ticket_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Offers */
+        get: operations["read_offers_api_desk_tickets__ticket_id__offers_get"];
+        put?: never;
+        /**
+         * Send Price
+         * @description "Copy and mark as sent". The same id again changes nothing.
+         */
+        post: operations["send_price_api_desk_tickets__ticket_id__offers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Answer */
+        post: operations["record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3219,6 +3291,11 @@ export interface components {
             never_released_on: string | null;
             /** Number */
             number: string;
+            /**
+             * Paid Job
+             * @default false
+             */
+            paid_job: boolean;
             /** Sites */
             sites: string[];
             /** Start Date */
@@ -3981,6 +4058,10 @@ export interface components {
         HistoryLine: {
             /** After */
             after?: string | null;
+            /** Answered How */
+            answered_how?: string | null;
+            /** Answered Name */
+            answered_name?: string | null;
             /**
              * At
              * Format: date-time
@@ -3990,14 +4071,41 @@ export interface components {
             before?: string | null;
             /** By */
             by: string | null;
+            /**
+             * Extra
+             * @default false
+             */
+            extra: boolean;
+            /** Hours */
+            hours?: number | null;
             /** Id */
             id: string;
             /** Kind */
             kind: string;
             /** Note */
             note?: string | null;
+            /** Offer Kind */
+            offer_kind?: string | null;
             /** Reason */
             reason?: string | null;
+        };
+        /** HourlyRate */
+        HourlyRate: {
+            /** Currency */
+            currency: string;
+            /** Rate */
+            rate: string | null;
+            /** Set At */
+            set_at: string | null;
+            /** Set By */
+            set_by: string | null;
+            /** Version */
+            version: number;
+        };
+        /** HourlyRates */
+        HourlyRates: {
+            /** Rates */
+            rates: components["schemas"]["HourlyRate"][];
         };
         /** Hours */
         Hours: {
@@ -4314,7 +4422,7 @@ export interface components {
         /** ListWanted */
         ListWanted: {
             /** Tab */
-            tab?: ("proposed" | "agreed" | "active" | "ended" | "lost" | "cancelled") | null;
+            tab?: ("proposed" | "agreed" | "active" | "ended" | "lost" | "cancelled" | "paid_jobs") | null;
             /**
              * Text
              * @default
@@ -4722,6 +4830,42 @@ export interface components {
             /** Site Id */
             site_id: string;
         };
+        /** NewOffer */
+        NewOffer: {
+            /**
+             * Billed To Id
+             * @default
+             */
+            billed_to_id: string;
+            /** Cover Starts */
+            cover_starts?: string | null;
+            /**
+             * Currency
+             * @default
+             */
+            currency: string;
+            /**
+             * Extra
+             * @default false
+             */
+            extra: boolean;
+            /** Hours */
+            hours?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hours" | "fixed" | "annual";
+            /** Message */
+            message: string;
+            /** Price */
+            price?: number | string | null;
+        };
         /** NewPolicy */
         NewPolicy: {
             /**
@@ -4734,6 +4878,13 @@ export interface components {
             /** Reason */
             reason: string;
             targets: components["schemas"]["Targets"];
+        };
+        /** NewRate */
+        NewRate: {
+            /** Rate */
+            rate: number | string;
+            /** Version */
+            version: number;
         };
         /** NewRecord */
         NewRecord: {
@@ -5003,7 +5154,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "new_ticket" | "assigned" | "mentioned" | "waiting_reminder" | "deadline_near" | "deadline_missed";
+            kind: "new_ticket" | "assigned" | "mentioned" | "waiting_reminder" | "deadline_near" | "deadline_missed" | "price_reminder";
             /** Mentions */
             mentions: components["schemas"]["Named"][];
             /** Number */
@@ -5020,6 +5171,72 @@ export interface components {
             title: string;
             /** Wait Reason */
             wait_reason: ("client_reply" | "price_or_payment" | "remote_access") | null;
+        };
+        /** Offer */
+        Offer: {
+            /** Agreement Id */
+            agreement_id: string | null;
+            /** Agreement Number */
+            agreement_number: string | null;
+            /** Amount */
+            amount: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Answered How */
+            answered_how: ("phone" | "email" | "chat" | "in_person") | null;
+            /** Answered Name */
+            answered_name: string | null;
+            /** Billed To */
+            billed_to: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Current */
+            current: boolean;
+            /** Extra */
+            extra: boolean;
+            /** Hours */
+            hours: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hours" | "fixed" | "annual";
+            /** Money */
+            money: ("not_asked" | "asked" | "part_paid" | "paid" | "refused" | "voided") | null;
+            /** Paid On */
+            paid_on: string | null;
+            /** Rate */
+            rate: string | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Sent By */
+            sent_by: string | null;
+            /** Started */
+            started: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sent" | "accepted" | "declined" | "withdrawn";
+        };
+        /** OfferAnswer */
+        OfferAnswer: {
+            /** Accepted */
+            accepted: boolean;
+            /** At */
+            at?: string | null;
+            /** How */
+            how?: ("phone" | "email" | "chat" | "in_person") | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /** OpenFault */
         OpenFault: {
@@ -5118,6 +5335,24 @@ export interface components {
             /** Sites */
             sites: components["schemas"]["SiteStamp"][];
         };
+        /** PaidTime */
+        PaidTime: {
+            /** Asked Hours */
+            asked_hours: number;
+            /** Bought Hours */
+            bought_hours: number;
+            /** Ended Seconds */
+            ended_seconds: number;
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Running Since */
+            running_since: string[];
+            /** Unpaid Hours */
+            unpaid_hours: number;
+        };
         /** Party */
         Party: {
             /** City */
@@ -5166,6 +5401,15 @@ export interface components {
         };
         /** Payable */
         Payable: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** Payer */
+        Payer: {
+            /** Distributor */
+            distributor: boolean;
             /** Id */
             id: string;
             /** Name */
@@ -5362,6 +5606,25 @@ export interface components {
             /** File */
             file: string;
         };
+        /**
+         * PriceChoices
+         * @description What "Set price" offers.
+         */
+        PriceChoices: {
+            /** Payers */
+            payers: components["schemas"]["Payer"][];
+            /** Product Name */
+            product_name: string;
+            /** Rates */
+            rates: components["schemas"]["Rate"][];
+            /** Site Name */
+            site_name: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
         /** Problem */
         Problem: {
             /** Column */
@@ -5524,6 +5787,8 @@ export interface components {
             owned: boolean;
             /** Owner Name */
             owner_name: string | null;
+            /** Paid */
+            paid: ("not_priced" | "price_sent" | "unpaid" | "paid") | null;
             /**
              * Priority
              * @enum {string}
@@ -5547,6 +5812,13 @@ export interface components {
             title: string;
             /** Wait Reason */
             wait_reason: ("client_reply" | "price_or_payment" | "remote_access") | null;
+        };
+        /** Rate */
+        Rate: {
+            /** Currency */
+            currency: string;
+            /** Rate */
+            rate: string | null;
         };
         /** Refusal */
         Refusal: {
@@ -6499,6 +6771,21 @@ export interface components {
             products: components["schemas"]["FormProduct"][];
             /** Sites */
             sites: components["schemas"]["Named"][];
+        };
+        /** TicketOffers */
+        TicketOffers: {
+            choices: components["schemas"]["PriceChoices"] | null;
+            /** May Answer */
+            may_answer: boolean;
+            /** May Ask Hours */
+            may_ask_hours: boolean;
+            /** May Price */
+            may_price: boolean;
+            /** Money */
+            money: boolean;
+            /** Offers */
+            offers: components["schemas"]["Offer"][];
+            paid_time: components["schemas"]["PaidTime"] | null;
         };
         /** TicketPage */
         TicketPage: {
@@ -9229,6 +9516,61 @@ export interface operations {
             };
         };
     };
+    read_rates_api_contracts_hourly_rates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HourlyRates"];
+                };
+            };
+        };
+    };
+    save_rate_api_contracts_hourly_rates__currency__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                currency: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HourlyRates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     import_file_api_contracts_import_post: {
         parameters: {
             query?: never;
@@ -10579,6 +10921,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Thread"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_offers_api_desk_tickets__ticket_id__offers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_price_api_desk_tickets__ticket_id__offers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOffer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOffers"];
                 };
             };
             /** @description Validation Error */

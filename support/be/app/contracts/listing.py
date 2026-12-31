@@ -14,10 +14,12 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import cover, payments
-from app.contracts.models import Agreement, AgreementLine, Entitlement
+from app.contracts.models import PAID_JOB, Agreement, AgreementLine, Entitlement
 from app.contracts.numbering import CAIRO
 
-TABS = ("proposed", "agreed", "active", "ended", "lost", "cancelled")  # also the order of the whole list
+TABS = ("proposed", "agreed", "active", "ended", "lost", "cancelled", "paid_jobs")  # also the order of the whole list
+# The work of one ticket's accepted price (PAY-1) has its own tab, whatever its status, and no other number counts it.
+PAID_JOBS = "paid_jobs"
 ENDING_DAYS = 30
 MOST_SHOWN = 200
 SHOWS = ("covered", "not_covered", "ending")  # the dashboard's three numbers, and the lists they open (CON-8)
@@ -197,11 +199,11 @@ class _Judged:
 
 def _judged(db: Session, at: dt.datetime | None = None) -> _Judged:
     agreements = db.scalars(select(Agreement)).all()
-    active = [agreement for agreement in agreements if agreement.status == "active"]
+    active = [a for a in agreements if a.status == "active" and a.kind != PAID_JOB]
     lines = lines_shown(db, active)
     answers = judged(db, lines, active, at=at)
     standings = {a.id: standing(a, bool(lines[a.id]), answers[a.id].places, answers[a.id].ran) for a in active}
-    status = {a.id: a.status for a in agreements}
+    status = {a.id: PAID_JOBS if a.kind == PAID_JOB else a.status for a in agreements}
     status.update({a.id: shown_status(a, standings[a.id]) for a in active})
     return _Judged(agreements, lines, answers, standings, status)
 
@@ -210,7 +212,7 @@ def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]
     """Reads and judges only what these rows still need."""
     lines, answers, standings = judged_all.lines, judged_all.answers, judged_all.standings
     lines.update(lines_shown(db, [a for a in shown if a.id not in lines]))
-    agreed = [a for a in shown if a.status == "agreed"]
+    agreed = [a for a in shown if a.status == "agreed" or a.kind == PAID_JOB and a.status == "active"]
     answers.update(judged(db, lines, agreed))
     places = clients.places(db, {line.client_product_id for a in shown for line in lines[a.id]})
     names = clients.client_names(db, [a.client_id for a in shown])
@@ -226,7 +228,8 @@ def _rows(db: Session, judged_all: _Judged, shown: list[Agreement]) -> list[Row]
         stands = standings.get(agreement.id) or standing(
             agreement, bool(lines[agreement.id]), said.places if said else [], said.ran if said else [])
         rows.append(Row(
-            agreement.id, agreement.number, judged_all.status[agreement.id], agreement.client_id,
+            agreement.id, agreement.number,
+            agreement.status if agreement.kind == PAID_JOB else judged_all.status[agreement.id], agreement.client_id,
             names[agreement.client_id], tuple(sorted({site_names[counting[line.client_product_id].counts_at] for line in lines[agreement.id]})),
             tuple(sorted({place.product_name for place in own})), stands, last_day(agreement, lines[agreement.id]),
             agreement.total, agreement.currency, money.get(agreement.id)))

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import cover as rules
-from app.contracts.models import Agreement, AgreementLine, Entitlement
+from app.contracts.models import PAID_JOB, Agreement, AgreementLine, Entitlement
 
 # Only for a contract that has no place to take a time zone from. Everything else is judged on its site's today.
 OFFICE_ZONE = "Africa/Cairo"
@@ -60,6 +60,7 @@ class ContractRow:
     status: str  # active, agreed, ended, cancelled
     sites: list[str]
     never_released_on: dt.date | None  # agreed, and its dates passed while it still waited
+    paid_job: bool = False  # the work of one ticket, not a contract (PAY-1)
 
 
 @dataclass(frozen=True)
@@ -113,7 +114,7 @@ def _contracts(db: Session, client_id: str, at: dt.datetime) -> tuple[list[Contr
     counts any more at its site's today; its header's dates alone do not say that."""
     agreements = db.execute(select(
         Agreement.id, Agreement.number, Agreement.start_date, Agreement.end_date, Agreement.end_scheduled_on,
-        Agreement.status, Agreement.billed_to_id)
+        Agreement.status, Agreement.billed_to_id, Agreement.kind)
         .where(Agreement.client_id == client_id, Agreement.status.in_(LISTED))).all()
     booked = db.execute(
         select(AgreementLine.agreement_id, AgreementLine.client_product_id, AgreementLine.state,
@@ -151,12 +152,13 @@ def _contracts(db: Session, client_id: str, at: dt.datetime) -> tuple[list[Contr
                 status = "ended"
             elif over:
                 never_released_on = max((one[2] for one in cover), default=last)
-            elif agreement.billed_to_id:
+            elif agreement.billed_to_id and agreement.kind != PAID_JOB:
                 payers.add(agreement.billed_to_id)
         sites = {names[places[row.client_product_id].counts_at] for row in own
                  if row.state == "live" or status == "cancelled"}
         rows.append(ContractRow(agreement.id, agreement.number, agreement.start_date, last, status,
-                                sorted(sites, key=str.casefold), never_released_on))
+                                sorted(sites, key=str.casefold), never_released_on,
+                                agreement.kind == PAID_JOB))
     # By state as on the screen, then the newest start first.
     rows.sort(key=lambda r: r.number, reverse=True)
     rows.sort(key=lambda r: r.start_date or dt.date.min, reverse=True)

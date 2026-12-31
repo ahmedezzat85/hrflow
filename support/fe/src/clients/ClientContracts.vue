@@ -81,6 +81,10 @@ const period = (from: string | null, to: string | null) =>
               <bdi>{{ contract.number }}</bdi>
             </RouterLink>
             <bdi v-else>{{ contract.number }}</bdi>
+            <span
+              v-if="contract.paid_job"
+              class="block text-xs font-normal text-ink-muted"
+            >{{ t("cover.paidJob") }}</span>
           </th>
           <td
             role="cell"

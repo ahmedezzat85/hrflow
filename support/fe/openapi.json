@@ -2771,6 +2771,11 @@
             "title": "Number",
             "type": "string"
           },
+          "paid_job": {
+            "default": false,
+            "title": "Paid Job",
+            "type": "boolean"
+          },
           "sites": {
             "items": {
               "type": "string"
@@ -5072,6 +5077,28 @@
             ],
             "title": "After"
           },
+          "answered_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered How"
+          },
+          "answered_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Name"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -5099,6 +5126,22 @@
             ],
             "title": "By"
           },
+          "extra": {
+            "default": false,
+            "title": "Extra",
+            "type": "boolean"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5117,6 +5160,17 @@
               }
             ],
             "title": "Note"
+          },
+          "offer_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Kind"
           },
           "reason": {
             "anyOf": [
@@ -5137,6 +5191,77 @@
           "by"
         ],
         "title": "HistoryLine",
+        "type": "object"
+      },
+      "HourlyRate": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "rate",
+          "set_by",
+          "set_at",
+          "version"
+        ],
+        "title": "HourlyRate",
+        "type": "object"
+      },
+      "HourlyRates": {
+        "properties": {
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyRate"
+            },
+            "title": "Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rates"
+        ],
+        "title": "HourlyRates",
         "type": "object"
       },
       "Hours": {
@@ -6030,7 +6155,8 @@
                   "active",
                   "ended",
                   "lost",
-                  "cancelled"
+                  "cancelled",
+                  "paid_jobs"
                 ],
                 "type": "string"
               },
@@ -7123,6 +7249,90 @@
         "title": "NewLine",
         "type": "object"
       },
+      "NewOffer": {
+        "properties": {
+          "billed_to_id": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Billed To Id",
+            "type": "string"
+          },
+          "cover_starts": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Starts"
+          },
+          "currency": {
+            "default": "",
+            "maxLength": 3,
+            "title": "Currency",
+            "type": "string"
+          },
+          "extra": {
+            "default": false,
+            "title": "Extra",
+            "type": "boolean"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "hours",
+              "fixed",
+              "annual"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 2000,
+            "title": "Message",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "message"
+        ],
+        "title": "NewOffer",
+        "type": "object"
+      },
       "NewPolicy": {
         "properties": {
           "id": {
@@ -7151,6 +7361,32 @@
           "id"
         ],
         "title": "NewPolicy",
+        "type": "object"
+      },
+      "NewRate": {
+        "properties": {
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Rate"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rate",
+          "version"
+        ],
+        "title": "NewRate",
         "type": "object"
       },
       "NewRecord": {
@@ -7731,7 +7967,8 @@
               "mentioned",
               "waiting_reminder",
               "deadline_near",
-              "deadline_missed"
+              "deadline_missed",
+              "price_reminder"
             ],
             "title": "Kind",
             "type": "string"
@@ -7808,6 +8045,281 @@
           "at"
         ],
         "title": "NoticeRow",
+        "type": "object"
+      },
+      "Offer": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "agreement_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Number"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "email",
+                  "chat",
+                  "in_person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered How"
+          },
+          "answered_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Name"
+          },
+          "billed_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed To"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "extra": {
+            "title": "Extra",
+            "type": "boolean"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "hours",
+              "fixed",
+              "annual"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "money": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_asked",
+                  "asked",
+                  "part_paid",
+                  "paid",
+                  "refused",
+                  "voided"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Money"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sent_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent By"
+          },
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "sent",
+              "accepted",
+              "declined",
+              "withdrawn"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "extra",
+          "hours",
+          "state",
+          "current",
+          "rate",
+          "amount",
+          "currency",
+          "billed_to",
+          "sent_at",
+          "sent_by",
+          "answered_name",
+          "answered_how",
+          "answered_at",
+          "agreement_id",
+          "agreement_number",
+          "money",
+          "started",
+          "paid_on"
+        ],
+        "title": "Offer",
+        "type": "object"
+      },
+      "OfferAnswer": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "email",
+                  "chat",
+                  "in_person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "OfferAnswer",
         "type": "object"
       },
       "OpenFault": {
@@ -8106,6 +8618,49 @@
         "title": "PageStamp",
         "type": "object"
       },
+      "PaidTime": {
+        "properties": {
+          "asked_hours": {
+            "title": "Asked Hours",
+            "type": "integer"
+          },
+          "bought_hours": {
+            "title": "Bought Hours",
+            "type": "integer"
+          },
+          "ended_seconds": {
+            "title": "Ended Seconds",
+            "type": "integer"
+          },
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "running_since": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Running Since",
+            "type": "array"
+          },
+          "unpaid_hours": {
+            "title": "Unpaid Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bought_hours",
+          "asked_hours",
+          "unpaid_hours",
+          "ended_seconds",
+          "running_since",
+          "now"
+        ],
+        "title": "PaidTime",
+        "type": "object"
+      },
       "Party": {
         "properties": {
           "city": {
@@ -8225,6 +8780,29 @@
           "name"
         ],
         "title": "Payable",
+        "type": "object"
+      },
+      "Payer": {
+        "properties": {
+          "distributor": {
+            "title": "Distributor",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "distributor"
+        ],
+        "title": "Payer",
         "type": "object"
       },
       "PayerUnpaid": {
@@ -8811,6 +9389,47 @@
         "title": "PreviewRequest",
         "type": "object"
       },
+      "PriceChoices": {
+        "description": "What \"Set price\" offers.",
+        "properties": {
+          "payers": {
+            "items": {
+              "$ref": "#/components/schemas/Payer"
+            },
+            "title": "Payers",
+            "type": "array"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/Rate"
+            },
+            "title": "Rates",
+            "type": "array"
+          },
+          "site_name": {
+            "title": "Site Name",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_name",
+          "site_name",
+          "payers",
+          "rates",
+          "today"
+        ],
+        "title": "PriceChoices",
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "column": {
@@ -9303,6 +9922,23 @@
             ],
             "title": "Owner Name"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_priced",
+                  "price_sent",
+                  "unpaid",
+                  "paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "priority": {
             "enum": [
               "critical",
@@ -9385,10 +10021,36 @@
           "owner_name",
           "cover",
           "may_start",
+          "paid",
           "since",
           "due"
         ],
         "title": "QueueRow",
+        "type": "object"
+      },
+      "Rate": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "currency",
+          "rate"
+        ],
+        "title": "Rate",
         "type": "object"
       },
       "Refusal": {
@@ -12460,6 +13122,64 @@
           "may_add"
         ],
         "title": "TicketForm",
+        "type": "object"
+      },
+      "TicketOffers": {
+        "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceChoices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "may_answer": {
+            "title": "May Answer",
+            "type": "boolean"
+          },
+          "may_ask_hours": {
+            "title": "May Ask Hours",
+            "type": "boolean"
+          },
+          "may_price": {
+            "title": "May Price",
+            "type": "boolean"
+          },
+          "money": {
+            "title": "Money",
+            "type": "boolean"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "paid_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaidTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "money",
+          "may_price",
+          "may_answer",
+          "may_ask_hours",
+          "offers",
+          "paid_time",
+          "choices"
+        ],
+        "title": "TicketOffers",
         "type": "object"
       },
       "TicketPage": {
@@ -16770,6 +17490,73 @@
         "summary": "Start Free Year"
       }
     },
+    "/api/contracts/hourly-rates": {
+      "get": {
+        "operationId": "read_rates_api_contracts_hourly_rates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HourlyRates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Rates"
+      }
+    },
+    "/api/contracts/hourly-rates/{currency}": {
+      "put": {
+        "operationId": "save_rate_api_contracts_hourly_rates__currency__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "currency",
+            "required": true,
+            "schema": {
+              "title": "Currency",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HourlyRates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Rate"
+      }
+    },
     "/api/contracts/import": {
       "post": {
         "operationId": "import_file_api_contracts_import_post",
@@ -18589,6 +19376,151 @@
           }
         },
         "summary": "Add Entry"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/offers": {
+      "get": {
+        "operationId": "read_offers_api_desk_tickets__ticket_id__offers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Offers"
+      },
+      "post": {
+        "description": "\"Copy and mark as sent\". The same id again changes nothing.",
+        "operationId": "send_price_api_desk_tickets__ticket_id__offers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Price"
+      }
+    },
+    "/api/desk/tickets/{ticket_id}/offers/{offer_id}/answer": {
+      "post": {
+        "operationId": "record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOffers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Answer"
       }
     },
     "/api/desk/tickets/{ticket_id}/report": {

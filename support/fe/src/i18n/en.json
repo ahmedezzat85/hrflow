@@ -538,6 +538,7 @@
     "saveAgain": "Save again"
   },
   "cover": {
+    "paidJob": "Paid job",
     "today": "Cover today",
     "on": "Cover on {date}",
     "onShort": "cover on {date}",
@@ -714,7 +715,7 @@
       "active": "Active",
       "ended": "Ended",
       "lost": "Lost",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled", "paid_jobs": "Paid jobs"
     },
     "statusLabel": "Status",
     "search": "Search by contract number or client",
@@ -2296,7 +2297,12 @@
       "priority": "{name} changed the priority from {from} to {to}.",
       "work_kind": "{name} changed the type from {from} to {to}.",
       "product": "{name} changed the product from {from} to {to}.",
-      "first_contact": "{name} changed the first contact from {from} to {to}."
+      "first_contact": "{name} changed the first contact from {from} to {to}.",
+      "offer_sent": "{name} sent a price: {what}.",
+      "offer_accepted": "Accepted by {who} {how}, recorded by {name}: {what}.",
+      "offer_declined": "Declined, recorded by {name}: {what}.",
+      "offer_paid": "Paid or released. Work may start: {what}.",
+      "offer_withdrawn": "{name} took a price back: {what}."
     },
     "previous": "Previous",
     "next": "Next",
@@ -2542,6 +2548,7 @@
       "over": "Was waiting for 3 working days."
     },
     "reminder": "Reminder",
+    "priceReminder": "No answer to the price for 3 working days.",
     "new": "New",
     "read": "Read",
     "today": "Today",
@@ -2575,6 +2582,7 @@
       "open": "All open",
       "done": "Done"
     },
+    "paid": {"not_priced": "Not priced", "price_sent": "Price sent", "unpaid": "Unpaid", "paid": "Paid"},
     "columns": {
     "due": "Due",
       "number": "ID",
@@ -2583,7 +2591,7 @@
       "priority": "Priority",
       "owner": "Owner",
       "cover": "Covered?",
-      "start": "Start?"
+      "paid": "Paid?", "start": "Start?"
     },
     "waiting": {
       "client_reply": "Waiting: client",
@@ -2645,6 +2653,132 @@
       "client_reply": "Waiting for client",
       "price_or_payment": "Waiting for price",
       "remote_access": "Waiting for access"
+    }
+  },
+  "price": {
+    "paid": {
+      "q": "Paid?",
+      "notPriced": "Not priced",
+      "nothingAsked": "Nothing asked yet.",
+      "untilAccepted": "Nothing to pay until accepted.",
+      "unpaid": "Unpaid"
+    },
+    "hoursCard": {
+      "title": "Paid hours",
+      "text": "The price of one hour of work that no contract covers, before tax.",
+      "currency": "Currency",
+      "rate": "Price of one hour",
+      "setBy": "Set by",
+      "notSet": "Not set",
+      "change": "Change",
+      "save": "Save",
+      "failed": "Not saved. Read the page again and retry.",
+      "note": "It fills in when a ticket is priced and can be changed there. Prices already sent do not change."
+    },
+    "title": "Price",
+    "set": "Set price",
+    "askHours": "Ask for more hours",
+    "answer": "Record answer",
+    "kind": "Kind of price",
+    "kinds": {
+      "hours": "Paid hours",
+      "fixed": "Fixed price",
+      "annual": "Annual support"
+    },
+    "moreHours": "More hours",
+    "hoursCount": "{hours} h",
+    "hours": "Hours",
+    "extraHours": "Extra hours",
+    "currency": "Currency",
+    "priceOf": {
+      "hours": "Price of one hour ({currency})",
+      "fixed": "Price ({currency})",
+      "annual": "Price for one year ({currency})"
+    },
+    "rateHint": "The saved rate. You can change it.",
+    "starts": "Cover starts",
+    "billedTo": "Billed to",
+    "payerHint": "Filled from the distributor. Change it if the client pays.",
+    "theMessage": "The price message",
+    "send": "Copy and mark as sent",
+    "beforeTax": "{amount} before tax",
+    "notUntilPaid": "Work cannot start until they accept and pay.",
+    "eachExtra": "{amount} for each extra hour.",
+    "message": {
+      "hours": "This work is outside your contract. {hours} hours, {amount} before tax. Please confirm to go ahead.",
+      "fixed": "This work is outside your contract. {amount} before tax. Please confirm to go ahead.",
+      "annual": "Annual support for {product}: {amount} for one year, before tax. Please confirm to go ahead.",
+      "extra": "We need {hours} more hours, {amount} before tax. Please confirm to go ahead."
+    },
+    "said": "Their answer",
+    "accepted": "Accepted",
+    "declined": "Declined",
+    "name": "Name",
+    "nameOptional": "Name (optional)",
+    "how": "How",
+    "when": "When",
+    "hows": {
+      "phone": "Phone",
+      "email": "Email",
+      "chat": "Chat",
+      "in_person": "In person"
+    },
+    "by": {
+      "phone": "by phone",
+      "email": "by email",
+      "chat": "by chat",
+      "in_person": "in person"
+    },
+    "saveAccepted": "Save and ask Finance for invoice",
+    "saveDeclined": "Save and close the ticket",
+    "acceptedBy": "Accepted by {name} {how}",
+    "declinedBy": "Declined by {name} {how}",
+    "states": {
+      "sent": "Waiting for their answer",
+      "declined": "Declined",
+      "withdrawn": "Taken back",
+      "accepted": "Accepted"
+    },
+    "money": {
+      "not_asked": "Invoice not asked yet",
+      "asked": "Unpaid, invoice asked from Finance",
+      "part_paid": "Part paid",
+      "paid": "Paid",
+      "refused": "Finance refused the invoice",
+      "voided": "Invoice voided"
+    },
+    "next": {
+      "again": "Next: set the price again.",
+      "againText": "Finance refused or voided the invoice of the accepted price.",
+      "set": "Next: set a price.",
+      "setText": "Choose hours or a fixed price. The client must accept it.",
+      "answer": "Next: record their answer.",
+      "answerText": "Work cannot start until they accept and pay.",
+      "payment": "Waiting for payment.",
+      "paymentText": "Work may start when the money has come.",
+      "paid": "Paid.",
+      "paidText": "You can start."
+    },
+    "whyPaid": "No contract covers this work. The client has paid for it.", "startPaid": "Paid.",
+    "startNotAccepted": "Price not accepted.",
+    "startUnpaid": "Waiting for payment.",
+    "used": "Used {used} of {bought} h paid.",
+    "nearlyUsed": "Paid time is nearly used.",
+    "nearlyUsedText": "Ask the client for more hours now, before it runs out.",
+    "refused": {
+      "product": "Choose the product first.",
+      "covered": "This work is covered, so it has no price.",
+      "critical": "A critical job is charged after the work.",
+      "accepted": "A price is already accepted.",
+      "noHours": "There are no paid hours on this ticket.",
+      "hours": "Enter the hours, from 1 to 200.",
+      "payer": "Choose who is billed.",
+      "message": "Write the price message.",
+      "replaced": "This price was answered or replaced. Read the ticket again.",
+      "who": "Enter who answered.",
+      "price": "Enter a price above zero.",
+      "starts": "Choose when cover starts.",
+      "changedInContracts": "The offer was changed in Contracts. Send the price again."
     }
   }
 }

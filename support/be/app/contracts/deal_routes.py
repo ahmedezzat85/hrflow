@@ -322,7 +322,7 @@ class CoveredProducts(BaseModel):
 
 
 class ListWanted(Storable):
-    tab: Literal["proposed", "agreed", "active", "ended", "lost", "cancelled"] | None = None  # None: all
+    tab: Literal["proposed", "agreed", "active", "ended", "lost", "cancelled", "paid_jobs"] | None = None  # None: all
     text: str = Field("", max_length=255)  # part of a contract number, or of a client's name or phone
 
 
