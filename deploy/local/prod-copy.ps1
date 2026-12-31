@@ -87,6 +87,12 @@ function Wait-LocalPostgres {
 }
 
 function Start-LocalPostgres([string]$Image) {
+    # Without its password file the old copy cannot be reached: replace it (the refresh replaces the data anyway).
+    if (-not (Test-Path $PasswordFile)) {
+        if (Get-ContainerState) { Invoke-Native 'docker rm' { docker rm -f $Container | Out-Null } }
+        & docker volume rm $Volume *> $null
+        $global:LASTEXITCODE = 0
+    }
     $state = Get-ContainerState
     if ($state -eq 'running') { Wait-LocalPostgres; return }
     if ($state) { Invoke-Native 'docker start' { docker start $Container | Out-Null }; Wait-LocalPostgres; return }
