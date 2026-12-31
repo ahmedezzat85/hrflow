@@ -28,6 +28,7 @@ from finance.repositories.invoices_repository import InvoicesRepository
 from finance.repositories.ledger_repository import LedgerRepository
 from finance.schemas import AccountTransferCreate, PaymentCreate
 from finance.services.import_service import ImportActor, RowContext, finding, register_importer
+from finance.services import subscription_commissions
 from finance.services.invoices_service import InvoicesService
 from finance.services.revenue_service import RECEIPT_SOURCE, REVERSAL_SOURCE
 from finance.services.transfers_service import TransfersService
@@ -115,6 +116,9 @@ class StripeImporter:
         key = name.lower()
         if key in self._file_salespeople:
             return self._file_salespeople[key]
+        sold = subscription_commissions.remembered_salesperson(self.db, name)  # includes typed receipts
+        if sold:
+            return sold
         rows = (self.db.query(StripeRowDB.customer_name, StripeRowDB.salesperson_id)
                 .filter(StripeRowDB.salesperson_id.isnot(None)).order_by(StripeRowDB.id.desc()).all())
         return next((person for customer, person in rows if (customer or "").strip().lower() == key), None)
@@ -423,6 +427,8 @@ class StripeImporter:
         if data["fee"]:
             fee_id = stripe_rows.post_fee(self.db, account.id, data["date"], data["fee"], account.currency,
                                           f"FEE-{data['sid'] or tx.id}", f"Stripe fee: {name}"[:255], ctx.actor.email).id
+        subscription_commissions.record_sale(self.db, tx, data["salesperson_id"], name=name,
+                                             customer_id=customer.id if customer else None)
         self._remember(ctx, data, ledger_transaction_id=tx.id, fee_ledger_transaction_id=fee_id)
         return tx.id
 
@@ -489,6 +495,7 @@ class StripeImporter:
             if fee_tx is None:
                 raise HTTPException(status_code=409, detail="The fee of this payment no longer exists")
             stripe_rows.post_fee_back(self.db, fee_tx, data["date"], returned, ctx.actor.email)
+        subscription_commissions.take_back(self.db, receipt.id, amount, data["date"])
         original.refunded_amount = _money(original.refunded_amount + amount)
         original.fee_returned = _money(original.fee_returned + returned)
         self._remember(ctx, data, ledger_transaction_id=back.id, product_id=original.product_id, fee=returned)

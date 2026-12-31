@@ -164,3 +164,11 @@ S0, then S1, S2 and S3 as separate pull requests; S3 can follow S2 or run beside
 
 - The Stripe account takes balance checkpoints (enter the balance Stripe shows; the difference from HRFlow is shown, never posted), whatever its visibility. Reading the balance from a file waits for a sample export.
 - The revenue report lists each amount with no product, with "Set product".
+
+## 11. S5 as built
+
+- Start date and rates: Finance > Settings > Salespeople. Without a start date nothing is earned.
+- A receipt takes the salesperson given, else the one remembered for the subscriber, else the customer's.
+- A refund replaces unpaid commission with the smaller amount; paid commission gets a negative row dated on the refund.
+- Payments without a product or a rate wait and are listed on the same page.
+- Deleting a payment's ledger row does not cancel its commission; reverse the receipt instead.

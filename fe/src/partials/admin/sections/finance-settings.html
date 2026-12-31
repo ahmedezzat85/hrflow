@@ -187,6 +187,36 @@
               </div>
               <div class="fv-foot" id="financeSalespeopleFooter">Link a customer to a salesperson and a commission rate on the customer form. Commission is earned when an invoice is fully paid.</div>
             </div>
+
+            <!-- Subscription payments (REV-S5): start date, rates and what is waiting -->
+            <div class="fv-table-card fv-settings-card fv-import-card" id="financeSubscriptionCommissionCard">
+              <p class="fv-sub">Subscription payments (revenue with no invoice) earn the rate of the salesperson and product, from the start date on. Without a start date they earn nothing.</p>
+              <div class="fv-import-grid">
+                <div class="fv-import-field">
+                  <label class="fv-settings-row__label" for="subCommissionStart">Start date</label>
+                  <input type="date" id="subCommissionStart" class="fv-select">
+                  <button type="button" class="btn btn-outline" id="subCommissionStartBtn" onclick="saveSubscriptionStart()">Save date</button>
+                </div>
+                <div class="fv-import-field">
+                  <label class="fv-settings-row__label" for="subRatePerson">Salesperson</label>
+                  <select id="subRatePerson" class="fv-select"></select>
+                  <label class="fv-settings-row__label" for="subRateProduct">Product</label>
+                  <select id="subRateProduct" class="fv-select"></select>
+                </div>
+                <div class="fv-import-field">
+                  <label class="fv-settings-row__label" for="subRateValue">Rate % (empty removes it)</label>
+                  <input type="number" id="subRateValue" class="fv-select" min="0" max="100" step="0.01">
+                  <button type="button" class="btn btn-fill" id="subRateBtn" onclick="saveSubscriptionRate()">Save rate</button>
+                </div>
+              </div>
+              <div class="fv-table-scroll">
+                <table class="fv-table responsive-card-table" id="subRatesTable">
+                  <thead><tr><th>Salesperson</th><th>Product</th><th class="fv-num">Rate</th></tr></thead>
+                  <tbody id="subRatesBody"></tbody>
+                </table>
+              </div>
+              <ul class="fv-scan-list" id="subWaitingList" aria-label="Payments waiting for commission"></ul>
+            </div>
           </div>
 
           <!-- PANE: Revenue sources (X4, D-029) -->

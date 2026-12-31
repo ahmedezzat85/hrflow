@@ -119,8 +119,14 @@ class SalesCommissionDB(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     salesperson_id = Column(Integer, ForeignKey("finance_salespeople.id", ondelete="RESTRICT"), nullable=False, index=True)
-    customer_id = Column(Integer, ForeignKey("finance_customers.id", ondelete="RESTRICT"), nullable=False, index=True)
-    invoice_id = Column(Integer, ForeignKey("finance_sales_invoices.id", ondelete="RESTRICT"), nullable=False, index=True)
+    # An invoice commission has its invoice and customer; a subscription one (REV-S5) has its receipt instead
+    customer_id = Column(Integer, ForeignKey("finance_customers.id", ondelete="RESTRICT"), nullable=True, index=True)
+    invoice_id = Column(Integer, ForeignKey("finance_sales_invoices.id", ondelete="RESTRICT"), nullable=True, index=True)
+    receipt_transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="SET NULL",
+                                                        name="fk_finance_sales_commissions_receipt"), nullable=True, index=True)
+    product_id = Column(Integer, ForeignKey("finance_products.id", ondelete="SET NULL",
+                                            name="fk_finance_sales_commissions_product"), nullable=True)
+    subscriber_name = Column(String(255), nullable=True)
     currency = Column(String(10), nullable=False)
     base_amount = Column(Money, nullable=False)  # invoice net subtotal (excludes VAT)
     rate = Column(Rate, nullable=False)  # percent
@@ -1442,6 +1448,44 @@ class StripeRowDB(Base):
         Index("ix_finance_stripe_rows_dedupe_key", "dedupe_key", unique=True),
         Index("ix_finance_stripe_rows_stripe_id", "stripe_id"),
         Index("ix_finance_stripe_rows_ledger", "ledger_transaction_id"),
+    )
+
+
+class CommissionPolicyDB(Base):
+    """One row (REV-S5): subscription payments before start_date earn no commission; none set earns none."""
+    __tablename__ = "finance_commission_policy"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    start_date = Column(String(10), nullable=True)
+
+
+class CommissionRateDB(Base):
+    """Percent a salesperson earns on a subscription payment of a product (REV-S5)."""
+    __tablename__ = "finance_commission_rates"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    salesperson_id = Column(Integer, ForeignKey("finance_salespeople.id", ondelete="CASCADE"), nullable=False)
+    product_id = Column(Integer, ForeignKey("finance_products.id", ondelete="CASCADE"), nullable=False)
+    rate = Column(Rate, nullable=False)
+
+    __table_args__ = (UniqueConstraint("salesperson_id", "product_id", name="uq_finance_commission_rates_pair"),)
+
+
+class SubscriptionSaleDB(Base):
+    """Who sold one revenue receipt (REV-S5). The latest row of a subscriber is who is remembered."""
+    __tablename__ = "finance_subscription_sales"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    transaction_id = Column(Integer, ForeignKey("finance_ledger_transactions.id", ondelete="CASCADE"), nullable=False)
+    salesperson_id = Column(Integer, ForeignKey("finance_salespeople.id", ondelete="RESTRICT"), nullable=False)
+    subscriber_key = Column(String(255), nullable=False)
+    subscriber_name = Column(String(255), nullable=True)
+    customer_id = Column(Integer, ForeignKey("finance_customers.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index("ix_finance_subscription_sales_transaction_id", "transaction_id", unique=True),
+        Index("ix_finance_subscription_sales_subscriber_key", "subscriber_key"),
     )
 
 

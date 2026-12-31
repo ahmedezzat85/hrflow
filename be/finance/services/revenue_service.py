@@ -17,7 +17,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from finance import books, cash_basis, revenue, stripe_rows
+from finance.services import subscription_commissions
 from finance.models import (
+    SalespersonDB,
     CustomerDB,
     FinanceAttachmentDB,
     FinanceBankAccountDB,
@@ -180,6 +182,10 @@ class RevenueService:
                 raise HTTPException(status_code=400, detail=f"Product '{prod.name}' is inactive")
         if payload.customer_id and not self.db.query(CustomerDB).filter(CustomerDB.id == payload.customer_id).first():
             raise HTTPException(status_code=404, detail=f"Customer {payload.customer_id} not found")
+        if payload.salesperson_id:
+            person = self.db.get(SalespersonDB, payload.salesperson_id)
+            if not person or not person.is_active:
+                raise HTTPException(status_code=400, detail="Choose an active salesperson")
 
         rev_cat = self.db.query(TransactionCategoryDB).filter(TransactionCategoryDB.name == "Revenue").first()
         try:
@@ -207,6 +213,7 @@ class RevenueService:
         tx.period_end = payload.period_end
         tx.memo_gross_amount = payload.memo_gross_amount
         tx.memo_fee_amount = payload.memo_fee_amount
+        subscription_commissions.record_sale(self.db, tx, payload.salesperson_id, customer_id=payload.customer_id)
         self.db.commit()
         self.db.refresh(tx)
         return self._to_response(tx)
@@ -300,6 +307,7 @@ class RevenueService:
         for field in ("revenue_source_id", "product_id", "customer_id", "period_start", "period_end", "memo_gross_amount", "memo_fee_amount"):
             setattr(rev, field, getattr(orig, field))
         stripe_rows.return_fee(self.db, orig.id, rev_date, created_by)  # REV-S3: an imported fee goes back too
+        subscription_commissions.take_back(self.db, orig.id, float(orig.amount), rev_date)  # REV-S5
         self.db.commit()
         self.db.refresh(rev)
         return self._to_response(rev)
@@ -326,6 +334,8 @@ class RevenueService:
             if payload.product_id is not None:
                 revenue.taggable_product(self.db, payload.product_id)
             tx.product_id = payload.product_id
+            self.db.flush()
+            subscription_commissions.accrue_waiting(self.db, tx.id)  # REV-S5: it may have waited for a product
         if "revenue_source_id" in sent and payload.revenue_source_id != tx.revenue_source_id:
             if payload.revenue_source_id is not None:
                 src = self.db.query(RevenueSourceDB).filter(RevenueSourceDB.id == payload.revenue_source_id).first()

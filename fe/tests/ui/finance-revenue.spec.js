@@ -92,3 +92,24 @@ test.describe('REV-S4: checks', () => {
     await expect(page.locator('#financeMoneyInProductModal')).toBeVisible();
   });
 });
+
+test.describe('REV-S5: subscription commission', () => {
+  test('the owner sets the start date and a rate, and a receipt can name its salesperson', async ({ page }) => {
+    await page.goto('/?mock=admin');
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await openAdminPage(page, 'a-finance-settings');
+    await page.click('#subtabSettingsSalespeople');
+    await page.fill('#subCommissionStart', '2026-01-01');
+    await page.click('#subCommissionStartBtn');
+    await page.selectOption('#subRatePerson', { index: 1 });
+    await page.selectOption('#subRateProduct', { index: 1 });
+    await page.fill('#subRateValue', '7.5');
+    await page.click('#subRateBtn');
+    await expect(page.locator('#subRatesBody tr')).toContainText('7.5%');
+    await expect(page.locator('#subCommissionStart')).toHaveValue('2026-01-01');
+
+    await openAdminPage(page, 'a-finance-accounts');
+    await page.click('#btnRecordRevenueReceipt');
+    await expect(page.locator('#fReceiptSalesperson option')).not.toHaveCount(1);
+  });
+});

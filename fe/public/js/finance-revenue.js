@@ -91,9 +91,10 @@ async function openRevenueReceiptModal() {
   if (!FinanceState.accounts || !FinanceState.accounts.length) {
     FinanceState.accounts = await FinanceApi.getAccounts();
   }
-  const [sources, products] = await Promise.all([
+  const [sources, products, salespeople] = await Promise.all([
     FinanceApi.getRevenueSources({ is_active: true }).catch(() => []),
     FinanceApi.getProducts({ is_active: true }).catch(() => []),
+    FinanceApi.getSalespeople().catch(() => []), // no access: the receipt still records
   ]);
   const accounts = (FinanceState.accounts || []).filter((a) => a.is_active);
   const esc = FinanceUI.esc;
@@ -101,6 +102,7 @@ async function openRevenueReceiptModal() {
     accounts.map((a) => `<option value="${a.id}" data-currency="${esc(a.currency)}">${esc(a.account_name)} (${esc(a.currency)}${a.book_name ? ` · ${esc(a.book_name)}` : ""})</option>`).join("");
   document.getElementById("fReceiptSource").innerHTML = sources.filter((s) => s.code !== "invoice").map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
   document.getElementById("fReceiptProduct").innerHTML = '<option value="">No product (untagged)</option>' + products.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  document.getElementById("fReceiptSalesperson").innerHTML = '<option value="">None, or remembered for the customer</option>' + salespeople.filter((s) => s.is_active).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
   document.getElementById("fReceiptDate").value = new Date().toISOString().split("T")[0];
   ["fReceiptAmount", "fReceiptPeriodStart", "fReceiptPeriodEnd", "fReceiptGross", "fReceiptFee", "fReceiptReference"].forEach((id) => { document.getElementById(id).value = ""; });
   document.getElementById("fReceiptFile").value = "";
@@ -130,6 +132,7 @@ async function saveRevenueReceipt() {
     currency: opt.dataset.currency,
     revenue_source_id: parseInt(document.getElementById("fReceiptSource").value, 10),
     product_id: document.getElementById("fReceiptProduct").value ? parseInt(document.getElementById("fReceiptProduct").value, 10) : null,
+    salesperson_id: Number(document.getElementById("fReceiptSalesperson").value) || null,
     period_start: document.getElementById("fReceiptPeriodStart").value || null,
     period_end: document.getElementById("fReceiptPeriodEnd").value || null,
     memo_gross_amount: num("fReceiptGross"),
