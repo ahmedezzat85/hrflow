@@ -7,10 +7,11 @@ import { t, type TextKey } from "@/i18n";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
+import ReportDialog from "../faults/ReportDialog.vue";
 import BeforeCloseDialog from "./BeforeCloseDialog.vue";
 import SessionDialog, { type Mode } from "./SessionDialog.vue";
 import { clock, spent, useTicketSessions, type Session, type Sessions } from "./sessions";
-import { send, type Step } from "./step";
+import { send, VERSION_NEEDED, type Step } from "./step";
 import { moment, type TicketPage } from "./ticket";
 import TicketActions from "./TicketActions.vue";
 
@@ -26,6 +27,8 @@ const before = ref<InstanceType<typeof BeforeCloseDialog> | null>(null);
 const after = ref("");
 const blocked = ref<Omit<Step, "version"> | null>(null);
 const problem = ref("");
+const versionAsked = ref(false); // the version row is shown only where a version record is or was missing
+const report = ref<InstanceType<typeof ReportDialog> | null>(null);
 let comeBack = false;
 
 const running = computed(() => sessions.value?.sessions.filter((s) => !s.ended_at) ?? []);
@@ -58,8 +61,9 @@ function saved(found: Sessions, mode: Mode, sessionId: string): void {
   emit("changed");
 }
 
-function block(step: Omit<Step, "version">): void {
+function block(step: Omit<Step, "version">, why: string): void {
   blocked.value = step;
+  versionAsked.value = why === VERSION_NEEDED || sessions.value?.versions?.missing === true;
   problem.value = "";
   void before.value?.open();
 }
@@ -68,6 +72,12 @@ function recordVersion(): void {
   comeBack = true;
   before.value?.close();
   open("version");
+}
+
+function writeReport(): void {
+  comeBack = true;
+  before.value?.close();
+  void report.value?.open();
 }
 
 function dialogClosed(): void {
@@ -87,6 +97,7 @@ async function again(): Promise<void> {
     return;
   }
   if ("changed" in answer) emit("changed");
+  else if (answer.detail === VERSION_NEEDED) versionAsked.value = true;
   problem.value = t("problem" in answer ? answer.problem : "session.refused.changed");
 }
 </script>
@@ -227,9 +238,17 @@ async function again(): Promise<void> {
       :ticket="ticket"
       :sessions="sessions"
       :problem="problem"
+      :version-asked="versionAsked"
       :save="t(blocked?.step === 'close' ? 'ticketLife.close.save' : 'ticketLife.resolve.save')"
       @version="recordVersion"
+      @report="writeReport"
       @again="again"
+    />
+    <ReportDialog
+      ref="report"
+      :ticket-id="ticket.id"
+      @saved="emit('changed')"
+      @closed="dialogClosed"
     />
   </template>
 </template>

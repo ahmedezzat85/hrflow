@@ -11,11 +11,16 @@ import SaveButton from "@/shared/signin/SaveButton.vue";
 import type { Sessions } from "./sessions";
 import type { TicketPage } from "./ticket";
 
-const props = defineProps<{ ticket: TicketPage; sessions: Sessions | null; save: string; problem: string }>();
-const emit = defineEmits<{ version: []; again: [] }>();
+const props = defineProps<{
+  ticket: TicketPage; sessions: Sessions | null; save: string; problem: string; versionAsked: boolean;
+}>();
+const emit = defineEmits<{ version: []; report: []; again: [] }>();
 
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
-const needed = computed(() => !props.sessions?.versions || props.sessions.versions.missing);
+const needed = computed(() => props.versionAsked && (!props.sessions?.versions || props.sessions.versions.missing));
+const critical = computed(() => props.ticket.priority === "critical");
+const unwritten = computed(() => critical.value && !props.ticket.around.has_report);
+const missing = computed(() => Number(needed.value) + Number(unwritten.value));
 
 defineExpose({ open: () => dialog.value?.open(), close: () => dialog.value?.close() });
 </script>
@@ -38,18 +43,21 @@ defineExpose({ open: () => dialog.value?.open(), close: () => dialog.value?.clos
         :text="problem"
       />
       <div
-        v-if="needed"
+        v-if="missing"
         class="rounded-xl border border-danger bg-danger-soft p-4 text-danger"
       >
         <p class="font-semibold">
-          {{ t("beforeClose.missing") }}
+          {{ t(missing > 1 ? "beforeClose.missingTwo" : "beforeClose.missing") }}
         </p>
         <p class="text-md">
           {{ t("beforeClose.stays") }}
         </p>
       </div>
       <ul class="flex flex-col divide-y divide-fv-line">
-        <li class="flex flex-wrap items-center gap-3 py-3">
+        <li
+          v-if="versionAsked"
+          class="flex flex-wrap items-center gap-3 py-3"
+        >
           <div class="min-w-0 grow">
             <p class="font-semibold text-ink-strong">
               {{ t("beforeClose.version") }}
@@ -66,6 +74,27 @@ defineExpose({ open: () => dialog.value?.open(), close: () => dialog.value?.clos
             @click="emit('version')"
           >
             {{ t("session.version.save") }}
+          </button>
+        </li>
+        <li
+          v-if="critical"
+          class="flex flex-wrap items-center gap-3 py-3"
+        >
+          <div class="min-w-0 grow">
+            <p class="font-semibold text-ink-strong">
+              {{ t("faults.report.title") }}
+            </p>
+            <p class="text-sm text-ink-muted">
+              {{ t(unwritten ? "beforeClose.reportText" : "beforeClose.recorded") }}
+            </p>
+          </div>
+          <button
+            v-if="unwritten"
+            type="button"
+            class="btn btn-outline"
+            @click="emit('report')"
+          >
+            {{ t("faults.report.open") }}
           </button>
         </li>
       </ul>

@@ -7,7 +7,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import history, life, offers, releases, systems
+from app.desk import history, life, offers, releases, reports, systems
+from app.desk.models_faults import IncidentReport, SharedFault
 from app.desk.models_tickets import CLOSED, OPEN, WAITING, Ticket, TicketEvent
 from app.service.api import names_of, ticket_workers
 
@@ -53,6 +54,13 @@ class SystemHere(BaseModel):
     behind: bool | None
 
 
+class FaultHere(BaseModel):
+    id: str
+    number: str
+    title: str
+    tickets: int
+
+
 class Around(BaseModel):
     site_id: str | None  # the one that counts today
     product_id: str | None
@@ -66,6 +74,9 @@ class Around(BaseModel):
     history: list[HistoryLine]
     systems: list[SystemHere]
     earlier: list[LinkedTicket]
+    fault: FaultHere | None  # the shared fault it is part of
+    takes_report: bool  # critical, in a shared fault, or written already
+    has_report: bool  # impact, cause and fix are written
 
 
 def linked(db: Session, found: list[Ticket]) -> list[LinkedTicket]:
@@ -150,6 +161,14 @@ def _systems(db: Session, site_id: str, product_id: str) -> list[SystemHere]:
     return [shown(s) for s in found]
 
 
+def _fault(db: Session, ticket: Ticket) -> FaultHere | None:
+    fault = db.get(SharedFault, ticket.shared_fault_id) if ticket.shared_fault_id else None
+    if fault is None:
+        return None
+    count = db.scalar(select(func.count()).select_from(Ticket).where(Ticket.shared_fault_id == fault.id))
+    return FaultHere(id=fault.id, number=fault.number, title=fault.title, tickets=count)
+
+
 def around(db: Session, ticket: Ticket) -> Around:
     now = life.status_now(db, [ticket])[ticket.id]
     line_id = ticket.client_product_id
@@ -173,4 +192,6 @@ def around(db: Session, ticket: Ticket) -> Around:
         owner=Person(id=owner, name=names_of(db, [owner]).get(owner, "")) if owner else None,
         needs_bought=needs_bought, linked_to=shown.get(ticket.linked_to_id),
         duplicate_of=shown.get(ticket.duplicate_of_id), history=_history(db, ticket, closed_itself),
-        systems=_systems(db, site_id, place.product_id) if place and site_id else [], earlier=linked(db, earlier))
+        systems=_systems(db, site_id, place.product_id) if place and site_id else [], earlier=linked(db, earlier),
+        fault=_fault(db, ticket), takes_report=reports.takes_report(ticket, db.get(IncidentReport, ticket.id)),
+        has_report=reports.complete(db, ticket.id))

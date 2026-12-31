@@ -3,16 +3,16 @@
 It adds the hourly rates, the price offered on a ticket, the kind of an agreement (a contract, or one paid job), one
 kind of contract event and one kind of notice. The runtime login cannot delete a rate or an offer.
 
-Revision ID: 0015
-Revises: 0014
+Revision ID: 0016
+Revises: 0015
 """
 import os
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0015"
-down_revision = "0014"
+revision = "0016"
+down_revision = "0015"
 branch_labels = None
 depends_on = None
 

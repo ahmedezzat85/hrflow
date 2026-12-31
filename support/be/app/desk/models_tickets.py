@@ -106,6 +106,7 @@ class Ticket(Base):
         Index("ix_ticket_client_product_id", "client_product_id"),
         Index("ix_ticket_linked_to_id", "linked_to_id"),
         Index("ix_ticket_status_owner_id", "status", "owner_id"),
+        Index("ix_ticket_shared_fault_id", "shared_fault_id"),
         {"schema": "desk"},
     )
 
@@ -125,6 +126,7 @@ class Ticket(Base):
     close_reason: Mapped[str | None] = _col(String(20))
     duplicate_of_id: Mapped[str | None] = _ref("desk.ticket.id")
     linked_to_id: Mapped[str | None] = _ref("desk.ticket.id")  # the earlier one this follows up (TKT-4)
+    shared_fault_id: Mapped[str | None] = _ref("desk.shared_fault.id")  # one fault at several clients (OPS-3)
     owner_id: Mapped[str | None] = _col(String(64))  # a person's id at HRFlow
     first_contact_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), nullable=False)
     contact_id: Mapped[str | None] = _ref("clients.client_contact.id")  # who contacted us

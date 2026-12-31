@@ -1203,6 +1203,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/faults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Faults
+         * @description The newest first, those still open before the others.
+         */
+        get: operations["read_faults_api_desk_faults_get"];
+        put?: never;
+        /**
+         * Start Fault
+         * @description The same id again answers with the fault already started.
+         */
+        post: operations["start_fault_api_desk_faults_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/faults/{fault_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Fault */
+        get: operations["read_fault_api_desk_faults__fault_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/faults/{fault_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Cause Report */
+        put: operations["save_cause_report_api_desk_faults__fault_id__report_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/faults/{fault_id}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Fault Ticket */
+        post: operations["add_fault_ticket_api_desk_faults__fault_id__tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/faults/{fault_id}/tickets/{ticket_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Fault Ticket */
+        post: operations["remove_fault_ticket_api_desk_faults__fault_id__tickets__ticket_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/faults/{fault_id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update All Clients
+         * @description Records the one message as sent on each ticket. The same id again adds nothing.
+         */
+        post: operations["update_all_clients_api_desk_faults__fault_id__update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/notices/count": {
         parameters: {
             query?: never;
@@ -1561,6 +1673,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{ticket_id}/fault-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Fault Choices */
+        get: operations["read_fault_choices_api_desk_tickets__ticket_id__fault_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{ticket_id}/files": {
         parameters: {
             query?: never;
@@ -1667,6 +1796,27 @@ export interface paths {
         put?: never;
         /** Record Answer */
         post: operations["record_answer_api_desk_tickets__ticket_id__offers__offer_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{ticket_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Report */
+        get: operations["read_report_api_desk_tickets__ticket_id__report_get"];
+        /**
+         * Save Report
+         * @description The same content again changes nothing.
+         */
+        put: operations["save_report_api_desk_tickets__ticket_id__report_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2411,6 +2561,9 @@ export interface components {
             duplicate_of: components["schemas"]["LinkedTicket"] | null;
             /** Earlier */
             earlier: components["schemas"]["LinkedTicket"][];
+            fault: components["schemas"]["FaultHere"] | null;
+            /** Has Report */
+            has_report: boolean;
             /** History */
             history: components["schemas"]["HistoryLine"][];
             linked_to: components["schemas"]["LinkedTicket"] | null;
@@ -2423,6 +2576,8 @@ export interface components {
             site_id: string | null;
             /** Systems */
             systems: components["schemas"]["SystemHere"][];
+            /** Takes Report */
+            takes_report: boolean;
             /** Wait Reason */
             wait_reason: string | null;
         };
@@ -2673,6 +2828,46 @@ export interface components {
         CancelContract: {
             /** Reason */
             reason: string;
+            /** Version */
+            version: number;
+        };
+        /** CandidateTicket */
+        CandidateTicket: {
+            /** Client */
+            client: string | null;
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Product Id */
+            product_id: string | null;
+            /** Site */
+            site: string | null;
+            /** Title */
+            title: string;
+        };
+        /** CauseReportSaved */
+        CauseReportSaved: {
+            /**
+             * Actions
+             * @default
+             */
+            actions: string;
+            /**
+             * Cause
+             * @default
+             */
+            cause: string;
+            /**
+             * Fix
+             * @default
+             */
+            fix: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
             /** Version */
             version: number;
         };
@@ -3535,6 +3730,128 @@ export interface components {
              * Format: date
              */
             on: string;
+        };
+        /** FaultChoices */
+        FaultChoices: {
+            fault: components["schemas"]["FaultRef"] | null;
+            /** Faults */
+            faults: components["schemas"]["OpenFault"][];
+            /** Product Id */
+            product_id: string | null;
+            /** Products */
+            products: components["schemas"]["Named"][];
+            /** Tickets */
+            tickets: components["schemas"]["CandidateTicket"][];
+            /** Workers */
+            workers: components["schemas"]["Named"][];
+        };
+        /** FaultHere */
+        FaultHere: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Tickets */
+            tickets: number;
+            /** Title */
+            title: string;
+        };
+        /** FaultPage */
+        FaultPage: {
+            /** Actions */
+            actions: string;
+            /** Cause */
+            cause: string;
+            /** Clients */
+            clients: number;
+            /** Ended */
+            ended: string | null;
+            /** First Fix At */
+            first_fix_at: string | null;
+            /** Fix */
+            fix: string;
+            /** Id */
+            id: string;
+            /** Lead */
+            lead: string;
+            /** Names Client */
+            names_client: string[];
+            /** Notes */
+            notes: components["schemas"]["TeamNote"][];
+            /** Number */
+            number: string;
+            /** Open */
+            open: boolean;
+            /** Product Name */
+            product_name: string;
+            /** Since */
+            since: string | null;
+            /** Summary */
+            summary: string;
+            /** Ticket List */
+            ticket_list: components["schemas"]["FaultTicket"][];
+            /** Tickets */
+            tickets: number;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /** Working */
+            working: number;
+        };
+        /** FaultRef */
+        FaultRef: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Title */
+            title: string;
+        };
+        /** FaultRow */
+        FaultRow: {
+            /** Ended */
+            ended: string | null;
+            /** Id */
+            id: string;
+            /** Lead */
+            lead: string;
+            /** Number */
+            number: string;
+            /** Open */
+            open: boolean;
+            /** Product Name */
+            product_name: string;
+            /** Since */
+            since: string | null;
+            /** Tickets */
+            tickets: number;
+            /** Title */
+            title: string;
+        };
+        /** FaultTicket */
+        FaultTicket: {
+            /** Client */
+            client: string | null;
+            /** Contact */
+            contact: string | null;
+            /** Id */
+            id: string;
+            /** Last Reply At */
+            last_reply_at: string | null;
+            /** Number */
+            number: string;
+            /** Site */
+            site: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** FaultTicketAdded */
+        FaultTicketAdded: {
+            /** Ticket Id */
+            ticket_id: string;
         };
         /**
          * FirstContact
@@ -4459,6 +4776,22 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** NewFault */
+        NewFault: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Id */
+            lead_id: string;
+            /** Product Id */
+            product_id: string;
+            /** Ticket Ids */
+            ticket_ids: string[];
+            /** Title */
+            title: string;
+        };
         /** NewFreeYear */
         NewFreeYear: {
             /**
@@ -4902,6 +5235,17 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /** OpenFault */
+        OpenFault: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Product Id */
+            product_id: string;
+            /** Title */
+            title: string;
         };
         /** Option */
         Option: {
@@ -5727,6 +6071,72 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ReportPage */
+        ReportPage: {
+            /** Cause */
+            cause: string;
+            /** Client */
+            client: string | null;
+            /** Complete */
+            complete: boolean;
+            fault: components["schemas"]["FaultRef"] | null;
+            /** Fix */
+            fix: string;
+            /** Fixed At */
+            fixed_at: string | null;
+            /** Follow Up */
+            follow_up: string;
+            /** Impact */
+            impact: string;
+            /** Names Other Client */
+            names_other_client: string[];
+            /** Needed */
+            needed: boolean;
+            /** Number */
+            number: string;
+            /** Site */
+            site: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Takes */
+            takes: boolean;
+            /** Ticket Id */
+            ticket_id: string;
+            /** Timeline */
+            timeline: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
+        /** ReportSaved */
+        ReportSaved: {
+            /** Cause */
+            cause: string;
+            /** Fix */
+            fix: string;
+            /** Fixed At */
+            fixed_at?: string | null;
+            /**
+             * Follow Up
+             * @default
+             */
+            follow_up: string;
+            /** Impact */
+            impact: string;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Timeline
+             * @default
+             */
+            timeline: string;
+            /** Version */
+            version: number;
+        };
         /** Row */
         Row: {
             /** Amount */
@@ -6210,6 +6620,22 @@ export interface components {
             high: components["schemas"]["Target"];
             normal: components["schemas"]["Target"];
         };
+        /** TeamNote */
+        TeamNote: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Ticket Number */
+            ticket_number: string;
+        };
         /** Term */
         Term: {
             /**
@@ -6567,6 +6993,21 @@ export interface components {
             amount: string;
             /** Currency */
             currency: string;
+        };
+        /** UpdateAll */
+        UpdateAll: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** UpdatedAll */
+        UpdatedAll: {
+            /** Tickets */
+            tickets: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -9391,6 +9832,236 @@ export interface operations {
             };
         };
     };
+    read_faults_api_desk_faults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultRow"][];
+                };
+            };
+        };
+    };
+    start_fault_api_desk_faults_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFault"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_fault_api_desk_faults__fault_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fault_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_cause_report_api_desk_faults__fault_id__report_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fault_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CauseReportSaved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_fault_ticket_api_desk_faults__fault_id__tickets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fault_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FaultTicketAdded"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_fault_ticket_api_desk_faults__fault_id__tickets__ticket_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fault_id: string;
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_all_clients_api_desk_faults__fault_id__update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fault_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAll"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatedAll"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     count_notices_api_desk_notices_count_post: {
         parameters: {
             query?: never;
@@ -10085,6 +10756,37 @@ export interface operations {
             };
         };
     };
+    read_fault_choices_api_desk_tickets__ticket_id__fault_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaultChoices"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     attach_file_api_desk_tickets__ticket_id__files_post: {
         parameters: {
             query: {
@@ -10319,6 +11021,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketOffers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_report_api_desk_tickets__ticket_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_report_api_desk_tickets__ticket_id__report_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSaved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
             /** @description Validation Error */

@@ -2,6 +2,8 @@
 // The right-hand "Details" panel. A missing detail is marked "to confirm"; work may start all the same.
 import { computed } from "vue";
 
+import { RouterLink } from "vue-router";
+
 import { t, type TextKey } from "@/i18n";
 
 import { moment, TONES, type TicketPage } from "./ticket";
@@ -50,6 +52,20 @@ const rows = computed(() => {
             v-else
             :class="['pill', TONES.warning]"
           >{{ t("cover.toConfirm") }}</span>
+        </dd>
+      </template>
+      <template v-if="ticket.around.fault">
+        <dt class="text-sm text-ink-muted">
+          {{ t("faults.fault") }}
+        </dt>
+        <dd>
+          <RouterLink
+            class="link font-semibold"
+            :to="{ name: 'desk-fault', params: { id: ticket.around.fault.id } }"
+          >
+            {{ t(ticket.around.fault.tickets === 1 ? "faults.linkOne" : "faults.link",
+                 { number: ticket.around.fault.number, count: String(ticket.around.fault.tickets) }) }}
+          </RouterLink>
         </dd>
       </template>
     </dl>

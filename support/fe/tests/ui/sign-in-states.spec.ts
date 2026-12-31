@@ -2,7 +2,7 @@
 // pages. GET /api/session is answered here with made-up people; nothing talks to a backend or to Google.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { sessionFor } from "./roles";
+import { sessionFor, type RoleName } from "./roles";
 
 type Answer = { status: number; detail?: string };
 const OK: Answer = { status: 200 };
@@ -11,13 +11,13 @@ const NO_ACCESS: Answer = { status: 403, detail: "no access" };
 const DOWN: Answer = { status: 503, detail: "sign-in unavailable" };
 
 /** Answers GET /api/session with whatever `answer.now` is when the request comes; records the background mark. */
-async function sessionAnswers(page: Page, first: Answer) {
+async function sessionAnswers(page: Page, first: Answer, role: RoleName = "agent") {
   const state = { now: first, background: [] as (string | null)[] };
   await page.route("**/api/session", (route: Route) => {
     state.background.push(route.request().headers()["x-background-refresh"] ?? null);
     const a = state.now;
     return a.status === 200
-      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(sessionFor("agent")) })
+      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(sessionFor(role)) })
       : route.fulfill({ status: a.status, contentType: "application/json", body: JSON.stringify({ detail: a.detail }) });
   });
   return state;
@@ -168,10 +168,10 @@ for (const theme of ["light", "dark"] as const) {
     });
 
     test("sign-in unavailable while the page is open: the page stays, then sign-in is back", async ({ page }) => {
-      const answers = await sessionAnswers(page, OK);
-      await page.goto("/desk/faults"); // a page with nothing of its own to load
+      const answers = await sessionAnswers(page, OK, "manager");
+      await page.goto("/desk/decisions"); // a page with nothing of its own to load
       await page.getByTestId("account-button").waitFor();
-      const pageContent = page.locator("[data-page='desk-faults']");
+      const pageContent = page.locator("[data-page='desk-decisions']");
       await expect(pageContent).toBeVisible();
       // Marks the page's element, to prove the same one is still there afterwards (not drawn again), and adds a
       // text box to the real page with text typed in it.
@@ -190,7 +190,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(down).toHaveAttribute("role", "alert");
       await expect(down).toContainText("We cannot check your sign-in right now");
       await expect(down).toContainText("What you typed stays here. Nothing can be saved until sign-in is back.");
-      await expect(page.locator("[data-page='desk-faults'][data-kept='yes']")).toBeVisible();
+      await expect(page.locator("[data-page='desk-decisions'][data-kept='yes']")).toBeVisible();
       await expect(page.getByLabel("Typed here")).toHaveValue("Made-up reply, typed before sign-in went down");
       await expect(page.getByTestId("account-button")).toBeVisible();
 
@@ -208,7 +208,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(back).toHaveAttribute("role", "status");
       await expect(back).toContainText("Sign-in is back");
       await expect(down).toHaveCount(0);
-      await expect(page.locator("[data-page='desk-faults'][data-kept='yes']")).toBeVisible();
+      await expect(page.locator("[data-page='desk-decisions'][data-kept='yes']")).toBeVisible();
       await expect(page.getByLabel("Typed here")).toHaveValue("Made-up reply, typed before sign-in went down");
 
       // "Sign-in is back" goes when another page is opened.
@@ -221,7 +221,7 @@ for (const theme of ["light", "dark"] as const) {
 
 test("sign-in unavailable: checked again every 30 seconds without a click", async ({ page }) => {
   await page.clock.install();
-  const answers = await sessionAnswers(page, OK);
+  const answers = await sessionAnswers(page, OK, "manager");
   await page.goto("/desk/");
   await page.getByTestId("account-button").waitFor();
   answers.now = DOWN;
@@ -234,7 +234,7 @@ test("sign-in unavailable: checked again every 30 seconds without a click", asyn
 });
 
 test("while ready, a 503 that is not about sign-in changes nothing", async ({ page }) => {
-  const answers = await sessionAnswers(page, OK);
+  const answers = await sessionAnswers(page, OK, "manager");
   await page.goto("/desk/");
   await page.getByTestId("account-button").waitFor();
   // While ready: an unrelated 503 on a check shows no banner. A new check starts only once the previous one has
@@ -252,7 +252,7 @@ test("while ready, a 503 that is not about sign-in changes nothing", async ({ pa
 });
 
 test("while sign-in is unavailable, an unrelated 503 on Try again leaves the banner as it is", async ({ page }) => {
-  const answers = await sessionAnswers(page, OK);
+  const answers = await sessionAnswers(page, OK, "manager");
   await page.goto("/desk/");
   await page.getByTestId("account-button").waitFor();
   answers.now = DOWN;
