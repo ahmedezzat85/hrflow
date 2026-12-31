@@ -7,8 +7,8 @@
  */
 
 // Kinds the screen offers. Each slice enables its kind here once its importer exists on the backend.
-const FINANCE_IMPORT_ENABLED_KINDS = ["bills", "cheques", "invoices", "transfers", "bank_fees"];
-const FINANCE_IMPORT_LABELS = { bills: "Vendor bills", cheques: "Cheques", invoices: "Sales invoices", transfers: "Transfers between accounts", bank_fees: "Bank fees" };
+const FINANCE_IMPORT_ENABLED_KINDS = ["bills", "cheques", "invoices", "transfers", "bank_fees", "stripe"];
+const FINANCE_IMPORT_LABELS = { bills: "Vendor bills", cheques: "Cheques", invoices: "Sales invoices", transfers: "Transfers between accounts", bank_fees: "Bank fees", stripe: "Stripe payments" };
 const FINANCE_IMPORT_DRAWER_TYPES = { bills: "bill", cheques: "cheque", invoices: "invoice" }; // transfers and bank fees have no drawer
 const FINANCE_IMPORT_STATUS = {
   ok: { label: "Ready", group: "settled" },
@@ -54,12 +54,52 @@ async function loadFinanceImport() {
   } catch (e) {
     FinanceImportState.limits = null;
   }
+  _financeImportShowLimits();
+  await _financeImportStripeChoices();
+  _financeImportRefreshButtons();
+}
+
+// Stripe files (REV-S3): the product of the whole file and the account its payouts arrive in
+async function _financeImportStripeChoices() {
+  const box = document.getElementById("financeImportStripeChoices");
+  if (!box) return;
+  const stripe = _financeImportKind() === "stripe";
+  box.style.display = stripe ? "" : "none";
+  if (!stripe) return;
+  const fill = (id, placeholder, items) => {
+    const select = document.getElementById(id);
+    const chosen = select.value;
+    select.length = 0;
+    select.add(new Option(placeholder, ""));
+    items.forEach(([label, value]) => select.add(new Option(label, value)));
+    select.value = items.some(([, value]) => value === chosen) ? chosen : "";
+  };
+  try {
+    const [products, accounts] = await Promise.all([FinanceApi.getProducts(), FinanceApi.getAccounts()]);
+    fill("financeImportProduct", "From each row", (products || []).filter((p) => p.is_active !== false).map((p) => [p.name, p.code]));
+    fill("financeImportPayoutAccount", "From each row", (accounts || [])
+      .filter((a) => a.is_active !== false && a.currency === "USD" && String(a.account_name).toLowerCase() !== "stripe")
+      .map((a) => [a.account_name, String(a.id)]));
+  } catch (e) {
+    showToast("The products and accounts could not be loaded", "error");
+  }
+}
+
+function _financeImportOptions() {
+  if (_financeImportKind() !== "stripe") return {};
+  return {
+    default_product: document.getElementById("financeImportProduct")?.value || "",
+    payout_account: document.getElementById("financeImportPayoutAccount")?.value || "",
+  };
+}
+
+function _financeImportShowLimits() {
   const lim = FinanceImportState.limits;
   const el = document.getElementById("financeImportLimits");
-  if (el && lim) {
-    el.textContent = `Up to ${lim.max_documents_per_run} documents and ${Math.round(lim.max_request_bytes / 1048576)} MB per run, ${Math.round(lim.max_file_bytes / 1048576)} MB per file. Accepted files: ${lim.allowed_extensions.join(" ")}. Larger packages must be split or compressed.`;
-  }
-  _financeImportRefreshButtons();
+  if (!el || !lim) return;
+  el.textContent = _financeImportKind() === "stripe"
+    ? "Up to 500 rows per file. No documents are needed. Split a longer export."
+    : `Up to ${lim.max_documents_per_run} documents and ${Math.round(lim.max_request_bytes / 1048576)} MB per run, ${Math.round(lim.max_file_bytes / 1048576)} MB per file. Accepted files: ${lim.allowed_extensions.join(" ")}. Larger packages must be split or compressed.`;
 }
 
 function _financeImportFiles() {
@@ -95,6 +135,8 @@ function _financeImportRefreshButtons() {
 
 function onFinanceImportKindChange() {
   _financeImportClearReport();
+  _financeImportStripeChoices();
+  _financeImportShowLimits();
   _financeImportRefreshButtons();
 }
 
@@ -165,8 +207,8 @@ async function _financeImportRun(commit, manifest, archive, confirmPosting = fal
   const kind = _financeImportKind();
   try {
     const report = commit
-      ? await FinanceApi.commitImport(kind, manifest, archive, confirmPosting)
-      : await FinanceApi.dryRunImport(kind, manifest, archive);
+      ? await FinanceApi.commitImport(kind, manifest, archive, confirmPosting, _financeImportOptions())
+      : await FinanceApi.dryRunImport(kind, manifest, archive, _financeImportOptions());
     FinanceImportState.report = report;
     FinanceImportState.filter = "all";
     renderFinanceImportReport();
@@ -193,7 +235,7 @@ async function commitFinanceImport() {
     title: posting ? "Create records and post to the ledger" : "Create drafts",
     summary: `<strong>${FinanceUI.esc(FINANCE_IMPORT_LABELS[r.kind] || r.kind)}</strong> · ${n} document${n === 1 ? "" : "s"}`,
     consequence: posting
-      ? `${posting} of ${n} row${n === 1 ? "" : "s"} will post to the ledger and change account balances (paid bills and invoices, transfers and bank fees). The other rows are created as Drafts. Rows with errors or duplicates are skipped. Confirm only if the cashbooks do not already hold these movements.`
+      ? `${posting} of ${n} row${n === 1 ? "" : "s"} will post to the ledger and change account balances (paid bills and invoices, transfers, bank fees and Stripe rows). The other rows are created as Drafts. Rows with errors or duplicates are skipped. Confirm only if the cashbooks do not already hold these movements.`
       : `${n} Draft${n === 1 ? "" : "s"} will be created with their documents attached. Rows with errors or duplicates are skipped. Nothing is approved, paid or posted to the ledger.`,
     actionLabel: posting ? "Create and post" : "Create drafts",
     actionClass: "btn btn-fill",

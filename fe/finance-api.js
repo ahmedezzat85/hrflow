@@ -9870,11 +9870,15 @@ async getEntityActivity(entityType, entityId) {
     invoices: ["customer_name", "invoice_number", "issue_date", "due_date", "currency", "description", "amount", "vat_rate", "expected_account", "revenue_channel", "product", "paid_date", "paid_into_account", "payment_reference", "withheld_amount", "ledger_match"],
     transfers: ["from_account", "to_account", "date", "from_amount", "to_amount", "fx_rate", "fee", "exchange_reference"],
     bank_fees: ["account", "date", "amount", "currency", "description", "category", "reference"],
+    stripe: ["type", "payment_date", "customer_name", "plan_name", "amount", "fee", "stripe_id", "salesperson", "product", "invoice_number", "payout_account"],
   };
   // Optional for one kind only: the same name is required elsewhere (currency on bills, cheques and invoices)
-  const KIND_OPTIONAL = { bank_fees: ["currency", "description", "category", "reference"] };
+  const KIND_OPTIONAL = {
+    bank_fees: ["currency", "description", "category", "reference"],
+    stripe: ["row_ref", "type", "plan_name", "stripe_id", "salesperson", "invoice_number", "payout_account"],
+  };
   const OPTIONAL_COLUMNS = ["source_file", "confidence", "review_flags", "notes", "vat_rate", "paid_date", "paid_from_account", "payment_type", "payment_reference", "subscription", "tax_status", "purpose", "destination_account", "expected_account", "revenue_channel", "product", "paid_into_account", "withheld_amount", "ledger_match", "to_amount", "fx_rate", "fee", "exchange_reference"];
-  const IMPORT_PERMISSIONS = { bills: "finance.bill.write", cheques: "finance.account.write", invoices: "finance.invoice.write", transfers: "finance.account.write", bank_fees: "finance.account.write" };
+  const IMPORT_PERMISSIONS = { bills: "finance.bill.write", cheques: "finance.account.write", invoices: "finance.invoice.write", transfers: "finance.account.write", bank_fees: "finance.account.write", stripe: "finance.account.write" };
   const LIMITS = {
     max_documents_per_run: 50,
     max_request_bytes: 24 * 1024 * 1024,
@@ -9916,7 +9920,46 @@ async getEntityActivity(entityType, entityId) {
     return "ok";
   };
 
-  const _mockReport = async (kind, manifestFile, archiveFile, commit, confirmPosting = false) => {
+  // Mock of the Stripe import (REV-S3): the main checks only; the backend does matching, refunds and invoices
+  const _stripeAccount = () => (FinanceMockState.accounts || []).find((a) => String(a.account_number || "").toUpperCase() === "STRIPE" || String(a.account_name || "").toLowerCase() === "stripe");
+  const _stripeFindings = (v, options) => {
+    const type = (v.type || "payment").toLowerCase();
+    const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+    const amount = Math.abs(Number(v.amount));
+    if (!["payment", "charge", "refund", "dispute", "fee", "stripe_fee", "payout"].includes(type)) return [_finding("error", "type_unknown", `Not imported: a '${v.type}' row is not a payment, refund, fee or payout`)];
+    if (!_stripeAccount()) return [_finding("error", "stripe_account_missing", "Add one USD account with account number STRIPE (Finance > Accounts) before importing")];
+    if (!_isoDate(String(v.payment_date).slice(0, 10))) return [_finding("error", "payment_date_invalid", `payment_date: '${v.payment_date}' is not an ISO date (YYYY-MM-DD)`)];
+    if (!(amount > 0)) return [_finding("error", "amount_not_positive", "amount must be more than 0")];
+    if (v.stripe_id && (FinanceMockState.stripeIds || []).includes(`${type}:${v.stripe_id}`)) return [_finding("duplicate", "duplicate_existing", `Already imported (${v.stripe_id})`)];
+    const product = v.product || options.default_product;
+    if (["payment", "charge"].includes(type) && !v.invoice_number) {
+      if (!product) return [_finding("error", "product_missing", "Choose the product of the file, or fill product on the row")];
+      if (!(FinanceMockState.products || []).some((p) => same(p.code, product) || same(p.name, product))) return [_finding("error", "product_unknown", `'${product}' is not the code or name of one active product`)];
+    }
+    if (type === "payout" && !(v.payout_account || options.payout_account)) return [_finding("error", "payout_account_missing", "Choose the account the payouts arrive in, or fill payout_account on the row")];
+    const fee = Math.abs(Number(v.fee) || 0);
+    return [_finding("warning", "will_post_ledger", `Will record ${type} of ${amount.toFixed(2)}${fee ? ` and a fee of ${fee.toFixed(2)}` : ""} (${String(v.payment_date).slice(0, 10)})`)];
+  };
+  const _stripeCreate = (v, options) => {
+    const account = _stripeAccount();
+    const type = (v.type || "payment").toLowerCase();
+    const out = !["payment", "charge"].includes(type);
+    if (!FinanceMockState.transactions) FinanceMockState.transactions = [];
+    const post = (row) => {
+      const id = Math.max(0, ...FinanceMockState.transactions.map((t) => t.id || 0)) + 1;
+      FinanceMockState.transactions.unshift({ id, account_id: account.id, date: String(v.payment_date).slice(0, 10), currency: "USD", payee_type: "none", ...row });
+      return id;
+    };
+    const product = (FinanceMockState.products || []).find((p) => [p.code, p.name].some((x) => String(x || "").toLowerCase() === String(v.product || options.default_product || "").toLowerCase()));
+    const id = post({ direction: out ? "out" : "in", amount: Math.abs(Number(v.amount)), description: `Stripe: ${v.customer_name}`, payee_name: v.customer_name,
+      reference: v.stripe_id || "", source: out ? "manual" : "revenue_receipt", product_id: product ? product.id : null });
+    const fee = Math.abs(Number(v.fee) || 0);
+    if (!out && fee) post({ direction: "out", amount: fee, category_name: "Bank Fees", description: `Stripe fee: ${v.customer_name}`, source: "manual" });
+    if (v.stripe_id) FinanceMockState.stripeIds = [...(FinanceMockState.stripeIds || []), `${type}:${v.stripe_id}`];
+    return id;
+  };
+
+  const _mockReport = async (kind, manifestFile, archiveFile, commit, confirmPosting = false, options = {}) => {
     const report = {
       kind, dry_run: !commit, committed: false, manifest_name: manifestFile && manifestFile.name, archive_name: archiveFile && archiveFile.name,
       batch_id: null, rows_total: 0, rows_ok: 0, rows_warning: 0, rows_error: 0, rows_duplicate: 0, rows_posting: 0, rows_created: 0, rows_failed: 0,
@@ -9930,7 +9973,8 @@ async getEntityActivity(entityType, entityId) {
     const missing = required.filter((c) => !headers.includes(c));
     if (missing.length) { report.file_errors.push(`The manifest is missing required column(s) for '${kind}': ${missing.join(", ")}.`); return report; }
     if (table.length === 1) { report.file_errors.push("The manifest has a header but no document rows."); return report; }
-    if (table.length - 1 > LIMITS.max_documents_per_run) { report.file_errors.push(`The manifest has more than ${LIMITS.max_documents_per_run} documents. Split the batch into smaller runs or compress the PDF copies further, then try again.`); return report; }
+    const maxRows = kind === "stripe" ? 500 : LIMITS.max_documents_per_run;
+    if (table.length - 1 > maxRows) { report.file_errors.push(`The manifest has more than ${maxRows} documents. Split the batch into smaller runs or compress the PDF copies further, then try again.`); return report; }
 
     const vendors = (FinanceMockState.vendors || []).map((v) => String(v.name || "").toLowerCase());
     const seenRefs = new Set();
@@ -9939,10 +9983,12 @@ async getEntityActivity(entityType, entityId) {
       const v = {};
       headers.forEach((h, idx) => { v[h] = String(cells[idx] || "").trim(); });
       const findings = [];
+      if (kind === "stripe") v.row_ref = v.row_ref || v.stripe_id || `line ${i + 2}`;
       if (!v.row_ref) findings.push(_finding("error", "row_ref_missing", "row_ref is required"));
-      else if (seenRefs.has(v.row_ref)) findings.push(_finding("duplicate", "duplicate_row_ref", `row_ref '${v.row_ref}' is already used`));
+      else if (kind !== "stripe" && seenRefs.has(v.row_ref)) findings.push(_finding("duplicate", "duplicate_row_ref", `row_ref '${v.row_ref}' is already used`));
       seenRefs.add(v.row_ref);
       if (v.review_flags) findings.push(_finding("warning", "review_flagged", `Flagged for review: ${v.review_flags}`));
+      if (kind === "stripe") findings.push(..._stripeFindings(v, options));
       if (kind === "cheques") {
         const acct = (FinanceMockState.accounts || []).find((a) => String(a.account_name || "").toLowerCase() === v.account.toLowerCase() || String(a.id) === v.account);
         if (!v.account) findings.push(_finding("error", "account_missing", "account is required"));
@@ -10152,6 +10198,11 @@ async getEntityActivity(entityType, entityId) {
               reference: v.reference || "", description: v.description || "Bank fees", source: "manual", payee_type: "none",
             });
             r.created_id = id;
+          } else if (kind === "stripe") {
+            const src = table.slice(1)[r.row_number - 1];
+            const v = {};
+            headers.forEach((h, k) => { v[h] = String(src[k] || "").trim(); });
+            r.created_id = _stripeCreate(v, options);
           } else {
             r.created_id = 9000 + idx;
           }
@@ -10168,11 +10219,12 @@ async getEntityActivity(entityType, entityId) {
     return report;
   };
 
-  const _post = (kind, suffix, manifestFile, archiveFile, confirmPosting = false) => {
+  const _post = (kind, suffix, manifestFile, archiveFile, confirmPosting = false, options = {}) => {
     const formData = new FormData();
     formData.append("manifest", manifestFile);
     if (archiveFile) formData.append("archive", archiveFile); // optional: old records often have no document
     if (confirmPosting) formData.append("confirm_posting", "true");
+    Object.entries(options).forEach(([key, value]) => { if (value) formData.append(key, value); }); // choices for the whole file
     return apiRequest("POST", `/api/finance/imports/${encodeURIComponent(kind)}${suffix}`, formData);
   };
 
@@ -10188,16 +10240,16 @@ async getEntityActivity(entityType, entityId) {
     },
     // Template manifest: header row only (no sample data), built in the browser
     getImportTemplateCsv(kind) {
-      const cols = COMMON.concat(KIND_COLUMNS[kind] || []);
+      const cols = kind === "stripe" ? KIND_COLUMNS.stripe : COMMON.concat(KIND_COLUMNS[kind] || []);
       return "﻿" + cols.join(",") + "\r\n";
     },
-    async dryRunImport(kind, manifestFile, archiveFile) {
-      if (_isMock()) return _mockReport(kind, manifestFile, archiveFile, false);
-      return _post(kind, "/dry-run", manifestFile, archiveFile);
+    async dryRunImport(kind, manifestFile, archiveFile, options = {}) {
+      if (_isMock()) return _mockReport(kind, manifestFile, archiveFile, false, false, options);
+      return _post(kind, "/dry-run", manifestFile, archiveFile, false, options);
     },
-    async commitImport(kind, manifestFile, archiveFile, confirmPosting = false) {
-      if (_isMock()) return _mockReport(kind, manifestFile, archiveFile, true, confirmPosting);
-      return _post(kind, "", manifestFile, archiveFile, confirmPosting);
+    async commitImport(kind, manifestFile, archiveFile, confirmPosting = false, options = {}) {
+      if (_isMock()) return _mockReport(kind, manifestFile, archiveFile, true, confirmPosting, options);
+      return _post(kind, "", manifestFile, archiveFile, confirmPosting, options);
     },
   };
 
