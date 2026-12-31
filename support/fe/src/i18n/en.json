@@ -2166,6 +2166,7 @@
     "historyTitle": "History",
     "someone": "Someone",
     "history": {
+    "targets": "Deadlines changed: {to} (before: {from}).",
       "taken": "{name} took the ticket.",
       "session_started": "{name} started a session.",
       "session_ended": "{name} ended a session: {to}.",
@@ -2402,6 +2403,9 @@
     "missingText": "It may have been removed, or the address is wrong."
   },
   "notices": {
+    "deadline": "Deadline",
+    "deadline_near": {"first_reply": "The first reply is due soon.", "solution": "The solution is due soon."},
+    "deadline_missed": {"first_reply": "The first reply deadline was missed.", "solution": "The solution deadline was missed."},
     "page": "Notifications",
     "bellUnread": "Notifications, {count} new",
     "columns": {
@@ -2448,6 +2452,7 @@
     "noneFound": "No ticket matches",
     "noneFoundText": "Try other words, a number, a client or a site.",
     "tabs": {
+    "overdue": "Overdue",
       "mine": "Mine",
       "unassigned": "Unassigned",
       "waiting": "Waiting",
@@ -2455,14 +2460,14 @@
       "done": "Done"
     },
     "columns": {
+    "due": "Due",
       "number": "ID",
       "title": "Ticket",
       "status": "Status",
       "priority": "Priority",
       "owner": "Owner",
       "cover": "Covered?",
-      "start": "Start?",
-      "age": "Age"
+      "start": "Start?"
     },
     "waiting": {
       "client_reply": "Waiting: client",
@@ -2473,11 +2478,6 @@
       "covered": "Covered",
       "to_confirm": "To confirm",
       "not_covered": "Not covered"
-    },
-    "age": {
-      "minutes": "{count} min",
-      "hours": "{count} h",
-      "days": "{count} d"
     }
   },
   "placeTickets": {
@@ -2499,5 +2499,36 @@
     "emptyTitle": "No tickets yet",
     "emptyText": "Tickets opened for this site in Support Desk show here.",
     "readOnly": "Read only here. The work is done in Support Desk."
+  },
+  "deadline": {
+    "clocks": {
+      "first_reply": "First reply",
+      "solution": "Solution"
+    },
+    "minutes": "{minutes} min",
+    "hours": "{hours} h",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "today": "Today",
+    "left": "{time} left",
+    "late": "{time} late",
+    "met": "Met",
+    "missed": "Missed",
+    "paused": "Paused",
+    "notStarted": "Not started",
+    "noWork": "Work is not authorised yet",
+    "noWorkShort": "No work yet",
+    "dueAt": "Due {due}",
+    "wasDueAt": "Was due {due}",
+    "repliedAt": "Replied {at}, due {due}",
+    "finishedAt": "Finished {at}, due {due}",
+    "always": "critical counts day and night",
+    "supportHours": "counts support hours only",
+    "used": "{clock}: time used",
+    "times": "first reply {first}, solution {solution}",
+    "waitingFor": {
+      "client_reply": "Waiting for client",
+      "price_or_payment": "Waiting for price",
+      "remote_access": "Waiting for access"
+    }
   }
 }

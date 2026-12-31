@@ -3487,6 +3487,26 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FirstReplyClock */
+        FirstReplyClock: {
+            /** Done At */
+            done_at: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Near */
+            near: boolean;
+            /** Percent */
+            percent: number;
+            /** Replied */
+            replied: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "met" | "missed" | "running" | "overdue" | "paused" | "not_started";
+        };
         /** FollowUp */
         FollowUp: {
             /**
@@ -4642,13 +4662,15 @@ export interface components {
             author: string | null;
             /** Client Name */
             client_name: string | null;
+            /** Clock */
+            clock: ("first_reply" | "solution") | null;
             /** Id */
             id: string;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "new_ticket" | "assigned" | "mentioned" | "waiting_reminder";
+            kind: "new_ticket" | "assigned" | "mentioned" | "waiting_reminder" | "deadline_near" | "deadline_missed";
             /** Mentions */
             mentions: components["schemas"]["Named"][];
             /** Number */
@@ -5096,13 +5118,13 @@ export interface components {
             /** Priority */
             priority?: ("critical" | "high" | "normal") | null;
             /** Sort */
-            sort?: ("number" | "title" | "status" | "priority" | "owner" | "cover" | "start" | "age") | null;
+            sort?: ("number" | "title" | "status" | "priority" | "owner" | "cover" | "start" | "due") | null;
             /**
              * Tab
              * @default open
              * @enum {string}
              */
-            tab: "mine" | "unassigned" | "waiting" | "open" | "done";
+            tab: "mine" | "unassigned" | "waiting" | "open" | "overdue" | "done";
             /**
              * Text
              * @default
@@ -5117,10 +5139,26 @@ export interface components {
             mine: number;
             /** Open */
             open: number;
+            /** Overdue */
+            overdue: number;
             /** Unassigned */
             unassigned: number;
             /** Waiting */
             waiting: number;
+        };
+        /** QueueDue */
+        QueueDue: {
+            /** Clock */
+            clock: ("first_reply" | "solution") | null;
+            /** Due At */
+            due_at: string | null;
+            /** Minutes */
+            minutes: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "late" | "near" | "due" | "paused" | "not_started" | "met" | "missed" | "none";
         };
         /** QueueRow */
         QueueRow: {
@@ -5131,6 +5169,7 @@ export interface components {
              * @enum {string}
              */
             cover: "covered" | "to_confirm" | "not_covered";
+            due: components["schemas"]["QueueDue"];
             /** Id */
             id: string;
             /** May Start */
@@ -5966,6 +6005,31 @@ export interface components {
              */
             state: "waiting" | "ready" | "refused" | "deleted";
         };
+        /** TicketClock */
+        TicketClock: {
+            /** Done At */
+            done_at: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Near */
+            near: boolean;
+            /** Percent */
+            percent: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "met" | "missed" | "running" | "overdue" | "paused" | "not_started";
+        };
+        /** TicketClocks */
+        TicketClocks: {
+            /** Around The Clock */
+            around_the_clock: boolean;
+            first_reply: components["schemas"]["FirstReplyClock"];
+            solution: components["schemas"]["TicketClock"];
+        };
         /** TicketContact */
         TicketContact: {
             /** Distributor Name */
@@ -6021,6 +6085,7 @@ export interface components {
              */
             came_by: "phone" | "email" | "chat" | "internal";
             client: components["schemas"]["Named"] | null;
+            clocks: components["schemas"]["TicketClocks"] | null;
             contact: components["schemas"]["TicketContact"] | null;
             cover: components["schemas"]["TicketCover"];
             /**
@@ -6412,7 +6477,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6465,7 +6530,7 @@ export interface operations {
                     "application/json": components["schemas"]["CoveredProducts"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6593,7 +6658,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6637,7 +6702,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6681,7 +6746,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6725,7 +6790,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6800,7 +6865,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6946,7 +7011,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6990,7 +7055,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7026,7 +7091,7 @@ export interface operations {
                     "application/json": components["schemas"]["LineSuggestion"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7070,7 +7135,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7176,7 +7241,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7220,7 +7285,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7264,7 +7329,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7339,7 +7404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7414,7 +7479,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7489,7 +7554,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7533,7 +7598,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7639,7 +7704,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8494,7 +8559,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8538,7 +8603,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8582,7 +8647,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8626,7 +8691,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8670,7 +8735,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8712,7 +8777,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8840,7 +8905,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8873,7 +8938,7 @@ export interface operations {
                     "application/json": components["schemas"]["MovePreview"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10303,7 +10368,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10511,7 +10576,7 @@ export interface operations {
                     "application/json": components["schemas"]["RenewalTaken"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10544,7 +10609,7 @@ export interface operations {
                     "application/json": components["schemas"]["TakenOff"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10584,7 +10649,7 @@ export interface operations {
                     "application/json": components["schemas"]["RenewalTaken"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10648,7 +10713,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10692,7 +10757,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10814,7 +10879,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10856,7 +10921,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10898,7 +10963,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10942,7 +11007,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10986,7 +11051,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11030,7 +11095,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedByOther"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

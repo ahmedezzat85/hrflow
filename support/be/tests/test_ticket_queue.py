@@ -8,7 +8,7 @@ from sqlalchemy import String, event, literal, select
 
 from app.clients.models import ClientSite
 from app.desk import queue
-from app.desk.models_tickets import Ticket
+from app.desk.models_tickets import Ticket, TicketClock
 from tests.test_clients_products import _new_client, client, products, seller  # noqa: F401
 from tests.test_clients_search import READER, _signed_in, app, db, hrflow, owner, sign_in  # noqa: F401
 from tests.test_tickets import AGENT, OUTSIDER, _open
@@ -51,13 +51,16 @@ def _desk(db, agent, client) -> None:
             ("high old", "high", 2, {"owner_id": mine, "status": "waiting", "wait_reason": "client_reply"}),
             ("done early", "critical", 3, {"status": "resolved", "resolution": "Made-up answer"}),
             ("done late", "normal", 4, {"status": "resolved", "resolution": "Made-up answer", "owner_id": mine})):
-        _set(db, _open(agent, client, title=title, priority=priority), hours=hours, **values)
+        # A first contact long ago: every clock is overdue, so the order does not depend on when the test runs.
+        _set(db, _open(agent, client, title=title, priority=priority), hours=hours,
+             first_contact_at=BASE + dt.timedelta(hours=hours), **values)
 
 
 def test_order_and_each_tab_holds_its_count(db, agent, client):  # noqa: F811
     _desk(db, agent, client)
     expected = {"open": ["critical", "high old", "high new", "normal old"], "mine": ["high old", "high new"],
-                "unassigned": ["normal old"], "waiting": ["high old"], "done": ["done late", "done early"]}
+                "unassigned": ["normal old"], "waiting": ["high old"],
+                "overdue": ["critical", "high old", "high new", "normal old"], "done": ["done late", "done early"]}
     for tab, titles in expected.items():
         found = _ask(agent, tab=tab)
         assert [row["title"] for row in found["rows"]] == titles, tab
@@ -65,7 +68,7 @@ def test_order_and_each_tab_holds_its_count(db, agent, client):  # noqa: F811
         assert found["total"] == len(titles) and found["page"] == 1
     high = _ask(agent, priority="high")
     assert [row["title"] for row in high["rows"]] == ["high old", "high new"]
-    assert high["counts"] == {"mine": 2, "unassigned": 0, "waiting": 1, "open": 2, "done": 0}
+    assert high["counts"] == {"mine": 2, "unassigned": 0, "waiting": 1, "open": 2, "overdue": 2, "done": 0}
 
 
 def test_a_row_holds_what_the_list_shows(db, agent, client, products):  # noqa: F811
@@ -76,7 +79,7 @@ def test_a_row_holds_what_the_list_shows(db, agent, client, products):  # noqa: 
         "id": page["id"], "number": page["number"], "title": "Images are slow", "client_name": client.name,
         "site_name": "Main site", "product_name": "RadView Example", "status": "new", "wait_reason": None,
         "priority": "normal", "owned": False, "owner_name": None, "cover": "not_covered", "may_start": False,
-        "since": row["since"]}
+        "since": row["since"], "due": row["due"]}
     _set(db, page, priority="critical")  # a critical one starts whatever its cover
     assert _ask(agent)["rows"][0]["may_start"] is True
     _open(agent, client, title="No product")
@@ -89,9 +92,9 @@ def test_the_columns_sort(db, agent, client):  # noqa: F811
     by_title = ["critical", "high new", "high old", "normal old"]
     assert _titles(agent, sort="title") == by_title
     assert _titles(agent, sort="title", descending=True) == by_title[::-1]
-    youngest = ["critical", "high new", "high old", "normal old"]
-    assert _titles(agent, sort="age") == youngest
-    assert _titles(agent, sort="age", descending=True) == youngest[::-1]
+    by_deadline = ["critical", "high old", "high new", "normal old"]
+    assert _titles(agent, sort="due") == by_deadline
+    assert _titles(agent, sort="due", descending=True) == by_deadline[::-1]
     for sort in ("number", "status", "priority", "owner", "cover", "start"):
         for descending in (False, True):
             assert sorted(_titles(agent, sort=sort, descending=descending)) == by_title, sort
@@ -157,7 +160,13 @@ def test_two_thousand_tickets_answer_quickly(db, app, agent, client, app_engine)
     db.add_all([Ticket(**copied | {
         "id": str(uuid.uuid4()), "number": f"SUP-2026-{10_000 + i}", "title": f"Made-up ticket {i}",
         "description": description, "priority": ("normal", "high", "critical")[i % 3],
-        "status_since": BASE + dt.timedelta(minutes=i)}) for i in range(1999)])  # one object each: writes are audited
+        "status_since": BASE + dt.timedelta(minutes=i), "first_contact_at": BASE + dt.timedelta(minutes=i),
+        "authorised_at": BASE + dt.timedelta(minutes=i)}) for i in range(1999)])  # one object each: writes are audited
+    db.commit()
+    kept = db.get(TicketClock, page["id"])
+    clock = {c.name: getattr(kept, c.name) for c in TicketClock.__table__.columns}
+    db.add_all([TicketClock(**clock | {"ticket_id": i})
+                for i in db.scalars(select(Ticket.id).where(Ticket.id != page["id"]))])
     db.commit()
     assert len(db.scalars(select(Ticket.id)).all()) == 2000
 
@@ -170,13 +179,13 @@ def test_two_thousand_tickets_answer_quickly(db, app, agent, client, app_engine)
     event.listen(engine, "before_cursor_execute", seen)
     try:
         counted = {}
-        for name, ask in (("plain", {}), ("searched", {"text": "viewer problem"}), ("Arabic", {"text": "مشكلة الأشعة"}), ("sorted", {"sort": "cover"}),
+        for name, ask in (("plain", {}), ("searched", {"text": "viewer problem"}), ("Arabic", {"text": "مشكلة الأشعة"}), ("sorted", {"sort": "cover"}), ("overdue", {"tab": "overdue"}),
                           ("last", {"page": 999})):
             statements.clear()
             started = time.perf_counter()
             found = _ask(agent, **ask)
             assert time.perf_counter() - started < 2, name
-            assert found["total"] == {"searched": 1999, "Arabic": 0}.get(name, 2000), name
+            assert found["total"] == {"searched": 1999, "Arabic": 0, "overdue": 1999}.get(name, 2000), name
             counted[name] = len(statements)
         assert found["page"] == 2000 // queue.PAGE_SIZE
         statements.clear()

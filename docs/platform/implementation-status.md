@@ -118,19 +118,19 @@ Large stories (L) are split into rows such as `SIGN-2a` before they start.
 | M8 | SYS-2b The list of sites, with SYS-5a Version report (one story) | M | 3 | Accepted | [#446](https://github.com/ahmedezzat85/hrflow/pull/446) | API tests (300 sites under 2 s, fixed queries, Arabic names, permissions); browser tests of the list and its filters |
 | M8 | SYS-5 Import | M | 3 | Planned: later, before go-live (D-092) | | |
 | M8 | SYS-6 Site follow-ups | M | 3 | Planned: later (D-092) | | |
-| M9 | TKT-0 Base for M9 | M | - | Merged | [#458](https://github.com/ahmedezzat85/hrflow/pull/458) | Ticket tables, add-only history, numbering, moving a duplicate client with tickets |
-| M9 | TKT-0b Who works tickets | S | - | Merged | [#461](https://github.com/ahmedezzat85/hrflow/pull/461) | HRFlow and Support tests: who may be assigned or mentioned |
-| M9 | TKT-1 Log a ticket, with the cover check (was TKT-1 and TKT-2) | L | 4 | Merged | [#462](https://github.com/ahmedezzat85/hrflow/pull/462) | API and browser tests of the three examples, to confirm, keyboard only |
-| M9 | TKT-3 Queue | M | 4 | Merged | [#468](https://github.com/ahmedezzat85/hrflow/pull/468) | API tests of order, tabs, search and 2,000 tickets; browser tests of the list |
-| M9 | TKT-4 Work a ticket | M | 4 | Merged | [#467](https://github.com/ahmedezzat85/hrflow/pull/467) | API tests of allowed and refused steps and working days; browser tests of the ticket page |
-| M9 | TKT-5 Replies and team discussion | M | 4 | Merged | [#466](https://github.com/ahmedezzat85/hrflow/pull/466) | API and browser tests of the two tabs, mentions and reopening |
-| M9 | TKT-6 Attachments | M | 4 | Merged | [#472](https://github.com/ahmedezzat85/hrflow/pull/472) | API and browser tests of accepted and refused files and deleting for good |
-| M9 | TKT-7 Notices | M | 4 | Merged | [#471](https://github.com/ahmedezzat85/hrflow/pull/471) | API and browser tests of each notice and the waiting reminder |
-| M9 | TKT-8 Tickets inside Contracts | S | 4 | Merged | [#465](https://github.com/ahmedezzat85/hrflow/pull/465) | API and browser tests of the client page box and the site pane |
-| M10 | SLA-1 Clocks | L | 4 | Planned | | |
-| M10 | SLA-2 Pauses | S | 4 | Planned | | |
-| M10 | OPS-1 Remote sessions and time | M | 4 | Planned | | |
-| M10 | OPS-2 Install and upgrade tickets | S | 4 | Planned | | |
+| M9 | TKT-0 Base for M9 | M | - | Accepted | [#458](https://github.com/ahmedezzat85/hrflow/pull/458) | Ticket tables, add-only history, numbering, moving a duplicate client with tickets |
+| M9 | TKT-0b Who works tickets | S | - | Accepted | [#461](https://github.com/ahmedezzat85/hrflow/pull/461) | HRFlow and Support tests: who may be assigned or mentioned |
+| M9 | TKT-1 Log a ticket, with the cover check (was TKT-1 and TKT-2) | L | 4 | Accepted | [#462](https://github.com/ahmedezzat85/hrflow/pull/462) | API and browser tests of the three examples, to confirm, keyboard only |
+| M9 | TKT-3 Queue | M | 4 | Accepted | [#468](https://github.com/ahmedezzat85/hrflow/pull/468) | API tests of order, tabs, search and 2,000 tickets; browser tests of the list |
+| M9 | TKT-4 Work a ticket | M | 4 | Accepted | [#467](https://github.com/ahmedezzat85/hrflow/pull/467) | API tests of allowed and refused steps and working days; browser tests of the ticket page |
+| M9 | TKT-5 Replies and team discussion | M | 4 | Accepted | [#466](https://github.com/ahmedezzat85/hrflow/pull/466) | API and browser tests of the two tabs, mentions and reopening |
+| M9 | TKT-6 Attachments | M | 4 | Accepted | [#472](https://github.com/ahmedezzat85/hrflow/pull/472) | API and browser tests of accepted and refused files and deleting for good |
+| M9 | TKT-7 Notices | M | 4 | Accepted | [#471](https://github.com/ahmedezzat85/hrflow/pull/471) | API and browser tests of each notice and the waiting reminder |
+| M9 | TKT-8 Tickets inside Contracts | S | 4 | Accepted | [#465](https://github.com/ahmedezzat85/hrflow/pull/465) | API and browser tests of the client page box and the site pane |
+| M10 | SLA-1 Clocks | L | 4 | In progress | | |
+| M10 | SLA-2 Pauses | S | 4 | In progress | | |
+| M10 | OPS-1 Remote sessions and time | M | 4 | In progress | | |
+| M10 | OPS-2 Install and upgrade tickets | S | 4 | In progress | | |
 | M10 | OPS-3 Incidents | M | 4 | Planned | | |
 | M10 | PAY-1 On-demand price | L | 4 | Planned | | |
 | M10 | PAY-2 Trusted clients, waivers and critical starts | M | 4 | Planned | | |
@@ -170,7 +170,7 @@ What each one shows is in the [implementation plan](implementation-plan.md), sec
 | 8.1 | Good | 2026-12-30 | Accepted: "8.1 is good" (told to the coordinating session) |
 | M8 demo | Good | 2026-12-30 | "Accepted" |
 | 9.1 | Waived | 2026-12-30 | The owner will review the whole of M9 at once |
-| M9 demo | Planned | | |
+| M9 demo | Good | 2026-12-31 | "Yes, accept M9 and start M10 now" |
 | 10.1 | Planned | | |
 | M10 demo | Planned | | |
 
@@ -223,7 +223,7 @@ Follow-ups:
 - Checkpoint 9.1 was waived by the owner on 2026-12-30: one review of the whole of M9 at the demo. The checkpoint 9.2 of the implementation plan is part of the demo (M9 story plans, section 2).
 - Owner: a product line that has tickets cannot be edited to another site or product.
 - Owner: a ticket cannot be resolved while its product is unknown.
-- The demo (story plans, section 8) has not been run on a stack for the owner from here: the owner sets it up elsewhere. Acceptance waits for the owner.
+- The owner accepted M9 on 2026-12-31 and gave the go-ahead for M10. No demo run from the coordinating session is recorded.
 
 Follow-ups:
 

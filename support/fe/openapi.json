@@ -4057,6 +4057,73 @@
         "title": "FirstContact",
         "type": "object"
       },
+      "FirstReplyClock": {
+        "properties": {
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "near": {
+            "title": "Near",
+            "type": "boolean"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "met",
+              "missed",
+              "running",
+              "overdue",
+              "paused",
+              "not_started"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "due_at",
+          "done_at",
+          "minutes",
+          "percent",
+          "near",
+          "replied"
+        ],
+        "title": "FirstReplyClock",
+        "type": "object"
+      },
       "FollowUp": {
         "properties": {
           "follow_up_on": {
@@ -7059,6 +7126,21 @@
             ],
             "title": "Client Name"
           },
+          "clock": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first_reply",
+                  "solution"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -7068,7 +7150,9 @@
               "new_ticket",
               "assigned",
               "mentioned",
-              "waiting_reminder"
+              "waiting_reminder",
+              "deadline_near",
+              "deadline_missed"
             ],
             "title": "Kind",
             "type": "string"
@@ -7131,6 +7215,7 @@
         "required": [
           "id",
           "kind",
+          "clock",
           "ticket_id",
           "number",
           "title",
@@ -8424,7 +8509,7 @@
                   "owner",
                   "cover",
                   "start",
-                  "age"
+                  "due"
                 ],
                 "type": "string"
               },
@@ -8441,6 +8526,7 @@
               "unassigned",
               "waiting",
               "open",
+              "overdue",
               "done"
             ],
             "title": "Tab",
@@ -8470,6 +8556,10 @@
             "title": "Open",
             "type": "integer"
           },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
           "unassigned": {
             "title": "Unassigned",
             "type": "integer"
@@ -8484,9 +8574,74 @@
           "unassigned",
           "waiting",
           "open",
+          "overdue",
           "done"
         ],
         "title": "QueueCounts",
+        "type": "object"
+      },
+      "QueueDue": {
+        "properties": {
+          "clock": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first_reply",
+                  "solution"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "state": {
+            "enum": [
+              "late",
+              "near",
+              "due",
+              "paused",
+              "not_started",
+              "met",
+              "missed",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "clock",
+          "due_at",
+          "minutes"
+        ],
+        "title": "QueueDue",
         "type": "object"
       },
       "QueueRow": {
@@ -8510,6 +8665,9 @@
             ],
             "title": "Cover",
             "type": "string"
+          },
+          "due": {
+            "$ref": "#/components/schemas/QueueDue"
           },
           "id": {
             "title": "Id",
@@ -8620,7 +8778,8 @@
           "owner_name",
           "cover",
           "may_start",
-          "since"
+          "since",
+          "due"
         ],
         "title": "QueueRow",
         "type": "object"
@@ -11188,6 +11347,89 @@
         "title": "ThreadFile",
         "type": "object"
       },
+      "TicketClock": {
+        "properties": {
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "near": {
+            "title": "Near",
+            "type": "boolean"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "met",
+              "missed",
+              "running",
+              "overdue",
+              "paused",
+              "not_started"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "due_at",
+          "done_at",
+          "minutes",
+          "percent",
+          "near"
+        ],
+        "title": "TicketClock",
+        "type": "object"
+      },
+      "TicketClocks": {
+        "properties": {
+          "around_the_clock": {
+            "title": "Around The Clock",
+            "type": "boolean"
+          },
+          "first_reply": {
+            "$ref": "#/components/schemas/FirstReplyClock"
+          },
+          "solution": {
+            "$ref": "#/components/schemas/TicketClock"
+          }
+        },
+        "required": [
+          "around_the_clock",
+          "first_reply",
+          "solution"
+        ],
+        "title": "TicketClocks",
+        "type": "object"
+      },
       "TicketContact": {
         "properties": {
           "distributor_name": {
@@ -11416,6 +11658,16 @@
               }
             ]
           },
+          "clocks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketClocks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "contact": {
             "anyOf": [
               {
@@ -11553,6 +11805,7 @@
           "created_by",
           "cover",
           "version",
+          "clocks",
           "around"
         ],
         "title": "TicketPage",
@@ -12487,7 +12740,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Add Deal"
@@ -12567,7 +12820,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Covered Products"
@@ -12721,7 +12974,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Save Deal"
@@ -12780,7 +13033,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Agree Deal"
@@ -12839,7 +13092,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Deal Back To Proposed"
@@ -12898,7 +13151,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Cancel Contract"
@@ -12995,7 +13248,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "End Early"
@@ -13206,7 +13459,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Save Follow Up"
@@ -13266,7 +13519,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Add Lines"
@@ -13367,7 +13620,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Suggest Line Price"
@@ -13426,7 +13679,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Lose Deal"
@@ -13562,7 +13815,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Release Cover"
@@ -13621,7 +13874,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Ask Release"
@@ -13680,7 +13933,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Keep Waiting"
@@ -13776,7 +14029,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Choose Contract Policy"
@@ -13884,7 +14137,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Note Reversal"
@@ -13982,7 +14235,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Ask For Invoice"
@@ -14042,7 +14295,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Ask To Link"
@@ -14182,7 +14435,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Send Again"
@@ -15353,7 +15606,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Set Cover"
@@ -15412,7 +15665,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Change Cover"
@@ -15471,7 +15724,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Confirm Cover"
@@ -15530,7 +15783,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "End Cover"
@@ -15589,7 +15842,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Refuse Cover"
@@ -15638,7 +15891,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Start Free Year"
@@ -15776,7 +16029,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Move Client"
@@ -15815,7 +16068,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Preview Move"
@@ -17772,7 +18025,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Give Grace"
@@ -18023,7 +18276,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Renew"
@@ -18062,7 +18315,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Not Renewing"
@@ -18117,7 +18370,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Prepare Renewal"
@@ -18194,7 +18447,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Accept Request"
@@ -18253,7 +18506,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Refuse Request"
@@ -18376,7 +18629,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Change Hours"
@@ -18424,7 +18677,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Confirm Hours"
@@ -18473,7 +18726,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Add Policy"
@@ -18532,7 +18785,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Change Policy"
@@ -18591,7 +18844,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Archive Policy"
@@ -18650,7 +18903,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Confirm Policy"

@@ -3098,3 +3098,12 @@
 .fv .fv-file-list .fv-name-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-strong); font-weight: 600; }
 .fv .fv-sub-details { margin-top: 14px; }
 .fv .fv-table--sub-charges .fv-status { align-self: flex-start; }
+
+/* Salespeople: subscription commission (rates in the salesperson dialog, waiting notice, start date) */
+.fv .fv-commission-waiting { margin-bottom: 12px; }
+.fv .fv-commission-start { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fv .fv-table--rates .fv-toggle { margin-left: 0; }
+.fv .fv-rate-field { display: inline-flex; align-items: center; gap: 8px; }
+.fv-dialog .fv-table--rates .fv-rate-field input { width: 90px; text-align: right; }
+.fv .fv-rate-field { flex-wrap: wrap; justify-content: flex-end; }
+.fv .fv-rate-field > :not(input) { flex-basis: 100%; justify-content: flex-end; }

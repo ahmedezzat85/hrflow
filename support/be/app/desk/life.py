@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
+from app.desk import deadlines
 from app.desk.models_tickets import CLOSED, OPEN, RESOLVED, WAITING, Ticket, TicketEvent
 
 CLOSES_AFTER_WORKING_DAYS = 3
@@ -68,11 +69,13 @@ def move(db: Session, ticket: Ticket, status: str, kind: str, actor_id: str | No
          close_reason: str | None = None, detail: dict | None = None, note: str | None = None,
          at: dt.datetime | None = None) -> None:
     """One change of status with its line of history. The caller holds the ticket (`lock`) and has checked the step."""
+    before = ticket.status
     ticket.status, ticket.wait_reason, ticket.close_reason = status, wait_reason, close_reason
     ticket.status_since = at or dt.datetime.now(dt.timezone.utc)
     db.add(TicketEvent(ticket_id=ticket.id, kind=kind, actor_id=actor_id, detail=detail or {}, note=note,
                        **({"at": at} if at else {})))
     db.flush()
+    deadlines.moved(db, ticket, before, status, wait_reason, ticket.status_since)
 
 
 def lock(db: Session, ticket_id: str, version: int | None = None) -> Ticket:

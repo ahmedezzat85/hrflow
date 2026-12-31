@@ -10,6 +10,7 @@ async function loadFinanceSalespeople() {
     FinanceState.salespeople = await FinanceApi.getSalespeople();
     renderFinanceSalespeople(FinanceState.salespeople);
     await loadSubscriptionCommission();
+    renderFinanceSalespeople(FinanceState.salespeople);
   } catch (err) {
     console.error("Failed to load salespeople:", err);
     toast("Failed to load salespeople: " + (err.message || err), "fa-solid fa-triangle-exclamation");
@@ -59,6 +60,7 @@ function renderFinanceSalespeople(all) {
       <td data-label="Employee">${s.employee_name ? esc(s.employee_name) : dash}</td>
       <td data-label="Settled">${s.settlement_frequency === "monthly" ? "Monthly" : "Quarterly"}</td>
       <td data-label="Customers" class="fv-num">${s.customer_count || 0}</td>
+      <td data-label="Subscription rates">${_salespersonRatesText(s.id) || dash}</td>
       <td data-label="Status">${FinanceUI.statusPill(s.is_active ? "active" : "inactive", s.is_active ? "Active" : "Inactive", "", "status-badge-wrap")}</td>
       <td class="col-actions">${FinanceUI.rowActions({
         primary: { label: "Edit", kind: "outline", className: "btn-salesperson-edit", onclick: `openEditFinanceSalespersonModal(${s.id})`, attrs: 'title="Edit Salesperson"' },
@@ -92,6 +94,7 @@ async function openAddFinanceSalespersonModal() {
   document.getElementById("fSalespersonNotes").value = "";
   document.getElementById("fSalespersonFrequency").value = "quarterly";
   await _fillSalespersonEmployeeOptions("");
+  _renderSalespersonRates(null);
   openModal("financeSalespersonModal");
 }
 
@@ -106,6 +109,7 @@ async function openEditFinanceSalespersonModal(id) {
   document.getElementById("fSalespersonNotes").value = s.notes || "";
   document.getElementById("fSalespersonFrequency").value = s.settlement_frequency || "quarterly";
   await _fillSalespersonEmployeeOptions(s.employee_id);
+  _renderSalespersonRates(s.id);
   openModal("financeSalespersonModal");
 }
 
@@ -191,6 +195,11 @@ async function saveFinanceSalesperson() {
     settlement_frequency: document.getElementById("fSalespersonFrequency").value,
     notes: document.getElementById("fSalespersonNotes").value.trim() || null,
   };
+  if (_subCommission) {
+    const rates = _readSalespersonRates();
+    if (!rates) return;
+    payload.rates = rates;
+  }
   const btn = document.getElementById("financeSalespersonSaveBtn");
   if (btn) btn.disabled = true;
   try {
@@ -264,63 +273,109 @@ window.undoCommissionSettlement = undoCommissionSettlement;
 
 // ---- Commission on subscription payments (REV-S5) ----------------------------------------------------
 const _SUB_WAITING = { no_start_date: "set the start date", no_product: "set its product", no_rate: "set a rate" };
+let _subCommission = null; // { start_date, rates, waiting, products }; null without commission access
 
 async function loadSubscriptionCommission() {
-  const card = document.getElementById("financeSubscriptionCommissionCard");
-  if (!card) return;
   try {
     const [state, products] = await Promise.all([FinanceApi.getSubscriptionCommission(), FinanceApi.getProducts({ is_active: true })]);
-    const esc = FinanceUI.esc;
-    const options = (id, placeholder, list) => {
-      const select = document.getElementById(id);
-      const chosen = select.value;
-      select.innerHTML = `<option value="">${esc(placeholder)}</option>` + list.map((x) => `<option value="${Number(x.id)}">${esc(x.name)}</option>`).join("");
-      select.value = chosen;
-    };
-    options("subRatePerson", "Select salesperson", (FinanceState.salespeople || []).filter((s) => s.is_active));
-    options("subRateProduct", "Select product", products || []);
-    card.style.display = "";
-    _renderSubscriptionCommission(state);
+    _subCommission = { ...state, products: products || [] };
   } catch (err) {
-    card.style.display = "none"; // no commission access: the card is not for this user
+    _subCommission = null; // no commission access: rates, start date and waiting payments are not shown
   }
+  _renderSubscriptionCommission();
 }
 
-function _renderSubscriptionCommission(state) {
+function _salespersonRatesText(id) {
+  return ((_subCommission && _subCommission.rates) || [])
+    .filter((r) => r.salesperson_id === id)
+    .map((r) => `${FinanceUI.esc(r.product_name)} ${FinanceUI.esc(r.rate)}%`).join(" · ");
+}
+
+function _renderSubscriptionCommission() {
+  const banner = document.getElementById("financeCommissionWaiting");
+  const line = document.getElementById("financeCommissionStartLine");
+  if (!banner || !line) return;
+  const state = _subCommission;
+  line.style.display = state ? "" : "none";
+  const waiting = (state && state.waiting) || [];
+  banner.style.display = waiting.length ? "" : "none";
+  if (!state) return;
   const esc = FinanceUI.esc;
-  document.getElementById("subCommissionStart").value = state.start_date || "";
-  document.getElementById("subRatesBody").innerHTML = state.rates.length
-    ? state.rates.map((r) => `<tr><td data-label="Salesperson">${esc(r.salesperson_name)}</td><td data-label="Product">${esc(r.product_name)}</td><td data-label="Rate" class="fv-num">${esc(r.rate)}%</td></tr>`).join("")
-    : '<tr><td colspan="3" class="fv-muted">No rates yet.</td></tr>';
-  const shown = state.waiting.slice(0, 20);
-  document.getElementById("subWaitingList").innerHTML = shown.map((w) => `<li data-waiting="${Number(w.transaction_id)}">Waiting: ${esc(FinanceUI.formatDate(w.date))} · ${esc(w.subscriber_name || "Subscriber")} · ${FinanceFormat.formatMoney(w.amount, w.currency)} · ${esc(w.salesperson_name)}${w.product_name ? ` · ${esc(w.product_name)}` : ""}: ${esc(_SUB_WAITING[w.reason] || "")}</li>`).join("")
-    + (state.waiting.length > shown.length ? `<li class="fv-sub">${state.waiting.length - shown.length} more are waiting.</li>` : "");
+  document.getElementById("financeCommissionStartText").innerHTML = state.start_date
+    ? `Subscription commission is earned on payments from <strong class="fv-strong-ink">${esc(FinanceUI.formatDate(state.start_date))}</strong>.`
+    : "Subscription payments earn no commission until a start date is set.";
+  document.getElementById("financeCommissionStartBtn").textContent = state.start_date ? "Change date" : "Set start date";
+  document.getElementById("financeCommissionWaitingText").textContent = waiting.length === 1
+    ? "1 subscription payment is waiting for commission."
+    : `${waiting.length} subscription payments are waiting for commission.`;
+  const shown = waiting.slice(0, 100);
+  document.getElementById("subWaitingList").innerHTML = shown.map((w) => `<li data-waiting="${Number(w.transaction_id)}">${esc(FinanceUI.formatDate(w.date))} · ${esc(w.subscriber_name || "Subscriber")} · ${FinanceFormat.formatMoney(w.amount, w.currency)} · ${esc(w.salesperson_name)}${w.product_name ? ` · ${esc(w.product_name)}` : ""}: ${esc(_SUB_WAITING[w.reason] || "")}</li>`).join("")
+    + (waiting.length > shown.length ? `<li class="fv-sub">${waiting.length - shown.length} more are waiting.</li>` : "");
+}
+
+// The salesperson dialog: one row per product, switched on with its rate when the person sells it
+function _renderSalespersonRates(salespersonId) {
+  const section = document.getElementById("fSalespersonRatesSection");
+  const own = ((_subCommission && _subCommission.rates) || []).filter((r) => r.salesperson_id === salespersonId);
+  const products = ((_subCommission && _subCommission.products) || []).map((p) => ({ id: p.id, name: p.name }));
+  own.forEach((r) => { if (!products.some((p) => p.id === r.product_id)) products.push({ id: r.product_id, name: r.product_name }); });
+  section.style.display = products.length ? "" : "none";
+  const esc = FinanceUI.esc;
+  document.getElementById("fSalespersonRatesBody").innerHTML = products.map((p) => {
+    const rate = (own.find((r) => r.product_id === p.id) || {}).rate;
+    const on = rate !== undefined;
+    return `<tr data-product-id="${Number(p.id)}">
+      <td><label class="fv-toggle"><input type="checkbox" class="sp-rate-on" ${on ? "checked" : ""} onchange="toggleSalespersonRate(this)"> <span class="fv-strong">${esc(p.name)}</span></label></td>
+      <td class="fv-num">
+        <span class="fv-rate-field"${on ? "" : ' style="display:none;"'}><input type="number" class="sp-rate" min="0.01" max="100" step="0.01" value="${on ? esc(rate) : ""}" aria-label="${esc(p.name)} commission rate"> %</span>
+        <span class="fv-muted sp-rate-off"${on ? ' style="display:none;"' : ""}>Not sold · no commission</span>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function toggleSalespersonRate(box) {
+  const row = box.closest("tr");
+  row.querySelector(".fv-rate-field").style.display = box.checked ? "" : "none";
+  row.querySelector(".sp-rate-off").style.display = box.checked ? "none" : "";
+  if (box.checked) row.querySelector(".sp-rate").focus();
+}
+
+function _readSalespersonRates() {
+  const rates = [];
+  FinanceForm.clearErrors("financeSalespersonModal");
+  for (const row of document.querySelectorAll("#fSalespersonRatesBody tr")) {
+    let rate = null;
+    if (row.querySelector(".sp-rate-on").checked) {
+      const input = row.querySelector(".sp-rate");
+      rate = Number(input.value);
+      if (!(rate > 0 && rate <= 100)) {
+        FinanceForm.setFieldError(input, "Enter a rate above 0, up to 100.");
+        input.focus();
+        return null;
+      }
+    }
+    rates.push({ product_id: Number(row.dataset.productId), rate });
+  }
+  return rates;
+}
+
+function openCommissionStartModal() {
+  document.getElementById("fCommissionStart").value = (_subCommission && _subCommission.start_date) || "";
+  openModal("commissionStartModal");
 }
 
 async function saveSubscriptionStart() {
   try {
-    _renderSubscriptionCommission(await FinanceApi.setSubscriptionCommissionStart(document.getElementById("subCommissionStart").value || null));
+    await FinanceApi.setSubscriptionCommissionStart(document.getElementById("fCommissionStart").value || null);
+    closeModal("commissionStartModal");
     toast("Start date saved", "fa-solid fa-check");
+    await loadSubscriptionCommission();
   } catch (err) {
     toast("Could not save: " + (err.message || err), "fa-solid fa-triangle-exclamation");
   }
 }
 
-async function saveSubscriptionRate() {
-  const person = Number(document.getElementById("subRatePerson").value);
-  const product = Number(document.getElementById("subRateProduct").value);
-  const value = document.getElementById("subRateValue").value;
-  if (!person || !product) {
-    toast("Choose a salesperson and a product", "fa-solid fa-triangle-exclamation");
-    return;
-  }
-  try {
-    _renderSubscriptionCommission(await FinanceApi.setSubscriptionCommissionRate({ salesperson_id: person, product_id: product, rate: value === "" ? null : Number(value) }));
-    toast("Rate saved", "fa-solid fa-check");
-  } catch (err) {
-    toast("Could not save: " + (err.message || err), "fa-solid fa-triangle-exclamation");
-  }
-}
-
+window.openCommissionStartModal = openCommissionStartModal;
 window.saveSubscriptionStart = saveSubscriptionStart;
-window.saveSubscriptionRate = saveSubscriptionRate;
+window.toggleSalespersonRate = toggleSalespersonRate;

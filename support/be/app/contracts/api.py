@@ -17,6 +17,7 @@ from app.contracts.import_routes import router as import_router
 from app.contracts.line_guard import LineGuard
 from app.contracts.move_routes import router as move_router
 from app.contracts.renewal_routes import router as renewal_router
+from app.contracts.sla import hours as support_hours, targets_for as sla_targets
 from app.contracts.sla_routes import router as sla_router
 from app.contracts.starting import CannotStart, Started, start_cover
 
@@ -25,4 +26,5 @@ __all__ = ["CannotStart", "CoverAnswer", "EndingCover", "LineGuard", "Started", 
            "check_cover", "check_cover_added_again", "check_cover_many", "cover_router", "dashboard_router", "decide_cover", "direct_router",
            "document_router", "end_of_working_day_after", "ending_soon",
            "explain", "free_year_router", "grace_router", "import_router", "move_router", "renewal_router", "router",
-           "sla_router", "start_cover"]
+           "sla_router", "sla_targets",
+           "start_cover", "support_hours"]

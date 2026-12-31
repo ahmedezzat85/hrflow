@@ -83,7 +83,7 @@ def test_the_migration_matches_the_models(migrated):
         engine.dispose()
     modelled = {str(k.name) for t in tables for k in Base.metadata.tables[t].constraints
                 if isinstance(k, CheckConstraint)}
-    assert found == modelled and len(tables) == 11
+    assert found == modelled and len(tables) == 13
 
 
 def test_down_and_up_again(migrated):

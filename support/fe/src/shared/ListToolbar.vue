@@ -9,7 +9,7 @@ export interface Pill<V extends string = string> {
   value: V;
   label: string;
   count: number;
-  tone?: "warning" | "info";
+  tone?: "warning" | "info" | "danger";
 }
 
 defineProps<{ pills: Pill<Value>[]; pillsLabel: string; searchLabel: string }>();
@@ -23,7 +23,7 @@ defineExpose({
   },
 });
 
-const TONES = { warning: "bg-warning-soft text-warning", info: "bg-info-soft text-info" } as const;
+const TONES = { warning: "bg-warning-soft text-warning", info: "bg-info-soft text-info", danger: "bg-danger-soft text-danger" } as const;
 </script>
 
 <template>

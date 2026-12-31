@@ -144,7 +144,7 @@ def _view(db: Session, ticket_id: str, who: SignedIn) -> TicketSessions:
     if mine is not None and mine.ticket_id != ticket_id:
         elsewhere = SessionName(id=mine.ticket_id, name=db.get(Ticket, mine.ticket_id).number)
     return TicketSessions(
-        may_start=sessions.may_start(db, ticket),
+        may_start=sessions.may_start(ticket),
         sessions=[TicketSession(id=s.id, engineer=people.get(s.engineer_id), mine=s.engineer_id == who.person_id,
                            contact=contact_names.get(s.contact_id), tool=s.tool, started_at=s.started_at,
                            ended_at=s.ended_at, summary=s.summary, version=s.version) for s in found],

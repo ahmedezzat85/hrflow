@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.clients import api as clients
 from app.desk import life, ticket_versions, tickets
 from app.desk.models_sessions import ONE_RUNNING, WorkSession
-from app.desk.models_tickets import (CLOSED, CRITICAL, NEW, RESOLVED, TEAM_SIDE, WAITING, Ticket, TicketEvent,
+from app.desk.models_tickets import (CLOSED, NEW, RESOLVED, TEAM_SIDE, WAITING, Ticket, TicketEvent,
                                      TicketMessage)
 
 # Fixed texts the screens know.
@@ -39,9 +39,9 @@ class ChangedMeanwhile(Exception):
         self.session_id = session_id
 
 
-def may_start(db: Session, ticket: Ticket) -> bool:
-    """"May work start?" as the ticket page says it, from the cover kept with the ticket."""
-    return tickets.kept_cover(db, ticket).result != "not_covered" or ticket.priority == CRITICAL
+def may_start(ticket: Ticket) -> bool:
+    """"May work start?" "authorised_at" is the one answer (app/desk/deadlines.py)."""
+    return ticket.authorised_at is not None
 
 
 def of_ticket(db: Session, ticket_id: str) -> list[WorkSession]:
@@ -84,8 +84,8 @@ def _note(db: Session, ticket: Ticket, person_id: str, summary: str) -> None:
     db.add(TicketMessage(ticket_id=ticket.id, channel=TEAM_SIDE, text=summary, author_id=person_id))
 
 
-def _check_may(db: Session, ticket: Ticket) -> None:
-    if not may_start(db, ticket):
+def _check_may(ticket: Ticket) -> None:
+    if not may_start(ticket):
         raise life.Refused(MAY_NOT_START)
 
 
@@ -109,7 +109,7 @@ def start(db: Session, ticket: Ticket, session_id: str, person_id: str, *, tool:
         raise life.Refused("ticket is closed")
     if ticket.status in (NEW, RESOLVED):
         raise life.Refused("not possible in this status")
-    _check_may(db, ticket)
+    _check_may(ticket)
     if running_of(db, person_id) is not None:
         raise life.Refused(RUNNING_ALREADY)
     _add(db, WorkSession(id=session_id, ticket_id=ticket.id, engineer_id=person_id, tool=tool,
@@ -147,7 +147,7 @@ def add_past(db: Session, ticket: Ticket, session_id: str, person_id: str, *, to
         return
     if ticket.status == CLOSED:
         raise life.Refused("ticket is closed")
-    _check_may(db, ticket)
+    _check_may(ticket)
     if not summary:
         raise life.Refused(SUMMARY_NEEDED)
     now = dt.datetime.now(dt.timezone.utc)

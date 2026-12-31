@@ -10,17 +10,23 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toI
 const row = (n: number, title: string, extra: Record<string, unknown> = {}) => ({
   id: `t${n}`, number: `SUP-2026-00${n}`, title, client_name: "River Example Clinic", site_name: "Main site",
   product_name: "RadView Example" as string | null, status: "open", wait_reason: null, priority: "normal", owned: true,
-  owner_name: "Mona Example" as string | null, cover: "covered", may_start: true, since: hoursAgo(26), ...extra,
+  owner_name: "Mona Example" as string | null, cover: "covered", may_start: true, since: hoursAgo(26),
+  due: due("due", "solution", 600), ...extra,
 });
+const due = (state: string, clock: string | null = "solution", minutes: number | null = 90, at = 48) =>
+  ({ state, clock, minutes, due_at: ["late", "near", "due"].includes(state) ? hoursAgo(-at) : null });
 const ROWS = [
-  row(41, "Scanner list stays empty after an update", { priority: "critical", cover: "not_covered" }),
-  row(46, "Images do not open on the ward", { priority: "high", status: "new", owned: false, owner_name: null }),
+  row(41, "Scanner list stays empty after an update", { priority: "critical", cover: "not_covered",
+    due: due("late", "first_reply", 40) }),
+  row(46, "Images do not open on the ward", { priority: "high", status: "new", owned: false, owner_name: null,
+    due: due("near", "first_reply", 25) }),
   row(39, "الصور بطيئة في محطات القراءة", { status: "waiting", wait_reason: "client_reply", cover: "to_confirm",
-    product_name: null }),
+    product_name: null, due: due("paused") }),
   row(43, "Reports print without the header, and the line under this long title is cut on a narrower screen", {
-    status: "waiting", wait_reason: "price_or_payment", cover: "not_covered", may_start: false }),
+    status: "waiting", wait_reason: "price_or_payment", cover: "not_covered", may_start: false,
+    due: due("not_started") }),
 ];
-const COUNTS = { mine: 3, unassigned: 1, waiting: 2, open: 4, done: 38 };
+const COUNTS = { mine: 3, unassigned: 1, waiting: 2, open: 4, overdue: 1, done: 38 };
 
 interface Ask { tab: string; text: string; priority: string | null; sort: string | null; descending: boolean; page: number }
 
@@ -50,15 +56,20 @@ test("the tabs, the columns and the rows", async ({ page }) => {
   await expect(pill(page, "open")).toHaveAttribute("aria-pressed", "true");
   await expect(pill(page, "done")).toHaveText("Done 38");
   await expect(queue(page).getByRole("columnheader")).toHaveText(
-    ["ID", "Ticket", "Status", "Priority↑", "Owner", "Covered?", "Start?", "Age"]);
+    ["ID", "Ticket", "Status", "Priority", "Owner", "Covered?", "Start?", "Due↑"]);
+  await expect(pill(page, "overdue")).toHaveText("Overdue 1");
   const first = queue(page).getByRole("row").nth(1);
   await expect(first).toContainText("2026-0041");
   await expect(first).toContainText("River Example Clinic · Main site · RadView Example");
   await expect(first).toContainText("Not covered");
-  await expect(first).toContainText("1 d");
+  await expect(first).toContainText("40 min late");
+  await expect(first).toContainText("First reply");
   await expect(queue(page).getByRole("row").nth(2)).toContainText("Nobody");
+  await expect(queue(page).getByRole("row").nth(2)).toContainText("25 min left");
   await expect(queue(page).getByRole("row").nth(3)).toContainText("Waiting: client");
+  await expect(queue(page).getByRole("row").nth(3)).toContainText("Waiting for client");
   await expect(queue(page).getByRole("row").nth(4)).toContainText("Not yet");
+  await expect(queue(page).getByRole("row").nth(4)).toContainText("No work yet");
   await expect(queue(page).getByRole("status")).toHaveText("Showing 1–4 of 4 tickets");
   await expect(queue(page).getByRole("link", { name: "View" })).toHaveCount(0);
   expect(state.asked[0]).toEqual({ tab: "open", text: "", priority: null, sort: null, descending: false, page: 1 });
@@ -70,7 +81,7 @@ test("a tab, the priority, a sort and the search are asked from the backend", as
   const last = () => state.asked[state.asked.length - 1];
   await page.goto("/desk/?tab=done");
   await expect(pill(page, "done")).toHaveAttribute("aria-pressed", "true");
-  await expect(queue(page).getByRole("columnheader", { name: "Age" })).toHaveAttribute("aria-sort", "ascending");
+  await expect(queue(page).getByRole("columnheader", { name: "Due" })).toHaveAttribute("aria-sort", "ascending");
   await pill(page, "waiting").click();
   await expect(page).toHaveURL(/tab=waiting/);
   await page.getByRole("combobox").click();
@@ -142,7 +153,7 @@ test("nothing found, no tickets at all, and a failure", async ({ page }) => {
   await expect(queue(page)).toContainText("No ticket matches");
   await page.getByRole("button", { name: "Show all" }).click();
   await expect(box(page)).toHaveValue("");
-  state.counts = { mine: 0, unassigned: 0, waiting: 0, open: 0, done: 0 };
+  state.counts = { mine: 0, unassigned: 0, waiting: 0, open: 0, overdue: 0, done: 0 };
   await page.goto("/desk/");
   await expect(queue(page)).toContainText("No tickets yet");
   state.status = 500;

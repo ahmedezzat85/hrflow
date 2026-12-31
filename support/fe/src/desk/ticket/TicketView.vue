@@ -12,6 +12,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import { readTicket } from "../notices/notices";
 import CoverBand from "./CoverBand.vue";
+import TicketClocks from "./TicketClocks.vue";
 import TicketAround from "./TicketAround.vue";
 import TicketHistory from "./TicketHistory.vue";
 import TicketSessions from "./TicketSessions.vue";
@@ -84,6 +85,7 @@ onBeforeUnmount(() => asked?.abort());
       @changed="sessionSaved"
     />
     <CoverBand :ticket="ticket" />
+    <TicketClocks :ticket="ticket" />
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="flex min-w-0 flex-col gap-4">
         <TicketThread

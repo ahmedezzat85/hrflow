@@ -6,19 +6,22 @@
   logged, unless the client has replied. No job writes it: it is made when the owner's screen next asks for notices,
   so it is right whether or not anything ran in between, and nobody could have seen it earlier. One for each time the
   ticket is set waiting.
+- **Deadline near and deadline missed** (SLA-2, M10 proposal B) are made the same way, from the clocks: to the owner,
+  or to everyone who works tickets while there is none. Once for each target of each clock.
 - **The table holds no text.** Who it is from and what was said are read from the ticket, its history and its thread.
 """
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
 from app.contracts import api as contracts
-from app.desk.models_tickets import (ASSIGNED, MENTIONED, NEW_TICKET, WAITING, WAITING_REMINDER, Mention, Notice,
+from app.desk import clocks
+from app.desk.models_tickets import (ASSIGNED, DEADLINE_MISSED, DEADLINE_NEAR, MENTIONED, NEW, NEW_TICKET, OPEN, WAITING, WAITING_REMINDER, Mention, Notice,
                                      Ticket, TicketEvent, TicketFile, TicketMessage)
-from app.service.api import names_of, ticket_workers
+from app.service.api import may_work_tickets, names_of, ticket_workers
 
 QUIET_WORKING_DAYS = 3
 PAGE_SIZE = 50
@@ -56,7 +59,51 @@ def _last_logged(db: Session, waiting: list) -> dict[str, dt.datetime]:
 
 
 def remind(db: Session, person_id: str, now: dt.datetime | None = None) -> None:
-    """Makes the waiting reminders that are due to this person. The caller commits."""
+    """Makes the notices that have become due to this person. The caller commits."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    _waiting_reminders(db, person_id, now)
+    _deadline_notices(db, person_id, now)
+
+
+def _lock(db: Session, person_id: str) -> None:
+    """Two screens of one person may ask at once: the second waits, then sees what the first made."""
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"desk.notice:{person_id}"))))
+
+
+def _deadline_notices(db: Session, person_id: str, now: dt.datetime) -> None:
+    theirs = Ticket.owner_id == person_id
+    if may_work_tickets(db, person_id):
+        theirs = or_(theirs, Ticket.owner_id.is_(None))
+    found = db.execute(select(Ticket.id, Ticket.priority, Ticket.first_contact_at, Ticket.authorised_at)
+                       .where(Ticket.status.in_((NEW, OPEN, WAITING)), theirs)).all()
+    due = {}
+    for ticket_id, both in clocks.read(db, found, now).items():
+        for clock in both:
+            if clock.stopped:
+                continue
+            if clock.state == clocks.OVERDUE:
+                due[ticket_id, DEADLINE_MISSED, clock.name, clock.target] = clock.due_at
+            elif clock.near(now):
+                due[ticket_id, DEADLINE_NEAR, clock.name, clock.target] = clock.near_at
+    if not due:
+        return
+
+    def unmade() -> dict:
+        made = db.execute(select(Notice.ticket_id, Notice.kind, Notice.clock, Notice.target_minutes)
+                          .where(Notice.person_id == person_id, Notice.clock.is_not(None),
+                                 Notice.ticket_id.in_({key[0] for key in due})))
+        seen = {tuple(row) for row in made}
+        return {key: at for key, at in due.items() if key not in seen}
+
+    if not unmade():
+        return
+    _lock(db, person_id)
+    db.add_all(Notice(person_id=person_id, ticket_id=ticket_id, kind=kind, clock=clock, target_minutes=target,
+                      created_at=at) for (ticket_id, kind, clock, target), at in unmade().items())
+    db.flush()
+
+
+def _waiting_reminders(db: Session, person_id: str, now: dt.datetime) -> None:
     # What the client said since the ticket was set waiting is the reply: there is nothing to remind about.
     replied = exists().where(TicketMessage.ticket_id == Ticket.id, TicketMessage.direction == "in",
                              TicketMessage.sent_at >= Ticket.status_since)
@@ -66,12 +113,10 @@ def remind(db: Session, person_id: str, now: dt.datetime | None = None) -> None:
         return
     last = _last_logged(db, waiting)
     due = contracts.end_of_working_day_after(db, set(last.values()), QUIET_WORKING_DAYS)
-    now = now or dt.datetime.now(dt.timezone.utc)
     ready = {ticket_id: due[at] for ticket_id, at in last.items() if due[at] <= now}
     if not ready:
         return
-    # Two screens of one person may ask at once: the second waits, then sees what the first made.
-    db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"desk.notice:{person_id}"))))
+    _lock(db, person_id)
     since = {ticket.id: ticket.status_since for ticket in waiting}
     made = db.execute(select(Notice.ticket_id, func.max(Notice.created_at))
                       .where(Notice.kind == WAITING_REMINDER, Notice.ticket_id.in_(ready))
@@ -112,6 +157,7 @@ class Row:
     mentions: list[tuple[str, str]]
     read: bool
     at: dt.datetime
+    clock: str | None = None  # of a deadline notice
 
 
 def _latest(entries: list, ticket_id: str, before: dt.datetime):
@@ -170,5 +216,5 @@ def read_notices(db: Session, person_id: str, page: int = 1) -> tuple[list[Row],
             wait_reason=ticket.wait_reason, author=names.get(authors[notice.id]),
             text=(message.text or "")[:LONGEST_EXCERPT] if message else None,
             mentions=[(p, names[p]) for p in named.get(message.id, []) if p in names] if message else [],
-            read=notice.read_at is not None, at=notice.created_at))
+            read=notice.read_at is not None, at=notice.created_at, clock=notice.clock))
     return rows, total, page

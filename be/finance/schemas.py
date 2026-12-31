@@ -3264,6 +3264,11 @@ class RevenueReceiptResponse(BaseModel):
 # ==========================================
 # Sales commission schemas
 # ==========================================
+class SalespersonProductRate(BaseModel):
+    product_id: int
+    rate: Optional[float] = Field(None, gt=0.0, le=100.0, description="Percent; empty removes the rate (the product is not sold)")
+
+
 class SalespersonBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     email: Optional[str] = Field(None, max_length=255)
@@ -3273,6 +3278,7 @@ class SalespersonBase(BaseModel):
 
 class SalespersonCreate(SalespersonBase):
     settlement_frequency: Optional[str] = Field(None, pattern="^(monthly|quarterly)$", description="Defaults to monthly for employees, quarterly otherwise")
+    rates: Optional[List[SalespersonProductRate]] = Field(None, description="Subscription commission rate per product")
 
 
 class SalespersonUpdate(BaseModel):
@@ -3282,6 +3288,7 @@ class SalespersonUpdate(BaseModel):
     notes: Optional[str] = None
     settlement_frequency: Optional[str] = Field(None, pattern="^(monthly|quarterly)$")
     is_active: Optional[bool] = None
+    rates: Optional[List[SalespersonProductRate]] = Field(None, description="Rates to set or remove; unlisted products are unchanged")
 
 
 class SalespersonResponse(SalespersonBase):
