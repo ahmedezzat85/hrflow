@@ -28,7 +28,8 @@ class NoticeCount(BaseModel):
 
 class NoticeRow(BaseModel):
     id: str
-    kind: Literal["new_ticket", "assigned", "mentioned", "waiting_reminder"]
+    kind: Literal["new_ticket", "assigned", "mentioned", "waiting_reminder", "deadline_near", "deadline_missed"]
+    clock: Literal["first_reply", "solution"] | None  # of a deadline notice
     ticket_id: str
     number: str
     title: str

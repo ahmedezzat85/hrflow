@@ -97,6 +97,8 @@ def _history(db: Session, ticket: Ticket, closed_itself: dt.datetime | None) -> 
                                  for k in ("from", "to") if e.detail[k]])
 
     def said(kind: str, value: str | None) -> str | None:
+        if kind == "targets":  # "first reply/solution", in minutes
+            return f"{value[0]}/{value[1]}"
         if kind == "assigned":
             return people.get(value)
         if kind == "product":

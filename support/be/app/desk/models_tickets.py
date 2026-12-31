@@ -36,7 +36,12 @@ CHANNELS = (CLIENT_SIDE, TEAM_SIDE)
 IN, OUT = "in", "out"
 DIRECTIONS = (IN, OUT)
 NEW_TICKET, ASSIGNED, MENTIONED, WAITING_REMINDER = "new_ticket", "assigned", "mentioned", "waiting_reminder"
-NOTICE_KINDS = (NEW_TICKET, ASSIGNED, MENTIONED, WAITING_REMINDER)
+DEADLINE_NEAR, DEADLINE_MISSED = "deadline_near", "deadline_missed"
+NOTICE_KINDS = (NEW_TICKET, ASSIGNED, MENTIONED, WAITING_REMINDER, DEADLINE_NEAR, DEADLINE_MISSED)
+FIRST_REPLY, SOLUTION = "first_reply", "solution"
+CLOCKS = (FIRST_REPLY, SOLUTION)
+# Why a solution clock stood still: the waiting reasons, and the time a reopened ticket was resolved.
+PAUSE_REASONS = (*WAIT_REASONS, "resolved")
 
 
 def _col(*args, rule: Rule = Rule.VALUE, **kw):
@@ -121,6 +126,7 @@ class Ticket(Base):
     owner_id: Mapped[str | None] = _col(String(64))  # a person's id at HRFlow
     first_contact_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), nullable=False)
     contact_id: Mapped[str | None] = _ref("clients.client_contact.id")  # who contacted us
+    authorised_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))  # work may start since (SLA-1)
     coverage_decision_id: Mapped[str | None] = _ref("contracts.coverage_decision.id")  # the latest answer
     version: Mapped[int] = _col(Integer, rule=Rule.KEY, nullable=False, server_default=text("1"))
     created_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), rule=Rule.KEY, nullable=False,
@@ -220,6 +226,12 @@ class Notice(Base):
         CheckConstraint(_one_of("kind", NOTICE_KINDS), name="kind"),
         Index("ix_notice_person_id_read_at", "person_id", "read_at"),
         Index("ix_notice_ticket_id_kind", "ticket_id", "kind"),
+        CheckConstraint(_one_of("clock", CLOCKS), name="clock"),
+        CheckConstraint("(kind IN ('deadline_near', 'deadline_missed')) = (clock IS NOT NULL) "
+                        "AND (clock IS NULL) = (target_minutes IS NULL)", name="deadline"),
+        # One person is told once of one target of one clock.
+        Index("uq_notice_deadline", "person_id", "ticket_id", "kind", "clock", "target_minutes", unique=True,
+              postgresql_where=text("clock IS NOT NULL")),
         {"schema": "desk"},
     )
 
@@ -229,6 +241,50 @@ class Notice(Base):
     kind: Mapped[str] = _col(String(20), nullable=False)
     created_at: Mapped[dt.datetime] = _moment()
     read_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))
+    clock: Mapped[str | None] = _col(String(12))  # of a deadline notice
+    target_minutes: Mapped[int | None] = _col(Integer)
+
+
+class TicketClock(Base):
+    """The deadlines of one ticket (SLA-1): the targets it was opened under, copied for every priority, and when each
+    clock stopped. Nothing here changes while a clock runs (app/desk/clocks.py)."""
+
+    __tablename__ = "ticket_clock"
+    __table_args__ = {"schema": "desk"}
+
+    ticket_id: Mapped[str] = _col(String(36), ForeignKey("desk.ticket.id"), rule=Rule.KEY, primary_key=True)
+    line_id: Mapped[str | None] = _col(String(36))  # the product line and contract the targets came from
+    agreement_id: Mapped[str | None] = _col(String(36))
+    critical_first: Mapped[int] = _col(Integer, nullable=False)  # minutes
+    critical_solution: Mapped[int] = _col(Integer, nullable=False)
+    high_first: Mapped[int] = _col(Integer, nullable=False)
+    high_solution: Mapped[int] = _col(Integer, nullable=False)
+    normal_first: Mapped[int] = _col(Integer, nullable=False)
+    normal_solution: Mapped[int] = _col(Integer, nullable=False)
+    first_reply_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))  # the first reply clock stopped
+    replied: Mapped[bool] = _col(Boolean, nullable=False, default=False, server_default=text("false"))  # by a reply
+    # Kept when a clock stops, so a later change of hours or holidays does not change what happened.
+    first_reply_due_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))
+    solved_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))
+    solution_due_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))
+
+
+class TicketPause(Base):
+    """A time the solution clock stood still. At most one of a ticket is still open."""
+
+    __tablename__ = "ticket_pause"
+    __table_args__ = (
+        CheckConstraint(_one_of("reason", PAUSE_REASONS), name="reason"),
+        Index("ix_ticket_pause_ticket_id", "ticket_id"),
+        Index("uq_ticket_pause_open", "ticket_id", unique=True, postgresql_where=text("ended_at IS NULL")),
+        {"schema": "desk"},
+    )
+
+    id: Mapped[str] = _id()
+    ticket_id: Mapped[str] = _ref("desk.ticket.id", nullable=False)
+    reason: Mapped[str] = _col(String(20), nullable=False)
+    started_at: Mapped[dt.datetime] = _col(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))
 
 
 class TicketNumber(Base):

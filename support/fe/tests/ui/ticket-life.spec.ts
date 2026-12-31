@@ -232,3 +232,33 @@ test("on a phone nothing is wider than the screen", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({ path: "test-results/ticket-phone.png", fullPage: true });
 });
+
+const clock = (state: string, extra: Record<string, unknown> = {}) => ({
+  state, due_at: "2027-01-04T12:00:00Z", done_at: null, minutes: 130, percent: 75, near: false, ...extra,
+});
+const clocks = {
+  around_the_clock: false,
+  first_reply: clock("met", { done_at: "2027-01-04T09:00:00Z", percent: 100, replied: true }),
+  solution: clock("running", { near: true }),
+};
+const changed = line("h9", "targets", { before: "480/2400", after: "240/960" });
+
+for (const theme of THEMES) {
+  for (const width of [1440, 390]) {
+    test(`the two deadlines, ${theme}, ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await useTheme(page, theme);
+      await answer(page, { status: "open", clocks, around: around({ history: [changed] }) });
+      await open(page);
+      const shown = page.getByTestId("ticket-clocks");
+      await expect(shown.locator("[data-clock='first_reply']")).toContainText("First reply — Met");
+      await expect(shown.locator("[data-clock='solution']")).toContainText("Solution — 2 h 10 min left");
+      await expect(shown).toContainText("counts support hours only");
+      await expect(page.getByTestId("ticket-page")).toContainText(
+        "Deadlines changed: first reply 4 h, solution 16 h (before: first reply 8 h, solution 40 h).");
+      expect(await unreadable(page)).toEqual([]);
+      expect(await unlike(page)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+}

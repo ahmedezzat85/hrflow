@@ -76,7 +76,16 @@ function when(iso: string): string {
 function comment(row: Row): string {
   if (row.kind === "new_ticket") return t(row.owned ? "notices.newTicket" : "notices.newTicketUnowned");
   if (row.kind === "assigned") return t("notices.assigned");
-  return t(`notices.waiting.${row.wait_reason ?? "over"}`);
+  if (row.kind === "waiting_reminder") return t(`notices.waiting.${row.wait_reason ?? "over"}`);
+  const kind = row.kind === "deadline_near" ? "deadline_near" : "deadline_missed";
+  return t(`notices.${kind}.${row.clock ?? "solution"}`);
+}
+
+/** Who it is from: a person, or what made it by itself. */
+function from(row: Row): string {
+  if (row.kind === "waiting_reminder") return t("notices.reminder");
+  if (row.kind === "deadline_near" || row.kind === "deadline_missed") return t("notices.deadline");
+  return row.author ?? t("ticket.someone");
 }
 
 /** A click anywhere in a row is a click on its link, for the mouse; the keyboard has the link itself. */
@@ -140,7 +149,7 @@ const COLUMNS = [
               <bdi class="block text-sm text-ink-muted">{{ row.client_name }}</bdi>
             </td>
             <td class="px-2 py-2.5 wrap-anywhere max-lg:order-2 max-lg:p-0">
-              <bdi>{{ row.kind === "waiting_reminder" ? t("notices.reminder") : row.author ?? t("ticket.someone") }}</bdi>
+              <bdi>{{ from(row) }}</bdi>
             </td>
             <td class="px-2 py-2.5 max-lg:order-3 max-lg:w-full max-lg:p-0">
               <EntryText
