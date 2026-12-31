@@ -38,7 +38,7 @@ FINANCE_ROUTE_ALLOW = {
         re.compile(r"^/api/finance/accounts$"),
         re.compile(r"^/api/finance/accounts/\d+/transactions$"),
         re.compile(r"^/api/finance/accounts/\d+/checkpoints$"),
-        re.compile(r"^/api/finance/reports/(balances|fiscal-year-summary|transactions|category-summary)$"),
+        re.compile(r"^/api/finance/reports/(balances|fiscal-year-summary|transactions|category-summary|revenue-breakdown)$"),
         re.compile(r"^/api/finance/(categories|payment-types|transfers|bills|cheques|vendors)$"),
         re.compile(r"^/api/finance/imports/batches$"),
         re.compile(r"^/api/finance/imports/batches/\d+/rows$"),

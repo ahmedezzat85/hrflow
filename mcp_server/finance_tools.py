@@ -255,3 +255,46 @@ def finance_summarize_transactions(client: HRFlowClient, account: str, date_from
             "net": round(g["total_in"] - g["total_out"], 2)} for g in sorted(groups.values(), key=lambda g: g["group"])]
     return {"account": acc.get("account_name"), "currency": acc.get("currency"), "book": acc.get("book_code"),
             "date_from": date_from, "date_to": date_to, "group_by": group_by, "groups": out, "rows_counted": len(rows)}
+
+
+def finance_get_revenue_by_product(client: HRFlowClient, date_from: str, date_to: str, product: Optional[str] = None,
+                                   book: Optional[str] = None, currency: Optional[str] = None,
+                                   by_month: bool = False) -> Dict[str, Any]:
+    """HRFlow's revenue breakdown added up per product and currency. Customer names are dropped. `amount` follows the
+    Analytics page (D-068): money with no invoice, receipt or revenue category is reported apart as `not_counted`."""
+    _date_range(date_from, date_to)
+    code = (currency or "").strip().upper() or None
+    if code and not re.match(r"^[A-Z]{3}$", code):
+        raise HRFlowError("currency must be a three-letter code such as USD or EGP.")
+    report = client.get("/api/finance/reports/revenue-breakdown", params=_clean({
+        "date_from": date_from, "date_to": date_to, "book": _book(book) or "consolidated", "currency": code}))
+    rows = report["rows"]
+    known = sorted({r["product_name"] for r in rows if r["product_name"]})
+    wanted = (product or "").strip().lower()
+    if wanted:
+        exact = [n for n in known if n.lower() == wanted]
+        names = set(exact or [n for n in known if wanted in n.lower()])
+        rows = [r for r in rows if r["product_name"] in names]
+    groups: Dict[Any, Dict[str, Any]] = {}
+    for r in rows:
+        g = groups.setdefault((r["product_name"], r["currency"]), {"amount": 0.0, "not_counted": 0.0, "months": {}})
+        g["amount" if r["counted"] else "not_counted"] += r["amount"]
+        month = g["months"].setdefault(r["month"], {"amount": 0.0, "not_counted": 0.0})
+        month["amount" if r["counted"] else "not_counted"] += r["amount"]
+    out = []
+    totals: Dict[str, float] = {}
+    for (name, cur), g in sorted(groups.items(), key=lambda kv: (kv[0][1], -kv[1]["amount"], kv[0][0])):
+        row = {"product": name, "currency": cur, "amount": _money(g["amount"]), "not_counted": _money(g["not_counted"])}
+        if by_month:
+            row["months"] = [{"month": m, "amount": _money(v["amount"]), "not_counted": _money(v["not_counted"])}
+                             for m, v in sorted(g["months"].items())]
+        out.append(row)
+        totals[cur] = round(totals.get(cur, 0.0) + g["amount"], 2)
+    result = {"date_from": date_from, "date_to": date_to, "book": report.get("book"), "products": out,
+              "totals_by_currency": totals,
+              "note": "Cash basis: money received in the period, never converted between currencies. An invoice payment "
+                      "is split over its invoice's lines. 'Untagged revenue' has no product. 'not_counted' is money "
+                      "that needs review and is left out of amount and totals."}
+    if wanted and not out:
+        result["products_with_revenue"] = known
+    return result

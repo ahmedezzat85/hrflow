@@ -153,6 +153,17 @@ def build_mcp(client: HRFlowClient) -> MCPServer:
     @mcp.tool()
     @_report_failures
     @audited
+    def finance_get_revenue_by_product(date_from: str, date_to: str, product: Optional[str] = None,
+                                       book: Optional[str] = None, currency: Optional[str] = None,
+                                       by_month: bool = False) -> dict:
+        """Revenue received between two dates (both required, YYYY-MM-DD) per product (e.g. ChiroPax, VPax) and
+        currency, never converted. product filters by name or part of it; book is local, overseas or consolidated
+        (default); by_month adds the monthly figures."""
+        return finance_tools.finance_get_revenue_by_product(client, date_from, date_to, product, book, currency, by_month)
+
+    @mcp.tool()
+    @_report_failures
+    @audited
     def finance_list_transfers(date_from: str, date_to: str, account: Optional[str] = None, limit: int = 50,
                                cursor: Optional[str] = None) -> dict:
         """Own-account transfers and FX conversions between two dates (both required), with both legs: from and to
