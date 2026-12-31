@@ -931,3 +931,11 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** Critical faults cannot wait for a price, an answer or office hours. Many small pull requests made earlier milestones slow.
 - **Consequence:** Someone must be on duty for critical tickets, because notices show only in the app. `AGENTS.md` story-size and base-story rules do not apply from M10.
 - **Related References:** `docs/platform/m10-story-plans.md`, `docs/platform/implementation-plan.md`, `docs/platform/architecture-plan.md`, `AGENTS.md`.
+
+### D-096 — A Fourth Dark Theme and the M12 Theme Plan
+
+- **Status:** Accepted by the owner, December 31, 2026. Not implemented.
+- **Decision:** (1) Indigo (working name) joins Navy, Midnight and Graphite as a dark theme. Navy stays the main one; which of the others ship is decided later. (2) The themes stay in M12. (3) Small theme pictures under Light / Dark are the way to choose. (4) Without a saved choice every app starts in light. (5) In Midnight, "Scheduled" and payroll "Recorded" are teal and "Approved" uses the info colour. A status label never uses the main action colour. Proposed, to confirm with the Midnight pictures: part-paid labels are pink, because teal would then mean two things.
+- **Reason:** People differ in what is comfortable to read for long. In Midnight the main action colour is violet, so a violet status would look clickable.
+- **Consequence:** Every new screen is checked in each shipped theme. Replaces the earlier choice of three dark themes.
+- **Related References:** `docs/platform/m12-dark-themes-plan.md`, `docs/platform/m12-ui-enhancements.md`.

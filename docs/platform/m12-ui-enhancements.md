@@ -17,11 +17,15 @@ The UI was reviewed on December 27, 2026: every HRFlow page in light and dark, a
 | 5 | On a ticket, good answers lose the green background and keep the green tick and word. Red and orange stay. This changes a screen accepted in D-078 |
 | 6 | One set of text sizes: 12, 13, 13.5, 15, 18, 22, 28 |
 | 7 | Navy stays the main dark theme, and the one people get first |
-| 8 | Two more dark themes to choose from: Midnight (with violet) and Graphite |
+| 8 | More dark themes to choose from: Midnight (with violet), Graphite and, added December 31 (D-096), Indigo. Which of them ship is decided later |
 | 9 | No "Same as device" option |
+| 10 | Light / Dark stay, and when Dark is on, small pictures show the dark themes (approved December 31) |
+| 11 | Without a saved choice every app starts in light (December 31) |
+
+The build plan is in [m12-dark-themes-plan.md](m12-dark-themes-plan.md).
 
 **Still open**
-- How a person chooses a dark theme. Shown to the owner, not approved yet: Light / Dark stay, and when Dark is on, a row shows Navy, Midnight and Graphite as small pictures.
+- Which of Midnight, Graphite and Indigo ship.
 - Which findings of UI-7 to do.
 
 ## 2. The stories
@@ -31,9 +35,10 @@ The UI was reviewed on December 27, 2026: every HRFlow page in light and dark, a
 | UI-1 Readable text in HRFlow | M | M11 | Seen |
 | UI-2 Outlines, small text and dark popups in HRFlow | M | UI-1 | Small text and popups: before and after pictures needed |
 | UI-3 The same in Contracts and Support Desk | M | UI-1 | Seen on the mock-ups |
-| UI-4 Colours from tokens, and the theme choice | L | UI-2, UI-3 | The choice needs approval |
+| UI-4 Colours from tokens, and the theme choice | L | UI-2 | Choice approved |
 | UI-5 Midnight | M | UI-4 | Seen |
 | UI-6 Graphite | S | UI-5 | Seen |
+| UI-8 Indigo | S | UI-6 | Seen |
 | UI-7 Repairs from the UI review | L | - | The owner chooses the list |
 
 ### UI-1 Readable text in HRFlow
@@ -53,11 +58,14 @@ The UI was reviewed on December 27, 2026: every HRFlow page in light and dark, a
 - No component has a fixed colour that should follow the theme. Known ones: the first dashboard card, the payroll banner, the sign-in side, and white text on buttons.
 - Status labels use status colours, never the main action colour.
 - One choice counts in all apps on the same browser, if the setup allows it; otherwise this is agreed with the owner first.
-- Without a choice, every app starts the same way. Today HRFlow starts in light, while the new apps follow the computer's setting (`support/fe/src/shared/theme.ts`), which does not fit decision 9.
+- Without a choice, every app starts in light. Today the new apps follow the computer's setting (`support/fe/src/shared/theme.ts`).
 
 ### UI-5 Midnight and UI-6 Graphite
 - The contrast test of UI-1 and UI-2 also runs for the new theme.
-- In Midnight, violet means only "you can act here". The "planned" status, which is violet today, gets another colour, and so does "Approved" where it follows the main colour.
+- In Midnight, violet means only "you can act here". "Scheduled" and payroll "Recorded" become teal, and "Approved" uses the info colour. Part-paid labels become pink (proposed), so that teal means one thing.
+
+### UI-8 Indigo
+- Colours taken from a public website the owner liked. The same contrast test runs for it.
 
 ### UI-7 Repairs from the UI review
 Not approved yet. The most important findings:

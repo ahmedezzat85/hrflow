@@ -35,7 +35,7 @@ flowchart LR
 | M4 | Laptop test | Use it from your phone, outside the office | 4 | M10 |
 | M7 | Cloud and Contracts go-live | Run HRFlow and Contracts in the cloud with real data | 7 | M4, M10 |
 | M11 | Support Desk go-live | Run support from the system every day | 4 | M7 |
-| M12 | UI enhancements | Read every screen easily, and choose between three dark themes | 7 | M11 |
+| M12 | UI enhancements | Read every screen easily, and choose a dark theme | 8 | M11 |
 
 No deployment work (M4, M7, M11) starts before you accept M10.
 
@@ -503,6 +503,9 @@ The owner placed this last, after all development is done (December 27, 2026). I
 
 **UI-5 Midnight (M)** and **UI-6 Graphite (S).** As a user who does not like navy, I want another dark theme.
 - Each new theme passes the same contrast test. No status shares the main action colour.
+
+**UI-8 Indigo (S).** As a user, I want a deeper blue dark theme.
+- It passes the same contrast test. Build order and colours: [m12-dark-themes-plan.md](m12-dark-themes-plan.md).
 
 **UI-7 Repairs from the UI review (L).** As the owner, I want to choose which review findings are fixed.
 - I approve the list before work starts.
