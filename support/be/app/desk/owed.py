@@ -70,6 +70,19 @@ def detach(db: Session, ticket: Ticket, offer: TicketOffer) -> None:
     db.flush()
 
 
+def _take_over(db: Session, ticket: Ticket, waiting: Charge, basis: str, offer: TicketOffer) -> Charge | None:
+    """The price takes over the work waiting for one. A critical job that stopped being critical before anyone worked
+    on it is not such work: it is dropped now that another price is accepted, and only now, so that until then
+    resolving the ticket still lists it."""
+    if ticket.priority != CRITICAL and not has_work(db, ticket.id):
+        waiting.dropped_at = dt.datetime.now(dt.timezone.utc)
+        db.flush()
+        return None
+    waiting.offer_id, waiting.basis = offer.id, basis
+    db.flush()
+    return waiting
+
+
 def start(db: Session, ticket: Ticket, basis: str, offer: TicketOffer | None) -> Charge:
     """The charge of this price, or of a critical job with none yet. One already there stays as it is. A price takes
     over the work waiting for one of its sort: the same work is never owed twice."""
@@ -77,9 +90,8 @@ def start(db: Session, ticket: Ticket, basis: str, offer: TicketOffer | None) ->
         if (found := of_offer(db, offer.id)) is not None:
             return found
         if (waiting := unpriced(db, ticket.id)) is not None and waiting.extra == offer.extra:
-            waiting.offer_id, waiting.basis = offer.id, basis
-            db.flush()
-            return waiting
+            if (taken := _take_over(db, ticket, waiting, basis, offer)) is not None:
+                return taken
     today = dt.datetime.now(contracts.CAIRO).date()
     charge = Charge(ticket_id=ticket.id, client_id=ticket.client_id, offer_id=offer and offer.id, basis=basis,
                     settle_by=today + dt.timedelta(days=SETTLE_DAYS))
@@ -93,13 +105,10 @@ def note_critical(db: Session, ticket: Ticket, cover_result: str, accepted: list
     accepted and not paid, or to be priced. `accepted`: (price, job) of the product's accepted prices that can still
     be paid."""
     waiting = unpriced(db, ticket.id)
-    if waiting is not None and ticket.priority != CRITICAL and not has_work(db, ticket.id):
-        waiting.dropped_at = dt.datetime.now(dt.timezone.utc)  # nothing was done: a later price owes nothing for it
-        db.flush()
-    elif waiting is not None:  # priced since: that price is for this work
+    if waiting is not None:  # priced since: that price is for this work
         for offer, job in accepted:
             if offer.extra == waiting.extra and job.money != contracts.PAID and of_offer(db, offer.id) is None:
-                start(db, ticket, CRITICAL_WORK, offer)
+                _take_over(db, ticket, waiting, CRITICAL_WORK, offer)
                 break
     if (ticket.priority != CRITICAL or cover_result != "not_covered" or ticket.client_product_id is None
             or ticket.status == CLOSED):

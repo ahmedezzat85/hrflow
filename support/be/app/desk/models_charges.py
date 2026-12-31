@@ -46,7 +46,7 @@ class Charge(Base):
     offer_id: Mapped[str | None] = _ref("desk.ticket_offer.id")  # empty: a critical job, to be priced
     basis: Mapped[str] = _col(String(10), nullable=False)
     extra: Mapped[bool] = _col(Boolean, nullable=False, server_default=text("false"))  # to price: more hours only
-    dropped_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))  # critical no longer, with no work done
+    dropped_at: Mapped[dt.datetime | None] = _col(DateTime(timezone=True))  # no work done, and another price accepted
     created_at: Mapped[dt.datetime] = _moment(Rule.VALUE)
     settle_by: Mapped[dt.date] = _col(Date, nullable=False)
     waived_by: Mapped[str | None] = _col(String(64))

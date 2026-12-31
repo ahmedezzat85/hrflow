@@ -504,3 +504,12 @@ def test_critical_work_nobody_did_is_not_owed_under_a_later_price(
     assert len(_view(charger, ticket)["charges"]) == (1 if limit else 0)
     _priority(charger, ticket, "critical")  # owed once from here, under the accepted price
     assert [amount for _, amount in _unpaid(manager)] == ["4500.00"]
+
+
+def test_critical_work_lowered_before_it_is_resolved_stays_owed(db, charger, manager, client, products):  # noqa: F811
+    ticket = _new_ticket(db, charger, client, products, priority="critical")
+    _priority(charger, ticket, "high")
+    assert _unpaid(manager) == []  # nothing done yet
+    _resolve(charger, ticket)
+    assert _unpaid(manager) == [("critical", None)]
+    assert _view(charger, ticket)["may_charge"] is True
