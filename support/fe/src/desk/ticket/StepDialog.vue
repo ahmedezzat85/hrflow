@@ -20,7 +20,7 @@ export type Kind = "wait" | "resolve" | "close" | "duplicate" | "product" | "det
 type Linked = components["schemas"]["LinkedTicket"];
 
 const props = defineProps<{ ticket: TicketPage }>();
-const emit = defineEmits<{ saved: [page: TicketPage]; changed: [] }>();
+const emit = defineEmits<{ saved: [page: TicketPage]; changed: []; report: [] }>();
 
 const WAITS = ["client_reply", "price_or_payment", "remote_access"] as const;
 const REASONS = ["solved", "client_declined", "not_our_work", "no_answer", "cancelled"] as const;
@@ -28,6 +28,7 @@ const ICONS = { wait: "lock", resolve: "edit", close: "lock", duplicate: "search
 
 const uid = useId();
 const dialog = ref<InstanceType<typeof AppDialog> | null>(null);
+const needsReport = ref(false);
 const kind = ref<Kind>("wait");
 const note = ref("");
 const reason = ref("");
@@ -84,6 +85,7 @@ watch(search, () => void find());
 watch(() => picked.value.siteId, () => needsProduct.value && void loadProducts());
 
 async function open(which: Kind): Promise<void> {
+  needsReport.value = false;
   kind.value = which;
   note.value = problem.value = search.value = chosen.value = bought.value = distributor.value = "";
   reason.value = which === "wait" ? (props.ticket.around.wait_reason ?? "client_reply") : "solved";
@@ -138,6 +140,7 @@ function steps(): Omit<Step, "version">[] | TextKey {
 
 async function save(): Promise<void> {
   problem.value = "";
+  needsReport.value = false;
   other.value = null;
   const all = steps();
   if (typeof all === "string") {
@@ -159,6 +162,7 @@ async function save(): Promise<void> {
       emit("changed");
     } else {
       problem.value = t(answer.problem);
+      needsReport.value = answer.detail === "incident report is needed";
       if (answer.detail === "bought through is needed") void loadBought();
     }
     return;
@@ -194,6 +198,14 @@ defineExpose({ open });
         :title="t('ticketLife.notSaved')"
         :text="problem"
       />
+      <button
+        v-if="needsReport"
+        type="button"
+        class="btn btn-outline self-start"
+        @click="dialog?.close(); emit('report')"
+      >
+        {{ t("faults.report.open") }}
+      </button>
 
       <fieldset
         v-if="kind === 'wait'"

@@ -27,6 +27,7 @@ const REFUSED: Record<string, TextKey> = {
   "not a ticket of this client": "ticketLife.refused.otherClient",
   "ticket is a duplicate": "ticketLife.refused.isDuplicate",
   "client is archived": "ticket.archived",
+  "incident report is needed": "ticketLife.refused.report",
   "site is needed": "ticket.needSite",
   "may not change the client": "ticket.mayNotChange",
   "first contact is later than now": "ticket.laterThanNow",

@@ -10,6 +10,8 @@ import ChangedByOther from "@/shared/conflict/ChangedByOther.vue";
 import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
+import AddToFaultDialog from "../faults/AddToFaultDialog.vue";
+import ReportDialog from "../faults/ReportDialog.vue";
 import AssignDialog from "./AssignDialog.vue";
 import { send, type Changed, type Step } from "./step";
 import StepDialog, { type Kind } from "./StepDialog.vue";
@@ -23,6 +25,9 @@ const may = computed(() => session.person?.permissions.has("desk.ticket.write") 
 const dialog = ref<InstanceType<typeof StepDialog> | null>(null);
 const assign = ref<InstanceType<typeof AssignDialog> | null>(null);
 const menu = ref<HTMLDetailsElement | null>(null);
+const report = ref<InstanceType<typeof ReportDialog> | null>(null);
+const fault = ref<InstanceType<typeof AddToFaultDialog> | null>(null);
+const needsReport = ref(false);
 const saving = ref(false);
 const problem = ref("");
 const other = ref<Changed | null>(null);
@@ -34,12 +39,14 @@ const unfinished = computed(() => status.value !== "closed"
 
 watch(() => props.ticket.id, () => {
   problem.value = "";
+  needsReport.value = false;
   other.value = null;
 });
 
 /** A step that asks for nothing. */
 async function press(step: Step["step"], more: Partial<Step> = {}): Promise<void> {
   problem.value = "";
+  needsReport.value = false;
   other.value = null;
   saving.value = true;
   const answer = await send(props.ticket.id, { step, version: props.ticket.version, ...more });
@@ -48,7 +55,15 @@ async function press(step: Step["step"], more: Partial<Step> = {}): Promise<void
   else if ("changed" in answer) {
     other.value = answer.changed;
     emit("changed");
-  } else problem.value = t(answer.problem);
+  } else {
+    problem.value = t(answer.problem);
+    needsReport.value = answer.detail === "incident report is needed";
+  }
+}
+
+function addToFault(): void {
+  menu.value?.removeAttribute("open");
+  void fault.value?.open();
 }
 
 function show(kind: Kind): void {
@@ -72,6 +87,14 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       :title="t('ticketLife.notSaved')"
       :text="problem"
     />
+    <button
+      v-if="needsReport"
+      type="button"
+      class="btn btn-outline self-start"
+      @click="report?.open()"
+    >
+      {{ t("faults.report.open") }}
+    </button>
     <div
       v-if="may"
       class="flex flex-wrap items-center gap-2"
@@ -125,6 +148,12 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       >
         {{ t("ticketLife.assign") }}
       </SaveButton>
+      <SaveButton
+        v-if="ticket.around.takes_report"
+        @click="report?.open()"
+      >
+        {{ t("faults.report.title") }}
+      </SaveButton>
       <details
         v-if="status !== 'closed'"
         ref="menu"
@@ -134,6 +163,14 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
           {{ t("ticketLife.more") }}
         </summary>
         <div class="card absolute z-10 mt-1 flex w-60 flex-col items-stretch gap-1 p-2 max-sm:right-0">
+          <button
+            v-if="ticket.client && !ticket.around.fault"
+            type="button"
+            class="btn btn-quiet"
+            @click="addToFault"
+          >
+            {{ t("faults.add.title") }}
+          </button>
           <button
             type="button"
             class="btn btn-quiet"
@@ -174,6 +211,19 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       </RouterLink>
     </div>
 
+    <button
+      v-if="!may && ticket.around.takes_report"
+      type="button"
+      class="btn btn-outline self-start"
+      @click="report?.open()"
+    >
+      {{ t("faults.report.title") }}
+    </button>
+    <ReportDialog
+      ref="report"
+      :ticket-id="ticket.id"
+      @saved="emit('changed')"
+    />
     <p
       v-if="status === 'resolved' && ticket.around.closes_at"
       :class="['rounded-lg p-3 text-md', TONES.info]"
@@ -217,6 +267,12 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
         :ticket="ticket"
         @saved="emit('saved', $event)"
         @changed="emit('changed')"
+        @report="report?.open()"
+      />
+      <AddToFaultDialog
+        ref="fault"
+        :ticket-id="ticket.id"
+        @saved="emit('changed')"
       />
       <AssignDialog
         ref="assign"
