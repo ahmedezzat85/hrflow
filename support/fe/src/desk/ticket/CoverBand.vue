@@ -6,16 +6,24 @@ import type { Shown } from "@/clients/cover";
 import { t } from "@/i18n";
 
 import CoverMark from "./CoverMark.vue";
+import { standing, type Offers } from "./offers";
 import { mayStart, shown, TONES, why, type TicketPage } from "./ticket";
 
-const props = defineProps<{ ticket: TicketPage }>();
+const props = defineProps<{ ticket: TicketPage; offers?: Offers | null }>();
 const cover = computed(() => shown(props.ticket.cover));
 const start = computed<Shown>(() => {
   const may = mayStart(props.ticket.cover, props.ticket.priority);
-  return may === "price"
-    ? { label: t("ticket.notYet"), detail: t("ticket.notePrice"), tone: "warning", icon: "clock" }
-    : { label: t("ticket.yes"), detail: t(may === "critical" ? "ticket.noteCritical" : "ticket.noteNow"),
-      tone: "success", icon: "check" };
+  const price = standing(props.offers ?? null);
+  if (may === "price" && price?.started) {
+    return { label: t("ticket.yes"), detail: t("price.startPaid"), tone: "success", icon: "check" };
+  }
+  if (may === "price") {
+    const detail = price === null ? "ticket.notePrice"
+      : price.state === "sent" ? "price.startNotAccepted" : "price.startUnpaid";
+    return { label: t("ticket.notYet"), detail: t(detail), tone: "warning", icon: "clock" };
+  }
+  return { label: t("ticket.yes"), detail: t(may === "critical" ? "ticket.noteCritical" : "ticket.noteNow"),
+    tone: "success", icon: "check" };
 });
 </script>
 

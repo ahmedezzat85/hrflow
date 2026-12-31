@@ -12,6 +12,7 @@ import LoadingState from "@/shared/states/LoadingState.vue";
 
 import { readTicket } from "../notices/notices";
 import CoverBand from "./CoverBand.vue";
+import { useTicketOffers } from "./offers";
 import TicketClocks from "./TicketClocks.vue";
 import TicketAround from "./TicketAround.vue";
 import TicketHistory from "./TicketHistory.vue";
@@ -19,6 +20,7 @@ import TicketSessions from "./TicketSessions.vue";
 import type { TicketPage } from "./ticket";
 import TicketDetails from "./TicketDetails.vue";
 import TicketHeader from "./TicketHeader.vue";
+import TicketPrice from "./TicketPrice.vue";
 import TicketThread from "./TicketThread.vue";
 
 const route = useRoute();
@@ -26,6 +28,7 @@ const ticket = ref<TicketPage | null>(null);
 const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
 const thread = ref(0); // counts up when the discussion must be read again
 let asked: AbortController | null = null;
+const { offers } = useTicketOffers(() => ticket.value, () => thread.value);
 
 async function load(): Promise<void> {
   asked?.abort();
@@ -84,7 +87,17 @@ onBeforeUnmount(() => asked?.abort());
       @saved="ticket = $event"
       @changed="sessionSaved"
     />
-    <CoverBand :ticket="ticket" />
+    <TicketPrice
+      v-if="offers"
+      :key="ticket.id"
+      :ticket="ticket"
+      :offers="offers"
+      @saved="sessionSaved"
+    />
+    <CoverBand
+      :ticket="ticket"
+      :offers="offers"
+    />
     <TicketClocks :ticket="ticket" />
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="flex min-w-0 flex-col gap-4">
