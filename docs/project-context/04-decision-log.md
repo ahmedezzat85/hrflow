@@ -915,3 +915,19 @@ The following items are established architectural baseline rules or future roadm
 - **Reason:** Tickets can be used and checked before the clocks and the money of M10; the scanner choice stays open, as for contract files.
 - **Consequence:** A scanner must be connected before go-live, or staff cannot open attached or signed files.
 - **Related References:** `docs/platform/m9-story-plans.md`, `docs/platform/implementation-plan.md`, D-092.
+
+### D-094 — Stripe Is an Account in HRFlow, Recorded From Stripe Files
+
+- **Status:** Accepted by the owner, December 30, 2026. Import built (REV-S3).
+- **Decision:** (1) Stripe is a USD bank account (account number `STRIPE`); this replaces the "no Stripe account" part of D-029. (2) Each payment is revenue on its day, its fee a separate bank fee; a payout is a transfer to the bank, never revenue. (3) A refund row returns as much of the fee as its `fee` column says; blank means Stripe kept it. (4) A part refund of a subscription payment reduces revenue by that part; a part refund of an invoice payment is recorded by hand.
+- **Reason:** Revenue is counted per customer payment, and the account's balance must follow Stripe's.
+- **Consequence:** Payouts recorded before as revenue must not also be imported.
+- **Related References:** `docs/finance-module/product-revenue-and-stripe-plan.md`, D-029.
+
+### D-095 — M10 Money and Deadline Rules, and Fewer, Larger Stories
+
+- **Status:** Accepted by the owner, December 31, 2026. Not implemented. The owner approved the M10 story plan, its new screens and its proposals A to H the same day.
+- **Decision:** (1) The price of one paid hour is a saved rate per currency, editable on the ticket. (2) A critical job with no cover is priced after the work and Finance is asked at once, without the client's acceptance. (3) When work starts before payment, Finance is asked when the work is done, for the accepted price; a request already made stays. (4) Critical deadlines count around the clock. (5) From M10, stories are few and large: one pull request for each feature the owner can try. (D-094 is taken by the Stripe work.)
+- **Reason:** Critical faults cannot wait for a price, an answer or office hours. Many small pull requests made earlier milestones slow.
+- **Consequence:** Someone must be on duty for critical tickets, because notices show only in the app. `AGENTS.md` story-size and base-story rules do not apply from M10.
+- **Related References:** `docs/platform/m10-story-plans.md`, `docs/platform/implementation-plan.md`, `docs/platform/architecture-plan.md`, `AGENTS.md`.

@@ -322,3 +322,33 @@ test.describe('Finance Import: paid sales invoices (REV-S2)', () => {
     expect(await page.evaluate(() => FinanceMockState.invoices.find((i) => i.invoice_number === 'HIST-P1').status)).toBe('paid');
   });
 });
+
+test.describe('Finance Import: Stripe payments (REV-S3)', () => {
+  test('one product for the file, a dry run, then the money and its fee are posted once', async ({ page }) => {
+    await page.goto('/?mock=admin');
+    await expect(page.locator('#adminSidebar')).toBeVisible({ timeout: 15000 });
+    await page.evaluate(() => {
+      FinanceMockState.accounts.push({ id: 900, account_name: 'Stripe', account_number: 'STRIPE', currency: 'USD', account_type: 'bank', is_active: true });
+      if (!(FinanceMockState.products || []).length) FinanceMockState.products = [{ id: 1, name: 'Made-up Cloud', code: 'CLOUD', is_active: true }];
+    });
+    await openAdminPage(page, 'a-finance-settings');
+    await page.click('#subtabSettingsImport');
+    await expect(page.locator('#financeImportProduct')).toBeHidden();
+    await page.selectOption('#financeImportKind', 'stripe');
+    const manifest = ['payment_date,customer_name,amount,fee,stripe_id', '2026-03-10,Example Clinic,100,3,ch_1'].join('\n');
+    await page.setInputFiles('#financeImportManifest', { name: 'stripe.csv', mimeType: 'text/csv', buffer: Buffer.from(manifest) });
+    await page.click('#financeImportDryRunBtn');
+    await expect(page.locator('#financeImportReportBody tr')).toContainText('Choose the product of the file');
+
+    await page.locator('#financeImportProduct').selectOption({ index: 1 });
+    await page.click('#financeImportDryRunBtn');
+    await expect(page.locator('#financeImportReportBody tr')).toContainText('a fee of 3.00');
+    await page.click('#financeImportCommitBtn');
+    await confirmDialog(page);
+    await expect(page.locator('#financeImportResult')).toContainText('1 record created');
+    expect(await page.evaluate(() => FinanceMockState.transactions.filter((t) => t.account_id === 900).length)).toBe(2);
+
+    await page.click('#financeImportDryRunBtn');
+    await expect(page.locator('#financeImportReportBody tr')).toContainText('Already imported');
+  });
+});

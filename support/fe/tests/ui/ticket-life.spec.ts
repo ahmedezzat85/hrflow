@@ -117,9 +117,20 @@ test("resolving needs a note, and says when it closes by itself", async ({ page 
 
 test("an unknown product and who it was bought through are asked before resolving", async ({ page }) => {
   const state = await answer(page, { status: "open", product_name: null, around: around({ product_id: null }) });
+  const line = { site_id: "s1", bought: "not_set", distributor_name: null, cover: state.ticket.cover };
+  await page.route("**/api/desk/ticket-form/**", (r) => json(r, {  // two, so that none is chosen already
+    client: { id: CLIENT, name: "River Example Clinic" }, sites: [{ id: "s1", name: "Main site" }], products: [],
+    contacts: [], may_add: true,
+    lines: [{ ...line, id: "l1", product_id: "p1", product_name: "Cloud Example" },
+      { ...line, id: "l2", product_id: "p2", product_name: "Viewer Example" }],
+  }));
   await open(page);
   await expect(page.getByTestId("cannot-close")).toContainText("this ticket cannot close yet");
   await button(page, "Resolve").click();
+  await expect(dialog(page).getByRole("radio", { name: /Cloud Example/ })).toBeVisible();
+  await press(page, "Resolve");
+  await expect(dialog(page)).toContainText("Choose the product first.");
+  await expect(dialog(page)).not.toContainText("I do not know yet");
   await dialog(page).getByRole("radio", { name: /Cloud Example/ }).check();
   await expect(dialog(page).getByRole("radio", { name: /I do not know yet/ })).toHaveCount(0);
   await dialog(page).getByLabel("What fixed it").fill("Restarted.");

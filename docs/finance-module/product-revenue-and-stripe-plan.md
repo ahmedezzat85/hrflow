@@ -152,3 +152,10 @@ S0, then S1, S2 and S3 as separate pull requests; S3 can follow S2 or run beside
 |---|---|---|
 | 1 | A sample Stripe export (masked) before S3 | Needed to map its columns; the plan name may need a different export from the fees |
 | 2 | The commission start date | Set before the first import with a salesperson |
+
+## 9. S3 as built
+
+- Import kind "Stripe payments", columns as in S3 plus `type`, `product`, `invoice_number`, `payout_account`; up to 500 rows per file. The product and the payout account can be chosen once for the file.
+- Rows are recorded in the order payments, fees, refunds, payouts, whatever the file's order.
+- Without a Stripe id, a row that matches money already recorded is left out; give it its id to import it.
+- The column names are the plan's. They are adjusted when a sample Stripe export is available.

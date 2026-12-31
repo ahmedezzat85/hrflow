@@ -52,6 +52,7 @@ class RowContext:
     actor: ImportActor
     batch_id: Optional[int] = None  # set only during a commit
     confidence: Optional[float] = None
+    options: Dict[str, str] = field(default_factory=dict)  # choices made for the whole file (REV-S3)
 
 
 class KindImporter(Protocol):
@@ -119,6 +120,7 @@ class ImportService:
         actor: ImportActor,
         commit: bool,
         confirm_posting: bool = False,
+        options: Optional[Dict[str, str]] = None,
     ) -> ImportReport:
         if kind not in cfg.KINDS:
             raise HTTPException(status_code=404, detail=f"Unknown import kind '{kind}'")
@@ -144,6 +146,7 @@ class ImportService:
             actor=actor,
             commit=commit,
             confirm_posting=confirm_posting,
+            options=options,
         )
 
     # ------------------------------------------------------------------
@@ -159,6 +162,7 @@ class ImportService:
         actor: ImportActor,
         commit: bool,
         confirm_posting: bool = False,
+        options: Optional[Dict[str, str]] = None,
     ) -> ImportReport:
         report = ImportReport(kind=kind, dry_run=not commit, manifest_name=manifest_name, archive_name=archive_name)
 
@@ -188,6 +192,11 @@ class ImportService:
             )
 
         contexts = self._structural_pass(manifest, archive, actor, report)
+        for ctx, _result in contexts:
+            ctx.options = {k: v.strip() for k, v in (options or {}).items() if v and v.strip()}
+        # Optional hooks: an importer whose rows refer to each other sees them all first, and may order the commit
+        if hasattr(importer, "prepare"):
+            importer.prepare([c for c, _ in contexts])
         for ctx, result in contexts:
             if importer is not None and _status_of(result.findings) != ROW_ERROR:
                 result.findings.extend(importer.check_row(ctx))
@@ -237,6 +246,8 @@ class ImportService:
         report.committed = True
 
         created = 0
+        if hasattr(importer, "order"):
+            importable.sort(key=lambda pair: importer.order(pair[0]))
         for ctx, result in importable:
             ctx.batch_id = batch.id
             try:
@@ -278,7 +289,9 @@ class ImportService:
             )
             ctx = RowContext(kind=manifest.kind, row=row, entry=None, actor=actor)
 
-            if not ref:
+            if not ref and manifest.kind == "stripe":
+                result.row_ref = row.get("stripe_id") or f"line {row.line}"  # a Stripe file has no row_ref
+            elif not ref:
                 result.findings.append(finding(LEVEL_ERROR, "row_ref_missing", "row_ref is required"))
             elif ref in seen_refs:
                 result.findings.append(

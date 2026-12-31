@@ -41,7 +41,7 @@ No deployment work (M4, M7, M11) starts before you accept M10.
 
 ## 2. How we work
 
-- **One story, one pull request.** Large stories (L) are split before they start.
+- **One story, one pull request.** Large stories (L) are split before they start. From M10 the owner wants few, large stories instead, one pull request for each thing that can be tried (D-095).
 - **The accepted screens** for each story are listed in [mocks](mocks/README.md), one page per design round. A screen marked there as not drawn or missing is designed before its story is built.
 - **Sizes:** S = a few files; M = one feature with its tests; L = several parts, to be split. They compare stories; they are not dates.
 - **Your review points:** the plan, each design round, the checkpoints in section 2a, and a demo at the end of each milestone, using made-up data. Work that depends on a milestone starts after you accept its demo (see "Needs" above); other work may continue. At most one design round and one milestone wait for you at a time.
@@ -71,8 +71,8 @@ A checkpoint is a short look at finished work in the middle of a milestone, so t
 | 9.1 | TKT-1, TKT-2, TKT-3 | A support engineer opens a ticket in under a minute for your three examples (annual support, not covered, cloud through a distributor), sees whether each is covered, and finds it in the queue |
 | 9.2 | TKT-4, TKT-5, TKT-6 | A ticket is worked from start to end, with messages and files |
 | **M9 demo** | TKT-7, TKT-8 | Notices, tickets inside Contracts, and one full support day with made-up tickets |
-| 10.1 | SLA-1, SLA-2, OPS-1 | Deadlines, pauses and session time are right for your own examples |
-| **M10 demo** | OPS-2, OPS-3, PAY-1, PAY-2 | Paid work and incidents, then the whole path: client, contract, invoice, cover, ticket, close. Development is complete |
+| 10.1 | SLA-1, SLA-2, OPS-1, OPS-2 | Deadlines, pauses and session time are right for your own examples |
+| **M10 demo** | OPS-3, PAY-1, PAY-2 | Paid work and incidents, then the whole path: client, contract, invoice, cover, ticket, close. Development is complete |
 
 - **The coordinator prepares it:** the test stack running the current `main`, made-up data already in it, and a page of at most ten steps with what you should see at each.
 - **You answer** "good", or a list of what is wrong. The answer is written in [implementation-status.md](implementation-status.md).
@@ -442,6 +442,8 @@ Split into small stories, with details and the owner's decisions (D-093), in [m9
 - The list shows only with ticket permission. A new ticket starts with the client filled in.
 
 ### M10 Deadlines and paid work
+
+The seven stories below are built as **5 pull requests**, with details and the owner's decisions (D-095), in [m10-story-plans.md](m10-story-plans.md). The points under each story still apply.
 
 **SLA-1 Clocks (L).** As a support manager, I want deadlines measured fairly.
 - Every row of the SLA table in the architecture plan is a test, including holidays, weekends and reopening.

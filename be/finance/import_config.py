@@ -7,7 +7,7 @@ timeout. Everything here is a plain constant so tests can monkeypatch it.
 """
 from finance import company_defaults as cd
 
-KINDS = ("bills", "cheques", "invoices", "transfers", "bank_fees")
+KINDS = ("bills", "cheques", "invoices", "transfers", "bank_fees", "stripe")
 
 # Permission that the target entity already requires (D-033): no new permission
 KIND_PERMISSIONS = {
@@ -16,6 +16,7 @@ KIND_PERMISSIONS = {
     "invoices": "finance.invoice.write",
     "transfers": "finance.account.write",  # the same key the transfer route requires
     "bank_fees": "finance.account.write",  # the same key the manual-transaction route requires
+    "stripe": "finance.account.write",  # a row that pays an invoice also needs finance.invoice.write
 }
 
 # Imported bills belong to this legal entity (finance/company_defaults.py)
@@ -26,6 +27,8 @@ DEFAULT_LEGAL_ENTITY = cd.DEFAULT_IMPORT_LEGAL_ENTITY
 POSTING_CODE = "will_post_ledger"
 
 MAX_DOCUMENTS_PER_RUN = 50
+# Rows without documents, so more fit in one run (REV-S3)
+KIND_MAX_ROWS = {"stripe": 500}
 MAX_REQUEST_BYTES = 24 * 1024 * 1024  # nginx allows 25 MB
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_MANIFEST_BYTES = 2 * 1024 * 1024

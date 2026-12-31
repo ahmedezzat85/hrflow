@@ -46,6 +46,7 @@ A second service will run two apps, Contracts and Support Desk. The approved bas
 
 M2 finishes under its own rules. These keep pull requests from blocking each other. The coordinator is the session the owner gives the milestone to.
 
+- **From M10, few large stories (owner, December 31, 2026, D-095):** one pull request for each feature the owner can try, never one per technical layer, as large as it needs to stay reviewable and testable. This replaces "Base story first" and "Story size" below; the milestone's story plan says the sizes and which pull requests are High-Risk.
 - **Base story first.** Each milestone starts with one story that holds what the others share: tables and migrations, message contracts, known settings. Nothing else starts until it is merged.
 - **Start from `main`.** Do not stack a pull request on another open one. If a story needs unmerged work, take the next story in the plan. A plan keeps its longest chain at four stories or fewer.
 - **Two builders at once;** a third only if the owner agrees. Two open pull requests never add a migration to the same service. Each builder has its own worktree.
