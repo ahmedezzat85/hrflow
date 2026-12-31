@@ -77,8 +77,7 @@ def _no(answer, why, status=422):
 
 def _kinds(db, ticket) -> list[str]:
     db.rollback()
-    return [e.kind for e in db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == ticket["id"])
-                                       .order_by(TicketEvent.created_at))]
+    return [e.kind for e in db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == ticket["id"]))]
 
 
 def _records(db, ticket) -> list[VersionRecord]:
@@ -246,7 +245,7 @@ def test_a_cloud_product_has_no_version(db, agent, me, client, pacs):  # noqa: F
     ticket = _covered_ticket(db, agent, client, product, work_kind="upgrade")
     assert _view(agent, ticket)["versions"] is None
     _no(agent.post(_url(ticket, "version"), json=_change("first_installation", old)), "the product has no version")
-    assert _done(agent, ticket, "resolve", note="Done")["status"] == "resolved"
+    assert _done(agent, ticket, "resolve", note="Done", bought="direct")["status"] == "resolved"
 
 
 def test_a_resolved_ticket_cannot_become_an_upgrade_without_a_record(db, agent, me, client, pacs):  # noqa: F811

@@ -11,12 +11,12 @@ import { useSession } from "@/shared/session";
 import SaveButton from "@/shared/signin/SaveButton.vue";
 
 import AssignDialog from "./AssignDialog.vue";
-import { send, type Changed, type Step } from "./step";
+import { send, VERSION_NEEDED, type Changed, type Step } from "./step";
 import StepDialog, { type Kind } from "./StepDialog.vue";
 import { moment, TONES, type TicketPage } from "./ticket";
 
 const props = defineProps<{ ticket: TicketPage }>();
-const emit = defineEmits<{ saved: [page: TicketPage]; changed: [] }>();
+const emit = defineEmits<{ saved: [page: TicketPage]; changed: []; blocked: [step: Omit<Step, "version">] }>();
 
 const session = useSession();
 const may = computed(() => session.person?.permissions.has("desk.ticket.write") ?? false);
@@ -45,6 +45,7 @@ async function press(step: Step["step"], more: Partial<Step> = {}): Promise<void
   const answer = await send(props.ticket.id, { step, version: props.ticket.version, ...more });
   saving.value = false;
   if ("page" in answer) emit("saved", answer.page);
+  else if ("detail" in answer && answer.detail === VERSION_NEEDED) emit("blocked", { step, ...more });
   else if ("changed" in answer) {
     other.value = answer.changed;
     emit("changed");
@@ -77,6 +78,7 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
       class="flex flex-wrap items-center gap-2"
       data-testid="ticket-actions"
     >
+      <slot />
       <SaveButton
         v-if="status === 'new'"
         primary
@@ -217,6 +219,7 @@ const fill = () => show(props.ticket.product_name ? "close" : "product");
         :ticket="ticket"
         @saved="emit('saved', $event)"
         @changed="emit('changed')"
+        @blocked="emit('blocked', $event)"
       />
       <AssignDialog
         ref="assign"

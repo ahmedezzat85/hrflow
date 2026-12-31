@@ -1,6 +1,7 @@
 // The lines a ticket's history says, oldest first.
 import { t, type TextKey } from "@/i18n";
 
+import { spent } from "./sessions";
 import type { TicketPage } from "./ticket";
 
 export interface Line {
@@ -11,6 +12,11 @@ export interface Line {
 }
 
 const WORDS: Record<string, string> = { priority: "ticket.priorities", work_kind: "ticket.kinds" };
+
+/** "start/end" as the backend keeps it; a running session has no end yet. */
+const span = (value: string): string => value.split("/")
+  .map((iso) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "…"))
+  .join(" – ");
 
 export function historyLines(ticket: TicketPage): Line[] {
   return ticket.around.history.map((line) => {
@@ -31,6 +37,11 @@ export function historyLines(ticket: TicketPage): Line[] {
     if (line.kind === "first_contact") {
       values.from = new Date(line.before!).toLocaleString("en-GB");
       values.to = new Date(line.after!).toLocaleString("en-GB");
+    }
+    if (line.kind === "session_ended" || line.kind === "session_typed") values.to = spent(Number(line.after) * 60);
+    if (line.kind === "session_times") {
+      values.from = span(line.before!);
+      values.to = span(line.after!);
     }
     return { id: line.id, at: line.at, note: line.note ?? null, text: t(key as TextKey, { ...values, reason }) };
   });

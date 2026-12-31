@@ -17,7 +17,11 @@ export type Answer =
   | { changed: Changed }
   | { problem: TextKey; detail: string };
 
+/** A solved install or upgrade without a version record: "Before you close" opens. */
+export const VERSION_NEEDED = "a version record is needed";
+
 const REFUSED: Record<string, TextKey> = {
+  [VERSION_NEEDED]: "beforeClose.versionText",
   "ticket is closed": "ticketLife.refused.closed",
   "not possible in this status": "ticketLife.refused.notNow",
   "person may not work tickets": "ticketLife.refused.notAWorker",

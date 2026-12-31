@@ -70,18 +70,18 @@ class TicketSession(BaseModel):
     version: int
 
 
-class Choice(BaseModel):
+class SessionName(BaseModel):
     id: str
     name: str
 
 
-class SystemChoice(BaseModel):
+class SessionSystem(BaseModel):
     id: str
     name: str | None
     number: str | None
 
 
-class ReleaseChoice(BaseModel):
+class SessionRelease(BaseModel):
     id: str
     number: str
     current: bool
@@ -91,8 +91,8 @@ class VersionChoices(BaseModel):
     """Null for a product without versions (a cloud one) and a ticket without a product."""
 
     product_name: str
-    systems: list[SystemChoice]
-    releases: list[ReleaseChoice]  # highest first
+    systems: list[SessionSystem]
+    releases: list[SessionRelease]  # highest first
     may_install: bool  # a new system may be added at the site
     missing: bool  # this install or upgrade cannot be resolved yet
 
@@ -101,8 +101,8 @@ class TicketSessions(BaseModel):
     may_start: bool  # "May work start?"
     sessions: list[TicketSession]  # oldest first
     total_seconds: int  # of the ended ones
-    running_elsewhere: Choice | None  # the reader's timer on another ticket: its id and number
-    contacts: list[Choice]
+    running_elsewhere: SessionName | None  # the reader's timer on another ticket: its id and number
+    contacts: list[SessionName]
     contact_id: str | None  # who contacted us
     versions: VersionChoices | None
     now: dt.datetime  # of the server, for the timer
@@ -118,10 +118,10 @@ def _versions(db: Session, ticket: Ticket) -> VersionChoices | None:
     number = {r.id: r.number for r in known}
     return VersionChoices(
         product_name=product.name,
-        systems=[SystemChoice(id=s.id, name=s.name,
+        systems=[SessionSystem(id=s.id, name=s.name,
                               number=number.get(history.version_of(recorded.get(s.id, []))))
                  for s in found],
-        releases=[ReleaseChoice(id=r.id, number=r.number, current=place == 0) for place, r in enumerate(known)],
+        releases=[SessionRelease(id=r.id, number=r.number, current=place == 0) for place, r in enumerate(known)],
         may_install=systems.choosable(product), missing=ticket_versions.missing(db, ticket))
 
 
@@ -142,14 +142,14 @@ def _view(db: Session, ticket_id: str, who: SignedIn) -> TicketSessions:
     mine = sessions.running_of(db, who.person_id)
     elsewhere = None
     if mine is not None and mine.ticket_id != ticket_id:
-        elsewhere = Choice(id=mine.ticket_id, name=db.get(Ticket, mine.ticket_id).number)
+        elsewhere = SessionName(id=mine.ticket_id, name=db.get(Ticket, mine.ticket_id).number)
     return TicketSessions(
         may_start=sessions.may_start(db, ticket),
         sessions=[TicketSession(id=s.id, engineer=people.get(s.engineer_id), mine=s.engineer_id == who.person_id,
                            contact=contact_names.get(s.contact_id), tool=s.tool, started_at=s.started_at,
                            ended_at=s.ended_at, summary=s.summary, version=s.version) for s in found],
         total_seconds=int(sum((s.ended_at - s.started_at).total_seconds() for s in found if s.ended_at)),
-        running_elsewhere=elsewhere, contacts=[Choice(id=c.id, name=c.name) for c in contacts],
+        running_elsewhere=elsewhere, contacts=[SessionName(id=c.id, name=c.name) for c in contacts],
         contact_id=ticket.contact_id, versions=_versions(db, ticket), now=dt.datetime.now(dt.timezone.utc))
 
 
