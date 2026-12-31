@@ -5,7 +5,7 @@ import datetime as dt
 from sqlalchemy.orm import Session
 
 from app.clients import api as clients
-from app.desk import life, notices, tickets
+from app.desk import life, notices, ticket_versions, tickets
 from app.desk.models_tickets import CLOSED, DUPLICATE, NEW, OPEN, RESOLVED, WAITING, Ticket, TicketEvent
 from app.service.api import may_work_tickets
 
@@ -111,6 +111,8 @@ def set_product(db: Session, ticket: Ticket, person_id: str, *, site_id: str, pr
         db.flush()
     if ticket.status == RESOLVED or bought:
         _bought(db, ticket, bought, distributor_id, may_write_clients)
+    if ticket.status == RESOLVED:
+        _versioned(db, ticket)
 
 
 def _finish(db: Session, ticket: Ticket, person_id: str, *, site_id: str, product_id: str, bought: str,
@@ -124,17 +126,26 @@ def _finish(db: Session, ticket: Ticket, person_id: str, *, site_id: str, produc
     _bought(db, ticket, bought, distributor_id, may_write_clients)
 
 
+def _versioned(db: Session, ticket: Ticket) -> None:
+    """Solved: an install or upgrade says what is installed now (proposal D)."""
+    if ticket_versions.missing(db, ticket):
+        raise life.Refused(ticket_versions.VERSION_NEEDED)
+
+
 def resolve(db: Session, ticket: Ticket, person_id: str, note: str, **product) -> None:
     _only(ticket, OPEN, WAITING)
     if not note:
         raise life.Refused(NOTE_NEEDED)
     _finish(db, ticket, person_id, **product)
+    _versioned(db, ticket)
     life.move(db, ticket, RESOLVED, "resolved", person_id, note=note)
 
 
 def close(db: Session, ticket: Ticket, person_id: str, reason: str, note: str, **product) -> None:
     _only(ticket)
     _finish(db, ticket, person_id, **product)
+    if reason == life.SOLVED:
+        _versioned(db, ticket)
     life.move(db, ticket, CLOSED, life.CLOSED_EVENT, person_id, close_reason=reason, detail={"reason": reason},
               note=note or None)
 
@@ -168,6 +179,8 @@ def set_work_kind(db: Session, ticket: Ticket, person_id: str, work_kind: str) -
         _event(db, ticket, "work_kind", person_id, detail)
         tickets.check_cover_again(db, ticket, person_id)
         db.flush()
+        if ticket.status == RESOLVED:
+            _versioned(db, ticket)
 
 
 def set_first_contact(db: Session, ticket: Ticket, person_id: str, typed: dt.datetime) -> None:

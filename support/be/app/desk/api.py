@@ -6,6 +6,7 @@ from app.desk.notice_routes import router as notice_router
 from app.desk.place_routes import router as place_ticket_router
 from app.desk.queue_routes import router as queue_router
 from app.desk.release_routes import router as release_router
+from app.desk.session_routes import router as session_router
 from app.desk.site_list_routes import router as site_list_router
 from app.desk.step_routes import router as step_router
 from app.desk.system_routes import router as system_router
@@ -13,4 +14,4 @@ from app.desk.thread_routes import router as thread_router
 from app.desk.ticket_routes import router as ticket_router
 
 __all__ = ["SystemGuard", "TicketGuard", "file_router", "notice_router", "place_ticket_router", "queue_router", "release_router",
-           "site_list_router", "step_router", "system_router", "thread_router", "ticket_router"]
+           "session_router", "site_list_router", "step_router", "system_router", "thread_router", "ticket_router"]
